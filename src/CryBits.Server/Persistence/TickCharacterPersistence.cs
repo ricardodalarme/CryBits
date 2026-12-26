@@ -1,17 +1,17 @@
+using CryBits.Content.Definitions;
 using CryBits.Contracts.Equipment;
 using CryBits.Contracts.Inventory;
-using CryBits.Simulation.GroundItems;
-using CryBits.Simulation.Trade;
-using System.Globalization;
-using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Persistence.Models;
-using CryBits.Simulation.Scheduling;
 using CryBits.Server.History;
 using CryBits.Server.Ticking;
+using CryBits.Simulation.GroundItems;
+using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
+using CryBits.Simulation.Trade;
 using Microsoft.Extensions.Logging;
+using System.Globalization;
 using SimulationSnapshot = CryBits.Simulation.Snapshots.CharacterSnapshot;
 
 namespace CryBits.Server.Persistence;
@@ -75,7 +75,7 @@ public sealed record TickPersistenceOptions
 /// </para>
 /// <para>
 /// The durable identity is bound explicitly, before the character can be simulated:
-/// <see cref="BindCharacter"/> records the entity key a spawn produced and the record it was loaded from. An
+/// <see cref="CharacterRoster.BindCharacter"/> records the entity key a spawn produced and the record it was loaded from. An
 /// unbound key is refused rather than guessed, because a snapshot carries no account, version, or durable
 /// identity and inventing them would write a row the loader never read.
 /// </para>
@@ -87,7 +87,7 @@ public sealed record TickPersistenceOptions
 /// </para>
 /// <para>
 /// A refused enqueue is retried on the next tick instead of being dropped, and a flush that does not
-/// complete marks the boundary degraded. The host reads <see cref="IsDegraded"/> (or its runtime status) to
+/// complete marks the boundary degraded. The host reads <see cref="SaveScheduler.IsDegraded"/> (or its runtime status) to
 /// report the server unhealthy; a failed flush is never silently ignored.
 /// </para>
 /// <para>
@@ -99,7 +99,7 @@ public sealed record TickPersistenceOptions
 /// </para>
 /// <para>
 /// <b>Quiescence:</b> the boundary is driven by the tick thread. The host stops the tick driver (or the
-/// pipeline) before it calls <see cref="FlushAsync"/>; flushing while a tick is in progress is a host
+/// pipeline) before it calls <see cref="SaveScheduler.FlushAsync"/>; flushing while a tick is in progress is a host
 /// programming error. The boundary enforces the contract instead of trusting it: a flush seals the boundary,
 /// so a later <see cref="BeginTick"/>, <see cref="Pump"/>, <see cref="TryEnqueue"/>, or
 /// <see cref="RequestSave(CryBits.Persistence.Models.CharacterRecord, CharacterSavePriority)"/> is ignored
@@ -124,52 +124,22 @@ public sealed record TickPersistenceOptions
 /// <b>Threading</b> (ADR-055 shutdown order, W7-H review W-1): the tick thread owns projection and custody,
 /// but a session drain runs on its own thread and reads and consumes entries and played-time clocks. One
 /// gate covers every access. Lock order is <c>_handoverGate -&gt; _stateGate -&gt; queue/worker</c>:
-/// <see cref="_stateGate"/> may be held across a non-blocking queue or worker enqueue so a pair or pickup
+/// the roster gate may be held across a non-blocking queue or worker enqueue so a pair or pickup
 /// computes, enqueues, and only then mutates state without a drain observing half of it. It is never held
 /// across an await or blocking I/O.
 /// </para>
 /// </remarks>
-public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacterSnapshotRefusalSource, IPersistenceTickStep, ITradeJournal, IItemCustodyJournal, IPersistenceZoneStaging
+public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacterSnapshotRefusalSource, IPersistenceTickStep, IPersistenceZoneStaging
 {
     private readonly ICharacterPersistenceWorker _worker;
-    private readonly ItemHistoryWriter? _history;
-    private readonly CharacterSaveQueue _queue;
+
     private readonly TimeProvider _timeProvider;
+
     private readonly PersistenceMetrics? _metrics;
+
     private readonly ILogger<TickCharacterPersistence> _logger;
 
-    /// <summary>
-    /// Guards every custody entry, ground stack, pending pair, and projection table.
-    /// </summary>
-    /// <remarks>
-    /// The tick thread writes these tables, while a session drain and a character load read or mutate them
-    /// on their own threads, so leaving them unguarded is a data race on a plain dictionary. One gate covers
-    /// every access. Lock order is <c>_handoverGate -&gt; _stateGate -&gt; queue/worker</c>. The gate may be
-    /// held across a non-blocking queue or worker enqueue: a pair must compute its durables, enqueue, and
-    /// only then update the entries without a drain observing a half-committed pair. It is never held across
-    /// an await or blocking I/O.
-    /// </remarks>
-    private readonly Lock _stateGate = new();
-
-    /// <summary>Held while due saves move to the worker, so none is ever in neither place.</summary>
-    private readonly Lock _handoverGate = new();
-
-    private readonly Dictionary<EntityKey, CharacterEntry> _entriesByKey = [];
-    private readonly Dictionary<Guid, CharacterEntry> _entriesByCharacter = [];
-    /// <summary>Who dropped each player-dropped stack still on the ground, so its pickup is paired.</summary>
-    private readonly Dictionary<EntityKey, DroppedStack> _droppedStacks = [];
-    private readonly Dictionary<Guid, PendingPair> _pendingPairs = [];
-    private readonly List<Guid> _pendingPairScratch = [];
-
-    private readonly CharacterSaveRequest[] _due;
-    private readonly CharacterSaveRequest[] _flushBuffer;
     private readonly List<StagedSnapshot> _stagedSnapshots = [];
-    private readonly List<StagedTrade> _stagedTrades = [];
-    private readonly List<StagedCustody> _stagedCustody = [];
-
-    private const ulong TradeChangeDomain = 0x74726164652E636DUL;
-    private const ulong ItemCustodyChangeDomain = 0x6974656D2E706963UL;
-    private readonly int _stuckTradeTicks;
 
     /// <summary>
     /// Deferred snapshot refusals, grouped by the zone whose commit refused them. Tick-thread only.
@@ -181,14 +151,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     /// </remarks>
     private readonly Dictionary<ZoneId, Queue<StagedSnapshotRefusal>> _refusedSnapshots = [];
 
-    /// <summary>Owners named by a staged drop still waiting for their zone tick to commit.</summary>
-    /// <remarks>Guarded by <see cref="_stateGate"/>; keeps a concurrent drain from pruning the owner entry.</remarks>
-    private readonly HashSet<EntityKey> _pinnedDropOwners = [];
-
-    private Tick _tick;
-    private int _tickStarted;
-    private int _sealed;
-    private int _degraded;
     private ZoneId _stagingZone = ZoneId.Empty;
 
     /// <summary>Creates the boundary.</summary>
@@ -210,291 +172,46 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         ILogger<TickCharacterPersistence>? logger = null,
         ItemHistoryWriter? history = null)
     {
-        _history = history;
-        _worker = worker ?? throw new ArgumentNullException(nameof(worker));
+        ArgumentNullException.ThrowIfNull(worker);
         _timeProvider = timeProvider ?? TimeProvider.System;
         _metrics = metrics;
         _logger = logger ?? Microsoft.Extensions.Logging.Abstractions.NullLogger<TickCharacterPersistence>.Instance;
 
         var resolved = options ?? new TickPersistenceOptions();
-        _queue = new CharacterSaveQueue(resolved.Capacity, resolved.ResolveDebounceTicks(rate));
-        _due = new CharacterSaveRequest[resolved.Capacity];
-        _flushBuffer = new CharacterSaveRequest[resolved.Capacity];
-        _stuckTradeTicks = Math.Max(resolved.StuckTradeTicks, 1);
+        var queue = new CharacterSaveQueue(resolved.Capacity, resolved.ResolveDebounceTicks(rate));
+        Scheduler = new SaveScheduler(worker, queue, resolved.Capacity, _timeProvider, metrics, _logger);
+        Roster = new CharacterRoster(Scheduler, _timeProvider);
+        JointSaves = new JointSaves(worker, Roster, Math.Max(resolved.StuckTradeTicks, 1), _logger);
+        Ledger = new ItemLedger(worker, Scheduler, Roster, JointSaves, _timeProvider, metrics, _logger);
+        Trades = new TradeLedger(worker, Scheduler, Roster, JointSaves, metrics, _logger, history);
+        _worker = worker;
     }
 
-    /// <summary>The pending-save queue.</summary>
-    public CharacterSaveQueue Queue => _queue;
+    /// <summary>When records reach the worker.</summary>
+    public SaveScheduler Scheduler { get; }
 
-    /// <summary>The number of characters whose identity is currently bound to a durable record.</summary>
-    /// <remarks>Read under the state gate: a drain may unbind a character on another thread.</remarks>
-    public int BoundCharacterCount
-    {
-        get
-        {
-            lock (_stateGate)
-            {
-                var count = 0;
-                foreach (var entry in _entriesByCharacter.Values)
-                {
-                    if (entry.Bound)
-                    {
-                        count++;
-                    }
-                }
+    /// <summary>The characters in the world.</summary>
+    public CharacterRoster Roster { get; }
 
-                return count;
-            }
-        }
-    }
+    /// <summary>Ground items, pickups and returns.</summary>
+    public ItemLedger Ledger { get; }
 
-    /// <inheritdoc />
-    public bool IsDegraded => Volatile.Read(ref _degraded) != 0;
+    /// <summary>Trades.</summary>
+    public TradeLedger Trades { get; }
 
-    /// <summary>Binds a spawned character entity to the durable record its session loaded.</summary>
-    /// <param name="key">The stable entity key the spawn produced.</param>
-    /// <param name="record">The loaded record.</param>
-    /// <exception cref="ArgumentException"><paramref name="key"/> is empty.</exception>
-    /// <exception cref="ArgumentNullException"><paramref name="record"/> is <see langword="null"/>.</exception>
-    /// <remarks>
-    /// <para>
-    /// The binding is keyed by both the entity key the simulation uses and the durable character identity,
-    /// so rebinding the same character under a new key (a reconnect after a zone handoff or a respawn on a
-    /// fresh entity) replaces the old binding instead of leaking it. The identity is authoritative: a
-    /// character has at most one binding at a time.
-    /// </para>
-    /// <para>
-    /// The key must stay stable for the whole life of the spawned entity and is released through
-    /// <see cref="UnbindCharacter(EntityKey)"/> on despawn or zone leave; a host that never unbinds keeps
-    /// one small record per character that ever played, which is a leak, not a save.
-    /// </para>
-    /// </remarks>
-    public void BindCharacter(EntityKey key, CharacterRecord record)
-    {
-        _ = EnsureCharacterBound(key, record);
-    }
-
-    /// <summary>Binds a character unless the same entity key is already bound to the same durable version.</summary>
-    /// <param name="key">The stable entity key the spawn produced.</param>
-    /// <param name="record">The loaded record.</param>
-    /// <returns>
-    /// <see langword="true"/> when a binding was created or replaced; <see langword="false"/> when the same
-    /// entity key was already bound to the same durable record version and nothing changed.
-    /// </returns>
-    /// <exception cref="ArgumentException"><paramref name="key"/> is empty.</exception>
-    /// <exception cref="ArgumentNullException"><paramref name="record"/> is <see langword="null"/>.</exception>
-    /// <remarks>
-    /// The spawn step binds the character once and replication registration calls this again when the
-    /// first observer is created. The second call must not reset the played-time origin or discard the
-    /// projection the tick already produced, so an already-bound identical version is a no-op.
-    /// </remarks>
-    public bool EnsureCharacterBound(EntityKey key, CharacterRecord record)
-    {
-        if (key.IsEmpty)
-        {
-            throw new ArgumentException("A character binding must name a real entity key.", nameof(key));
-        }
-
-        ArgumentNullException.ThrowIfNull(record);
-
-        lock (_stateGate)
-        {
-            _entriesByCharacter.TryGetValue(record.Id, out var entry);
-
-            if (entry is not null
-                && entry.Bound
-                && entry.Key.Equals(key)
-                && entry.Raw.Id == record.Id
-                && entry.Raw.Version == record.Version)
-            {
-                return false;
-            }
-
-            if (entry is null)
-            {
-                entry = new CharacterEntry(record.Id, key);
-                _entriesByCharacter[record.Id] = entry;
-            }
-            else if (!entry.Key.Equals(key))
-            {
-                if (_entriesByKey.TryGetValue(entry.Key, out var previous)
-                    && ReferenceEquals(previous, entry))
-                {
-                    _entriesByKey.Remove(entry.Key);
-                }
-
-                entry.Key = key;
-            }
-
-            if (_entriesByKey.TryGetValue(key, out var occupant) && !ReferenceEquals(occupant, entry))
-            {
-                if (_entriesByCharacter.TryGetValue(occupant.CharacterId, out var byCharacter)
-                    && ReferenceEquals(byCharacter, occupant))
-                {
-                    _entriesByCharacter.Remove(occupant.CharacterId);
-                }
-
-                occupant.Bound = false;
-            }
-
-            _entriesByKey[key] = entry;
-
-            var wasBound = entry.Bound;
-            entry.Raw = record;
-            entry.RawTick = _tick.Value;
-            entry.Bound = true;
-            entry.ProjectionConsumed = false;
-            entry.Lingering = false;
-
-            if (!wasBound || entry.Played is null)
-            {
-                // A rebind starts a fresh clock from the loaded record; a bound character keeps the running
-                // accumulator so a second Ensure cannot reset played time.
-                entry.Played = new PlayedClock(record.State.PlayedTicks, _tick.Value);
-            }
-
-            return true;
-        }
-    }
-
-    /// <summary>Releases the binding of a character that left the world.</summary>
-    /// <param name="key">The entity key the session bound.</param>
-    /// <returns><see langword="true"/> when a binding was released.</returns>
-    /// <remarks>
-    /// The entry is kept while it owns custody, has a pending pair, or still carries the projection the
-    /// session drain must write; only then is it pruned. The drain save consumes the projection.
-    /// </remarks>
-    public bool UnbindCharacter(EntityKey key)
-    {
-        lock (_stateGate)
-        {
-            if (!_entriesByKey.TryGetValue(key, out var entry) || !entry.Bound)
-            {
-                return false;
-            }
-
-            entry.Bound = false;
-            PruneEntryLocked(entry);
-            return true;
-        }
-    }
-
-    /// <summary>Releases the binding of a character by its durable identity.</summary>
-    /// <param name="characterId">The durable character identity.</param>
-    /// <returns><see langword="true"/> when a binding was released.</returns>
-    public bool UnbindCharacter(Guid characterId)
-    {
-        lock (_stateGate)
-        {
-            if (!_entriesByCharacter.TryGetValue(characterId, out var entry) || !entry.Bound)
-            {
-                return false;
-            }
-
-            entry.Bound = false;
-            PruneEntryLocked(entry);
-            return true;
-        }
-    }
-
-    /// <summary>
-    /// Marks a character that stays in the world without a session. It stays bound, so what happens to it is
-    /// still saved.
-    /// </summary>
-    /// <param name="key">The entity key the session bound.</param>
-    public void Linger(EntityKey key)
-    {
-        lock (_stateGate)
-        {
-            if (_entriesByKey.TryGetValue(key, out var entry) && entry.Bound)
-            {
-                entry.Lingering = true;
-            }
-        }
-    }
-
-    /// <summary>Gives a lingering character back to a session, keeping its live state over the stored copy.</summary>
-    /// <param name="key">The entity key of the lingering character.</param>
-    /// <returns><see langword="true"/> when the character was still bound.</returns>
-    public bool Return(EntityKey key)
-    {
-        lock (_stateGate)
-        {
-            if (!_entriesByKey.TryGetValue(key, out var entry) || !entry.Bound)
-            {
-                return false;
-            }
-
-            entry.Lingering = false;
-            entry.ProjectionConsumed = false;
-            return true;
-        }
-    }
-
-    /// <summary>Whether a character is in the world without a session.</summary>
-    /// <param name="characterId">The durable character identity.</param>
-    public bool IsLingering(Guid characterId)
-    {
-        lock (_stateGate)
-        {
-            return _entriesByCharacter.TryGetValue(characterId, out var entry) && entry.Bound && entry.Lingering;
-        }
-    }
-
-    /// <summary>
-    /// Releases a lingering character whose time in the world is over, unless a session or an operation holds
-    /// it. A login that loaded it must return to the live character, never to the copy it loaded.
-    /// </summary>
-    /// <param name="key">The entity key of the lingering character.</param>
-    /// <param name="isClaimed">Whether a character is held; a claim is taken before the character is loaded.</param>
-    /// <returns><see langword="true"/> when the character was released and may leave the world.</returns>
-    public bool TryReleaseLingering(EntityKey key, Func<Guid, bool> isClaimed)
-    {
-        ArgumentNullException.ThrowIfNull(isClaimed);
-
-        // Decided under the gate a claim reads through, so a claim sees either the character or its last save.
-        lock (_stateGate)
-        {
-            if (_entriesByKey.TryGetValue(key, out var entry) && isClaimed(entry.CharacterId))
-            {
-                return false;
-            }
-
-            Release(key);
-            return true;
-        }
-    }
-
-    /// <summary>Releases a character that leaves the world, writing the last state of one that lingered.</summary>
-    /// <param name="key">The entity key the session bound.</param>
-    public void Release(EntityKey key)
-    {
-        lock (_stateGate)
-        {
-            if (_entriesByKey.TryGetValue(key, out var entry) && entry.Bound && entry.Lingering)
-            {
-                entry.Lingering = false;
-                if (TryEnqueueRecord(entry.Raw, CharacterSavePriority.Disconnect))
-                {
-                    entry.ProjectionConsumed = true;
-                    entry.Played = null;
-                }
-            }
-        }
-
-        _ = UnbindCharacter(key);
-    }
+    /// <summary>The saves that write two characters at once.</summary>
+    public JointSaves JointSaves { get; }
 
     /// <summary>Whether a character is still in the world or has a save that is not stored yet.</summary>
     /// <param name="characterId">The durable character identity.</param>
     /// <returns><see langword="true"/> while loading it could read an older copy.</returns>
     public bool HasPendingSave(Guid characterId)
     {
-        lock (_handoverGate)
+        lock (Scheduler.HandoverGate)
         {
-            lock (_stateGate)
+            lock (Roster.Gate)
             {
-                if (_entriesByCharacter.TryGetValue(characterId, out var entry) && entry.Bound)
+                if (Roster.ByCharacter.TryGetValue(characterId, out var entry) && entry.Bound)
                 {
                     if (!entry.Lingering)
                     {
@@ -503,16 +220,16 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
                     // A lingering character is loaded to return to it, never to spawn from the stored copy,
                     // and its fight keeps queueing saves; only a half-written change holds the claim back.
-                    return HasPendingPairLocked(characterId);
+                    return JointSaves.HasPendingPairLocked(characterId);
                 }
 
-                if (HasPendingPairLocked(characterId))
+                if (JointSaves.HasPendingPairLocked(characterId))
                 {
                     return true;
                 }
 
-                // Lock order is _handoverGate -> _stateGate -> queue/worker: both checks are non-blocking.
-                return _queue.Contains(characterId) || _worker.HasPending(characterId);
+                // Lock order is Scheduler.HandoverGate -> Roster.Gate -> queue/worker: both checks are non-blocking.
+                return Scheduler.IsAwaitingStorage(characterId);
             }
         }
     }
@@ -547,17 +264,17 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
-        // The gate is held across the non-blocking queue enqueue (lock order _stateGate -> queue) so a
+        // The gate is held across the non-blocking queue enqueue (lock order Roster.Gate -> queue) so a
         // pickup or trade cannot land between reading the raw record and consuming the projection.
-        lock (_stateGate)
+        lock (Roster.Gate)
         {
-            _entriesByKey.TryGetValue(snapshot.Key, out var entry);
+            Roster.ByKey.TryGetValue(snapshot.Key, out var entry);
 
             // An entry whose drop is still on the ground keeps its raw record as the baseline even after a
             // drain consumed the projection: the selection-time snapshot could still contain the dropped
             // stack and duplicate it.
             var raw = entry is not null
-                && (!entry.ProjectionConsumed || OwnsAnyStackLocked(entry.CharacterId))
+                && (!entry.ProjectionConsumed || Ledger.OwnsAnyStackLocked(entry.CharacterId))
                 ? entry.Raw
                 : entry is null
                     ? snapshot.Record
@@ -568,7 +285,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 long total;
                 if (entry.Played is { } clock)
                 {
-                    var elapsed = _tick.Value - clock.SavedAtTick;
+                    var elapsed = Scheduler.CurrentTick().Value - clock.SavedAtTick;
                     total = elapsed > 0 ? clock.TotalTicks + elapsed : clock.TotalTicks;
                 }
                 else
@@ -577,10 +294,10 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 }
 
                 // Played time is monotonic even when the record falls back to a selection snapshot.
-                raw = WithPlayedTicks(raw, Math.Max(total, entry.Raw.State.PlayedTicks));
+                raw = PlayedTime.WithPlayedTicks(raw, Math.Max(total, entry.Raw.State.PlayedTicks));
             }
 
-            if (!TryEnqueueRecord(raw, priority))
+            if (!Scheduler.TryEnqueue(raw, priority))
             {
                 // The projection is retained, not consumed: the queue refused the save, and a retry still
                 // has to write the freshest simulated state instead of the session's selection-time record.
@@ -594,11 +311,11 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 // Keep the retained raw state in sync with the played total the accepted save carries, so
                 // a later pickup pair or load that advances from entry.Raw cannot write an older total over
                 // this stored drain record.
-                entry.Raw = WithPlayedTicks(entry.Raw, raw.State.PlayedTicks);
+                entry.Raw = PlayedTime.WithPlayedTicks(entry.Raw, raw.State.PlayedTicks);
 
                 if (entry.Bound)
                 {
-                    entry.Played = new PlayedClock(raw.State.PlayedTicks, _tick.Value);
+                    entry.Played = new PlayedClock(raw.State.PlayedTicks, Scheduler.CurrentTick().Value);
                 }
                 else
                 {
@@ -609,7 +326,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
             if (entry is not null)
             {
-                PruneEntryLocked(entry);
+                Roster.PruneEntryLocked(entry);
             }
 
             return true;
@@ -633,12 +350,12 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     {
         ArgumentNullException.ThrowIfNull(snapshot);
 
-        lock (_stateGate)
+        lock (Roster.Gate)
         {
-            _entriesByKey.TryGetValue(snapshot.Key, out var entry);
+            Roster.ByKey.TryGetValue(snapshot.Key, out var entry);
             if (entry is null)
             {
-                _entriesByCharacter.TryGetValue(snapshot.CharacterId, out entry);
+                Roster.ByCharacter.TryGetValue(snapshot.CharacterId, out entry);
             }
 
             var raw = entry?.Raw ?? snapshot.Record;
@@ -647,7 +364,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                 long total;
                 if (entry.Played is { } clock)
                 {
-                    var elapsed = _tick.Value - clock.SavedAtTick;
+                    var elapsed = Scheduler.CurrentTick().Value - clock.SavedAtTick;
                     total = elapsed > 0 ? clock.TotalTicks + elapsed : clock.TotalTicks;
                 }
                 else
@@ -655,36 +372,13 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
                     total = raw.State.PlayedTicks;
                 }
 
-                raw = WithPlayedTicks(raw, Math.Max(total, entry.Raw.State.PlayedTicks));
+                raw = PlayedTime.WithPlayedTicks(raw, Math.Max(total, entry.Raw.State.PlayedTicks));
             }
 
             // Deliberately do not touch ProjectionConsumed, Raw, or Played: the drain owns consuming the
             // projection, and a checkpoint must be repeatable and leave that state intact.
-            return TryEnqueueRecord(raw, CharacterSavePriority.Disconnect);
+            return Scheduler.TryEnqueue(raw, CharacterSavePriority.Disconnect);
         }
-    }
-
-    /// <inheritdoc />
-    public void BeginTick(Tick tick)
-    {
-        if (Volatile.Read(ref _sealed) != 0)
-        {
-            return;
-        }
-
-        lock (_stateGate)
-        {
-            if (Volatile.Read(ref _tickStarted) != 0 && tick.Value < _tick.Value)
-            {
-                throw new InvalidOperationException(
-                    $"The persistence boundary is at tick {_tick.Value} and cannot begin tick {tick.Value}; authoritative ticks never move backwards.");
-            }
-
-            // Written under the gate because a drain reads it to resolve played time on its own thread.
-            _tick = tick;
-        }
-
-        Volatile.Write(ref _tickStarted, 1);
     }
 
     /// <summary>Queues a disconnect-priority save for a record that is leaving the world.</summary>
@@ -696,49 +390,23 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     {
         ArgumentNullException.ThrowIfNull(record);
 
-        if (!TryEnqueueRecord(record, priority))
+        if (!Scheduler.TryEnqueue(record, priority))
         {
             return false;
         }
 
-        lock (_stateGate)
+        lock (Roster.Gate)
         {
-            PruneByIdLocked(record.Id);
+            Roster.PruneByIdLocked(record.Id);
         }
 
         return true;
     }
 
-    /// <summary>Hands one raw record to the save queue under the sealed check.</summary>
-    private bool TryEnqueueRecord(CharacterRecord record, CharacterSavePriority priority)
-    {
-        if (Volatile.Read(ref _sealed) != 0)
-        {
-            _logger.LogWarning(
-                "The character persistence boundary is sealed; the {Priority} save of character {CharacterId} was refused.",
-                priority,
-                record.Id);
-            return false;
-        }
-
-        if (_queue.TryEnqueue(record, priority, CurrentTick()))
-        {
-            return true;
-        }
-
-        _metrics?.Rejected();
-        _logger.LogWarning(
-            "The character persistence queue refused the {Priority} save of character {CharacterId}.",
-            priority,
-            record.Id);
-
-        return false;
-    }
-
     /// <inheritdoc />
     public bool TryEnqueue(in SimulationSnapshot snapshot)
     {
-        if (Volatile.Read(ref _sealed) != 0)
+        if (Scheduler.IsSealed)
         {
             return false;
         }
@@ -777,9 +445,9 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         long playedTicks = 0;
         var moveOnly = false;
 
-        lock (_stateGate)
+        lock (Roster.Gate)
         {
-            if (_entriesByKey.TryGetValue(snapshot.Key, out var entry) && entry.Bound)
+            if (Roster.ByKey.TryGetValue(snapshot.Key, out var entry) && entry.Bound)
             {
                 baseline = entry.Raw;
                 moveOnly = ReferenceEquals(entry.Projected, baseline)
@@ -829,9 +497,9 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             return false;
         }
 
-        lock (_stateGate)
+        lock (Roster.Gate)
         {
-            if (_entriesByKey.TryGetValue(snapshot.Key, out var entry))
+            if (Roster.ByKey.TryGetValue(snapshot.Key, out var entry))
             {
                 // Holds only while this very record is what the entry retains: a custody change or a
                 // discarded tick leaves another one, and the next snapshot is projected in full.
@@ -849,12 +517,12 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     {
         Guid characterId;
 
-        lock (_stateGate)
+        lock (Roster.Gate)
         {
-            _entriesByKey.TryGetValue(key, out var entry);
+            Roster.ByKey.TryGetValue(key, out var entry);
             if (entry is null)
             {
-                _entriesByCharacter.TryGetValue(record.Id, out entry);
+                Roster.ByCharacter.TryGetValue(record.Id, out entry);
             }
 
             characterId = entry?.CharacterId ?? record.Id;
@@ -875,8 +543,8 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             if (entry is null)
             {
                 entry = new CharacterEntry(record.Id, key);
-                _entriesByKey[key] = entry;
-                _entriesByCharacter[entry.CharacterId] = entry;
+                Roster.ByKey[key] = entry;
+                Roster.ByCharacter[entry.CharacterId] = entry;
             }
 
             if (entry.Raw is not null)
@@ -891,7 +559,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             entry.Played = new PlayedClock(record.State.PlayedTicks, tick.Value);
         }
 
-        if (!TryEnqueueRecord(record, CharacterSavePriority.Dirty))
+        if (!Scheduler.TryEnqueue(record, CharacterSavePriority.Dirty))
         {
             _metrics?.Rejected();
             _logger.LogWarning(
@@ -900,860 +568,12 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             return false;
         }
 
-        lock (_stateGate)
+        lock (Roster.Gate)
         {
-            PruneByIdLocked(characterId);
+            Roster.PruneByIdLocked(characterId);
         }
 
         return true;
-    }
-
-    /// <inheritdoc />
-    public bool TryRecordDrop(in ItemDropCustody drop)
-    {
-        if (Volatile.Read(ref _sealed) != 0
-            || drop.GroundItem.IsEmpty
-            || drop.Owner.IsEmpty
-            || drop.Item.IsEmpty
-            || drop.Amount <= 0
-            || (uint)drop.Slot >= InventorySlotState.Capacity)
-        {
-            return false;
-        }
-
-        lock (_stateGate)
-        {
-            if (!_entriesByKey.ContainsKey(drop.Owner))
-            {
-                return false;
-            }
-
-            if (_droppedStacks.ContainsKey(drop.GroundItem) || HasStagedGroundLocked(drop.GroundItem))
-            {
-                return false;
-            }
-
-            if (!_stagingZone.IsEmpty)
-            {
-                if (!drop.Zone.Equals(_stagingZone))
-                {
-                    _logger.LogError(
-                        "A drop in zone {DropZone} was offered while zone {StagingZone} had an open effect scope; the drop was refused.",
-                        drop.Zone,
-                        _stagingZone);
-                    return false;
-                }
-
-                _pinnedDropOwners.Add(drop.Owner);
-                _stagedCustody.Add(StagedCustody.ForDrop(drop));
-                return true;
-            }
-
-            return CommitDropLocked(in drop);
-        }
-    }
-
-    /// <inheritdoc />
-    public bool TryRecordPickup(in ItemPickupCustody pickup)
-    {
-        if (Volatile.Read(ref _sealed) != 0 || pickup.GroundItem.IsEmpty || pickup.Actor.IsEmpty)
-        {
-            return false;
-        }
-
-        lock (_stateGate)
-        {
-            if (!_entriesByKey.TryGetValue(pickup.Actor, out var actor))
-            {
-                return false;
-            }
-
-            CharacterEntry? pairOwner = null;
-            if (_droppedStacks.TryGetValue(pickup.GroundItem, out var stack))
-            {
-                if (!_entriesByCharacter.TryGetValue(stack.OwnerCharacterId, out pairOwner))
-                {
-                    _logger.LogError(
-                        "The ground stack {GroundItem} owned by character {CharacterId} has no custody entry; the pickup was refused as an invariant violation.",
-                        pickup.GroundItem,
-                        stack.OwnerCharacterId);
-                    return false;
-                }
-            }
-            else if (TryGetStagedDropLocked(pickup.GroundItem, out var stagedDrop))
-            {
-                if (!_entriesByKey.TryGetValue(stagedDrop.Owner, out pairOwner))
-                {
-                    _logger.LogError(
-                        "The staged drop of ground item {GroundItem} owned by character {CharacterId} has no custody entry; the pickup was refused as an invariant violation.",
-                        pickup.GroundItem,
-                        stagedDrop.Owner);
-                    return false;
-                }
-            }
-
-            if (!_stagingZone.IsEmpty)
-            {
-                if (!pickup.Zone.Equals(_stagingZone))
-                {
-                    _logger.LogError(
-                        "A pickup in zone {PickupZone} was offered while zone {StagingZone} had an open effect scope; the pickup was refused.",
-                        pickup.Zone,
-                        _stagingZone);
-                    return false;
-                }
-
-                AddStagedPickupPairLocked(pickup, actor, pairOwner);
-                _stagedCustody.Add(StagedCustody.ForPickup(pickup));
-                return true;
-            }
-
-            AddStagedPickupPairLocked(pickup, actor, pairOwner);
-            return CommitPickupLocked(in pickup);
-        }
-    }
-
-    /// <summary>Registers a staged pending pair for a pickup between two characters.</summary>
-    private void AddStagedPickupPairLocked(
-        in ItemPickupCustody pickup,
-        CharacterEntry actor,
-        CharacterEntry? owner)
-    {
-        if (owner is null || owner.CharacterId == actor.CharacterId)
-        {
-            return;
-        }
-
-        var changeId = DeterministicChangeId(
-            ItemCustodyChangeDomain,
-            pickup.GroundItem.Value,
-            pickup.Tick.Value);
-        _pendingPairs[changeId] = new PendingPair(
-            changeId,
-            tradeId: null,
-            owner.Key,
-            actor.Key,
-            owner.Raw.Id,
-            actor.Raw.Id,
-            PendingPairState.Staged,
-            _tick.Value,
-            _tick.Value);
-    }
-
-    /// <summary>Finds the latest staged custody operation for one ground key and whether it is a drop.</summary>
-    private bool TryGetStagedDropLocked(EntityKey groundItem, out ItemDropCustody drop)
-    {
-        for (var index = _stagedCustody.Count - 1; index >= 0; index--)
-        {
-            var staged = _stagedCustody[index];
-            if (!staged.GroundItem.Equals(groundItem))
-            {
-                continue;
-            }
-
-            if (staged.Kind == CustodyKind.Drop)
-            {
-                drop = staged.Drop;
-                return true;
-            }
-
-            break;
-        }
-
-        drop = default;
-        return false;
-    }
-
-    /// <inheritdoc />
-    public void DiscardGround(ZoneId zone, EntityKey groundItem)
-    {
-        if (groundItem.IsEmpty)
-        {
-            return;
-        }
-
-        lock (_stateGate)
-        {
-            if (!_droppedStacks.ContainsKey(groundItem) && !HasStagedDropLocked(groundItem))
-            {
-                return;
-            }
-
-            if (!_stagingZone.IsEmpty)
-            {
-                if (zone.Equals(_stagingZone))
-                {
-                    _stagedCustody.Add(StagedCustody.ForDiscard(zone, groundItem));
-                }
-
-                return;
-            }
-
-            ForgetDropLocked(groundItem);
-        }
-    }
-
-    /// <summary>Records one drop: the raw state after it, and who the ground stack came from.</summary>
-    private bool CommitDropLocked(in ItemDropCustody drop)
-    {
-        if (!_entriesByKey.TryGetValue(drop.Owner, out var owner)
-            || _droppedStacks.ContainsKey(drop.GroundItem))
-        {
-            return false;
-        }
-
-        var raw = BuildInventoryRecordLocked(
-            owner,
-            owner.Raw,
-            drop.OwnerInventory,
-            drop.OwnerEquipment,
-            drop.Tick.Value);
-
-        var pending = new PendingReturn(
-            drop.Item.Value,
-            drop.Amount,
-            drop.MaxStack > 0 ? drop.MaxStack : int.MaxValue);
-        owner.Raw = PendingReturns.Add(raw, pending);
-        owner.RawTick = drop.Tick.Value;
-        owner.ProjectionConsumed = false;
-
-        _droppedStacks[drop.GroundItem] = new DroppedStack(drop.Zone, drop.Owner, owner.CharacterId, pending.Item, drop.Amount);
-        return true;
-    }
-
-    /// <summary>Applies one pickup: self pickups update the owner, other pickers pair both sides.</summary>
-    private bool CommitPickupLocked(in ItemPickupCustody pickup)
-    {
-        if (!_entriesByKey.TryGetValue(pickup.Actor, out var actor))
-        {
-            return false;
-        }
-
-        if (!_droppedStacks.TryGetValue(pickup.GroundItem, out var stack))
-        {
-            // A loot stack or any other ground stack without a tracked drop has no second character:
-            // update the picker's raw state and let its normal save carry it.
-            UpdateEntryRawLocked(
-                actor,
-                BuildInventoryRecordLocked(actor, actor.Raw, pickup.ActorInventory, pickup.ActorEquipment, pickup.Tick.Value),
-                pickup.Tick.Value);
-            return true;
-        }
-
-        if (!_entriesByCharacter.TryGetValue(stack.OwnerCharacterId, out var owner))
-        {
-            _logger.LogError(
-                "The ground stack {GroundItem} owned by character {CharacterId} has no custody entry; the pickup was refused as an invariant violation.",
-                pickup.GroundItem,
-                stack.OwnerCharacterId);
-            return false;
-        }
-
-        if (actor.CharacterId == owner.CharacterId)
-        {
-            var raw = BuildInventoryRecordLocked(
-                actor,
-                actor.Raw,
-                pickup.ActorInventory,
-                pickup.ActorEquipment,
-                pickup.Tick.Value);
-            UpdateEntryRawLocked(actor, PendingReturns.Remove(raw, stack.Item, stack.Amount), pickup.Tick.Value);
-            _droppedStacks.Remove(pickup.GroundItem);
-            PruneEntryLocked(actor);
-            return true;
-        }
-
-        var ownerRaw = pickup.HasOwnerState
-            && (pickup.Owner.Equals(stack.OwnerKey) || pickup.Owner.Equals(owner.Key))
-            ? BuildInventoryRecordLocked(
-                owner,
-                owner.Raw,
-                pickup.OwnerInventory,
-                pickup.OwnerEquipment,
-                pickup.Tick.Value)
-            : AdvancePlayedRecordLocked(owner, owner.Raw, pickup.Tick.Value);
-        ownerRaw = PendingReturns.Remove(ownerRaw, stack.Item, stack.Amount);
-
-        var actorRaw = BuildInventoryRecordLocked(
-            actor,
-            actor.Raw,
-            pickup.ActorInventory,
-            pickup.ActorEquipment,
-            pickup.Tick.Value);
-
-        var json = string.Create(
-            CultureInfo.InvariantCulture,
-            $$"""{"schema":1,"item":"{{pickup.GroundItem}}","tick":{{pickup.Tick.Value}},"characters":["{{ownerRaw.Id}}","{{actorRaw.Id}}"]}""");
-        var changeId = DeterministicChangeId(
-            ItemCustodyChangeDomain,
-            pickup.GroundItem.Value,
-            pickup.Tick.Value);
-
-        if (Volatile.Read(ref _sealed) != 0
-            || !_worker.TryEnqueueJointSave(ownerRaw, actorRaw, "item.custody.pickup", json, changeId))
-        {
-            _metrics?.Rejected();
-            RemoveStagedPendingPairLocked(changeId);
-            return false;
-        }
-
-        // Accepted: apply the state change only now, so a refusal leaves every entry and stack untouched.
-        _queue.Discard(ownerRaw.Id);
-        _queue.Discard(actorRaw.Id);
-        UpdateEntryRawLocked(owner, ownerRaw, pickup.Tick.Value);
-        UpdateEntryRawLocked(actor, actorRaw, pickup.Tick.Value);
-        MarkPlayedLocked(owner, ownerRaw.State.PlayedTicks, pickup.Tick.Value);
-        MarkPlayedLocked(actor, actorRaw.State.PlayedTicks, pickup.Tick.Value);
-        _droppedStacks.Remove(pickup.GroundItem);
-
-        if (_pendingPairs.TryGetValue(changeId, out var pending))
-        {
-            pending.State = PendingPairState.Enqueued;
-            pending.EnqueuedTick = _tick.Value;
-            pending.LastLoggedTick = _tick.Value;
-        }
-        else
-        {
-            _pendingPairs[changeId] = new PendingPair(
-                changeId,
-                tradeId: null,
-                owner.Key,
-                actor.Key,
-                ownerRaw.Id,
-                actorRaw.Id,
-                PendingPairState.Enqueued,
-                _tick.Value,
-                _tick.Value);
-        }
-
-        PruneEntryLocked(owner);
-        PruneEntryLocked(actor);
-        return true;
-    }
-
-    /// <summary>Updates one entry's raw state and drain readiness after an accepted custody change.</summary>
-    private void UpdateEntryRawLocked(CharacterEntry entry, CharacterRecord raw, long tick)
-    {
-        entry.Raw = raw;
-        entry.RawTick = tick;
-        entry.ProjectionConsumed = false;
-    }
-
-    /// <summary>Builds a new durable record from one entry's raw state and post-change components.</summary>
-    private CharacterRecord BuildInventoryRecordLocked(
-        CharacterEntry entry,
-        InventoryState inventory,
-        EquipmentState? equipment,
-        long tick) =>
-        BuildInventoryRecord(entry.Raw, entry.Played, inventory, equipment, tick);
-
-    /// <summary>Builds a new durable record from a supplied current raw state and post-change components.</summary>
-    private CharacterRecord BuildInventoryRecordLocked(
-        CharacterEntry entry,
-        CharacterRecord current,
-        InventoryState inventory,
-        EquipmentState? equipment,
-        long tick) =>
-        BuildInventoryRecord(current, entry.Played, inventory, equipment, tick);
-
-    /// <summary>Builds a durable record from a baseline raw state and a played clock.</summary>
-    private CharacterRecord BuildInventoryRecord(
-        CharacterRecord current,
-        PlayedClock? played,
-        InventoryState inventory,
-        EquipmentState? equipment,
-        long tick)
-    {
-        return current.WithState(
-            current.State with
-            {
-                Inventory = CharacterSnapshotProjector.ProjectInventory(inventory),
-                Equipment = equipment is { } worn
-                    ? CharacterSnapshotProjector.ProjectEquipment(worn)
-                    : current.State.Equipment,
-                PlayedTicks = PlayedAt(played, tick, current.State.PlayedTicks),
-            },
-            current.ContentRevision,
-            _timeProvider.GetUtcNow(),
-            current.LastSeenAt);
-    }
-
-    /// <summary>Builds a copy of a raw state with played time advanced to one tick.</summary>
-    private CharacterRecord AdvancePlayedRecordLocked(CharacterEntry entry, CharacterRecord current, long tick) =>
-        AdvancePlayedRecord(current, entry.Played, tick);
-
-    /// <summary>Builds a copy of a raw state with played time advanced to one tick.</summary>
-    private CharacterRecord AdvancePlayedRecord(CharacterRecord current, PlayedClock? played, long tick)
-    {
-        var total = PlayedAt(played, tick, current.State.PlayedTicks);
-        if (total == current.State.PlayedTicks)
-        {
-            return current;
-        }
-
-        return current.WithState(
-            current.State with { PlayedTicks = total },
-            current.ContentRevision,
-            _timeProvider.GetUtcNow(),
-            current.LastSeenAt);
-    }
-
-    /// <summary>Determines whether a ground key is already pending in the staged custody list.</summary>
-    private bool HasStagedGroundLocked(EntityKey groundItem)
-    {
-        for (var index = 0; index < _stagedCustody.Count; index++)
-        {
-            if (_stagedCustody[index].GroundItem.Equals(groundItem))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>Determines whether a staged drop names a ground key.</summary>
-    private bool HasStagedDropLocked(EntityKey groundItem)
-    {
-        for (var index = _stagedCustody.Count - 1; index >= 0; index--)
-        {
-            var staged = _stagedCustody[index];
-            if (staged.GroundItem.Equals(groundItem))
-            {
-                return staged.Kind == CustodyKind.Drop;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>Stops tracking the ground stacks of a zone that is being torn down.</summary>
-    /// <param name="zone">The zone being torn down.</param>
-    /// <remarks>
-    /// The stacks stay listed in their droppers' records, so <see cref="ReturnPending"/> gives them back the
-    /// next time each dropper enters the world.
-    /// </remarks>
-    public void ForgetZoneGround(ZoneId zone)
-    {
-        if (zone.IsEmpty)
-        {
-            return;
-        }
-
-        lock (_stateGate)
-        {
-            foreach (var key in _droppedStacks
-                         .Where(stack => stack.Value.Zone.Equals(zone))
-                         .Select(stack => stack.Key)
-                         .ToArray())
-            {
-                ReleaseDropLocked(key);
-            }
-        }
-    }
-
-    /// <summary>Stops tracking every ground stack before a shutdown flush.</summary>
-    /// <remarks>Each stack stays listed in its dropper's record, so clearing the zone worlds loses nothing.</remarks>
-    public void ReturnAllGround()
-    {
-        lock (_stateGate)
-        {
-            foreach (var key in _droppedStacks.Keys.ToArray())
-            {
-                ReleaseDropLocked(key);
-            }
-        }
-    }
-
-    /// <summary>
-    /// Puts the dropped stacks that are no longer on the ground back into the inventory of a character about
-    /// to enter the world.
-    /// </summary>
-    /// <param name="spawn">The spawn request built from the loaded record.</param>
-    /// <returns>
-    /// The request to spawn and bind. A stack that does not fit stays pending for a later entry. Nothing is
-    /// stored here: the returned record holds the item and no longer lists it, and is saved as one row.
-    /// </returns>
-    /// <exception cref="ArgumentNullException"><paramref name="spawn"/> is <see langword="null"/>.</exception>
-    public Characters.CharacterSpawnRequest ReturnPending(Characters.CharacterSpawnRequest spawn)
-    {
-        ArgumentNullException.ThrowIfNull(spawn);
-
-        lock (_stateGate)
-        {
-            // A retained entry knows about pickups made after the record was loaded.
-            _entriesByCharacter.TryGetValue(spawn.CharacterId, out var entry);
-            var listed = PendingReturns.Read(entry?.Raw ?? spawn.Record);
-            var record = spawn.Record;
-            var kept = new List<PendingReturn>(listed.Count);
-
-            foreach (var pending in listed)
-            {
-                // What still lies on the ground is not the character's to take back.
-                var onGround = _droppedStacks.Values
-                    .Where(stack => stack.OwnerCharacterId == spawn.CharacterId && stack.Item == pending.Item)
-                    .Sum(stack => (long)stack.Amount);
-                var missing = (int)Math.Max(0, pending.Amount - onGround);
-                record = WithReturnedStack(
-                    record,
-                    new ContentId<ItemDefinition>(pending.Item),
-                    missing,
-                    pending.MaxStack,
-                    out var unfit);
-                var stays = pending.Amount - (missing - unfit);
-                if (stays > 0)
-                {
-                    kept.Add(pending with { Amount = stays });
-                }
-            }
-
-            record = PendingReturns.With(record, kept);
-            var rebuilt = Characters.CharacterStateMapper.ToSpawn(record, spawn.Key, spawn.AccessLevel, spawn.Party);
-            if (rebuilt.IsFailure)
-            {
-                _logger.LogError(
-                    "The dropped stacks of character {CharacterId} could not be returned ({Error}); they stay pending.",
-                    spawn.CharacterId,
-                    rebuilt.Error.Message);
-                return spawn;
-            }
-
-            return rebuilt.Value;
-        }
-    }
-
-    /// <summary>Stops tracking one ground stack whose entry stays pending.</summary>
-    private void ReleaseDropLocked(EntityKey groundItem)
-    {
-        if (_droppedStacks.Remove(groundItem, out var stack))
-        {
-            PruneByIdLocked(stack.OwnerCharacterId);
-        }
-    }
-
-    /// <summary>Builds a record whose inventory holds as much of a returned dropped stack as fits.</summary>
-    private CharacterRecord WithReturnedStack(
-        CharacterRecord record,
-        ContentId<ItemDefinition> item,
-        int amount,
-        int maxStack,
-        out int unfit)
-    {
-        var slots = record.State.Inventory;
-        var next = new List<InventorySlotState>(slots.Length + 1);
-        next.AddRange(slots);
-        var remaining = amount;
-        var cap = maxStack > 0 ? maxStack : int.MaxValue;
-
-        for (var index = 0; index < next.Count && remaining > 0; index++)
-        {
-            var slot = next[index];
-            if (slot.IsEmpty || !slot.Item.Equals(item))
-            {
-                continue;
-            }
-
-            var room = Math.Max(0, cap - slot.Amount);
-            var take = Math.Min(room, remaining);
-            if (take > 0)
-            {
-                next[index] = slot with { Amount = slot.Amount + take };
-                remaining -= take;
-            }
-        }
-
-        var used = new bool[InventorySlotState.Capacity];
-        foreach (var slot in next)
-        {
-            if (slot.Slot >= 0 && slot.Slot < used.Length)
-            {
-                used[slot.Slot] = true;
-            }
-        }
-
-        for (var index = 0; index < used.Length && remaining > 0; index++)
-        {
-            if (used[index])
-            {
-                continue;
-            }
-
-            var take = Math.Min(remaining, cap);
-            next.Add(new InventorySlotState(index, item, take));
-            remaining -= take;
-        }
-
-        unfit = remaining;
-        if (remaining == amount)
-        {
-            return record;
-        }
-
-        var state = record.State with { Inventory = [.. next] };
-        return record.WithState(state, record.ContentRevision, _timeProvider.GetUtcNow(), record.LastSeenAt);
-    }
-
-    /// <summary>Forgets a ground stack that expired or was destroyed without a pickup.</summary>
-    private void ForgetDropLocked(EntityKey groundItem)
-    {
-        if (!_droppedStacks.Remove(groundItem, out var stack)
-            || !_entriesByCharacter.TryGetValue(stack.OwnerCharacterId, out var owner))
-        {
-            return;
-        }
-
-        owner.Raw = PendingReturns.Remove(owner.Raw, stack.Item, stack.Amount);
-        _queue.Discard(owner.CharacterId);
-        if (TryEnqueueRecord(owner.Raw, CharacterSavePriority.Disconnect))
-        {
-            // The queued save carries the change. An owner who already left has nothing else to wait for,
-            // so the entry is not held in memory until that character comes back.
-            owner.ProjectionConsumed &= !owner.Bound;
-        }
-        else
-        {
-            owner.ProjectionConsumed = false;
-            _logger.LogError(
-                "The expired drop of character {CharacterId} could not be queued for saving; it may be returned to them.",
-                owner.CharacterId);
-        }
-
-        PruneEntryLocked(owner);
-    }
-
-    /// <summary>Drops an entry that no longer has any reason to exist.</summary>
-    private void PruneEntryLocked(CharacterEntry entry)
-    {
-        if (entry.Bound
-            || !entry.ProjectionConsumed
-            || OwnsAnyStackLocked(entry.CharacterId)
-            || IsPinnedDropOwnerLocked(entry.Key)
-            || HasPendingPairLocked(entry.CharacterId))
-        {
-            return;
-        }
-
-        if (_entriesByKey.TryGetValue(entry.Key, out var byKey) && ReferenceEquals(byKey, entry))
-        {
-            _entriesByKey.Remove(entry.Key);
-        }
-
-        if (_entriesByCharacter.TryGetValue(entry.CharacterId, out var byCharacter)
-            && ReferenceEquals(byCharacter, entry))
-        {
-            _entriesByCharacter.Remove(entry.CharacterId);
-        }
-    }
-
-    /// <summary>Determines whether a stack this character dropped is still on the ground.</summary>
-    private bool OwnsAnyStackLocked(Guid characterId) =>
-        _droppedStacks.Values.Any(stack => stack.OwnerCharacterId == characterId);
-
-    /// <summary>Determines whether an entity key owns a staged drop that cannot commit without its entry.</summary>
-    private bool IsPinnedDropOwnerLocked(EntityKey key) => _pinnedDropOwners.Contains(key);
-
-    /// <summary>Determines whether a character is named by a not-yet-stored joint save.</summary>
-    private bool HasPendingPairLocked(Guid characterId)
-    {
-        foreach (var pending in _pendingPairs.Values)
-        {
-            if (pending.FirstId == characterId || pending.SecondId == characterId)
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
-
-    /// <summary>Builds a deterministic non-empty change identity for an outbox record.</summary>
-    private static Guid DeterministicChangeId(ulong domain, Guid identity, long tick)
-    {
-        Span<byte> bytes = stackalloc byte[16];
-        _ = identity.TryWriteBytes(bytes);
-        return BuildChangeId(domain, bytes, tick);
-    }
-
-    /// <summary>Builds a deterministic non-empty change identity for an outbox record.</summary>
-    private static Guid DeterministicChangeId(ulong domain, ulong identity, long tick)
-    {
-        Span<byte> bytes = stackalloc byte[8];
-        System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(bytes, identity);
-        return BuildChangeId(domain, bytes, tick);
-    }
-
-    /// <summary>Mixes a domain, identity, and tick into a versioned non-empty GUID.</summary>
-    private static Guid BuildChangeId(ulong domain, ReadOnlySpan<byte> identity, long tick)
-    {
-        const ulong offsetBasis = 14695981039346656037UL;
-        const ulong prime = 1099511628211UL;
-
-        var hash = offsetBasis;
-        for (var index = 0; index < identity.Length; index++)
-        {
-            hash = (hash ^ identity[index]) * prime;
-        }
-
-        hash = (hash ^ domain) * prime;
-        hash = (hash ^ unchecked((ulong)tick)) * prime;
-
-        var second = hash;
-        second ^= second >> 30;
-        second *= 0xBF58476D1CE4E5B9UL;
-        second ^= second >> 27;
-        second *= 0x94D049BB133111EBUL;
-        second ^= second >> 31;
-
-        Span<byte> bytes = stackalloc byte[16];
-        System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(bytes, hash);
-        System.Buffers.Binary.BinaryPrimitives.WriteUInt64LittleEndian(bytes[8..], second);
-        bytes[7] = (byte)((bytes[7] & 0x0F) | 0x70);
-        bytes[8] = (byte)((bytes[8] & 0x3F) | 0x80);
-        return new Guid(bytes);
-    }
-
-    /// <summary>Reads the played total of a character clock at one authoritative tick.</summary>
-    private static long PlayedAt(PlayedClock? clock, long tick, long fallback) =>
-        clock is { } value ? value.TotalTicks + Math.Max(0, tick - value.SavedAtTick) : fallback;
-
-    /// <inheritdoc />
-    /// <remarks>
-    /// Refuses, which cancels the trade, when either character cannot be saved. An accepted trade is written
-    /// as one transaction with both characters. Inside a zone effect scope the record is staged, preflighted
-    /// before <c>EndTick</c>, and applied only after the zone tick commits (ADR-069).
-    /// </remarks>
-    public bool TryRecord(in TradeJournalEntry entry)
-    {
-        if (Volatile.Read(ref _sealed) != 0)
-        {
-            return false;
-        }
-
-        lock (_stateGate)
-        {
-            if (Volatile.Read(ref _sealed) != 0
-                || !TryApplyTrade(entry, entry.ParticipantA, entry.InventoryA, entry.EquipmentA, out var first)
-                || !TryApplyTrade(entry, entry.ParticipantB, entry.InventoryB, entry.EquipmentB, out var second))
-            {
-                return false;
-            }
-
-            var json = string.Create(
-                CultureInfo.InvariantCulture,
-                $$"""{"trade":"{{entry.Trade}}","tick":{{entry.Tick.Value}},"characters":["{{first.Id}}","{{second.Id}}"]}""");
-            var changeId = DeterministicChangeId(TradeChangeDomain, entry.Trade.Value, entry.Tick.Value);
-
-            _pendingPairs[changeId] = new PendingPair(
-                changeId,
-                entry.Trade,
-                entry.ParticipantA,
-                entry.ParticipantB,
-                first.Id,
-                second.Id,
-                PendingPairState.Staged,
-                _tick.Value,
-                _tick.Value);
-
-            if (!_stagingZone.IsEmpty)
-            {
-                _stagedTrades.Add(new StagedTrade(entry, first, second, json));
-                return true;
-            }
-
-            return CommitTradeLocked(in entry, first, second, json);
-        }
-    }
-
-    /// <summary>Hands one validated trade to the worker and updates the entries only on acceptance.</summary>
-    private bool CommitTradeLocked(
-        in TradeJournalEntry entry,
-        CharacterRecord first,
-        CharacterRecord second,
-        string json)
-    {
-        var changeId = DeterministicChangeId(TradeChangeDomain, entry.Trade.Value, entry.Tick.Value);
-
-        if (!_entriesByKey.TryGetValue(entry.ParticipantA, out var firstEntry)
-            || !_entriesByKey.TryGetValue(entry.ParticipantB, out var secondEntry))
-        {
-            RemoveStagedPendingPairLocked(changeId);
-            _metrics?.Rejected();
-            return false;
-        }
-
-        // Custody effects and same-tick custom-equipment updates advance entry.Raw between staging and commit.
-        first = PendingReturns.With(
-            first with { State = first.State with { CustomEquipment = firstEntry.Raw.State.CustomEquipment } },
-            PendingReturns.Read(firstEntry.Raw));
-        second = PendingReturns.With(
-            second with { State = second.State with { CustomEquipment = secondEntry.Raw.State.CustomEquipment } },
-            PendingReturns.Read(secondEntry.Raw));
-
-        // Stored with the two characters, so a crash never keeps a trade without its history.
-        if (Volatile.Read(ref _sealed) != 0
-            || !_worker.TryEnqueueJointSave(
-                first, second, "trade.committed", json, changeId, _history?.BuildTradeRows(entry.History) ?? []))
-        {
-            _metrics?.Rejected();
-            RemoveStagedPendingPairLocked(changeId);
-            return false;
-        }
-
-        // Worker accepted: only now apply entries, clocks, ticks, and the pending pair.
-        _queue.Discard(first.Id);
-        _queue.Discard(second.Id);
-        firstEntry.Raw = first;
-        firstEntry.RawTick = entry.Tick.Value;
-        firstEntry.ProjectionConsumed = false;
-        secondEntry.Raw = second;
-        secondEntry.RawTick = entry.Tick.Value;
-        secondEntry.ProjectionConsumed = false;
-        MarkPlayedLocked(firstEntry, first.State.PlayedTicks, entry.Tick.Value);
-        MarkPlayedLocked(secondEntry, second.State.PlayedTicks, entry.Tick.Value);
-
-        if (_pendingPairs.TryGetValue(changeId, out var pending))
-        {
-            pending.State = PendingPairState.Enqueued;
-            pending.EnqueuedTick = _tick.Value;
-            pending.LastLoggedTick = _tick.Value;
-        }
-        else
-        {
-            _pendingPairs[changeId] = new PendingPair(
-                changeId,
-                entry.Trade,
-                entry.ParticipantA,
-                entry.ParticipantB,
-                first.Id,
-                second.Id,
-                PendingPairState.Enqueued,
-                _tick.Value,
-                _tick.Value);
-        }
-
-        return true;
-    }
-
-    /// <inheritdoc />
-    public bool StoresHistory => _history is not null;
-
-    /// <summary>Reports whether a trade has reached durable storage.</summary>
-    /// <param name="trade">The trade identity.</param>
-    /// <returns><see langword="true"/> once the worker no longer holds the pair.</returns>
-    public bool IsStored(TradeId trade)
-    {
-        lock (_stateGate)
-        {
-            foreach (var pending in _pendingPairs.Values)
-            {
-                if (pending.TradeId is { } pendingTrade && pendingTrade.Equals(trade))
-                {
-                    return false;
-                }
-            }
-
-            return true;
-        }
     }
 
     /// <inheritdoc />
@@ -1769,14 +589,9 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             throw new InvalidOperationException("A zone effect scope is already open.");
         }
 
-        lock (_stateGate)
-        {
-            _stagedSnapshots.Clear();
-            _stagedTrades.Clear();
-            _stagedCustody.Clear();
-            _pinnedDropOwners.Clear();
-        }
-
+        _stagedSnapshots.Clear();
+        Ledger.BeginZone(zone);
+        Trades.BeginZone(zone);
         _stagingZone = zone;
     }
 
@@ -1788,90 +603,26 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             return;
         }
 
-        if (Volatile.Read(ref _sealed) != 0)
+        if (Scheduler.IsSealed)
         {
-            throw CommitRefusal(
+            throw ItemLedger.CommitRefusal(
                 $"The staged effects of zone {_stagingZone} cannot be prepared because the persistence boundary is sealed.");
         }
 
-        if (_stagedTrades.Count == 0 && _stagedCustody.Count == 0)
+        if (Trades.StagedCount == 0 && !Ledger.HasStaged)
         {
             return;
         }
 
-        lock (_stateGate)
+        var zone = _stagingZone;
+        var pairPickups = Ledger.PrepareStaged(zone);
+        Trades.PrepareStaged(zone);
+
+        var pairs = Trades.StagedCount + pairPickups;
+        if (pairs > 0 && !_worker.CanEnqueueTrades(pairs))
         {
-            var zone = _stagingZone;
-            // Ground key to the character who dropped it, as it will stand after each staged effect.
-            var droppers = _droppedStacks.ToDictionary(stack => stack.Key, stack => stack.Value.OwnerCharacterId);
-            var pairPickups = 0;
-
-            foreach (var staged in _stagedCustody)
-            {
-                if (staged.Kind == CustodyKind.Drop)
-                {
-                    var drop = staged.Drop;
-                    if (!_entriesByKey.TryGetValue(drop.Owner, out var owner))
-                    {
-                        throw CommitRefusal(
-                            $"The staged drop of ground item {drop.GroundItem} in zone {zone} names an owner without a durable binding and cannot be committed.");
-                    }
-
-                    if (!droppers.TryAdd(drop.GroundItem, owner.CharacterId))
-                    {
-                        throw CommitRefusal(
-                            $"The staged drop of ground item {drop.GroundItem} in zone {zone} is already on the ground and cannot be committed.");
-                    }
-                }
-                else if (staged.Kind == CustodyKind.Pickup)
-                {
-                    if (!_entriesByKey.TryGetValue(staged.Pickup.Actor, out var actor))
-                    {
-                        throw CommitRefusal(
-                            $"The staged pickup of ground item {staged.GroundItem} in zone {zone} names a picker without a durable binding and cannot be committed.");
-                    }
-
-                    if (!droppers.Remove(staged.GroundItem, out var dropper) || dropper == actor.CharacterId)
-                    {
-                        continue;
-                    }
-
-                    if (!_entriesByCharacter.ContainsKey(dropper))
-                    {
-                        throw CommitRefusal(
-                            $"The staged pickup of ground item {staged.GroundItem} in zone {zone} names an owner without a custody entry and cannot be committed.");
-                    }
-
-                    pairPickups++;
-                }
-                else
-                {
-                    droppers.Remove(staged.GroundItem);
-                }
-            }
-
-            foreach (var trade in _stagedTrades)
-            {
-                if (trade.First.Id == trade.Second.Id)
-                {
-                    throw CommitRefusal(
-                        $"The staged trade {trade.Entry.Trade} of zone {zone} names character {trade.First.Id} on both sides and cannot be committed.");
-                }
-
-                if (!_entriesByKey.ContainsKey(trade.Entry.ParticipantA)
-                    || !_entriesByKey.ContainsKey(trade.Entry.ParticipantB))
-                {
-                    throw CommitRefusal(
-                        $"The staged trade {trade.Entry.Trade} of zone {zone} names a participant without a durable binding and cannot be committed.");
-                }
-            }
-
-            var pairs = _stagedTrades.Count + pairPickups;
-            if (pairs > 0 && !_worker.CanEnqueueTrades(pairs))
-            {
-                throw CommitRefusal(
-                    $"The persistence worker cannot accept {pairs} staged pair save(s) from zone {zone}; the tick is refused before any durable effect is applied.");
-            }
+            throw ItemLedger.CommitRefusal(
+                $"The persistence worker cannot accept {pairs} staged pair save(s) from zone {zone}; the tick is refused before any durable effect is applied.");
         }
     }
 
@@ -1885,69 +636,15 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
         var zone = _stagingZone;
         _stagingZone = ZoneId.Empty;
+        Ledger.CloseZone();
+        Trades.CloseZone();
 
         try
         {
             AdoptStagedCustomEquipment();
-
-            // Ground items move before trades in the global-domain phase, so their custody effects commit
-            // first; a refusal still aborts before any trade or snapshot is handed to the worker.
-            for (var index = 0; index < _stagedCustody.Count; index++)
-            {
-                var staged = _stagedCustody[index];
-                bool committed;
-                lock (_stateGate)
-                {
-                    if (staged.Kind == CustodyKind.Drop)
-                    {
-                        var drop = staged.Drop;
-                        committed = CommitDropLocked(in drop);
-                    }
-                    else if (staged.Kind == CustodyKind.Pickup)
-                    {
-                        var pickup = staged.Pickup;
-                        committed = CommitPickupLocked(in pickup);
-                    }
-                    else
-                    {
-                        ForgetDropLocked(staged.GroundItem);
-                        committed = true;
-                    }
-                }
-
-                if (!committed)
-                {
-                    _logger.LogError(
-                        "A staged item custody effect for ground item {GroundItem} in zone {ZoneId} was refused when its zone committed; the tick is aborted.",
-                        staged.GroundItem,
-                        zone);
-                    throw CommitRefusal(
-                        $"The staged item custody effect for ground item {staged.GroundItem} of zone {zone} was refused when its zone committed; the zone tick must not commit.");
-                }
-            }
-
-            // Trades are recorded in the global-domain phase and snapshots in the persistence phase, so this
-            // is the same order the effects would have been applied in without staging.
-            for (var index = 0; index < _stagedTrades.Count; index++)
-            {
-                var trade = _stagedTrades[index];
-                var entry = trade.Entry;
-                bool committed;
-                lock (_stateGate)
-                {
-                    committed = CommitTradeLocked(in entry, trade.First, trade.Second, trade.Json);
-                }
-
-                if (!committed)
-                {
-                    _logger.LogError(
-                        "The staged trade of {TradeId} in zone {ZoneId} was refused when its zone committed; the tick is aborted so the applied trade is discarded.",
-                        entry.Trade,
-                        zone);
-                    throw CommitRefusal(
-                        $"The staged trade {entry.Trade} of zone {zone} was refused when its zone committed; the zone tick must not commit.");
-                }
-            }
+            // Ground items move before trades in the global-domain phase, so their effects commit first.
+            Ledger.CommitStaged(zone);
+            Trades.CommitStaged(zone);
 
             for (var index = 0; index < _stagedSnapshots.Count; index++)
             {
@@ -1967,14 +664,20 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         }
         finally
         {
-            _stagedTrades.Clear();
             _stagedSnapshots.Clear();
-            _stagedCustody.Clear();
-            lock (_stateGate)
-            {
-                _pinnedDropOwners.Clear();
-            }
+            Ledger.DiscardStaged();
+            Trades.DiscardStaged();
         }
+    }
+
+    /// <inheritdoc />
+    public void DiscardZoneEffects()
+    {
+        _stagedSnapshots.Clear();
+        _stagingZone = ZoneId.Empty;
+        JointSaves.DiscardStaged();
+        Ledger.DiscardStaged();
+        Trades.DiscardStaged();
     }
 
     /// <summary>
@@ -1985,33 +688,14 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     private void AdoptStagedCustomEquipment()
     {
         var saved = new HashSet<EntityKey>();
-        foreach (var staged in _stagedCustody)
-        {
-            if (staged.Kind == CustodyKind.Drop)
-            {
-                saved.Add(staged.Drop.Owner);
-            }
-            else if (staged.Kind == CustodyKind.Pickup)
-            {
-                saved.Add(staged.Pickup.Actor);
-                if (staged.Pickup.HasOwnerState)
-                {
-                    saved.Add(staged.Pickup.Owner);
-                }
-            }
-        }
+        Ledger.AddStagedKeys(saved);
+        Trades.AddStagedKeys(saved);
 
-        foreach (var trade in _stagedTrades)
-        {
-            saved.Add(trade.Entry.ParticipantA);
-            saved.Add(trade.Entry.ParticipantB);
-        }
-
-        lock (_stateGate)
+        lock (Roster.Gate)
         {
             foreach (var snapshot in _stagedSnapshots)
             {
-                if (saved.Contains(snapshot.Key) && _entriesByKey.TryGetValue(snapshot.Key, out var entry))
+                if (saved.Contains(snapshot.Key) && Roster.ByKey.TryGetValue(snapshot.Key, out var entry))
                 {
                     entry.Raw = entry.Raw with
                     {
@@ -2048,38 +732,6 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         return true;
     }
 
-    /// <inheritdoc />
-    public void DiscardZoneEffects()
-    {
-        lock (_stateGate)
-        {
-            // Scan the pending-pair ledger itself: CommitZoneEffects clears the staged lists in its finally
-            // before the pipeline calls this, so a staged trade left uncommitted by an earlier refusal would
-            // otherwise keep HasPendingSave stuck forever.
-            _pendingPairScratch.Clear();
-            foreach (var pair in _pendingPairs)
-            {
-                if (pair.Value.State == PendingPairState.Staged)
-                {
-                    _pendingPairScratch.Add(pair.Key);
-                }
-            }
-
-            for (var index = 0; index < _pendingPairScratch.Count; index++)
-            {
-                _pendingPairs.Remove(_pendingPairScratch[index]);
-            }
-
-            _pendingPairScratch.Clear();
-            _pinnedDropOwners.Clear();
-        }
-
-        _stagedTrades.Clear();
-        _stagedSnapshots.Clear();
-        _stagedCustody.Clear();
-        _stagingZone = ZoneId.Empty;
-    }
-
     /// <summary>Queues one deferred refusal for the zone whose snapshot system must retry it.</summary>
     private void RecordRefusal(ZoneId zone, EntityKey key, EntityHandle handle)
     {
@@ -2092,134 +744,18 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         queue.Enqueue(new StagedSnapshotRefusal(key, handle));
     }
 
-    /// <summary>Creates a commit refusal tagged with the owning boundary for the pipeline's fault report.</summary>
-    private static InvalidOperationException CommitRefusal(string message)
-    {
-        var exception = new InvalidOperationException(message);
-        exception.Data[SystemGraph.FaultedSystemKey] = "PersistenceCommit";
-        return exception;
-    }
-
-    /// <summary>Removes a staged pending pair when its trade is refused before acceptance.</summary>
-    private void RemoveStagedPendingPairLocked(Guid changeId)
-    {
-        if (_pendingPairs.TryGetValue(changeId, out var pending)
-            && pending.State == PendingPairState.Staged)
-        {
-            _pendingPairs.Remove(changeId);
-        }
-    }
-
-    /// <summary>Builds a trade participant's raw record from the staged result and its current raw state.</summary>
-    private bool TryApplyTrade(
-        in TradeJournalEntry entry,
-        EntityKey key,
-        InventoryState inventory,
-        EquipmentState? equipment,
-        out CharacterRecord record)
-    {
-        if (!_entriesByKey.TryGetValue(key, out var entryState))
-        {
-            record = null!;
-            return false;
-        }
-
-        record = BuildInventoryRecordLocked(
-            entryState,
-            entryState.Raw,
-            inventory,
-            equipment,
-            entry.Tick.Value);
-        return true;
-    }
-
-    /// <summary>Advances the played-time clock of a participant after its durable state was accepted.</summary>
-    private void MarkPlayedLocked(CharacterEntry entry, long totalTicks, long tick)
-    {
-        if (entry.Bound || entry.Played is not null)
-        {
-            entry.Played = new PlayedClock(totalTicks, tick);
-        }
-    }
-
     /// <inheritdoc />
     public PersistencePumpResult Pump(Tick tick)
     {
-        if (Volatile.Read(ref _sealed) != 0)
+        if (Scheduler.IsSealed)
         {
-            return new PersistencePumpResult(0, _queue.Count, 0, IsDegraded);
+            return new PersistencePumpResult(0, Scheduler.Queue.Count, 0, Scheduler.IsDegraded);
         }
 
-        BeginTick(tick);
-
-        var enqueued = 0;
-        var rejected = 0;
-
-        lock (_handoverGate)
-        {
-            var collected = _queue.CollectDue(tick, _due);
-
-            for (var index = 0; index < collected; index++)
-            {
-                var request = _due[index];
-
-                if (_worker.TryEnqueue(request.Record, request.Priority <= CharacterSavePriority.Disconnect))
-                {
-                    enqueued++;
-                    _metrics?.Enqueued();
-                    continue;
-                }
-
-                // Backpressure, not loss: keep the snapshot and try again on the next tick.
-                _queue.TryRequeue(request.Record, request.Priority);
-                rejected++;
-                _metrics?.Rejected();
-            }
-        }
-
-        UpdatePendingPairs(tick);
-
-        var depth = _queue.Count;
-        _metrics?.RecordQueueDepth(depth);
-
-        return new PersistencePumpResult(enqueued, depth, rejected, IsDegraded);
+        var result = Scheduler.Pump(tick);
+        JointSaves.Update(tick);
+        return result;
     }
-
-    /// <summary>Stops accepting snapshots, hands every pending save to the worker, and flushes it.</summary>
-    /// <param name="timeout">The flush deadline, or <see langword="null"/> for the worker default.</param>
-    /// <param name="cancellationToken">Cancels the wait.</param>
-    /// <returns><see langword="true"/> when every snapshot was written before the deadline.</returns>
-    /// <exception cref="OperationCanceledException">The token was cancelled.</exception>
-    /// <remarks>
-    /// This is the only place that awaits persistence, and it runs during shutdown on the host thread, never
-    /// on the tick thread.
-    /// </remarks>
-    public async Task<bool> FlushAsync(TimeSpan? timeout = null, CancellationToken cancellationToken = default)
-    {
-        if (Interlocked.Exchange(ref _sealed, 1) != 0)
-        {
-            _logger.LogWarning("The character persistence boundary was already flushed; the second flush is ignored.");
-            return _queue.Count == 0 && !IsDegraded;
-        }
-
-        DrainQueueIntoWorker();
-
-        var flushed = await _worker.FlushAsync(timeout, cancellationToken).ConfigureAwait(false);
-        var complete = flushed && _queue.Count == 0;
-
-        _metrics?.Flushed(complete);
-
-        if (!complete)
-        {
-            Volatile.Write(ref _degraded, 1);
-            _logger.LogError(
-                "The character persistence flush did not complete; {Pending} snapshot(s) are still pending and the server is unhealthy.",
-                _queue.Count);
-        }
-
-        return complete;
-    }
-
 
     /// <summary>
     /// Queues the current snapshots of active characters and waits for the persistence worker to write them,
@@ -2230,7 +766,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     /// <param name="cancellationToken">Cancels the wait.</param>
     /// <returns>The requested, rejected and still-pending counts.</returns>
     /// <remarks>
-    /// This is the administrative save-all path. Unlike <see cref="FlushAsync"/>, it leaves the boundary
+    /// This is the administrative save-all path. Unlike <see cref="SaveScheduler.FlushAsync"/>, it leaves the boundary
     /// open so the server keeps running: snapshots are queued at disconnect priority, handed to the worker,
     /// and the call waits until the worker reports no pending write for each character or the deadline
     /// expires.
@@ -2263,317 +799,15 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             return new CharacterSaveAllResult(requested, rejected, 0, Flushed: rejected == 0);
         }
 
-        lock (_handoverGate)
-        {
-            DrainQueueIntoWorker();
-        }
-
-        var deadline = _timeProvider.GetUtcNow() + (timeout < TimeSpan.Zero ? TimeSpan.Zero : timeout);
-        while (true)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-
-            var pending = 0;
-            foreach (var id in ids)
-            {
-                if (_queue.Contains(id) || _worker.HasPending(id))
-                {
-                    pending++;
-                }
-            }
-
-            if (pending == 0)
-            {
-                return new CharacterSaveAllResult(requested, rejected, 0, Flushed: rejected == 0);
-            }
-
-            if (_timeProvider.GetUtcNow() >= deadline)
-            {
-                return new CharacterSaveAllResult(requested, rejected, pending, Flushed: false);
-            }
-
-            await Task.Delay(TimeSpan.FromMilliseconds(10), _timeProvider, cancellationToken).ConfigureAwait(false);
-        }
+        return await Scheduler.WaitStoredAsync(ids, requested, rejected, timeout, cancellationToken)
+            .ConfigureAwait(false);
     }
 
-    /// <summary>Marks stored pairs done and logs a pair that stays unstored past the threshold.</summary>
-    private void UpdatePendingPairs(Tick tick)
-    {
-        if (_pendingPairs.Count == 0)
-        {
-            return;
-        }
+    /// <inheritdoc />
+    public bool IsDegraded => Scheduler.IsDegraded;
 
-        lock (_stateGate)
-        {
-            _pendingPairScratch.Clear();
-
-            foreach (var pair in _pendingPairs)
-            {
-                var changeId = pair.Key;
-                var pending = pair.Value;
-                if (pending.State != PendingPairState.Enqueued)
-                {
-                    continue;
-                }
-
-                if (!_worker.IsJointSavePending(changeId))
-                {
-                    _pendingPairScratch.Add(changeId);
-                    continue;
-                }
-
-                var elapsed = tick.Value - pending.EnqueuedTick;
-                if (elapsed >= _stuckTradeTicks && tick.Value - pending.LastLoggedTick >= _stuckTradeTicks)
-                {
-                    pending.LastLoggedTick = tick.Value;
-                    if (pending.TradeId is { } trade)
-                    {
-                        _logger.LogError(
-                            "The joint save of trade {TradeId} for characters {FirstCharacterId} and {SecondCharacterId} has not been stored after {ElapsedTicks} ticks (threshold {ThresholdTicks}); the trade completion stays withheld while the pair is retried.",
-                            trade,
-                            pending.FirstId,
-                            pending.SecondId,
-                            elapsed,
-                            _stuckTradeTicks);
-                    }
-                    else
-                    {
-                        _logger.LogError(
-                            "The joint save of item pickup change {ChangeId} for characters {FirstCharacterId} and {SecondCharacterId} has not been stored after {ElapsedTicks} ticks (threshold {ThresholdTicks}); the pair is retried while both claims wait.",
-                            changeId,
-                            pending.FirstId,
-                            pending.SecondId,
-                            elapsed,
-                            _stuckTradeTicks);
-                    }
-                }
-            }
-
-            for (var index = 0; index < _pendingPairScratch.Count; index++)
-            {
-                var changeId = _pendingPairScratch[index];
-                if (_pendingPairs.Remove(changeId, out var removed))
-                {
-                    PruneByIdLocked(removed.FirstId);
-                    PruneByIdLocked(removed.SecondId);
-                }
-            }
-
-            _pendingPairScratch.Clear();
-        }
-    }
-
-    /// <summary>Prunes the entry of one character when it has no reason to remain.</summary>
-    private void PruneByIdLocked(Guid characterId)
-    {
-        if (_entriesByCharacter.TryGetValue(characterId, out var entry))
-        {
-            PruneEntryLocked(entry);
-        }
-    }
-
-    /// <summary>Reads the authoritative tick the boundary is at, on any thread.</summary>
-    /// <returns>A consistent snapshot of the tick the tick thread last began.</returns>
-    /// <remarks>
-    /// <see cref="Tick"/> is a value type, so a cross-thread read outside the state gate could observe a torn
-    /// value; the drain path resolves played time and debounce origins through here instead.
-    /// </remarks>
-    private Tick CurrentTick()
-    {
-        lock (_stateGate)
-        {
-            return _tick;
-        }
-    }
-
-    /// <summary>Updates the played-time total of a durable record.</summary>
-    /// <param name="record">The record whose document is copied.</param>
-    /// <param name="playedTicks">The new total; it must not be negative.</param>
-    /// <returns>The same record when the total is unchanged, otherwise a record with the new total.</returns>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="playedTicks"/> is negative.</exception>
-    private static CharacterRecord WithPlayedTicks(CharacterRecord record, long playedTicks)
-    {
-        if (playedTicks == record.State.PlayedTicks)
-        {
-            return record;
-        }
-
-        return record.WithState(
-            record.State with { PlayedTicks = playedTicks },
-            record.ContentRevision,
-            record.UpdatedAt,
-            record.LastSeenAt);
-    }
-
-    /// <summary>Hands every pending snapshot to the worker at shutdown priority.</summary>
-    private void DrainQueueIntoWorker()
-    {
-        while (true)
-        {
-            var collected = _queue.CollectAll(_flushBuffer);
-
-            if (collected == 0)
-            {
-                return;
-            }
-
-            var accepted = 0;
-
-            for (var index = 0; index < collected; index++)
-            {
-                var request = _flushBuffer[index];
-
-                if (_worker.TryEnqueue(request.Record, disconnectPriority: true))
-                {
-                    accepted++;
-                    _metrics?.Enqueued();
-                    continue;
-                }
-
-                _queue.TryRequeue(request.Record, CharacterSavePriority.Shutdown);
-                _metrics?.Rejected();
-            }
-
-            if (accepted == 0)
-            {
-                // The worker refuses everything: stop instead of spinning and let the flush fail visibly.
-                Volatile.Write(ref _degraded, 1);
-                return;
-            }
-        }
-    }
-
-    /// <summary>One character while bound, projected, owning custody, or having a pending pair.</summary>
-    internal sealed class CharacterEntry(Guid characterId, EntityKey key)
-    {
-        /// <summary>The durable character identity.</summary>
-        internal Guid CharacterId { get; } = characterId;
-
-        /// <summary>The current entity key bound to this entry.</summary>
-        internal EntityKey Key { get; set; } = key;
-
-        /// <summary>The latest durable record; it holds exactly the simulated inventory.</summary>
-        internal CharacterRecord Raw { get; set; } = null!;
-
-        /// <summary>The authoritative tick the raw record was captured at.</summary>
-        internal long RawTick { get; set; }
-
-        /// <summary>Whether the character is currently in a world.</summary>
-        internal bool Bound { get; set; }
-
-        /// <summary>The running played-time total, or <see langword="null"/> when no longer accruing.</summary>
-        internal PlayedClock? Played { get; set; }
-
-        /// <summary>Whether a drain already consumed the retained projection.</summary>
-        internal bool ProjectionConsumed { get; set; }
-
-        /// <summary>Whether the character is in the world without a session.</summary>
-        internal bool Lingering { get; set; }
-
-        /// <summary>The record the last snapshot was projected into.</summary>
-        internal CharacterRecord? Projected { get; set; }
-
-        /// <summary>That snapshot. A field, so comparing with it copies nothing.</summary>
-        internal SimulationSnapshot ProjectedFrom;
-    }
-
-    /// <summary>Where a player-dropped stack lies and who dropped it.</summary>
-    private readonly record struct DroppedStack(
-        ZoneId Zone,
-        EntityKey OwnerKey,
-        Guid OwnerCharacterId,
-        Guid Item,
-        int Amount);
-
-    /// <summary>The staged item custody operation kind.</summary>
-    private enum CustodyKind
-    {
-        /// <summary>A drop that creates custody of the stack.</summary>
-        Drop = 0,
-
-        /// <summary>A pickup that moves custody to the picker.</summary>
-        Pickup = 1,
-
-        /// <summary>A ground removal that releases custody.</summary>
-        Discard = 2,
-    }
-
-    /// <summary>One item custody effect waiting for its zone tick to commit.</summary>
-    private readonly record struct StagedCustody(
-        CustodyKind Kind,
-        ItemDropCustody Drop,
-        ItemPickupCustody Pickup,
-        ZoneId Zone,
-        EntityKey GroundItem)
-    {
-        /// <summary>Stages one drop.</summary>
-        public static StagedCustody ForDrop(in ItemDropCustody drop) =>
-            new(CustodyKind.Drop, drop, default, drop.Zone, drop.GroundItem);
-
-        /// <summary>Stages one pickup.</summary>
-        public static StagedCustody ForPickup(in ItemPickupCustody pickup) =>
-            new(CustodyKind.Pickup, default, pickup, pickup.Zone, pickup.GroundItem);
-
-        /// <summary>Stages one ground removal.</summary>
-        public static StagedCustody ForDiscard(ZoneId zone, EntityKey groundItem) =>
-            new(CustodyKind.Discard, default, default, zone, groundItem);
-    }
-
-    /// <summary>The state of a joint save in the pending-pair ledger.</summary>
-    private enum PendingPairState
-    {
-        /// <summary>The pair was recorded for a staged zone tick and not yet handed to the worker.</summary>
-        Staged = 0,
-
-        /// <summary>The worker accepted the pair and has not reported it stored yet.</summary>
-        Enqueued = 1,
-    }
-
-    /// <summary>One joint save in the ledger, covering a trade or a pickup between two characters.</summary>
-    private sealed class PendingPair(
-        Guid changeId,
-        TradeId? tradeId,
-        EntityKey firstKey,
-        EntityKey secondKey,
-        Guid firstId,
-        Guid secondId,
-        PendingPairState state,
-        long enqueuedTick,
-        long lastLoggedTick)
-    {
-        /// <summary>The identity of the outbox change record this pair is written with.</summary>
-        public Guid ChangeId { get; } = changeId;
-
-        /// <summary>The trade identity, or <see langword="null"/> for an item pickup pair.</summary>
-        public TradeId? TradeId { get; } = tradeId;
-
-        /// <summary>The durable identity of the first participant.</summary>
-        public EntityKey FirstKey { get; } = firstKey;
-
-        /// <summary>The durable identity of the second participant.</summary>
-        public EntityKey SecondKey { get; } = secondKey;
-
-        /// <summary>The durable identity of the first stored character.</summary>
-        public Guid FirstId { get; } = firstId;
-
-        /// <summary>The durable identity of the second stored character.</summary>
-        public Guid SecondId { get; } = secondId;
-
-        /// <summary>Whether the pair is staged for a zone tick or already accepted by the worker.</summary>
-        public PendingPairState State { get; set; } = state;
-
-        /// <summary>The tick the pair was enqueued at.</summary>
-        public long EnqueuedTick { get; set; } = enqueuedTick;
-
-        /// <summary>The last tick a stuck-pair log was written.</summary>
-        public long LastLoggedTick { get; set; } = lastLoggedTick;
-    }
-
-    /// <summary>The authoritative played-time total of a character through one tick.</summary>
-    /// <param name="TotalTicks">The total played ticks already recorded for the character.</param>
-    /// <param name="SavedAtTick">The authoritative tick the total is current through.</param>
-    internal readonly record struct PlayedClock(long TotalTicks, long SavedAtTick);
+    /// <inheritdoc />
+    public void BeginTick(Tick tick) => Scheduler.BeginTick(tick);
 
     /// <summary>A projected character snapshot waiting for its zone tick to commit.</summary>
     private readonly record struct StagedSnapshot(
@@ -2585,11 +819,4 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
     /// <summary>A staged snapshot whose commit was refused and must be retried by its zone's snapshot system.</summary>
     private readonly record struct StagedSnapshotRefusal(EntityKey Key, EntityHandle Handle);
-
-    /// <summary>A validated trade record waiting for its zone tick to commit.</summary>
-    private readonly record struct StagedTrade(
-        TradeJournalEntry Entry,
-        CharacterRecord First,
-        CharacterRecord Second,
-        string Json);
 }

@@ -23,7 +23,7 @@ public sealed class DropShutdownTests
         {
             var owner = TestData.Character("Alice");
             var key = new EntityKey(owner.Id);
-            harness.Persistence.BindCharacter(key, owner);
+            harness.Persistence.Roster.BindCharacter(key, owner);
             harness.Persistence.BeginTick(new Tick(1));
 
             var item = owner.State.Inventory[0].Item;
@@ -41,7 +41,7 @@ public sealed class DropShutdownTests
             {
                 MaxStack = 10,
             };
-            Assert.True(harness.Persistence.TryRecordDrop(in drop));
+            Assert.True(harness.Persistence.Ledger.TryRecordDrop(in drop));
 
             var spawn = CharacterStateMapper.ToSpawn(owner, key, 0).Value;
             Assert.True(harness.Persistence.RequestSave(

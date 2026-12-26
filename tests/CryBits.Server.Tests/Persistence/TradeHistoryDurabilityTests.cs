@@ -34,8 +34,8 @@ public sealed class TradeHistoryDurabilityTests
         var writer = new ItemHistoryWriter(
             new ServerItemHistoryJournal(), EfPersistenceStoreFactory.FromOptions(database.Options));
         var persistence = new TickCharacterPersistence(worker, new TickRate(30), history: writer);
-        persistence.BindCharacter(new EntityKey(aria.Id), aria);
-        persistence.BindCharacter(new EntityKey(bruna.Id), bruna);
+        persistence.Roster.BindCharacter(new EntityKey(aria.Id), aria);
+        persistence.Roster.BindCharacter(new EntityKey(bruna.Id), bruna);
         persistence.BeginTick(new Tick(10));
 
         var item = new ContentId<CryBits.Content.Definitions.ItemDefinition>(aria.State.Inventory[0].Item.Value);
@@ -57,9 +57,9 @@ public sealed class TradeHistoryDurabilityTests
             ],
         };
 
-        Assert.True(persistence.StoresHistory);
-        Assert.True(persistence.TryRecord(in entry));
-        Assert.True(await persistence.FlushAsync(TimeSpan.FromSeconds(10), ct));
+        Assert.True(persistence.Trades.StoresHistory);
+        Assert.True(persistence.Trades.TryRecord(in entry));
+        Assert.True(await persistence.Scheduler.FlushAsync(TimeSpan.FromSeconds(10), ct));
         await lifetime.CancelAsync();
         await loop.WaitAsync(TimeSpan.FromSeconds(10), ct);
 

@@ -23,7 +23,7 @@ public sealed class PersistenceIntegrationTests
             new TickRate(30),
             new TickPersistenceOptions { DebounceSeconds = 1 });
 
-        persistence.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
 
         using var loop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         Task run = worker.RunAsync(loop.Token);
@@ -66,7 +66,7 @@ public sealed class PersistenceIntegrationTests
             new TickPersistenceOptions { DebounceSeconds = 1 });
 
         var record = PersistenceTestKit.Record();
-        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
 
         persistence.BeginTick(new Tick(40));
         Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(hp: 55)));
@@ -93,7 +93,7 @@ public sealed class PersistenceIntegrationTests
             new TickPersistenceOptions { DebounceSeconds = 1 });
 
         var record = PersistenceTestKit.Record();
-        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
         persistence.BeginTick(new Tick(25));
 
         var spawn = CharacterStateMapper.ToSpawn(record, PersistenceTestKit.Key, accessLevel: 0);
@@ -123,7 +123,7 @@ public sealed class PersistenceIntegrationTests
             new TickPersistenceOptions { DebounceSeconds = 5 });
 
         var record = PersistenceTestKit.Record();
-        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
 
         using var loop = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         Task run = worker.RunAsync(loop.Token);
@@ -143,7 +143,7 @@ public sealed class PersistenceIntegrationTests
                 CharacterSavePriority.Disconnect));
 
         Assert.True(
-            await persistence.FlushAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            await persistence.Scheduler.FlushAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
         await loop.CancelAsync();
         await run;
@@ -163,7 +163,7 @@ public sealed class PersistenceIntegrationTests
             new TickPersistenceOptions { DebounceSeconds = 1 });
 
         var record = PersistenceTestKit.Record();
-        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
         persistence.BeginTick(new Tick(5));
 
         var spawn = CharacterStateMapper.ToSpawn(record, PersistenceTestKit.Key, accessLevel: 0);
@@ -192,7 +192,7 @@ public sealed class PersistenceIntegrationTests
             new TickRate(30),
             new TickPersistenceOptions { DebounceSeconds = 1 });
 
-        persistence.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
         persistence.BeginTick(new Tick(40));
         Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot()));
 
@@ -200,7 +200,7 @@ public sealed class PersistenceIntegrationTests
 
         Assert.Equal(0, pump.Enqueued);
         Assert.Equal(1, pump.Rejected);
-        Assert.Equal(1, persistence.Queue.Count);
+        Assert.Equal(1, persistence.Scheduler.Queue.Count);
 
         // The boundary reports the rejection; the next pump retries the same snapshot.
         worker.Accept = true;

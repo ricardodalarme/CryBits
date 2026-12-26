@@ -83,7 +83,7 @@ public sealed class ZoneRestartTests
             1,
             new Tick(1),
             InventoryState.Empty.WithSlot(0, new ItemStack(item, 2)));
-        Assert.True(harness.Persistence.TryRecordDrop(in drop));
+        Assert.True(harness.Persistence.Ledger.TryRecordDrop(in drop));
 
         system.Armed = true;
         TickResult result = harness.Tick();
@@ -92,8 +92,8 @@ public sealed class ZoneRestartTests
         Assert.Equal(SessionCloseReason.InternalError, session.Actor.AbortReason);
 
         // The stack was destroyed with the zone: the journal no longer holds its ground key.
-        harness.Persistence.BindCharacter(IngressTestKit.PlayerKey, owner);
-        Assert.True(harness.Persistence.TryRecordDrop(in drop));
+        harness.Persistence.Roster.BindCharacter(IngressTestKit.PlayerKey, owner);
+        Assert.True(harness.Persistence.Ledger.TryRecordDrop(in drop));
     }
 
     [Fact]

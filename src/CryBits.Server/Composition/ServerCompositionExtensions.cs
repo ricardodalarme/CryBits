@@ -173,7 +173,7 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton(provider =>
         {
             var persistence = provider.GetRequiredService<TickCharacterPersistence>();
-            return new CharacterClaims(persistence.HasPendingSave, isLingering: persistence.IsLingering);
+            return new CharacterClaims(persistence.HasPendingSave, isLingering: persistence.Roster.IsLingering);
         });
         services.TryAddSingleton<ICharacterService, CharacterService>();
         services.TryAddSingleton<ITradeSessionRegistry, TradeSessionRegistry>();
@@ -322,8 +322,8 @@ public static class ServerCompositionExtensions
         // The durability ports the gameplay layout needs. Nothing drains them yet: the outbox and party
         // repository wiring is the persistence worker's job, and the tick must never block on storage. They
         // are registered as singletons so a drain step can be attached without re-composing the layout.
-        services.TryAddSingleton<ITradeJournal>(provider => provider.GetRequiredService<TickCharacterPersistence>());
-        services.TryAddSingleton<IItemCustodyJournal>(provider => provider.GetRequiredService<TickCharacterPersistence>());
+        services.TryAddSingleton<ITradeJournal>(provider => provider.GetRequiredService<TickCharacterPersistence>().Trades);
+        services.TryAddSingleton<IItemCustodyJournal>(provider => provider.GetRequiredService<TickCharacterPersistence>().Ledger);
         services.TryAddSingleton<ServerItemHistoryJournal>();
         services.TryAddSingleton<IItemHistoryJournal>(provider => provider.GetRequiredService<ServerItemHistoryJournal>());
         services.TryAddSingleton(provider => new ItemHistoryWriter(

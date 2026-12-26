@@ -58,7 +58,7 @@ public sealed class DropFlushTests
             var originalTotal = TotalItems(original);
             var afterDrop = original.WithAmount(0, original.GetSlot(0).Amount - 1);
 
-            persistence.BindCharacter(key, character);
+            persistence.Roster.BindCharacter(key, character);
             persistence.BeginTick(new Tick(10));
             var drop = new ItemDropCustody(
                 character.State.Zone,
@@ -72,14 +72,14 @@ public sealed class DropFlushTests
             {
                 MaxStack = 10,
             };
-            Assert.True(persistence.TryRecordDrop(in drop));
+            Assert.True(persistence.Ledger.TryRecordDrop(in drop));
 
             // The shutdown path: the session drains, the ground is cleared, and the flush writes through the worker.
             Assert.True(persistence.RequestSave(
                 CharacterStateMapper.ToSnapshot(inventory.Value), CharacterSavePriority.Disconnect));
-            persistence.ReturnAllGround();
+            persistence.Ledger.ReturnAllGround();
             Assert.Equal(1, persistence.Pump(new Tick(11)).Enqueued);
-            Assert.True(await persistence.FlushAsync(TimeSpan.FromSeconds(10), ct));
+            Assert.True(await persistence.Scheduler.FlushAsync(TimeSpan.FromSeconds(10), ct));
 
             lifetime.Cancel();
             await loop.WaitAsync(TimeSpan.FromSeconds(10), ct);

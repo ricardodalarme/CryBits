@@ -281,7 +281,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         Claims = new CharacterClaims(
             id => Persistence!.HasPendingSave(id),
             TimeSpan.FromSeconds(1),
-            id => Persistence!.IsLingering(id));
+            id => Persistence!.Roster.IsLingering(id));
         Characters = characters ?? new CharacterService(StoreFactory, PartyService, claims: Claims, moderation: Moderation);
         Spawner = spawnerFactory?.Invoke(Parties) ?? new CharacterSpawner(Parties);
         Worker = new RepositoryWriteWorker(CharactersRepository);

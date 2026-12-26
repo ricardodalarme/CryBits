@@ -155,7 +155,7 @@ public sealed class RespawnZoneTransferTests
         Assert.False(harness.Zone.World.Read<ZoneTransfer>(villageHandle).HasTarget);
 
         Assert.Equal(1, harness.Host.ObserverCount);
-        Assert.Equal(1, harness.Persistence.BoundCharacterCount);
+        Assert.Equal(1, harness.Persistence.Roster.BoundCharacterCount);
         Assert.True(harness.Host.TryGetEmitter(actor.Id, out _));
         Assert.True(harness.Host.TryGetBuilder(TestData.Zone, out SnapshotBuilder villageBuilder));
         Assert.True(harness.Host.TryGetBuilder(SecondZone, out SnapshotBuilder wildsBuilder));
@@ -250,7 +250,7 @@ public sealed class RespawnZoneTransferTests
         Assert.Equal(0, harness.Zone.World.Entities.AliveCount);
         Assert.Equal(0, harness.Zone.Spatial.Count);
         Assert.Equal(1, harness.Host.ObserverCount);
-        Assert.Equal(1, harness.Persistence.BoundCharacterCount);
+        Assert.Equal(1, harness.Persistence.Roster.BoundCharacterCount);
     }
 
     [Fact]
@@ -295,7 +295,7 @@ public sealed class RespawnZoneTransferTests
 
         Assert.Equal(0, harness.SecondZone.World.Entities.AliveCount);
         Assert.Equal(0, harness.Zone.World.Entities.AliveCount);
-        Assert.True(await harness.Persistence.FlushAsync(cancellationToken: ct));
+        Assert.True(await harness.Persistence.Scheduler.FlushAsync(cancellationToken: ct));
         var stored = harness.CharactersRepository.Characters[harness.Character.Id].State;
         Assert.Equal(TestData.Map, stored.Map);
         Assert.Equal(stored.Vitals.MaxHp, stored.Vitals.Hp);

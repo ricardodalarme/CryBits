@@ -275,7 +275,7 @@ public sealed partial class ServerTickHost
         }
 
         _ = _copyZones.Remove(copy.Key);
-        _persistence.ForgetZoneGround(id);
+        _persistence.Ledger.ForgetZoneGround(id);
         _ = _interest.UnregisterZone(id);
         _world.DiscardZone(id);
         _ = _builders.Remove(id);

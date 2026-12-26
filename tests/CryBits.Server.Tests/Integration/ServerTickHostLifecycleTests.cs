@@ -61,7 +61,7 @@ public sealed class ServerTickHostLifecycleTests
 
         Assert.Equal(0, harness.Host.ObserverCount);
         Assert.Equal(0, harness.Interest.ObserverCount);
-        Assert.Equal(0, harness.Persistence.BoundCharacterCount);
+        Assert.Equal(0, harness.Persistence.Roster.BoundCharacterCount);
         Assert.Equal(SessionState.Active, session.Actor.State);
     }
 

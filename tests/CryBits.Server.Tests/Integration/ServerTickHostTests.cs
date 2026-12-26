@@ -209,7 +209,7 @@ public sealed class ServerTickHostTests
 
         Assert.Equal(0, harness.Interest.ObserverCount);
         Assert.Equal(0, harness.Host.ObserverCount);
-        Assert.Equal(0, harness.Persistence.BoundCharacterCount);
+        Assert.Equal(0, harness.Persistence.Roster.BoundCharacterCount);
         Assert.False(first.TryGetLedger(session.Id, out _));
         Assert.False(second.TryGetLedger(session.Id, out _));
         Assert.False(harness.Host.TryGetEmitter(session.Id, out _));

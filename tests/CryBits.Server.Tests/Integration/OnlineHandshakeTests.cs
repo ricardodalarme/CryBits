@@ -281,7 +281,7 @@ public sealed class OnlineHandshakeTests
         Assert.Equal(0, CountEntitiesWithKey(harness.SecondZone!, key));
         Assert.Equal(0, harness.Zone.World.Entities.AliveCount);
         Assert.Equal(0, harness.SecondZone!.World.Entities.AliveCount);
-        Assert.Equal(0, harness.Persistence.BoundCharacterCount);
+        Assert.Equal(0, harness.Persistence.Roster.BoundCharacterCount);
     }
 
     [Fact]
@@ -531,7 +531,7 @@ public sealed class OnlineHandshakeTests
         Assert.Equal(0, harness.Zone.World.Entities.AliveCount);
         Assert.Equal(0, harness.Zone.Spatial.Count);
         Assert.Equal(0, harness.Parties.ActivePartyCount);
-        Assert.Equal(0, harness.Persistence.BoundCharacterCount);
+        Assert.Equal(0, harness.Persistence.Roster.BoundCharacterCount);
         Assert.Equal(EntityHandle.None, client.Actor.SpawnHandle);
         Assert.Equal(1, harness.SpawnRequests.Count);
 
@@ -543,7 +543,7 @@ public sealed class OnlineHandshakeTests
         Assert.True(harness.Zone.World.Entities.IsAlive(client.Actor.SpawnHandle));
         Assert.Equal(1, harness.Zone.Spatial.Count);
         Assert.Equal(1, harness.Parties.ActivePartyCount);
-        Assert.Equal(1, harness.Persistence.BoundCharacterCount);
+        Assert.Equal(1, harness.Persistence.Roster.BoundCharacterCount);
         Assert.Equal(0, harness.SpawnRequests.Count);
     }
 
@@ -587,7 +587,7 @@ public sealed class OnlineHandshakeTests
 
         await actor.DrainAsync(SessionCloseReason.ClientRequest, TestContext.Current.CancellationToken);
         Assert.True(
-            await harness.Persistence.FlushAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            await harness.Persistence.Scheduler.FlushAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
         CharacterRecord saved = harness.Worker.Written.Last(record => record.Id == harness.Character.Id);
         Assert.True(saved.Version > 0);
@@ -1211,7 +1211,7 @@ public sealed class OnlineHandshakeTests
 
         Assert.False(harness.Zone.World.Entities.IsAlive(original));
         Assert.Equal(0, CountEntitiesWithKey(harness.Zone, EntityKeyFor(harness.Character.Id)));
-        Assert.Equal(0, harness.Persistence.BoundCharacterCount);
+        Assert.Equal(0, harness.Persistence.Roster.BoundCharacterCount);
 
         OnlineServerHarness.OnlineClient second = await harness.ConnectClientAsync(
             TestContext.Current.CancellationToken);
@@ -1222,7 +1222,7 @@ public sealed class OnlineHandshakeTests
         Assert.True(harness.Zone.World.Entities.IsAlive(second.Actor.SpawnHandle));
         Assert.Equal(1, CountEntitiesWithKey(harness.Zone, EntityKeyFor(harness.Character.Id)));
         Assert.Equal(1, harness.Zone.Spatial.Count);
-        Assert.Equal(1, harness.Persistence.BoundCharacterCount);
+        Assert.Equal(1, harness.Persistence.Roster.BoundCharacterCount);
     }
 
     [Fact]
@@ -1284,11 +1284,11 @@ public sealed class OnlineHandshakeTests
         await harness.CompleteHandshakeOnAsync(client, TestContext.Current.CancellationToken);
 
         Assert.Equal(SessionState.Active, client.Actor.State);
-        Assert.Equal(1, harness.Persistence.BoundCharacterCount);
+        Assert.Equal(1, harness.Persistence.Roster.BoundCharacterCount);
 
         harness.Tick();
         Assert.Equal(1, harness.Host.ObserverCount);
-        Assert.Equal(1, harness.Persistence.BoundCharacterCount);
+        Assert.Equal(1, harness.Persistence.Roster.BoundCharacterCount);
     }
 
     private static async Task SendHelloAndReadAsync(

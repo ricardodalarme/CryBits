@@ -1213,8 +1213,8 @@ public sealed partial class ServerTickHost :
     {
         // The zone worlds are cleared after the flush, so return every unpicked ground stack to its owner
         // before the boundary seals; a stop then loses and duplicates nothing.
-        _persistence.ReturnAllGround();
-        return _persistence.FlushAsync(timeout, cancellationToken);
+        _persistence.Ledger.ReturnAllGround();
+        return _persistence.Scheduler.FlushAsync(timeout, cancellationToken);
     }
 
     /// <inheritdoc />
@@ -2028,7 +2028,7 @@ public sealed partial class ServerTickHost :
 
         // The zone world owns its ground entities, so its stacks cannot stay on the ground: they become
         // released custody overlays that keep the items durable until the next load consumes them.
-        _persistence.ForgetZoneGround(id);
+        _persistence.Ledger.ForgetZoneGround(id);
         _ = _interest.UnregisterZone(id);
         _world.DiscardZone(id);
         _builders.Remove(id);
@@ -2410,7 +2410,7 @@ public sealed partial class ServerTickHost :
         var observer = _interest.RegisterObserver(actor.Id, zone.Id, handle, position, _aliasCapacity);
 
         // The durable identity is bound before the first projection so a save can never invent one.
-        _ = _persistence.EnsureCharacterBound(character.Key, character.Record);
+        _ = _persistence.Roster.EnsureCharacterBound(character.Key, character.Record);
 
         var entry = new ServerObserverReplication(
             actor.Id,
@@ -2472,9 +2472,9 @@ public sealed partial class ServerTickHost :
             if (_world.FindZone(lingering.Zone) is { } lingeringZone
                 && lingeringZone.World.Entities.IsAlive(lingering.Handle))
             {
-                if (!_persistence.Return(lingering.Key))
+                if (!_persistence.Roster.Return(lingering.Key))
                 {
-                    _ = _persistence.EnsureCharacterBound(lingering.Key, ticket.Spawn.Record);
+                    _ = _persistence.Roster.EnsureCharacterBound(lingering.Key, ticket.Spawn.Record);
                 }
 
                 _spawned[ticket.SessionId] = new SpawnedCharacter(lingering.Zone, lingering.Key, lingering.Handle);
@@ -2498,7 +2498,7 @@ public sealed partial class ServerTickHost :
                 return;
             }
 
-            _persistence.UnbindCharacter(lingering.Key);
+            _persistence.Roster.UnbindCharacter(lingering.Key);
             _presence?.SessionReleased(lingering.Key, tick);
         }
 
@@ -2511,7 +2511,7 @@ public sealed partial class ServerTickHost :
             return;
         }
 
-        var spawn = _persistence.ReturnPending(ticket.Spawn);
+        var spawn = _persistence.Ledger.ReturnPending(ticket.Spawn);
         zone = PlaceInCopy(zone, ticket.Content, ref spawn);
         Result<EntityHandle> spawned = _spawner.Spawn(zone, ticket.Content, spawn, tick);
         if (spawned.IsFailure)
@@ -2522,7 +2522,7 @@ public sealed partial class ServerTickHost :
 
         EntityHandle handle = spawned.Value;
         Protect(zone, handle, ticket.Content, tick);
-        _ = _persistence.EnsureCharacterBound(spawn.Key, spawn.Record);
+        _ = _persistence.Roster.EnsureCharacterBound(spawn.Key, spawn.Record);
         _spawned[ticket.SessionId] = new SpawnedCharacter(zone.Id, ticket.Spawn.Key, handle);
         _recorder?.Joined(ticket.SessionId, ticket.Spawn.Record);
 
@@ -2641,7 +2641,7 @@ public sealed partial class ServerTickHost :
         for (var index = 0; index < _lingeringScratch.Count; index++)
         {
             var key = _lingeringScratch[index];
-            if (_persistence.TryReleaseLingering(key, _isClaimed) && _lingering.Remove(key, out var entry))
+            if (_persistence.Roster.TryReleaseLingering(key, _isClaimed) && _lingering.Remove(key, out var entry))
             {
                 DespawnEntity(entry.Zone, entry.Key, entry.Handle, tick);
             }
@@ -2748,14 +2748,14 @@ public sealed partial class ServerTickHost :
             _ = zone.World.Destroy(handle);
         }
 
-        _persistence.Release(key);
+        _persistence.Roster.Release(key);
         _presence?.SessionReleased(key, tick);
     }
 
     private void Linger(SpawnedCharacter character)
     {
         _lingering[character.Key] = character;
-        _persistence.Linger(character.Key);
+        _persistence.Roster.Linger(character.Key);
     }
 
     /// <summary>Drains the party registry's facts and tells every entitled player.</summary>
@@ -3004,7 +3004,7 @@ public sealed partial class ServerTickHost :
                 return;
             }
 
-            _persistence.UnbindCharacter(entry.CharacterKey);
+            _persistence.Roster.UnbindCharacter(entry.CharacterKey);
 
             // The character leaves the world: the presence seam tells the world-scoped aggregates (the party
             // registry today) that its durable member is offline, so a disconnected player cannot stay

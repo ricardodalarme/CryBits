@@ -404,7 +404,7 @@ public sealed class ServerTickPipelineTests
         EntityHandle player = AddSnapshotPlayer(zone, 10, 10, "Alice");
 
         EntityKey key = zone.World.Entities.Key(player);
-        persistence.BindCharacter(key, TestData.Character());
+        persistence.Roster.BindCharacter(key, TestData.Character());
 
         var plan = ZoneTickPlan.Create(
             zone,
@@ -425,7 +425,7 @@ public sealed class ServerTickPipelineTests
 
         Assert.Equal(1, result.ZonesFaulted);
         Assert.Empty(worker.Enqueued);
-        Assert.Equal(0, persistence.Queue.Count);
+        Assert.Equal(0, persistence.Scheduler.Queue.Count);
     }
 
     [Fact]
@@ -441,8 +441,8 @@ public sealed class ServerTickPipelineTests
 
         EntityKey first = new(Guid.Parse("c1000000-0000-4000-8000-000000000001"));
         EntityKey second = new(Guid.Parse("c1000000-0000-4000-8000-000000000002"));
-        persistence.BindCharacter(first, TestData.Character("Alice", characterId: Guid.Parse("d1000000-0000-4000-8000-000000000001")));
-        persistence.BindCharacter(second, TestData.Character("Bruno", characterId: Guid.Parse("d1000000-0000-4000-8000-000000000002")));
+        persistence.Roster.BindCharacter(first, TestData.Character("Alice", characterId: Guid.Parse("d1000000-0000-4000-8000-000000000001")));
+        persistence.Roster.BindCharacter(second, TestData.Character("Bruno", characterId: Guid.Parse("d1000000-0000-4000-8000-000000000002")));
 
         var entry = new TradeJournalEntry(
             new TradeId(1),
@@ -468,7 +468,7 @@ public sealed class ServerTickPipelineTests
 
         Assert.Equal(1, result.ZonesFaulted);
         Assert.Empty(worker.Trades);
-        Assert.Equal(0, persistence.Queue.Count);
+        Assert.Equal(0, persistence.Scheduler.Queue.Count);
     }
 
     [Fact]
@@ -484,8 +484,8 @@ public sealed class ServerTickPipelineTests
 
         EntityKey first = new(Guid.Parse("e1000000-0000-4000-8000-000000000001"));
         EntityKey second = new(Guid.Parse("e1000000-0000-4000-8000-000000000002"));
-        persistence.BindCharacter(first, TestData.Character("Alice", characterId: Guid.Parse("f1000000-0000-4000-8000-000000000001")));
-        persistence.BindCharacter(second, TestData.Character("Bruno", characterId: Guid.Parse("f1000000-0000-4000-8000-000000000002")));
+        persistence.Roster.BindCharacter(first, TestData.Character("Alice", characterId: Guid.Parse("f1000000-0000-4000-8000-000000000001")));
+        persistence.Roster.BindCharacter(second, TestData.Character("Bruno", characterId: Guid.Parse("f1000000-0000-4000-8000-000000000002")));
 
         var entry = new TradeJournalEntry(
             new TradeId(1),
@@ -544,10 +544,10 @@ public sealed class ServerTickPipelineTests
         EntityHandle player = AddSnapshotPlayer(zone, 10, 10, "Alice");
 
         EntityKey key = zone.World.Entities.Key(player);
-        persistence.BindCharacter(key, TestData.Character());
+        persistence.Roster.BindCharacter(key, TestData.Character());
 
         var otherRecord = TestData.Character("Other", characterId: Guid.Parse("f2000000-0000-4000-8000-000000000002"));
-        persistence.BindCharacter(new EntityKey(Guid.Parse("e2000000-0000-4000-8000-000000000002")), otherRecord);
+        persistence.Roster.BindCharacter(new EntityKey(Guid.Parse("e2000000-0000-4000-8000-000000000002")), otherRecord);
 
         // Fill the single queue slot with a disconnect save that drains after the zone's staged commit.
         Assert.True(persistence.RequestSave(otherRecord, CharacterSavePriority.Disconnect));
@@ -571,7 +571,7 @@ public sealed class ServerTickPipelineTests
         Assert.Equal(1, first.ZonesTicked);
         Assert.Equal(0, first.ZonesFaulted);
         Assert.Equal(0, snapshotSystem.RejectedSnapshotCount);
-        Assert.Equal(0, persistence.Queue.Count);
+        Assert.Equal(0, persistence.Scheduler.Queue.Count);
 
         TickResult second = pipeline.Execute(Tick.Zero.Next);
 
@@ -580,7 +580,7 @@ public sealed class ServerTickPipelineTests
         Assert.Equal(0, second.ZonesFaulted);
         Assert.Equal(1, snapshotSystem.RejectedSnapshotCount);
         Assert.Equal(1, diagnostics.Rejected);
-        Assert.True(persistence.Queue.Contains(TestData.CharacterId));
+        Assert.True(persistence.Scheduler.Queue.Contains(TestData.CharacterId));
     }
 
     [Fact]
@@ -601,10 +601,10 @@ public sealed class ServerTickPipelineTests
 
         EntityKey keyA = zoneA.World.Entities.Key(playerA);
         EntityKey keyB = zoneB.World.Entities.Key(playerB);
-        persistence.BindCharacter(
+        persistence.Roster.BindCharacter(
             keyA,
             TestData.Character("Alice", characterId: Guid.Parse("a2000000-0000-4000-8000-000000000001")));
-        persistence.BindCharacter(
+        persistence.Roster.BindCharacter(
             keyB,
             TestData.Character("Bruno", characterId: Guid.Parse("a2000000-0000-4000-8000-000000000002")));
 
@@ -613,7 +613,7 @@ public sealed class ServerTickPipelineTests
         var blockerB = TestData.Character("OtherB", characterId: Guid.Parse("a3000000-0000-4000-8000-000000000002"));
         Assert.True(persistence.RequestSave(blockerA, CharacterSavePriority.Disconnect));
         Assert.True(persistence.RequestSave(blockerB, CharacterSavePriority.Disconnect));
-        Assert.Equal(2, persistence.Queue.Count);
+        Assert.Equal(2, persistence.Scheduler.Queue.Count);
 
         var diagnosticsA = new RecordingSnapshotDiagnostics();
         var diagnosticsB = new RecordingSnapshotDiagnostics();
@@ -640,7 +640,7 @@ public sealed class ServerTickPipelineTests
         Assert.Equal(0, first.ZonesFaulted);
         Assert.Equal(0, snapshotA.RejectedSnapshotCount);
         Assert.Equal(0, snapshotB.RejectedSnapshotCount);
-        Assert.Equal(0, persistence.Queue.Count);
+        Assert.Equal(0, persistence.Scheduler.Queue.Count);
         Assert.Equal(2, worker.Enqueued.Count);
 
         TickResult second = pipeline.Execute(Tick.Zero.Next);
@@ -654,7 +654,7 @@ public sealed class ServerTickPipelineTests
         Assert.Equal(1, diagnosticsB.Rejected);
         Assert.Equal(0, snapshotA.DegradedCount);
         Assert.Equal(0, snapshotB.DegradedCount);
-        Assert.Equal(2, persistence.Queue.Count);
+        Assert.Equal(2, persistence.Scheduler.Queue.Count);
     }
 
     [Fact]
@@ -676,8 +676,8 @@ public sealed class ServerTickPipelineTests
         CharacterRecord secondRecord = TestData.Character(
             "Bruno",
             characterId: Guid.Parse("d3000000-0000-4000-8000-000000000002"));
-        persistence.BindCharacter(firstKey, firstRecord);
-        persistence.BindCharacter(secondKey, secondRecord);
+        persistence.Roster.BindCharacter(firstKey, firstRecord);
+        persistence.Roster.BindCharacter(secondKey, secondRecord);
 
         var swapped = InventoryState.Empty.WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 5));
         var firstEntry = new TradeJournalEntry(
@@ -716,7 +716,7 @@ public sealed class ServerTickPipelineTests
         Assert.Equal(0, result.ZonesTicked);
         Assert.Equal(0, worker.TradeAttempts);
         Assert.Empty(worker.Trades);
-        Assert.Equal(0, persistence.Queue.Count);
+        Assert.Equal(0, persistence.Scheduler.Queue.Count);
         Assert.Null(zone.Changes.Latest);
         Assert.False(zone.IsTickOpen);
         Assert.False(snapshots.HasBaseline(zone.Id));
@@ -758,8 +758,8 @@ public sealed class ServerTickPipelineTests
         CharacterRecord secondRecord = TestData.Character(
             "Bruno",
             characterId: Guid.Parse("d4000000-0000-4000-8000-000000000002"));
-        persistence.BindCharacter(firstKey, firstRecord);
-        persistence.BindCharacter(secondKey, secondRecord);
+        persistence.Roster.BindCharacter(firstKey, firstRecord);
+        persistence.Roster.BindCharacter(secondKey, secondRecord);
 
         var entry = new TradeJournalEntry(
             new TradeId(1),
@@ -800,7 +800,7 @@ public sealed class ServerTickPipelineTests
         Assert.Equal(0, result.ZonesTicked);
         Assert.Empty(worker.Enqueued);
         Assert.Empty(worker.Trades);
-        Assert.Equal(0, persistence.Queue.Count);
+        Assert.Equal(0, persistence.Scheduler.Queue.Count);
         Assert.False(snapshots.HasBaseline(zone.Id));
         Assert.DoesNotContain("replication", order);
         Assert.DoesNotContain("fanout", order);
@@ -1099,7 +1099,7 @@ public sealed class ServerTickPipelineTests
     {
         public void Execute(in SystemContext context)
         {
-            if (!persistence.TryRecord(entry))
+            if (!persistence.Trades.TryRecord(entry))
             {
                 throw new InvalidOperationException("The trade record was not staged.");
             }
@@ -1115,7 +1115,7 @@ public sealed class ServerTickPipelineTests
     {
         public void Execute(in SystemContext context)
         {
-            if (!persistence.TryRecord(first) || !persistence.TryRecord(second))
+            if (!persistence.Trades.TryRecord(first) || !persistence.Trades.TryRecord(second))
             {
                 throw new InvalidOperationException("A trade record was not staged.");
             }
@@ -1130,7 +1130,7 @@ public sealed class ServerTickPipelineTests
     {
         public void Execute(in SystemContext context)
         {
-            if (!persistence.TryRecord(entry))
+            if (!persistence.Trades.TryRecord(entry))
             {
                 throw new InvalidOperationException("The trade record was not staged.");
             }

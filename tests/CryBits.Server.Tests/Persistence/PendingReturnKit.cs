@@ -14,7 +14,7 @@ internal static class PendingReturnKit
         var persistence = new TickCharacterPersistence(new NullWorker(), new TickRate(30));
         var spawn = CharacterStateMapper.ToSpawn(saved, key, 0);
         Assert.True(spawn.IsSuccess);
-        return persistence.ReturnPending(spawn.Value).Record;
+        return persistence.Ledger.ReturnPending(spawn.Value).Record;
     }
 
     public static int Total(CharacterRecord record) => record.State.Inventory.Sum(slot => slot.Amount);

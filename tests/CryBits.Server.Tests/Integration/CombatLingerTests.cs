@@ -104,7 +104,7 @@ public sealed class CombatLingerTests
         }
 
         Assert.False(harness.Zone.World.Entities.IsAlive(handle));
-        Assert.True(await harness.Persistence.FlushAsync(cancellationToken: ct));
+        Assert.True(await harness.Persistence.Scheduler.FlushAsync(cancellationToken: ct));
         Assert.Equal(7, harness.CharactersRepository.Characters[harness.Character.Id].State.Vitals.Hp);
     }
 
@@ -123,7 +123,7 @@ public sealed class CombatLingerTests
         harness.Tick();
         await harness.Host.ReleaseSessionsAsync(ct);
 
-        Assert.True(await harness.Persistence.FlushAsync(cancellationToken: ct));
+        Assert.True(await harness.Persistence.Scheduler.FlushAsync(cancellationToken: ct));
         Assert.Equal(9, harness.CharactersRepository.Characters[harness.Character.Id].State.Vitals.Hp);
     }
 

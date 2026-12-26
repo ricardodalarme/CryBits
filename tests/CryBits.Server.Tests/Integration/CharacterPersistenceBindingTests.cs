@@ -24,9 +24,9 @@ public sealed class CharacterPersistenceBindingTests
         var key = new EntityKey(record.Id);
         persistence.BeginTick(new Tick(10));
 
-        Assert.True(persistence.EnsureCharacterBound(key, record));
+        Assert.True(persistence.Roster.EnsureCharacterBound(key, record));
         persistence.BeginTick(new Tick(25));
-        Assert.False(persistence.EnsureCharacterBound(key, record));
+        Assert.False(persistence.Roster.EnsureCharacterBound(key, record));
 
         var spawn = CharacterStateMapper.ToSpawn(record, key, accessLevel: 0);
         Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
@@ -35,7 +35,7 @@ public sealed class CharacterPersistenceBindingTests
                 CharacterStateMapper.ToSnapshot(spawn.Value),
                 CharacterSavePriority.Disconnect));
         Assert.True(
-            await persistence.FlushAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
+            await persistence.Scheduler.FlushAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));
 
         CharacterRecord saved = Assert.Single(worker.Written);
         Assert.Equal(record.State.PlayedTicks + 15, saved.State.PlayedTicks);

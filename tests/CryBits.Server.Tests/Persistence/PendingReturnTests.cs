@@ -23,7 +23,7 @@ public sealed class PendingReturnTests
     public PendingReturnTests()
     {
         _persistence = new TickCharacterPersistence(_worker, new TickRate(30));
-        _persistence.BindCharacter(_key, _owner);
+        _persistence.Roster.BindCharacter(_key, _owner);
         _persistence.BeginTick(new Tick(_tick));
     }
 
@@ -66,19 +66,19 @@ public sealed class PendingReturnTests
         var dropper = TestData.Character(name: "Dropper", characterId: Guid.CreateVersion7());
         var dropperKey = new EntityKey(dropper.Id);
         var ring = _owner.State.Inventory[0].Item;
-        _ = _persistence.UnbindCharacter(_key);
-        _persistence.BindCharacter(
+        _ = _persistence.Roster.UnbindCharacter(_key);
+        _persistence.Roster.BindCharacter(
             _key,
             _owner with { State = _owner.State with { CustomEquipment = [new CustomEquipmentSlotState("ring", 0, ring)] } });
-        _persistence.BindCharacter(dropperKey, dropper);
+        _persistence.Roster.BindCharacter(dropperKey, dropper);
         var afterDrop = InventoryState.Empty;
         var drop = new ItemDropCustody(_owner.State.Zone, _ground, dropperKey, 0, ring, 1, new Tick(_tick), afterDrop);
-        Assert.True(_persistence.TryRecordDrop(in drop));
+        Assert.True(_persistence.Ledger.TryRecordDrop(in drop));
 
         _persistence.BeginZoneEffects(_owner.State.Zone);
         var bag = InventoryState.Empty.WithSlot(0, new ItemStack(ring, 2));
         var pickup = new ItemPickupCustody(_owner.State.Zone, _ground, _key, new Tick(++_tick), bag);
-        Assert.True(_persistence.TryRecordPickup(in pickup));
+        Assert.True(_persistence.Ledger.TryRecordPickup(in pickup));
         var snapshot = PersistenceTestKit.Snapshot(
             tick: _tick,
             inventoryOverride: bag,
@@ -98,15 +98,15 @@ public sealed class PendingReturnTests
         var partner = TestData.Character(name: "Partner", characterId: Guid.CreateVersion7());
         var pickerKey = new EntityKey(picker.Id);
         var partnerKey = new EntityKey(partner.Id);
-        _persistence.BindCharacter(pickerKey, picker);
-        _persistence.BindCharacter(partnerKey, partner);
+        _persistence.Roster.BindCharacter(pickerKey, picker);
+        _persistence.Roster.BindCharacter(partnerKey, partner);
         var afterDrop = Drop();
 
         _persistence.BeginZoneEffects(_owner.State.Zone);
         var pickup = new ItemPickupCustody(_owner.State.Zone, _ground, pickerKey, new Tick(++_tick), afterDrop);
-        Assert.True(_persistence.TryRecordPickup(in pickup));
+        Assert.True(_persistence.Ledger.TryRecordPickup(in pickup));
         var trade = new TradeJournalEntry(new TradeId(1), new Tick(_tick), _key, partnerKey, afterDrop, InventoryState.Empty);
-        Assert.True(_persistence.TryRecord(in trade));
+        Assert.True(_persistence.Trades.TryRecord(in trade));
         _persistence.PrepareZoneEffects();
         _persistence.CommitZoneEffects();
 
@@ -121,12 +121,12 @@ public sealed class PendingReturnTests
     {
         var partner = TestData.Character(name: "Partner", characterId: Guid.CreateVersion7());
         var partnerKey = new EntityKey(partner.Id);
-        _persistence.BindCharacter(partnerKey, partner);
+        _persistence.Roster.BindCharacter(partnerKey, partner);
 
         _persistence.BeginZoneEffects(_owner.State.Zone);
         var afterDrop = Drop();
         var trade = new TradeJournalEntry(new TradeId(1), new Tick(_tick), _key, partnerKey, afterDrop, InventoryState.Empty);
-        Assert.True(_persistence.TryRecord(in trade));
+        Assert.True(_persistence.Trades.TryRecord(in trade));
         _persistence.PrepareZoneEffects();
         _persistence.CommitZoneEffects();
 
@@ -142,16 +142,16 @@ public sealed class PendingReturnTests
         var partner = TestData.Character(name: "Partner", characterId: Guid.CreateVersion7());
         var partnerKey = new EntityKey(partner.Id);
         var ring = _owner.State.Inventory[0].Item;
-        _ = _persistence.UnbindCharacter(_key);
-        _persistence.BindCharacter(
+        _ = _persistence.Roster.UnbindCharacter(_key);
+        _persistence.Roster.BindCharacter(
             _key,
             _owner with { State = _owner.State with { CustomEquipment = [new CustomEquipmentSlotState("ring", 0, ring)] } });
-        _persistence.BindCharacter(partnerKey, partner);
+        _persistence.Roster.BindCharacter(partnerKey, partner);
 
         _persistence.BeginZoneEffects(_owner.State.Zone);
         var bag = InventoryState.Empty.WithSlot(0, new ItemStack(ring, 2));
         var trade = new TradeJournalEntry(new TradeId(1), new Tick(++_tick), _key, partnerKey, bag, InventoryState.Empty);
-        Assert.True(_persistence.TryRecord(in trade));
+        Assert.True(_persistence.Trades.TryRecord(in trade));
         var snapshot = PersistenceTestKit.Snapshot(
             tick: _tick,
             inventoryOverride: bag,
@@ -171,7 +171,7 @@ public sealed class PendingReturnTests
 
         var spawn = CharacterStateMapper.ToSpawn(saved, _key, 0).Value;
 
-        Assert.Equal(Total(saved), Total(_persistence.ReturnPending(spawn).Record));
+        Assert.Equal(Total(saved), Total(_persistence.Ledger.ReturnPending(spawn).Record));
     }
 
     [Fact]
@@ -179,19 +179,19 @@ public sealed class PendingReturnTests
     {
         var picker = TestData.Character(name: "Picker", characterId: Guid.CreateVersion7());
         var pickerKey = new EntityKey(picker.Id);
-        _persistence.BindCharacter(pickerKey, picker);
+        _persistence.Roster.BindCharacter(pickerKey, picker);
         var afterDrop = Drop();
         var loadedBeforeThePickup = Save(_owner);
 
         var pickup = new ItemPickupCustody(_owner.State.Zone, _ground, pickerKey, new Tick(++_tick), afterDrop);
-        Assert.True(_persistence.TryRecordPickup(in pickup));
+        Assert.True(_persistence.Ledger.TryRecordPickup(in pickup));
 
         var stored = Assert.Single(_worker.Joint, record => record.Id == _owner.Id);
         Assert.Equal(Total(stored), Total(EnterAgain(stored, _key)));
 
         // A session that loaded its record just before the pickup must not get the stack either.
         var spawn = CharacterStateMapper.ToSpawn(loadedBeforeThePickup, _key, 0).Value;
-        Assert.Equal(Total(stored), Total(_persistence.ReturnPending(spawn).Record));
+        Assert.Equal(Total(stored), Total(_persistence.Ledger.ReturnPending(spawn).Record));
     }
 
     [Fact]
@@ -229,7 +229,7 @@ public sealed class PendingReturnTests
         {
             MaxStack = maxStack,
         };
-        Assert.True(_persistence.TryRecordDrop(in drop));
+        Assert.True(_persistence.Ledger.TryRecordDrop(in drop));
         var saved = Save(_owner);
 
         var full = saved with
@@ -259,7 +259,7 @@ public sealed class PendingReturnTests
         Drop();
         _ = Save(_owner);
 
-        _persistence.DiscardGround(_owner.State.Zone, _ground);
+        _persistence.Ledger.DiscardGround(_owner.State.Zone, _ground);
         _ = _persistence.Pump(new Tick(_tick += 600));
 
         var stored = _worker.Saved[^1];
@@ -276,19 +276,19 @@ public sealed class PendingReturnTests
         {
             var left = InventoryState.Empty.WithSlot(0, new ItemStack(item, held - index - 1));
             var drop = new ItemDropCustody(_owner.State.Zone, grounds[index], _key, 0, item, 1, new Tick(_tick), left);
-            Assert.True(_persistence.TryRecordDrop(in drop));
+            Assert.True(_persistence.Ledger.TryRecordDrop(in drop));
         }
 
         var saved = Save(_owner);
         Assert.Equal(3, Assert.Single(PendingAmounts(saved)));
 
-        _persistence.DiscardGround(_owner.State.Zone, grounds[0]);
+        _persistence.Ledger.DiscardGround(_owner.State.Zone, grounds[0]);
         _ = _persistence.Pump(new Tick(_tick += 600));
         Assert.Equal(2, Assert.Single(PendingAmounts(_worker.Saved[^1])));
 
         // Two still lie on the ground: they are not given back while they do.
         var spawn = CharacterStateMapper.ToSpawn(_worker.Saved[^1], _key, 0).Value;
-        Assert.Equal(Total(_worker.Saved[^1]), Total(_persistence.ReturnPending(spawn).Record));
+        Assert.Equal(Total(_worker.Saved[^1]), Total(_persistence.Ledger.ReturnPending(spawn).Record));
 
         // After a restart nothing lies on the ground, so both come back.
         Assert.Equal(Total(_worker.Saved[^1]) + 2, Total(EnterAgain(_worker.Saved[^1], _key)));
@@ -298,16 +298,16 @@ public sealed class PendingReturnTests
     public void An_expiry_after_the_owner_left_does_not_keep_the_character_in_memory()
     {
         Drop();
-        Assert.True(_persistence.UnbindCharacter(_key));
+        Assert.True(_persistence.Roster.UnbindCharacter(_key));
         var listing = Save(_owner);
         Assert.Single(PendingAmounts(listing));
 
-        _persistence.DiscardGround(_owner.State.Zone, _ground);
+        _persistence.Ledger.DiscardGround(_owner.State.Zone, _ground);
         _ = _persistence.Pump(new Tick(_tick += 600));
 
         // A retained entry would still overrule the old record from memory; a pruned one takes it as given.
         var spawn = CharacterStateMapper.ToSpawn(listing, _key, 0).Value;
-        Assert.Equal(Total(listing) + 1, Total(_persistence.ReturnPending(spawn).Record));
+        Assert.Equal(Total(listing) + 1, Total(_persistence.Ledger.ReturnPending(spawn).Record));
     }
 
     /// <summary>The amount on each line of the list of dropped stacks in a record.</summary>
@@ -327,7 +327,7 @@ public sealed class PendingReturnTests
         {
             MaxStack = 100,
         };
-        Assert.True(_persistence.TryRecordDrop(in drop));
+        Assert.True(_persistence.Ledger.TryRecordDrop(in drop));
         return afterDrop;
     }
 

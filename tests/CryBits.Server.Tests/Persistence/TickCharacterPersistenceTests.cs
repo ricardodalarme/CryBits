@@ -19,7 +19,7 @@ public sealed class TickCharacterPersistenceTests
     {
         var worker = new FakeWorker();
         var persistence = NewPersistence(worker, metrics: null);
-        persistence.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
         var snapshot = PersistenceTestKit.Snapshot();
 
         persistence.BeginTick(new Tick(10));
@@ -45,14 +45,14 @@ public sealed class TickCharacterPersistenceTests
         var worker = new FakeWorker();
         var persistence = NewPersistence(worker, metrics: null);
         var record = PersistenceTestKit.Record();
-        persistence.BindCharacter(PersistenceTestKit.Key, record);
-        Assert.Equal(1, persistence.BoundCharacterCount);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
+        Assert.Equal(1, persistence.Roster.BoundCharacterCount);
 
         // A reconnect hands over the same durable character under a fresh spawn key.
         var reconnectKey = new CryBits.Core.Ids.EntityKey(Guid.CreateVersion7());
-        persistence.BindCharacter(reconnectKey, record);
+        persistence.Roster.BindCharacter(reconnectKey, record);
 
-        Assert.Equal(1, persistence.BoundCharacterCount);
+        Assert.Equal(1, persistence.Roster.BoundCharacterCount);
 
         var oldKeySnapshot = PersistenceTestKit.Snapshot();
         Assert.False(persistence.TryEnqueue(in oldKeySnapshot));
@@ -68,18 +68,18 @@ public sealed class TickCharacterPersistenceTests
         var worker = new FakeWorker();
         var persistence = NewPersistence(worker, metrics: null);
         var record = PersistenceTestKit.Record();
-        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
 
-        Assert.True(persistence.UnbindCharacter(PersistenceTestKit.Key));
-        Assert.False(persistence.UnbindCharacter(PersistenceTestKit.Key));
-        Assert.Equal(0, persistence.BoundCharacterCount);
+        Assert.True(persistence.Roster.UnbindCharacter(PersistenceTestKit.Key));
+        Assert.False(persistence.Roster.UnbindCharacter(PersistenceTestKit.Key));
+        Assert.Equal(0, persistence.Roster.BoundCharacterCount);
 
         var snapshot = PersistenceTestKit.Snapshot();
         Assert.False(persistence.TryEnqueue(in snapshot));
 
-        persistence.BindCharacter(PersistenceTestKit.Key, record);
-        Assert.True(persistence.UnbindCharacter(record.Id));
-        Assert.Equal(0, persistence.BoundCharacterCount);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
+        Assert.True(persistence.Roster.UnbindCharacter(record.Id));
+        Assert.Equal(0, persistence.Roster.BoundCharacterCount);
     }
 
     [Fact]
@@ -87,11 +87,11 @@ public sealed class TickCharacterPersistenceTests
     {
         var worker = new FakeWorker();
         var persistence = NewPersistence(worker, metrics: null);
-        persistence.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
         var snapshot = PersistenceTestKit.Snapshot();
         persistence.TryEnqueue(in snapshot);
 
-        Assert.True(await persistence.FlushAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken));
+        Assert.True(await persistence.Scheduler.FlushAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken));
 
         // The documented order is: stop the tick driver, then flush. A stray later tick is ignored.
         persistence.BeginTick(new Tick(100));
@@ -111,7 +111,7 @@ public sealed class TickCharacterPersistenceTests
         var worker = new FakeWorker { Accept = false };
         using var metrics = new PersistenceMetrics();
         var persistence = NewPersistence(worker, metrics);
-        persistence.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
         var snapshot = PersistenceTestKit.Snapshot();
         persistence.TryEnqueue(in snapshot);
 
@@ -143,11 +143,11 @@ public sealed class TickCharacterPersistenceTests
         using var metrics = new PersistenceMetrics();
         var persistence = NewPersistence(worker, metrics);
         var record = PersistenceTestKit.Record();
-        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
         var snapshot = PersistenceTestKit.Snapshot();
 
         Assert.True(persistence.TryEnqueue(in snapshot));
-        Assert.Equal(1, persistence.Queue.Count);
+        Assert.Equal(1, persistence.Scheduler.Queue.Count);
 
         var beforeDebounce = persistence.Pump(new Tick(29));
         Assert.Equal(0, beforeDebounce.Enqueued);
@@ -184,7 +184,7 @@ public sealed class TickCharacterPersistenceTests
         var worker = new FakeWorker();
         var persistence = NewPersistence(worker, metrics: null);
         var record = PersistenceTestKit.Record();
-        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
 
         persistence.BeginTick(new Tick(10));
         var snapshot = PersistenceTestKit.Snapshot(hp: 17);
@@ -192,7 +192,7 @@ public sealed class TickCharacterPersistenceTests
 
         // The tick releases a disconnecting observer, and unbinds its character, before the session drain
         // enqueues the save. The drain must still write the simulated state, not the selection-time record.
-        Assert.True(persistence.UnbindCharacter(PersistenceTestKit.Key));
+        Assert.True(persistence.Roster.UnbindCharacter(PersistenceTestKit.Key));
 
         var spawn = CharacterStateMapper.ToSpawn(record, PersistenceTestKit.Key, accessLevel: 0);
         Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
@@ -215,7 +215,7 @@ public sealed class TickCharacterPersistenceTests
         var worker = new FakeWorker();
         var persistence = NewPersistence(worker, metrics: null);
         var record = PersistenceTestKit.Record();
-        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
 
         persistence.BeginTick(new Tick(10));
         var fresh = PersistenceTestKit.Snapshot(hp: 17);
@@ -235,7 +235,7 @@ public sealed class TickCharacterPersistenceTests
 
         // The drain still owns consuming the projection: a disconnect before the next tick must not fall
         // back to the selection-time record after a save-all.
-        Assert.True(persistence.UnbindCharacter(PersistenceTestKit.Key));
+        Assert.True(persistence.Roster.UnbindCharacter(PersistenceTestKit.Key));
         Assert.True(persistence.RequestSave(selection, CharacterSavePriority.Disconnect));
         Assert.Equal(1, persistence.Pump(new Tick(30)).Enqueued);
         Assert.Equal(17, worker.Enqueued[^1].Record.State.Vitals.Hp);
@@ -248,7 +248,7 @@ public sealed class TickCharacterPersistenceTests
         var worker = new FakeWorker();
         var persistence = NewPersistence(worker, metrics: null);
         var record = PersistenceTestKit.Record();
-        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
 
         persistence.BeginTick(new Tick(10));
         var fresh = PersistenceTestKit.Snapshot(hp: 23);
@@ -262,7 +262,7 @@ public sealed class TickCharacterPersistenceTests
         Assert.True(saved.Flushed);
         Assert.Equal(23, worker.Enqueued[^1].Record.State.Vitals.Hp);
 
-        Assert.True(persistence.UnbindCharacter(PersistenceTestKit.Key));
+        Assert.True(persistence.Roster.UnbindCharacter(PersistenceTestKit.Key));
         Assert.True(persistence.RequestSave(selection, CharacterSavePriority.Disconnect));
         Assert.Equal(1, persistence.Pump(new Tick(30)).Enqueued);
         Assert.Equal(23, worker.Enqueued[^1].Record.State.Vitals.Hp);
@@ -275,12 +275,12 @@ public sealed class TickCharacterPersistenceTests
         using var metrics = new PersistenceMetrics();
         var persistence = NewPersistence(worker, metrics);
         var record = PersistenceTestKit.Record();
-        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
         var snapshot = PersistenceTestKit.Snapshot(hp: 500);
 
         Assert.False(persistence.TryEnqueue(in snapshot));
         Assert.Equal(1, metrics.ProjectionFailureCount);
-        Assert.Equal(0, persistence.Queue.Count);
+        Assert.Equal(0, persistence.Scheduler.Queue.Count);
     }
 
     [Fact]
@@ -290,7 +290,7 @@ public sealed class TickCharacterPersistenceTests
         using var metrics = new PersistenceMetrics();
         var persistence = NewPersistence(worker, metrics);
         var record = PersistenceTestKit.Record();
-        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
         var snapshot = PersistenceTestKit.Snapshot();
 
         Assert.True(persistence.TryEnqueue(in snapshot));
@@ -309,18 +309,18 @@ public sealed class TickCharacterPersistenceTests
         var worker = new FakeWorker { Accept = false };
         var persistence = NewPersistence(worker, metrics: null);
         var record = PersistenceTestKit.Record();
-        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
         var snapshot = PersistenceTestKit.Snapshot();
 
         persistence.TryEnqueue(in snapshot);
         persistence.Pump(new Tick(30));
-        Assert.Equal(1, persistence.Queue.Count);
+        Assert.Equal(1, persistence.Scheduler.Queue.Count);
 
         worker.Accept = true;
         var retried = persistence.Pump(new Tick(31));
 
         Assert.Equal(1, retried.Enqueued);
-        Assert.Equal(0, persistence.Queue.Count);
+        Assert.Equal(0, persistence.Scheduler.Queue.Count);
     }
 
     [Fact]
@@ -329,11 +329,11 @@ public sealed class TickCharacterPersistenceTests
         var worker = new FakeWorker { FlushResult = false };
         using var metrics = new PersistenceMetrics();
         var persistence = NewPersistence(worker, metrics);
-        persistence.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
         var snapshot = PersistenceTestKit.Snapshot();
         persistence.TryEnqueue(in snapshot);
 
-        var flushed = await persistence.FlushAsync(
+        var flushed = await persistence.Scheduler.FlushAsync(
             TimeSpan.FromSeconds(1),
             TestContext.Current.CancellationToken);
 
@@ -349,17 +349,17 @@ public sealed class TickCharacterPersistenceTests
     {
         var worker = new FakeWorker();
         var persistence = NewPersistence(worker, metrics: null);
-        persistence.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
         var snapshot = PersistenceTestKit.Snapshot();
         persistence.TryEnqueue(in snapshot);
 
-        var flushed = await persistence.FlushAsync(
+        var flushed = await persistence.Scheduler.FlushAsync(
             TimeSpan.FromSeconds(1),
             TestContext.Current.CancellationToken);
 
         Assert.True(flushed);
         Assert.False(persistence.IsDegraded);
-        Assert.Equal(0, persistence.Queue.Count);
+        Assert.Equal(0, persistence.Scheduler.Queue.Count);
         Assert.Equal(1, worker.FlushCount);
         Assert.Single(worker.Enqueued);
         Assert.True(worker.Enqueued[0].DisconnectPriority);
@@ -370,11 +370,11 @@ public sealed class TickCharacterPersistenceTests
     {
         var worker = new FakeWorker { Accept = false };
         var persistence = NewPersistence(worker, metrics: null);
-        persistence.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
         var snapshot = PersistenceTestKit.Snapshot();
         Assert.True(persistence.TryEnqueue(in snapshot));
 
-        var flushed = await persistence.FlushAsync(
+        var flushed = await persistence.Scheduler.FlushAsync(
             TimeSpan.FromSeconds(1),
             TestContext.Current.CancellationToken);
 
@@ -382,12 +382,12 @@ public sealed class TickCharacterPersistenceTests
         // degraded, and the pending snapshot is still there instead of being silently dropped.
         Assert.False(flushed);
         Assert.True(persistence.IsDegraded);
-        Assert.Equal(1, persistence.Queue.Count);
+        Assert.Equal(1, persistence.Scheduler.Queue.Count);
         Assert.Empty(worker.Enqueued);
 
         // Sealed: a tick after the failed flush cannot re-open the boundary.
         Assert.Equal(0, persistence.Pump(new Tick(500)).Enqueued);
-        Assert.Equal(1, persistence.Queue.Count);
+        Assert.Equal(1, persistence.Scheduler.Queue.Count);
     }
 
     [Fact]
@@ -398,8 +398,8 @@ public sealed class TickCharacterPersistenceTests
         var first = PersistenceTestKit.Record();
         var secondKey = new EntityKey(Guid.CreateVersion7());
         var second = TestData.Character(name: "Rival", characterId: Guid.CreateVersion7());
-        persistence.BindCharacter(PersistenceTestKit.Key, first);
-        persistence.BindCharacter(secondKey, second);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, first);
+        persistence.Roster.BindCharacter(secondKey, second);
         persistence.BeginTick(new Tick(10));
         var older = PersistenceTestKit.Snapshot(hp: 17);
         Assert.True(persistence.TryEnqueue(in older));
@@ -418,17 +418,17 @@ public sealed class TickCharacterPersistenceTests
             EquipmentA = default(CryBits.Contracts.Equipment.EquipmentState),
         };
 
-        Assert.True(persistence.TryRecord(in entry));
+        Assert.True(persistence.Trades.TryRecord(in entry));
 
         var trade = Assert.Single(worker.Trades);
         Assert.Empty(trade.First.State.Inventory);
         Assert.Empty(trade.First.State.Equipment);
         Assert.Equal(17, trade.First.State.Vitals.Hp);
         Assert.Equal(3, Assert.Single(trade.Second.State.Inventory).Amount);
-        Assert.Equal(0, persistence.Queue.Count);
+        Assert.Equal(0, persistence.Scheduler.Queue.Count);
 
         worker.Accept = false;
-        Assert.False(persistence.TryRecord(in entry));
+        Assert.False(persistence.Trades.TryRecord(in entry));
     }
 
     [Fact]
@@ -436,11 +436,11 @@ public sealed class TickCharacterPersistenceTests
     {
         var worker = new FakeWorker();
         var persistence = NewPersistence(worker, metrics: null);
-        persistence.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
         var entry = new CryBits.Simulation.Trade.TradeJournalEntry(
             default, new Tick(1), PersistenceTestKit.Key, new EntityKey(Guid.CreateVersion7()), default, default);
 
-        Assert.False(persistence.TryRecord(in entry));
+        Assert.False(persistence.Trades.TryRecord(in entry));
         Assert.Empty(worker.Trades);
     }
 
@@ -450,7 +450,7 @@ public sealed class TickCharacterPersistenceTests
         var worker = new FakeWorker();
         var persistence = NewPersistence(worker, metrics: null);
         var record = PersistenceTestKit.Record();
-        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
 
         persistence.BeginTick(new Tick(10));
         Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10)));
@@ -469,7 +469,7 @@ public sealed class TickCharacterPersistenceTests
         var worker = new FakeWorker();
         var persistence = NewPersistence(worker, metrics: null);
         var record = PersistenceTestKit.Record();
-        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
 
         persistence.BeginTick(new Tick(10));
         Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10)));
@@ -487,7 +487,7 @@ public sealed class TickCharacterPersistenceTests
         Assert.Equal(record.State.PlayedTicks + 110, worker.Enqueued[2].Record.State.PlayedTicks);
 
         persistence.BeginTick(new Tick(150));
-        Assert.True(persistence.UnbindCharacter(PersistenceTestKit.Key));
+        Assert.True(persistence.Roster.UnbindCharacter(PersistenceTestKit.Key));
         Assert.True(
             persistence.RequestSave(
                 SessionSnapshot(record, PersistenceTestKit.Key),
@@ -502,7 +502,7 @@ public sealed class TickCharacterPersistenceTests
         var worker = new FakeWorker();
         var persistence = NewPersistence(worker, metrics: null);
         var record = PersistenceTestKit.Record();
-        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
 
         persistence.BeginTick(new Tick(10));
         Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10)));
@@ -510,7 +510,7 @@ public sealed class TickCharacterPersistenceTests
         Assert.Equal(record.State.PlayedTicks + 10, worker.Enqueued[0].Record.State.PlayedTicks);
 
         persistence.BeginTick(new Tick(70));
-        Assert.True(persistence.UnbindCharacter(PersistenceTestKit.Key));
+        Assert.True(persistence.Roster.UnbindCharacter(PersistenceTestKit.Key));
 
         var session = SessionSnapshot(record, PersistenceTestKit.Key);
         Assert.True(persistence.RequestSave(session, CharacterSavePriority.Disconnect));
@@ -526,8 +526,8 @@ public sealed class TickCharacterPersistenceTests
         var first = PersistenceTestKit.Record();
         var secondKey = new EntityKey(Guid.CreateVersion7());
         var second = TestData.Character(name: "Rival", characterId: Guid.CreateVersion7());
-        persistence.BindCharacter(PersistenceTestKit.Key, first);
-        persistence.BindCharacter(secondKey, second);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, first);
+        persistence.Roster.BindCharacter(secondKey, second);
         persistence.BeginTick(new Tick(10));
 
         var trade = new CryBits.Simulation.Trade.TradeId(7);
@@ -539,16 +539,16 @@ public sealed class TickCharacterPersistenceTests
             CryBits.Contracts.Inventory.InventoryState.Empty,
             CryBits.Contracts.Inventory.InventoryState.Empty);
 
-        Assert.True(persistence.TryRecord(in entry));
-        Assert.False(persistence.IsStored(trade));
+        Assert.True(persistence.Trades.TryRecord(in entry));
+        Assert.False(persistence.Trades.IsStored(trade));
 
         // Enqueued is not stored: the pair is still pending and the pump must not release the event.
         persistence.Pump(new Tick(11));
-        Assert.False(persistence.IsStored(trade));
+        Assert.False(persistence.Trades.IsStored(trade));
 
         worker.CompletePendingTrades();
         persistence.Pump(new Tick(12));
-        Assert.True(persistence.IsStored(trade));
+        Assert.True(persistence.Trades.IsStored(trade));
 
         // A second trade starts pending again and is released only when its own pair is stored.
         var later = new CryBits.Simulation.Trade.TradeId(8);
@@ -559,13 +559,13 @@ public sealed class TickCharacterPersistenceTests
             secondKey,
             CryBits.Contracts.Inventory.InventoryState.Empty,
             CryBits.Contracts.Inventory.InventoryState.Empty);
-        Assert.True(persistence.TryRecord(in laterEntry));
-        Assert.False(persistence.IsStored(later));
+        Assert.True(persistence.Trades.TryRecord(in laterEntry));
+        Assert.False(persistence.Trades.IsStored(later));
         persistence.Pump(new Tick(14));
-        Assert.False(persistence.IsStored(later));
+        Assert.False(persistence.Trades.IsStored(later));
         worker.CompletePendingTrades();
         persistence.Pump(new Tick(15));
-        Assert.True(persistence.IsStored(later));
+        Assert.True(persistence.Trades.IsStored(later));
     }
 
     [Fact]
@@ -576,8 +576,8 @@ public sealed class TickCharacterPersistenceTests
         var first = PersistenceTestKit.Record();
         var secondKey = new EntityKey(Guid.CreateVersion7());
         var second = TestData.Character(name: "Rival", characterId: Guid.CreateVersion7());
-        persistence.BindCharacter(PersistenceTestKit.Key, first);
-        persistence.BindCharacter(secondKey, second);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, first);
+        persistence.Roster.BindCharacter(secondKey, second);
         persistence.BeginTick(new Tick(10));
 
         var trade = new CryBits.Simulation.Trade.TradeId(7);
@@ -588,11 +588,11 @@ public sealed class TickCharacterPersistenceTests
             secondKey,
             CryBits.Contracts.Inventory.InventoryState.Empty,
             CryBits.Contracts.Inventory.InventoryState.Empty);
-        Assert.True(persistence.TryRecord(in entry));
+        Assert.True(persistence.Trades.TryRecord(in entry));
 
         // Both traders left: the claim must wait until the pair is stored, not load the old inventory.
-        Assert.True(persistence.UnbindCharacter(PersistenceTestKit.Key));
-        Assert.True(persistence.UnbindCharacter(secondKey));
+        Assert.True(persistence.Roster.UnbindCharacter(PersistenceTestKit.Key));
+        Assert.True(persistence.Roster.UnbindCharacter(secondKey));
         Assert.True(persistence.HasPendingSave(first.Id));
         Assert.True(persistence.HasPendingSave(second.Id));
 
@@ -604,7 +604,7 @@ public sealed class TickCharacterPersistenceTests
 
         worker.CompletePendingTrades();
         persistence.Pump(new Tick(11));
-        Assert.True(persistence.IsStored(trade));
+        Assert.True(persistence.Trades.IsStored(trade));
         Assert.False(persistence.HasPendingSave(first.Id));
         Assert.False(persistence.HasPendingSave(second.Id));
 
@@ -625,8 +625,8 @@ public sealed class TickCharacterPersistenceTests
         var first = PersistenceTestKit.Record();
         var secondKey = new EntityKey(Guid.CreateVersion7());
         var second = TestData.Character(name: "Rival", characterId: Guid.CreateVersion7());
-        persistence.BindCharacter(PersistenceTestKit.Key, first);
-        persistence.BindCharacter(secondKey, second);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, first);
+        persistence.Roster.BindCharacter(secondKey, second);
         persistence.BeginTick(new Tick(10));
 
         var trade = new CryBits.Simulation.Trade.TradeId(7);
@@ -637,7 +637,7 @@ public sealed class TickCharacterPersistenceTests
             secondKey,
             CryBits.Contracts.Inventory.InventoryState.Empty,
             CryBits.Contracts.Inventory.InventoryState.Empty);
-        Assert.True(persistence.TryRecord(in entry));
+        Assert.True(persistence.Trades.TryRecord(in entry));
 
         persistence.Pump(new Tick(14));
         Assert.Empty(logger.Messages);
@@ -676,12 +676,12 @@ public sealed class TickCharacterPersistenceTests
         var persistence = NewPersistence(worker, metrics: null);
         var owner = PersistenceTestKit.Record();
         var zone = owner.State.Zone;
-        persistence.BindCharacter(PersistenceTestKit.Key, owner);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, owner);
         persistence.BeginTick(new Tick(10));
         var (afterDrop, drop) = DropFromFullBag(owner);
 
         persistence.BeginZoneEffects(zone);
-        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.Ledger.TryRecordDrop(in drop));
         persistence.PrepareZoneEffects();
         persistence.CommitZoneEffects();
 
@@ -690,7 +690,7 @@ public sealed class TickCharacterPersistenceTests
         var pickup = new ItemPickupCustody(zone, new EntityKey(Guid.CreateVersion7()), PersistenceTestKit.Key, new Tick(11), pickedUp);
         persistence.BeginTick(new Tick(11));
         persistence.BeginZoneEffects(zone);
-        Assert.True(persistence.TryRecordPickup(in pickup));
+        Assert.True(persistence.Ledger.TryRecordPickup(in pickup));
         persistence.PrepareZoneEffects();
         persistence.CommitZoneEffects();
     }
@@ -701,10 +701,10 @@ public sealed class TickCharacterPersistenceTests
         var worker = new FakeWorker();
         var persistence = NewPersistence(worker, metrics: null);
         var owner = PersistenceTestKit.Record();
-        persistence.BindCharacter(PersistenceTestKit.Key, owner);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, owner);
         persistence.BeginTick(new Tick(10));
         var (afterDrop, drop) = DropFromFullBag(owner);
-        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.Ledger.TryRecordDrop(in drop));
 
         // A shop purchase fills the freed slot while the dropped stack is still on the ground.
         var bought = NewItem();
@@ -743,8 +743,8 @@ public sealed class TickCharacterPersistenceTests
         var ownerKey = PersistenceTestKit.Key;
         var pickerKey = new EntityKey(Guid.CreateVersion7());
         var picker = TestData.Character(name: "Picker", characterId: Guid.CreateVersion7());
-        persistence.BindCharacter(ownerKey, owner);
-        persistence.BindCharacter(pickerKey, picker);
+        persistence.Roster.BindCharacter(ownerKey, owner);
+        persistence.Roster.BindCharacter(pickerKey, picker);
         persistence.BeginTick(new Tick(10));
 
         var snapshot = PersistenceTestKit.Snapshot(tick: 10);
@@ -761,7 +761,7 @@ public sealed class TickCharacterPersistenceTests
             1,
             new Tick(10),
             afterDrop);
-        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.Ledger.TryRecordDrop(in drop));
 
         Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10, inventoryOverride: afterDrop)));
         Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
@@ -783,7 +783,7 @@ public sealed class TickCharacterPersistenceTests
             OwnerInventory = afterDrop,
             HasOwnerState = true,
         };
-        Assert.True(persistence.TryRecordPickup(in pickup));
+        Assert.True(persistence.Ledger.TryRecordPickup(in pickup));
 
         var pair = Assert.Single(worker.Trades);
         Assert.Equal(1, pair.First.State.Inventory[0].Amount);
@@ -799,7 +799,7 @@ public sealed class TickCharacterPersistenceTests
         var worker = new FakeWorker();
         var persistence = NewPersistence(worker, metrics: null);
         var owner = PersistenceTestKit.Record();
-        persistence.BindCharacter(PersistenceTestKit.Key, owner);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, owner);
         persistence.BeginTick(new Tick(10));
 
         var snapshot = PersistenceTestKit.Snapshot(tick: 10);
@@ -819,7 +819,7 @@ public sealed class TickCharacterPersistenceTests
 
         // A zone tick that faults discards the staged drop and never changes custody.
         persistence.BeginZoneEffects(zone);
-        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.Ledger.TryRecordDrop(in drop));
         persistence.PrepareZoneEffects();
         persistence.DiscardZoneEffects();
 
@@ -830,7 +830,7 @@ public sealed class TickCharacterPersistenceTests
         // A zone tick that commits applies custody before the snapshot is stored.
         persistence.BeginTick(new Tick(50));
         persistence.BeginZoneEffects(zone);
-        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.Ledger.TryRecordDrop(in drop));
         persistence.PrepareZoneEffects();
         persistence.CommitZoneEffects();
 
@@ -847,7 +847,7 @@ public sealed class TickCharacterPersistenceTests
         var worker = new FakeWorker();
         var persistence = NewPersistence(worker, metrics: null);
         var owner = PersistenceTestKit.Record();
-        persistence.BindCharacter(PersistenceTestKit.Key, owner);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, owner);
         persistence.BeginTick(new Tick(10));
         Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10)));
         Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
@@ -873,8 +873,8 @@ public sealed class TickCharacterPersistenceTests
         var ownerKey = PersistenceTestKit.Key;
         var pickerKey = new EntityKey(Guid.CreateVersion7());
         var picker = TestData.Character(name: "Picker", characterId: Guid.CreateVersion7());
-        persistence.BindCharacter(ownerKey, owner);
-        persistence.BindCharacter(pickerKey, picker);
+        persistence.Roster.BindCharacter(ownerKey, owner);
+        persistence.Roster.BindCharacter(pickerKey, picker);
         persistence.BeginTick(new Tick(10));
 
         var snapshot = PersistenceTestKit.Snapshot(tick: 10);
@@ -907,8 +907,8 @@ public sealed class TickCharacterPersistenceTests
         // A worker that cannot take the pair refuses the tick in Prepare before custody is applied.
         worker.Accept = false;
         persistence.BeginZoneEffects(zone);
-        Assert.True(persistence.TryRecordDrop(in drop));
-        Assert.True(persistence.TryRecordPickup(in pickup));
+        Assert.True(persistence.Ledger.TryRecordDrop(in drop));
+        Assert.True(persistence.Ledger.TryRecordPickup(in pickup));
         Assert.Throws<InvalidOperationException>(persistence.PrepareZoneEffects);
         persistence.DiscardZoneEffects();
         Assert.Empty(worker.Trades);
@@ -916,8 +916,8 @@ public sealed class TickCharacterPersistenceTests
         // With capacity the pair commits as one change.
         worker.Accept = true;
         persistence.BeginZoneEffects(zone);
-        Assert.True(persistence.TryRecordDrop(in drop));
-        Assert.True(persistence.TryRecordPickup(in pickup));
+        Assert.True(persistence.Ledger.TryRecordDrop(in drop));
+        Assert.True(persistence.Ledger.TryRecordPickup(in pickup));
         persistence.PrepareZoneEffects();
         persistence.CommitZoneEffects();
 
@@ -935,8 +935,8 @@ public sealed class TickCharacterPersistenceTests
         var ownerKey = PersistenceTestKit.Key;
         var pickerKey = new EntityKey(Guid.CreateVersion7());
         var picker = TestData.Character(name: "Picker", characterId: Guid.CreateVersion7());
-        persistence.BindCharacter(ownerKey, owner);
-        persistence.BindCharacter(pickerKey, picker);
+        persistence.Roster.BindCharacter(ownerKey, owner);
+        persistence.Roster.BindCharacter(pickerKey, picker);
         persistence.BeginTick(new Tick(10));
 
         var snapshot = PersistenceTestKit.Snapshot(tick: 10);
@@ -952,11 +952,11 @@ public sealed class TickCharacterPersistenceTests
             1,
             new Tick(10),
             afterDrop);
-        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.Ledger.TryRecordDrop(in drop));
         Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10, inventoryOverride: afterDrop)));
         Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
 
-        Assert.True(persistence.UnbindCharacter(ownerKey));
+        Assert.True(persistence.Roster.UnbindCharacter(ownerKey));
         Assert.True(persistence.RequestSave(SessionSnapshot(owner, ownerKey), CharacterSavePriority.Disconnect));
         Assert.Equal(1, persistence.Pump(new Tick(45)).Enqueued);
 
@@ -969,7 +969,7 @@ public sealed class TickCharacterPersistenceTests
             pickerKey,
             new Tick(50),
             pickedInventory);
-        Assert.True(persistence.TryRecordPickup(in pickup));
+        Assert.True(persistence.Ledger.TryRecordPickup(in pickup));
 
         var pair = Assert.Single(worker.Trades);
         Assert.Equal("item.custody.pickup", pair.ChangeType);
@@ -987,8 +987,8 @@ public sealed class TickCharacterPersistenceTests
         var ownerKey = PersistenceTestKit.Key;
         var pickerKey = new EntityKey(Guid.CreateVersion7());
         var picker = TestData.Character(name: "Picker", characterId: Guid.CreateVersion7());
-        persistence.BindCharacter(ownerKey, owner);
-        persistence.BindCharacter(pickerKey, picker);
+        persistence.Roster.BindCharacter(ownerKey, owner);
+        persistence.Roster.BindCharacter(pickerKey, picker);
         persistence.BeginTick(new Tick(10));
 
         var snapshot = PersistenceTestKit.Snapshot(tick: 10);
@@ -1004,11 +1004,11 @@ public sealed class TickCharacterPersistenceTests
             1,
             new Tick(10),
             afterDrop);
-        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.Ledger.TryRecordDrop(in drop));
         Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10, inventoryOverride: afterDrop)));
         Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
 
-        Assert.True(persistence.UnbindCharacter(ownerKey));
+        Assert.True(persistence.Roster.UnbindCharacter(ownerKey));
         Assert.True(persistence.RequestSave(SessionSnapshot(owner, ownerKey), CharacterSavePriority.Disconnect));
         Assert.Equal(1, persistence.Pump(new Tick(45)).Enqueued);
         var drain = worker.Enqueued[1].Record;
@@ -1023,7 +1023,7 @@ public sealed class TickCharacterPersistenceTests
             pickerKey,
             new Tick(50),
             pickedInventory);
-        Assert.True(persistence.TryRecordPickup(in pickup));
+        Assert.True(persistence.Ledger.TryRecordPickup(in pickup));
 
         var pair = Assert.Single(worker.Trades);
         Assert.Equal(drain.State.PlayedTicks, pair.First.State.PlayedTicks);
@@ -1036,7 +1036,7 @@ public sealed class TickCharacterPersistenceTests
         var persistence = NewPersistence(worker, metrics: null);
         var owner = PersistenceTestKit.Record();
         var ownerKey = PersistenceTestKit.Key;
-        persistence.BindCharacter(ownerKey, owner);
+        persistence.Roster.BindCharacter(ownerKey, owner);
         persistence.BeginTick(new Tick(10));
 
         var item = owner.State.Inventory[0].Item;
@@ -1053,8 +1053,8 @@ public sealed class TickCharacterPersistenceTests
             1,
             new Tick(10),
             afterDrop);
-        Assert.True(persistence.TryRecordDrop(in drop));
-        Assert.True(persistence.UnbindCharacter(ownerKey));
+        Assert.True(persistence.Ledger.TryRecordDrop(in drop));
+        Assert.True(persistence.Roster.UnbindCharacter(ownerKey));
 
         var session = SessionSnapshot(owner, ownerKey);
         Assert.True(persistence.RequestSave(session, CharacterSavePriority.Disconnect));
@@ -1076,7 +1076,7 @@ public sealed class TickCharacterPersistenceTests
         var persistence = NewPersistence(worker, metrics: null);
         var owner = PersistenceTestKit.Record();
         var ownerKey = PersistenceTestKit.Key;
-        persistence.BindCharacter(ownerKey, owner);
+        persistence.Roster.BindCharacter(ownerKey, owner);
         persistence.BeginTick(new Tick(10));
         var zone = owner.State.Zone;
 
@@ -1095,12 +1095,12 @@ public sealed class TickCharacterPersistenceTests
             afterDrop);
 
         persistence.BeginZoneEffects(zone);
-        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.Ledger.TryRecordDrop(in drop));
         persistence.PrepareZoneEffects();
 
         // The owner disconnects and drains before the zone tick commits; the staged drop still pins its
         // entry or the commit would be refused and abort the zone tick.
-        Assert.True(persistence.UnbindCharacter(ownerKey));
+        Assert.True(persistence.Roster.UnbindCharacter(ownerKey));
         Assert.True(persistence.RequestSave(SessionSnapshot(owner, ownerKey), CharacterSavePriority.Disconnect));
         Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
 
@@ -1117,11 +1117,11 @@ public sealed class TickCharacterPersistenceTests
         var worker = new FakeWorker();
         var persistence = NewPersistence(worker, metrics: null);
         var record = PersistenceTestKit.Record();
-        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
         persistence.BeginTick(new Tick(10));
 
         Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 40, hp: 33)));
-        Assert.True(persistence.UnbindCharacter(PersistenceTestKit.Key));
+        Assert.True(persistence.Roster.UnbindCharacter(PersistenceTestKit.Key));
 
         var session = SessionSnapshot(record, PersistenceTestKit.Key);
         Assert.True(persistence.RequestSave(session, CharacterSavePriority.Disconnect));
@@ -1142,8 +1142,8 @@ public sealed class TickCharacterPersistenceTests
         var first = PersistenceTestKit.Record();
         var secondKey = new EntityKey(Guid.CreateVersion7());
         var second = TestData.Character(name: "Rival", characterId: Guid.CreateVersion7());
-        persistence.BindCharacter(PersistenceTestKit.Key, first);
-        persistence.BindCharacter(secondKey, second);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, first);
+        persistence.Roster.BindCharacter(secondKey, second);
         persistence.BeginTick(new Tick(10));
 
         var firstTrade = new CryBits.Simulation.Trade.TradeId(7);
@@ -1154,7 +1154,7 @@ public sealed class TickCharacterPersistenceTests
             secondKey,
             CryBits.Contracts.Inventory.InventoryState.Empty,
             CryBits.Contracts.Inventory.InventoryState.Empty);
-        Assert.True(persistence.TryRecord(in firstEntry));
+        Assert.True(persistence.Trades.TryRecord(in firstEntry));
 
         var secondTrade = new CryBits.Simulation.Trade.TradeId(8);
         var secondEntry = new CryBits.Simulation.Trade.TradeJournalEntry(
@@ -1164,19 +1164,19 @@ public sealed class TickCharacterPersistenceTests
             secondKey,
             CryBits.Contracts.Inventory.InventoryState.Empty,
             CryBits.Contracts.Inventory.InventoryState.Empty);
-        Assert.True(persistence.TryRecord(in secondEntry));
+        Assert.True(persistence.Trades.TryRecord(in secondEntry));
 
         Assert.Equal(2, worker.Trades.Count);
         Assert.Equal("trade.committed", worker.Trades[0].ChangeType);
         worker.CompleteJointSave(worker.Trades[0].ChangeId);
         persistence.Pump(new Tick(12));
 
-        Assert.True(persistence.IsStored(firstTrade));
-        Assert.False(persistence.IsStored(secondTrade));
+        Assert.True(persistence.Trades.IsStored(firstTrade));
+        Assert.False(persistence.Trades.IsStored(secondTrade));
 
         worker.CompleteJointSave(worker.Trades[1].ChangeId);
         persistence.Pump(new Tick(13));
-        Assert.True(persistence.IsStored(secondTrade));
+        Assert.True(persistence.Trades.IsStored(secondTrade));
     }
 
     [Fact]
@@ -1189,7 +1189,7 @@ public sealed class TickCharacterPersistenceTests
             new TickPersistenceOptions { Capacity = 1, DebounceSeconds = 1 });
 
         var blocking = PersistenceTestKit.Record();
-        persistence.BindCharacter(PersistenceTestKit.Key, blocking);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, blocking);
         persistence.BeginTick(new Tick(10));
 
         // A pending disconnect save fills the single slot, so nothing else can be admitted yet.
@@ -1197,12 +1197,12 @@ public sealed class TickCharacterPersistenceTests
 
         var secondKey = new EntityKey(Guid.CreateVersion7());
         var second = TestData.Character(name: "Rival", characterId: Guid.CreateVersion7());
-        persistence.BindCharacter(secondKey, second);
+        persistence.Roster.BindCharacter(secondKey, second);
 
         // The projection is committed even though the queue refuses it, and the queue is still full.
         var simulated = PersistenceTestKit.Snapshot(key: secondKey, hp: 42);
         Assert.False(persistence.TryEnqueue(in simulated));
-        Assert.Equal(1, persistence.Queue.Count);
+        Assert.Equal(1, persistence.Scheduler.Queue.Count);
 
         var session = SessionSnapshot(second, secondKey);
 
@@ -1210,7 +1210,7 @@ public sealed class TickCharacterPersistenceTests
         Assert.False(persistence.RequestSave(session, CharacterSavePriority.Disconnect));
 
         Assert.Equal(1, persistence.Pump(new Tick(10)).Enqueued);
-        Assert.Equal(0, persistence.Queue.Count);
+        Assert.Equal(0, persistence.Scheduler.Queue.Count);
 
         // The retry now succeeds and writes the simulated state, not the selection-time record.
         Assert.True(persistence.RequestSave(session, CharacterSavePriority.Disconnect));
@@ -1227,7 +1227,7 @@ public sealed class TickCharacterPersistenceTests
         var worker = new FakeWorker();
         var persistence = NewPersistence(worker, metrics: null);
         var record = PersistenceTestKit.Record();
-        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
         persistence.BeginTick(new Tick(10));
 
         var simulated = PersistenceTestKit.Snapshot(hp: 17);
@@ -1257,7 +1257,7 @@ public sealed class TickCharacterPersistenceTests
         var worker = new FakeWorker();
         var persistence = NewPersistence(worker, metrics: null);
         var record = PersistenceTestKit.Record();
-        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
         persistence.BeginTick(new Tick(10));
         var adapter = new TickCharacterSessionPersistence(persistence);
         var session = SessionSnapshot(record, PersistenceTestKit.Key);
@@ -1273,7 +1273,7 @@ public sealed class TickCharacterPersistenceTests
 
         // Once the boundary is sealed the adapter must surface the refusal: reporting success for a save that
         // never happened is how a disconnect silently loses a character.
-        Assert.True(await persistence.FlushAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken));
+        Assert.True(await persistence.Scheduler.FlushAsync(TimeSpan.FromSeconds(1), TestContext.Current.CancellationToken));
 
         var refused = await adapter.EnqueueAsync(session, TestContext.Current.CancellationToken);
 
@@ -1288,7 +1288,7 @@ public sealed class TickCharacterPersistenceTests
         var worker = new FakeWorker();
         var persistence = NewPersistence(worker, metrics: null);
         var record = PersistenceTestKit.Record();
-        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
         persistence.BeginTick(new Tick(10));
         var session = SessionSnapshot(record, PersistenceTestKit.Key);
 
@@ -1324,9 +1324,9 @@ public sealed class TickCharacterPersistenceTests
                 for (var attempt = 0; attempt < 2_000; attempt++)
                 {
                     _ = persistence.RequestSave(session, CharacterSavePriority.Disconnect);
-                    _ = persistence.BoundCharacterCount;
-                    _ = persistence.UnbindCharacter(PersistenceTestKit.Key);
-                    persistence.BindCharacter(PersistenceTestKit.Key, record);
+                    _ = persistence.Roster.BoundCharacterCount;
+                    _ = persistence.Roster.UnbindCharacter(PersistenceTestKit.Key);
+                    persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
                 }
             }
             catch (Exception error)
@@ -1347,7 +1347,7 @@ public sealed class TickCharacterPersistenceTests
         Assert.Null(drainFailure);
 
         // Whatever interleaved before it, the newest simulated state is what the final drain writes.
-        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
 
         var newest = PersistenceTestKit.Snapshot(hp: 99);
 
@@ -1372,7 +1372,7 @@ public sealed class TickCharacterPersistenceTests
 
         var seam = new WorkerSeam(worker);
         var persistence = NewPersistence(seam, metrics: null);
-        persistence.BindCharacter(PersistenceTestKit.Key, record);
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
         var snapshot = PersistenceTestKit.Snapshot();
         Assert.True(persistence.TryEnqueue(in snapshot));
 
@@ -1406,23 +1406,23 @@ public sealed class TickCharacterPersistenceTests
         var persistence = NewPersistence(worker, metrics: null);
         var owner = PersistenceTestKit.Record();
         var pickerKey = new EntityKey(Guid.CreateVersion7());
-        persistence.BindCharacter(PersistenceTestKit.Key, owner);
-        persistence.BindCharacter(pickerKey, TestData.Character(name: "Picker", characterId: Guid.CreateVersion7()));
+        persistence.Roster.BindCharacter(PersistenceTestKit.Key, owner);
+        persistence.Roster.BindCharacter(pickerKey, TestData.Character(name: "Picker", characterId: Guid.CreateVersion7()));
         persistence.BeginTick(new Tick(10));
         var (afterDrop, drop) = DropFromFullBag(owner);
-        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.Ledger.TryRecordDrop(in drop));
 
         if (zoneTornDown)
         {
-            persistence.ForgetZoneGround(drop.Zone);
+            persistence.Ledger.ForgetZoneGround(drop.Zone);
         }
         else
         {
-            persistence.DiscardGround(drop.Zone, drop.GroundItem);
+            persistence.Ledger.DiscardGround(drop.Zone, drop.GroundItem);
         }
 
         var pickup = new ItemPickupCustody(drop.Zone, drop.GroundItem, pickerKey, new Tick(11), afterDrop);
-        Assert.True(persistence.TryRecordPickup(in pickup));
+        Assert.True(persistence.Ledger.TryRecordPickup(in pickup));
         Assert.Empty(worker.Trades);
     }
 
@@ -1433,7 +1433,7 @@ public sealed class TickCharacterPersistenceTests
         var persistence = NewPersistence(worker, metrics: null);
         var owner = PersistenceTestKit.Record();
         var ownerKey = PersistenceTestKit.Key;
-        persistence.BindCharacter(ownerKey, owner);
+        persistence.Roster.BindCharacter(ownerKey, owner);
         persistence.BeginTick(new Tick(10));
 
         var snapshot = PersistenceTestKit.Snapshot(tick: 10);
@@ -1453,17 +1453,17 @@ public sealed class TickCharacterPersistenceTests
         {
             MaxStack = 10,
         };
-        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.Ledger.TryRecordDrop(in drop));
 
         // The session drain saves the inventory without the stack, then the zone is discarded.
         Assert.True(persistence.RequestSave(SessionSnapshot(owner, ownerKey), CharacterSavePriority.Disconnect));
-        persistence.ForgetZoneGround(owner.State.Zone);
+        persistence.Ledger.ForgetZoneGround(owner.State.Zone);
         Assert.Equal(1, persistence.Pump(new Tick(20)).Enqueued);
         var saved = Assert.Single(worker.Enqueued).Record;
         Assert.Equal(originalTotal - 1, saved.State.Inventory.Sum(slot => slot.Amount));
 
         // A later teardown or stop saves nothing again.
-        persistence.ReturnAllGround();
+        persistence.Ledger.ReturnAllGround();
         Assert.Equal(0, persistence.Pump(new Tick(21)).Enqueued);
 
         // Entering again holds the returned stack exactly once.
@@ -1479,7 +1479,7 @@ public sealed class TickCharacterPersistenceTests
         var persistence = NewPersistence(worker, metrics: null);
         var owner = PersistenceTestKit.Record();
         var ownerKey = PersistenceTestKit.Key;
-        persistence.BindCharacter(ownerKey, owner);
+        persistence.Roster.BindCharacter(ownerKey, owner);
         persistence.BeginTick(new Tick(10));
 
         var snapshot = PersistenceTestKit.Snapshot(tick: 10);
@@ -1498,8 +1498,8 @@ public sealed class TickCharacterPersistenceTests
         {
             MaxStack = 10,
         };
-        Assert.True(persistence.TryRecordDrop(in drop));
-        Assert.True(persistence.UnbindCharacter(ownerKey));
+        Assert.True(persistence.Ledger.TryRecordDrop(in drop));
+        Assert.True(persistence.Roster.UnbindCharacter(ownerKey));
 
         // The disconnect drain saves the simulated inventory (without the dropped stack).
         Assert.True(persistence.RequestSave(SessionSnapshot(owner, ownerKey), CharacterSavePriority.Disconnect));
@@ -1507,7 +1507,7 @@ public sealed class TickCharacterPersistenceTests
         Assert.Equal(originalTotal - 1, worker.Enqueued[0].Record.State.Inventory.Sum(slot => slot.Amount));
 
         // The stop clears the ground; the stored record gives the stack back at the next entry.
-        persistence.ReturnAllGround();
+        persistence.Ledger.ReturnAllGround();
         Assert.Equal(0, persistence.Pump(new Tick(12)).Enqueued);
         var final = PendingReturnKit.EnterAgain(worker.Enqueued[^1].Record, ownerKey);
         Assert.Equal(originalTotal, PendingReturnKit.Total(final));
@@ -1520,7 +1520,7 @@ public sealed class TickCharacterPersistenceTests
         var persistence = NewPersistence(worker, metrics: null);
         var owner = PersistenceTestKit.Record();
         var ownerKey = PersistenceTestKit.Key;
-        persistence.BindCharacter(ownerKey, owner);
+        persistence.Roster.BindCharacter(ownerKey, owner);
         persistence.BeginTick(new Tick(10));
 
         // A projection captured before the drop still has the whole stack.
@@ -1543,13 +1543,13 @@ public sealed class TickCharacterPersistenceTests
         {
             MaxStack = 10,
         };
-        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.Ledger.TryRecordDrop(in drop));
 
         // A stale projection for an older tick is refused after the drop.
         Assert.False(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 15)));
 
         // Tearing the zone down returns the stack; the queued pre-drop save is replaced, not added to.
-        persistence.ForgetZoneGround(owner.State.Zone);
+        persistence.Ledger.ForgetZoneGround(owner.State.Zone);
         Assert.Equal(1, persistence.Pump(new Tick(60)).Enqueued);
 
         var saved = Assert.Single(worker.Enqueued).Record;
@@ -1565,8 +1565,8 @@ public sealed class TickCharacterPersistenceTests
         var ownerKey = PersistenceTestKit.Key;
         var pickerKey = new EntityKey(Guid.CreateVersion7());
         var picker = TestData.Character(name: "Picker", characterId: Guid.CreateVersion7());
-        persistence.BindCharacter(ownerKey, owner);
-        persistence.BindCharacter(pickerKey, picker);
+        persistence.Roster.BindCharacter(ownerKey, owner);
+        persistence.Roster.BindCharacter(pickerKey, picker);
         persistence.BeginTick(new Tick(10));
 
         var item = owner.State.Inventory[0].Item;
@@ -1588,7 +1588,7 @@ public sealed class TickCharacterPersistenceTests
             1,
             new Tick(10),
             afterDrop);
-        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.Ledger.TryRecordDrop(in drop));
 
         var pickedInventory = CryBits.Contracts.Inventory.InventoryState.Empty.WithSlot(
             0,
@@ -1599,7 +1599,7 @@ public sealed class TickCharacterPersistenceTests
             pickerKey,
             new Tick(10),
             pickedInventory);
-        Assert.True(persistence.TryRecordPickup(in pickup));
+        Assert.True(persistence.Ledger.TryRecordPickup(in pickup));
 
         var pair = Assert.Single(worker.Trades);
         Assert.Equal(2, pair.First.State.Inventory.Sum(slot => slot.Amount));
@@ -1616,8 +1616,8 @@ public sealed class TickCharacterPersistenceTests
         var ownerKey = PersistenceTestKit.Key;
         var secondKey = new EntityKey(Guid.CreateVersion7());
         var second = TestData.Character(name: "Rival", characterId: Guid.CreateVersion7());
-        persistence.BindCharacter(ownerKey, owner);
-        persistence.BindCharacter(secondKey, second);
+        persistence.Roster.BindCharacter(ownerKey, owner);
+        persistence.Roster.BindCharacter(secondKey, second);
         persistence.BeginTick(new Tick(10));
 
         var snapshot = PersistenceTestKit.Snapshot(tick: 10);
@@ -1633,7 +1633,7 @@ public sealed class TickCharacterPersistenceTests
             1,
             new Tick(10),
             afterDrop);
-        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.Ledger.TryRecordDrop(in drop));
 
         var trade = new CryBits.Simulation.Trade.TradeId(21);
         var entry = new CryBits.Simulation.Trade.TradeJournalEntry(
@@ -1645,11 +1645,11 @@ public sealed class TickCharacterPersistenceTests
             CryBits.Contracts.Inventory.InventoryState.Empty);
 
         worker.Accept = false;
-        Assert.False(persistence.TryRecord(in entry));
+        Assert.False(persistence.Trades.TryRecord(in entry));
         Assert.Empty(worker.Trades);
 
         worker.Accept = true;
-        Assert.True(persistence.TryRecord(in entry));
+        Assert.True(persistence.Trades.TryRecord(in entry));
         var pair = Assert.Single(worker.Trades);
         Assert.Equal(1, pair.First.State.Inventory.Sum(slot => slot.Amount));
         Assert.Equal(0, pair.Second.State.Inventory.Sum(slot => slot.Amount));
@@ -1664,8 +1664,8 @@ public sealed class TickCharacterPersistenceTests
         var ownerKey = PersistenceTestKit.Key;
         var pickerKey = new EntityKey(Guid.CreateVersion7());
         var picker = TestData.Character(name: "Picker", characterId: Guid.CreateVersion7());
-        persistence.BindCharacter(ownerKey, owner);
-        persistence.BindCharacter(pickerKey, picker);
+        persistence.Roster.BindCharacter(ownerKey, owner);
+        persistence.Roster.BindCharacter(pickerKey, picker);
         persistence.BeginTick(new Tick(10));
 
         var snapshot = PersistenceTestKit.Snapshot(tick: 10);
@@ -1681,7 +1681,7 @@ public sealed class TickCharacterPersistenceTests
             1,
             new Tick(10),
             afterDrop);
-        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.Ledger.TryRecordDrop(in drop));
 
         var pickedInventory = CryBits.Contracts.Inventory.InventoryState.Empty.WithSlot(
             0,
@@ -1694,11 +1694,11 @@ public sealed class TickCharacterPersistenceTests
             pickedInventory);
 
         worker.Accept = false;
-        Assert.False(persistence.TryRecordPickup(in pickup));
+        Assert.False(persistence.Ledger.TryRecordPickup(in pickup));
         Assert.Empty(worker.Trades);
 
         worker.Accept = true;
-        Assert.True(persistence.TryRecordPickup(in pickup));
+        Assert.True(persistence.Ledger.TryRecordPickup(in pickup));
         var pair = Assert.Single(worker.Trades);
         Assert.Equal(1, pair.First.State.Inventory.Sum(slot => slot.Amount));
         Assert.Equal(1, pair.Second.State.Inventory.Sum(slot => slot.Amount));
@@ -1713,8 +1713,8 @@ public sealed class TickCharacterPersistenceTests
         var ownerKey = PersistenceTestKit.Key;
         var pickerKey = new EntityKey(Guid.CreateVersion7());
         var picker = TestData.Character(name: "Picker", characterId: Guid.CreateVersion7());
-        persistence.BindCharacter(ownerKey, owner);
-        persistence.BindCharacter(pickerKey, picker);
+        persistence.Roster.BindCharacter(ownerKey, owner);
+        persistence.Roster.BindCharacter(pickerKey, picker);
         persistence.BeginTick(new Tick(10));
 
         var snapshot = PersistenceTestKit.Snapshot(tick: 10);
@@ -1730,7 +1730,7 @@ public sealed class TickCharacterPersistenceTests
             1,
             new Tick(10),
             afterDrop);
-        Assert.True(persistence.TryRecordDrop(in drop));
+        Assert.True(persistence.Ledger.TryRecordDrop(in drop));
         Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10, inventoryOverride: afterDrop)));
         Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
         var durable = worker.Enqueued[0].Record;
@@ -1746,11 +1746,11 @@ public sealed class TickCharacterPersistenceTests
             pickerKey,
             new Tick(50),
             pickedInventory);
-        Assert.True(persistence.TryRecordPickup(in pickup));
+        Assert.True(persistence.Ledger.TryRecordPickup(in pickup));
         Assert.Single(worker.Trades);
 
-        Assert.True(persistence.UnbindCharacter(ownerKey));
-        Assert.True(persistence.UnbindCharacter(pickerKey));
+        Assert.True(persistence.Roster.UnbindCharacter(ownerKey));
+        Assert.True(persistence.Roster.UnbindCharacter(pickerKey));
         Assert.True(persistence.HasPendingSave(owner.Id));
         Assert.True(persistence.HasPendingSave(picker.Id));
 
@@ -1781,10 +1781,10 @@ public sealed class TickCharacterPersistenceTests
         var tradeBKey = new EntityKey(Guid.CreateVersion7());
         var ownerKey = new EntityKey(Guid.CreateVersion7());
         var pickerKey = new EntityKey(Guid.CreateVersion7());
-        persistence.BindCharacter(tradeAKey, tradeA);
-        persistence.BindCharacter(tradeBKey, tradeB);
-        persistence.BindCharacter(ownerKey, dropOwner);
-        persistence.BindCharacter(pickerKey, picker);
+        persistence.Roster.BindCharacter(tradeAKey, tradeA);
+        persistence.Roster.BindCharacter(tradeBKey, tradeB);
+        persistence.Roster.BindCharacter(ownerKey, dropOwner);
+        persistence.Roster.BindCharacter(pickerKey, picker);
         persistence.BeginTick(new Tick(10));
         var zone = TestData.Zone;
 
@@ -1821,9 +1821,9 @@ public sealed class TickCharacterPersistenceTests
             pickedInventory);
 
         persistence.BeginZoneEffects(zone);
-        Assert.True(persistence.TryRecord(in tradeEntry));
-        Assert.True(persistence.TryRecordDrop(in drop));
-        Assert.True(persistence.TryRecordPickup(in pickup));
+        Assert.True(persistence.Trades.TryRecord(in tradeEntry));
+        Assert.True(persistence.Ledger.TryRecordDrop(in drop));
+        Assert.True(persistence.Ledger.TryRecordPickup(in pickup));
         persistence.PrepareZoneEffects();
 
         // The worker refuses after the preflight; custody commits first and aborts before the trade loop.
@@ -1832,8 +1832,8 @@ public sealed class TickCharacterPersistenceTests
         persistence.DiscardZoneEffects();
 
         Assert.Empty(worker.Trades);
-        Assert.True(persistence.UnbindCharacter(tradeAKey));
-        Assert.True(persistence.UnbindCharacter(tradeBKey));
+        Assert.True(persistence.Roster.UnbindCharacter(tradeAKey));
+        Assert.True(persistence.Roster.UnbindCharacter(tradeBKey));
         Assert.False(persistence.HasPendingSave(tradeA.Id));
         Assert.False(persistence.HasPendingSave(tradeB.Id));
 

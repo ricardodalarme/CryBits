@@ -215,10 +215,10 @@ internal sealed class LoadWorld : IAsyncDisposable
             options,
             persistence,
             partyStore: partyStore,
-            tradeJournal: persistence,
+            tradeJournal: persistence.Trades,
             partyRegistry: parties,
             content: content,
-            itemCustody: persistence);
+            itemCustody: persistence.Ledger);
         readiness.Publish(content);
 
         var interest = Interest = new InterestManager(new InterestPolicy(options.InterestRadiusChunks));
