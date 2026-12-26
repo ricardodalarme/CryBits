@@ -35,7 +35,7 @@ public readonly record struct TickResult(
     /// Whether a completed tick could not mark a zone's replication baseline.
     /// </summary>
     /// <remarks>
-    /// The zone's journal frame exists, so the tick is authoritative and is kept. The failure is a host
+    /// The zone's change frame exists, so the tick is authoritative and is kept. The failure is a host
     /// fault: the entry gate for that zone stays closed, and it is surfaced here instead of being folded
     /// into <see cref="ZonesFaulted"/>.
     /// </remarks>
@@ -54,7 +54,7 @@ public readonly record struct TickResult(
     /// Whether the replication phase of a committed zone threw.
     /// </summary>
     /// <remarks>
-    /// The zone already committed its journal frame, so the tick is authoritative and is kept; the failure
+    /// The zone already committed its change frame, so the tick is authoritative and is kept; the failure
     /// is a host fault in the replication seam. It is reported separately from a simulation fault so an
     /// operator can tell a broken encoder from a broken system, and it counts as a tick fault because the
     /// observers of that zone did not receive their frame.

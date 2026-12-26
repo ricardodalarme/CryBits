@@ -1,136 +1,61 @@
-using CryBits.Core.Ids;
-
 namespace CryBits.Networking.Snapshots;
 
-/// <summary>
-/// Deterministic bandwidth and deferral policy for one snapshot.
-/// </summary>
-/// <remarks>
-/// <para>
-/// The planner is pure: it reads the observer, never mutates its known-entity
-/// set, and returns which candidates fit the budget. Deferred candidates remain
-/// the server's responsibility to keep in its journal.
-/// </para>
-/// <para>
-/// Ordering is deterministic: priority, then the longest-waiting candidate, then
-/// chunk distance, then alias. The local player is always sent, even when its own
-/// cost exceeds the budget, so a client never loses its own state.
-/// </para>
-/// </remarks>
+/// <summary>Chooses which records fit one client's byte budget; the rest wait for a later snapshot.</summary>
 public static class SnapshotBandwidthPlanner
 {
-    /// <summary>Applies the budget to one observer's candidates.</summary>
-    /// <param name="observer">Read-only observer view.</param>
-    /// <param name="candidates">Candidate entities for this snapshot.</param>
-    /// <param name="policy">Bandwidth budget.</param>
-    /// <returns>The send and defer sets.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="observer"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">
-    /// A budget is negative or a candidate cost is negative.
-    /// </exception>
-    public static SnapshotDeferralPlan Plan(
-        ISnapshotObserver observer,
+    /// <summary>
+    /// Marks the candidates to send, in order of priority, then longest wait, then distance, then alias.
+    /// The local player is always sent.
+    /// </summary>
+    /// <param name="candidates">The records competing for the budget.</param>
+    /// <param name="budgetBytes">The bytes available for records.</param>
+    /// <param name="keys">Scratch space, at least as long as <paramref name="candidates"/>.</param>
+    /// <param name="order">Scratch space, at least as long as <paramref name="candidates"/>.</param>
+    /// <param name="selected">Set for every candidate: whether it is sent.</param>
+    /// <returns>The bytes of the records to send.</returns>
+    /// <exception cref="ArgumentOutOfRangeException">The budget, a cost or a wait count is negative.</exception>
+    public static int Select(
         ReadOnlySpan<SnapshotCandidate> candidates,
-        in SnapshotBandwidthPolicy policy)
+        int budgetBytes,
+        Span<ulong> keys,
+        Span<int> order,
+        Span<bool> selected)
     {
-        ArgumentNullException.ThrowIfNull(observer);
-        if (policy.MaxSnapshotBytes < 0)
+        ArgumentOutOfRangeException.ThrowIfNegative(budgetBytes);
+
+        keys = keys[..candidates.Length];
+        order = order[..candidates.Length];
+        for (int i = 0; i < candidates.Length; i++)
         {
-            throw new ArgumentOutOfRangeException(
-                nameof(policy),
-                policy.MaxSnapshotBytes,
-                "The snapshot budget cannot be negative.");
+            keys[i] = SortKey(in candidates[i]);
+            order[i] = i;
         }
 
-        if (policy.SlowClientBytes < 0)
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(policy),
-                policy.SlowClientBytes,
-                "The slow-client budget cannot be negative.");
-        }
+        keys.Sort(order);
 
-        int budget = observer.IsSlowClient ? policy.SlowClientBytes : policy.MaxSnapshotBytes;
-        SnapshotCandidate[] ordered = candidates.ToArray();
-        for (int i = 0; i < ordered.Length; i++)
-        {
-            if (ordered[i].CostBytes < 0)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(candidates),
-                    ordered[i].CostBytes,
-                    "A candidate cost cannot be negative.");
-            }
-
-            if (ordered[i].WaitedSnapshots < 0)
-            {
-                throw new ArgumentOutOfRangeException(
-                    nameof(candidates),
-                    ordered[i].WaitedSnapshots,
-                    "A candidate wait count cannot be negative.");
-            }
-        }
-
-        Array.Sort(ordered, new CandidateComparer(observer));
-
-        var send = new List<SnapshotCandidate>(ordered.Length);
-        var deferred = new List<SnapshotCandidate>();
         int used = 0;
-        for (int i = 0; i < ordered.Length; i++)
+        foreach (int i in order)
         {
-            SnapshotCandidate candidate = ordered[i];
-            bool isLocal = candidate.Id == observer.LocalPlayer;
-            if (isLocal || used + candidate.CostBytes <= budget)
+            ref readonly SnapshotCandidate candidate = ref candidates[i];
+            bool send = candidate.Priority == SnapshotPriority.LocalPlayer || used + candidate.CostBytes <= budgetBytes;
+            selected[i] = send;
+            if (send)
             {
-                send.Add(candidate);
                 used += candidate.CostBytes;
             }
-            else
-            {
-                deferred.Add(candidate);
-            }
         }
 
-        return new SnapshotDeferralPlan(send, deferred, used, budget);
+        return used;
     }
 
-    private sealed class CandidateComparer : IComparer<SnapshotCandidate>
+    private static ulong SortKey(in SnapshotCandidate candidate)
     {
-        private readonly ISnapshotObserver _observer;
+        ArgumentOutOfRangeException.ThrowIfNegative(candidate.CostBytes);
+        ArgumentOutOfRangeException.ThrowIfNegative(candidate.WaitedSnapshots);
 
-        public CandidateComparer(ISnapshotObserver observer)
-        {
-            _observer = observer;
-        }
-
-        public int Compare(SnapshotCandidate x, SnapshotCandidate y)
-        {
-            int priority = Rank(x.Priority).CompareTo(Rank(y.Priority));
-            if (priority != 0)
-            {
-                return priority;
-            }
-
-            int waited = y.WaitedSnapshots.CompareTo(x.WaitedSnapshots);
-            if (waited != 0)
-            {
-                return waited;
-            }
-
-            int distance = _observer.DistanceChunks(x.Id).CompareTo(_observer.DistanceChunks(y.Id));
-            return distance != 0 ? distance : x.Id.CompareTo(y.Id);
-        }
-
-        private static int Rank(SnapshotPriority priority)
-        {
-            return priority switch
-            {
-                SnapshotPriority.LocalPlayer => (int)SnapshotPriority.LocalPlayer,
-                SnapshotPriority.Target => (int)SnapshotPriority.Target,
-                SnapshotPriority.Party => (int)SnapshotPriority.Party,
-                SnapshotPriority.Nearby => (int)SnapshotPriority.Nearby,
-                _ => (int)SnapshotPriority.Normal,
-            };
-        }
+        ulong priority = (ulong)Math.Min((byte)candidate.Priority, (byte)SnapshotPriority.Normal);
+        ulong recency = (ulong)(byte.MaxValue - Math.Min(candidate.WaitedSnapshots, byte.MaxValue));
+        ulong distance = (ulong)Math.Clamp(candidate.DistanceChunks, 0, ushort.MaxValue);
+        return (priority << 56) | (recency << 48) | (distance << 32) | candidate.Id.Value;
     }
 }

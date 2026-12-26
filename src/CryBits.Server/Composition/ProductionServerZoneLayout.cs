@@ -101,9 +101,6 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// A host with a trade journal must supply it explicitly; a host without one gets a warning when the
     /// layout has a logger, because dropped stacks are then not durable.
     /// </param>
-    /// <param name="journalCapacity">
-    /// The replication journal retention window, or <see cref="ReplicationJournal.DefaultCapacity"/>.
-    /// </param>
     /// <param name="groundItemDespawnTicks">
     /// The ground-item lifetime, or <see cref="GroundItemSystem.DefaultDespawnTicks"/>.
     /// </param>
@@ -147,7 +144,6 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
         IPartyStore? partyStore = null,
         ITradeJournal? tradeJournal = null,
         IItemCustodyJournal? itemCustody = null,
-        int journalCapacity = ReplicationJournal.DefaultCapacity,
         int groundItemDespawnTicks = GroundItemSystem.DefaultDespawnTicks,
         CharacterSnapshotOptions? snapshotOptions = null,
         ILoggerFactory? loggerFactory = null,
@@ -161,7 +157,6 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     {
         ArgumentNullException.ThrowIfNull(zones);
         ArgumentNullException.ThrowIfNull(snapshotSink);
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(journalCapacity);
         ArgumentOutOfRangeException.ThrowIfNegative(groundItemDespawnTicks);
 
         var ids = new List<ZoneId>();
@@ -247,7 +242,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
                     zone,
                     worldSeed,
                     descriptors,
-                    CreateFactory(zone, worldSeed, journalCapacity, registerComponents, modules, copy)),
+                    CreateFactory(zone, worldSeed, registerComponents, modules, copy)),
                 registry);
         };
 
@@ -511,7 +506,6 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     /// <summary>Creates the zone factory of one definition.</summary>
     /// <param name="zone">The stable zone identity.</param>
     /// <param name="worldSeed">The constant world seed.</param>
-    /// <param name="journalCapacity">The replication journal retention window.</param>
     /// <param name="registerComponents">An optional hook that registers module components in the world.</param>
     /// <param name="modules">The game's frozen server modules, or <see langword="null"/> for the engine alone.</param>
     /// <param name="copy">The map the zone is a copy of, or <see langword="null"/> for a shared zone.</param>
@@ -519,7 +513,6 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     private static Func<ContentSnapshot, ZoneState> CreateFactory(
         ZoneId zone,
         ulong worldSeed,
-        int journalCapacity,
         Action<SimulationWorld>? registerComponents,
         ServerModel? modules,
         ZoneCopy? copy) =>
@@ -533,7 +526,6 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
                 world,
                 content,
                 new ZoneSpatialIndex(),
-                new ReplicationJournal(journalCapacity),
                 worldSeed)
             {
                 CopyOf = copy?.Map ?? default,

@@ -16,7 +16,6 @@ using CryBits.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.Combat;
 using CryBits.Simulation.Systems.Death;
 using CryBits.Simulation.Systems.Movement;
@@ -386,7 +385,6 @@ internal sealed class CoreZone
         Content = content;
         World = CoreSystemTestKit.NewWorld();
         Spatial = new ZoneSpatialIndex();
-        Journal = new ReplicationJournal(8);
         Boundary = new BuffersPhaseBoundary(World);
         Random = new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone);
         Boundary.Commands.Clear();
@@ -419,9 +417,6 @@ internal sealed class CoreZone
     /// <summary>The zone spatial index.</summary>
     internal ZoneSpatialIndex Spatial { get; }
 
-    /// <summary>The replication journal.</summary>
-    internal ReplicationJournal Journal { get; }
-
     /// <summary>The phase boundary that owns the buffers.</summary>
     internal BuffersPhaseBoundary Boundary { get; }
 
@@ -446,7 +441,6 @@ internal sealed class CoreZone
             Content,
             new TickContext(new Tick(tick), new TickRate(30), CoreSystemTestKit.Revision, CoreSystemTestKit.WorldSeed),
             Spatial,
-            Journal,
             Random,
             Boundary.Commands,
             Boundary.Events,

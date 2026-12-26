@@ -20,7 +20,6 @@ using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.Movement;
 using SimWorld = CryBits.Simulation.Ecs.World;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
@@ -76,7 +75,6 @@ public sealed class PredictionSoakTests
         RegisterComponents(world);
         var boundary = new BuffersPhaseBoundary(world);
         var spatial = new ZoneSpatialIndex();
-        var journal = new ReplicationJournal(8);
         var random = new ZoneRandomStreams(WorldSeed, Zone);
         SystemGraph graph = SystemGraph.Build(
             world.Components,
@@ -186,7 +184,6 @@ public sealed class PredictionSoakTests
                 content,
                 new TickContext(new Tick(tick), new TickRate(Hertz), Revision, WorldSeed),
                 spatial,
-                journal,
                 random,
                 boundary.Commands,
                 boundary.Events,
@@ -229,7 +226,6 @@ public sealed class PredictionSoakTests
         RegisterComponents(world);
         var boundary = new BuffersPhaseBoundary(world);
         var spatial = new ZoneSpatialIndex();
-        var journal = new ReplicationJournal(8);
         var random = new ZoneRandomStreams(WorldSeed, Zone);
         SystemGraph graph = SystemGraph.Build(
             world.Components,
@@ -353,7 +349,6 @@ public sealed class PredictionSoakTests
                 content,
                 new TickContext(new Tick(tick), new TickRate(Hertz), Revision, WorldSeed),
                 spatial,
-                journal,
                 random,
                 boundary.Commands,
                 boundary.Events,

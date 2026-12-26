@@ -1,4 +1,6 @@
+using System.Text.Json;
 using CryBits.Core.Collections;
+using CryBits.Core.Math;
 using CryBits.Core.Ids;
 using CryBits.Content.Definitions;
 using CryBits.Server.Persistence;
@@ -41,6 +43,38 @@ public sealed class CharacterSnapshotProjectorTests
         Assert.Equal(EquipmentSlot.Weapon, record.State.Equipment[0].Slot);
         Assert.Single(record.State.Hotbar);
         Assert.Equal(1, record.State.Hotbar[0].Slot);
+    }
+
+    // A walking player is saved by moving the last record, which must not differ from projecting it all again.
+    [Fact]
+    public void AMoveProjectsTheSameRecordAsAFullProjection()
+    {
+        var first = PersistenceTestKit.Snapshot();
+        var moved = PersistenceTestKit.Snapshot(tick: 13, at: new WorldPosition(2048, 4096));
+        Assert.True(moved.SameExceptPosition(in first));
+        Assert.True(
+            CharacterSnapshotProjector.TryProject(
+                PersistenceTestKit.Record(), in first, Written, out var projected, out _, playedTicks: 5));
+
+        var shortcut = CharacterSnapshotProjector.ProjectMove(projected, in moved, Written, playedTicks: 6);
+        Assert.True(
+            CharacterSnapshotProjector.TryProject(projected, in moved, Written, out var full, out _, playedTicks: 6));
+
+        Assert.Equal(JsonSerializer.Serialize(full), JsonSerializer.Serialize(shortcut));
+        Assert.Equal(new WorldPosition(2048, 4096), shortcut.State.World);
+    }
+
+    [Fact]
+    public void AnythingButThePositionIsNotAMove()
+    {
+        var first = PersistenceTestKit.Snapshot();
+
+        Assert.False(PersistenceTestKit.Snapshot(hp: 89).SameExceptPosition(in first));
+        Assert.False(PersistenceTestKit.Snapshot(experience: 4322).SameExceptPosition(in first));
+        Assert.False(PersistenceTestKit.Snapshot(inventorySlot: 4).SameExceptPosition(in first));
+        Assert.False(
+            PersistenceTestKit.Snapshot(sections: [new CryBits.Contracts.Modules.ModuleSaveSection("test.kept", 1, "1")])
+                .SameExceptPosition(in first));
     }
 
     [Fact]

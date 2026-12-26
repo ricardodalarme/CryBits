@@ -5,7 +5,6 @@ using CryBits.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
 using System.Runtime.CompilerServices;
 
@@ -308,7 +307,6 @@ public sealed class TickEventAccumulatorTests
         BufferTestKit.Content,
         new TickContext(new Tick(tick), new TickRate(20), BufferTestKit.Revision, BufferTestKit.WorldSeed),
         new ZoneSpatialIndex(),
-        new ReplicationJournal(8),
         new ZoneRandomStreams(BufferTestKit.WorldSeed, BufferTestKit.Zone),
         boundary.Commands,
         boundary.Events,

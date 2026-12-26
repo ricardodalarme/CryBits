@@ -83,7 +83,6 @@ public sealed class LevelRewardSaveTests
             content,
             TickContext.Create(new Tick(1), new TickRate(30), content.Revision, layout.WorldSeed),
             zone.Spatial,
-            zone.Journal,
             zone.Random,
             plan.Boundary.Commands,
             plan.Boundary.Events,
@@ -136,7 +135,7 @@ public sealed class LevelRewardSaveTests
         var world = new CryBits.Simulation.Ecs.World();
         model.Server().RegisterComponents(world);
         var zone = new ZoneState(
-            TestData.Zone, world, content, new ZoneSpatialIndex(), new ReplicationJournal(), 7);
+            TestData.Zone, world, content, new ZoneSpatialIndex(), 7);
         var spawn = CharacterStateMapper.ToSpawn(record, new EntityKey(record.Id), accessLevel: 0);
         Assert.True(spawn.IsSuccess);
         var player = new CharacterSpawner().Spawn(zone, content, spawn.Value);
@@ -169,7 +168,6 @@ public sealed class LevelRewardSaveTests
         content,
         TickContext.Create(new Tick(5), new TickRate(30), content.Revision, 7),
         zone.Spatial,
-        zone.Journal,
         zone.Random,
         new CommandBuffer(),
         new EventBuffer(),

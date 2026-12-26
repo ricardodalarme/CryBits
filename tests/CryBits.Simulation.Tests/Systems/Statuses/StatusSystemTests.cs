@@ -15,7 +15,6 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.Statuses;
 using CryBits.Simulation.Zones;
 using CryBits.Simulation.Tests.Harness;
@@ -287,14 +286,13 @@ public sealed class StatusSystemTests
         var effects = new EffectSystem();
         var commands = new CommandBuffer();
         var spatial = new ZoneSpatialIndex();
-        var journal = new ReplicationJournal();
         var rng = new ZoneRandomStreams(1, new ZoneId(Guid.Parse("22222222-2222-4222-8222-222222222222")));
 
         void Step(long tick, Effect effect)
         {
             commands.Clear();
             commands.Add(new EffectRequest(target, target, effect));
-            var ctx = new SystemContext(world, content, AtTick(tick, content), spatial, journal, rng, commands, new EventBuffer(), null);
+            var ctx = new SystemContext(world, content, AtTick(tick, content), spatial, rng, commands, new EventBuffer(), null);
             effects.Execute(in ctx);
         }
 

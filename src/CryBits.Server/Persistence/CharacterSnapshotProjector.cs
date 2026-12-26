@@ -87,6 +87,36 @@ public static class CharacterSnapshotProjector
         }
     }
 
+    /// <summary>
+    /// Projects a snapshot that differs from an already projected one only in where the character stands:
+    /// the record keeps everything it has, so a walking player costs no new lists.
+    /// </summary>
+    /// <param name="projected">The record the earlier snapshot was projected into.</param>
+    /// <param name="snapshot">The newer snapshot.</param>
+    /// <param name="updatedAt">The time of the save.</param>
+    /// <param name="playedTicks">The character's played time.</param>
+    /// <returns>The moved record.</returns>
+    public static CharacterRecord ProjectMove(
+        CharacterRecord projected,
+        in SimulationSnapshot snapshot,
+        DateTimeOffset updatedAt,
+        long playedTicks)
+    {
+        ArgumentNullException.ThrowIfNull(projected);
+
+        var placement = snapshot.Position;
+        var state = projected.State with
+        {
+            Zone = snapshot.Zone,
+            Map = placement.Map,
+            Tile = placement.Tile,
+            World = placement.World,
+            Facing = placement.Facing,
+            PlayedTicks = playedTicks,
+        };
+        return projected.WithState(state, snapshot.ContentRevision, updatedAt, updatedAt);
+    }
+
     /// <summary>Builds the durable document from the simulated components.</summary>
     private static bool TryBuildState(
         CharacterRecord baseline,

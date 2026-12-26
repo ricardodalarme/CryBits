@@ -97,8 +97,6 @@ public sealed record HarnessOptions
     public ImmutableArray<IInvariantFailureHook> FailureHooks { get; init; } =
         ImmutableArray<IInvariantFailureHook>.Empty;
 
-    /// <summary>Gets the replication journal capacity in frames.</summary>
-    public int JournalCapacity { get; init; } = 64;
 
     /// <summary>
     /// Gets the frozen game model to simulate, or <see langword="null"/> to use the default

@@ -4,7 +4,6 @@ using CryBits.Core.Time;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
 
 namespace CryBits.Simulation.Tests.Scheduling;
@@ -47,7 +46,6 @@ internal static class SchedulingTestKit
             Content,
             new TickContext(new Tick(tick), new TickRate(20), Revision, WorldSeed),
             new ZoneSpatialIndex(),
-            new ReplicationJournal(8),
             new ZoneRandomStreams(WorldSeed, Zone));
     }
 }

@@ -140,12 +140,10 @@ internal static class ReplicationTestKit
 
     /// <summary>Creates a zone with every replicated component registered.</summary>
     /// <param name="content">The pinned content; the shared test catalog when omitted.</param>
-    /// <param name="journalCapacity">The journal retention window.</param>
     /// <param name="zoneId">The zone identity; the shared test identity when omitted.</param>
     /// <param name="copyOf">The map the zone is a copy of; empty for a shared zone.</param>
     internal static ZoneState NewZone(
         ContentSnapshot? content = null,
-        int journalCapacity = ReplicationJournal.DefaultCapacity,
         ZoneId? zoneId = null,
         MapId copyOf = default)
     {
@@ -154,7 +152,6 @@ internal static class ReplicationTestKit
             new SimulationWorld(),
             content ?? NewContent(),
             new ZoneSpatialIndex(),
-            new ReplicationJournal(journalCapacity),
             worldSeed: 7)
         {
             CopyOf = copyOf,
@@ -280,7 +277,6 @@ internal sealed class ReplicationHarness
 
     /// <summary>Creates a harness with one player observer at a tile.</summary>
     /// <param name="radiusChunks">The observer's interest radius.</param>
-    /// <param name="journalCapacity">The journal retention window.</param>
     /// <param name="sessionSeed">The session identity seed.</param>
     /// <param name="content">The pinned content; the shared test catalog when omitted.</param>
     /// <param name="budget">
@@ -293,7 +289,6 @@ internal sealed class ReplicationHarness
     /// <param name="flowPolicy">The client-flow policy; the default when omitted.</param>
     public ReplicationHarness(
         int radiusChunks = 2,
-        int journalCapacity = ReplicationJournal.DefaultCapacity,
         byte sessionSeed = 1,
         ContentSnapshot? content = null,
         SnapshotBandwidthPolicy? budget = null,
@@ -301,7 +296,7 @@ internal sealed class ReplicationHarness
         int aliasCapacity = InterestManager.DefaultAliasCapacity,
         SnapshotClientFlowPolicy? flowPolicy = null)
     {
-        Zone = ReplicationTestKit.NewZone(content, journalCapacity);
+        Zone = ReplicationTestKit.NewZone(content);
         Content = content ?? ReplicationTestKit.NewContent();
         budget ??= new SnapshotBandwidthPolicy(24 * 1024, 8 * 1024);
         Interest = new InterestManager(new InterestPolicy(radiusChunks, budget: budget));

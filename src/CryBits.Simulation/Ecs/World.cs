@@ -164,7 +164,7 @@ public sealed class World
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             // Fail cleanly: a copy that could not add every component must not leave a half-built entity,
-            // a structural journal entry, or a bumped revision for an entity that no longer exists.
+            // a structural change entry, or a bumped revision for an entity that no longer exists.
             target.RollbackSpawn(copy, structuralStart, revisionStart);
             throw;
         }
@@ -190,7 +190,7 @@ public sealed class World
     /// or component-write changes in between, and is rolling back an entity it still owns. The entity's
     /// components and dirty mask are removed, structural changes recorded after
     /// <paramref name="structuralCount"/> are truncated, and the world revision is restored so a failed
-    /// copy or spawn leaves no trace in the change journal or revision.
+    /// copy or spawn leaves no trace in the change set or revision.
     /// </para>
     /// <para>
     /// Every component present on the entity is checked against the current write guard exactly like

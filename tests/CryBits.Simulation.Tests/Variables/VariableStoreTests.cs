@@ -10,6 +10,30 @@ namespace CryBits.Simulation.Tests.Variables;
 public sealed class VariableStoreTests
 {
     [Fact]
+    public void A_saved_section_follows_every_change()
+    {
+        var store = new VariableStore();
+        var alice = new EntityKey(Guid.Parse("11111111-1111-1111-1111-111111111111"));
+        store.SetNumber(VariableScope.Character, alice.Value, "gold", 1);
+        var first = store.CaptureCharacterSection(alice)!.Data;
+
+        // A switch that is off is the same as the value of a variable never set, and is still a new key.
+        store.SetSwitch(VariableScope.Character, alice.Value, "door", false);
+        var second = store.CaptureCharacterSection(alice)!.Data;
+        store.SetNumber(VariableScope.Character, alice.Value, "gold", 2);
+        var third = store.CaptureCharacterSection(alice)!.Data;
+
+        Assert.DoesNotContain("door", first, StringComparison.Ordinal);
+        Assert.Contains("door", second, StringComparison.Ordinal);
+        Assert.NotEqual(second, third);
+
+        store.ClearOwner(VariableScope.Character, alice.Value);
+        Assert.Null(store.CaptureCharacterSection(alice));
+        store.SetNumber(VariableScope.Character, alice.Value, "gold", 3);
+        Assert.Contains("3", store.CaptureCharacterSection(alice)!.Data, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Character_switch_tracks_once_per_character_and_round_trips_save_section()
     {
         var store = new VariableStore();

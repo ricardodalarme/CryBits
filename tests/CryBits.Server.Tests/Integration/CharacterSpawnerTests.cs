@@ -159,7 +159,6 @@ public sealed class CharacterSpawnerTests
             world,
             content,
             new ZoneSpatialIndex(),
-            new ReplicationJournal(),
             7);
         var record = TestData.Character("Alice", characterId: Guid.Parse("d2000000-0000-4000-8000-0000000000ac"));
         record = record.WithState(
@@ -252,7 +251,6 @@ public sealed class CharacterSpawnerTests
             world,
             content,
             new ZoneSpatialIndex(),
-            new ReplicationJournal(),
             7);
         var spawner = new CharacterSpawner();
         var spawn = SpawnRequest(TestData.Character("Alice", characterId: Guid.Parse("d2000000-0000-4000-8000-000000000006")));

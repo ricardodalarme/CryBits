@@ -48,7 +48,6 @@ internal sealed class DomainZone
         History = new RecordingItemHistoryJournal();
         World = DomainTestKit.NewWorld(content);
         Spatial = new ZoneSpatialIndex();
-        Journal = new ReplicationJournal(8);
         Boundary = new BuffersPhaseBoundary(World);
         Random = new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone);
         Party = new PartyRegistry(PartyRules.Default, new RecordingPartyStore());
@@ -92,9 +91,6 @@ internal sealed class DomainZone
 
     /// <summary>Gets the zone spatial index.</summary>
     internal ZoneSpatialIndex Spatial { get; }
-
-    /// <summary>Gets the replication journal.</summary>
-    internal ReplicationJournal Journal { get; }
 
     /// <summary>Gets the phase boundary that owns the buffers.</summary>
     internal BuffersPhaseBoundary Boundary { get; }
@@ -203,7 +199,6 @@ internal sealed class DomainZone
             Content,
             new TickContext(new Tick(tick), new TickRate(30), DomainTestKit.Revision, CoreSystemTestKit.WorldSeed),
             Spatial,
-            Journal,
             Random,
             Boundary.Commands,
             Boundary.Events,

@@ -10,12 +10,12 @@ using System.Collections.Immutable;
 namespace CryBits.Simulation.Zones;
 
 /// <summary>
-/// The state of one simulated zone: one world, one spatial index, one journal, and one tick.
+/// The state of one simulated zone: one world, one spatial index, one change table, and one tick.
 /// </summary>
 /// <remarks>
 /// <para>
 /// A zone is the unit of authoritative simulation ownership. It never shares a world, a spatial index,
-/// a journal, a tick, or a random stream with another zone, and it references no other zone.
+/// a change table, a tick, or a random stream with another zone, and it references no other zone.
 /// </para>
 /// <para>
 /// The zone does not run systems yet. The scheduler executes them between <see cref="BeginTick"/> and
@@ -38,7 +38,7 @@ public sealed class ZoneState
     private bool _tickOpen;
     private bool _tickStarted;
 
-    /// <summary>Initializes a zone with its own world, spatial index, and journal.</summary>
+    /// <summary>Initializes a zone with its own world and spatial index.</summary>
     /// <param name="id">The stable zone identity.</param>
     /// <param name="content">The content snapshot the zone starts on.</param>
     /// <param name="worldSeed">
@@ -48,16 +48,15 @@ public sealed class ZoneState
     /// <exception cref="ArgumentException"><paramref name="id"/> is <see cref="ZoneId.Empty"/>.</exception>
     /// <exception cref="ArgumentNullException"><paramref name="content"/> is <see langword="null"/>.</exception>
     public ZoneState(ZoneId id, ContentSnapshot content, ulong worldSeed = 0)
-        : this(id, new World(), content, new ZoneSpatialIndex(), new ReplicationJournal(), worldSeed)
+        : this(id, new World(), content, new ZoneSpatialIndex(), worldSeed)
     {
     }
 
-    /// <summary>Initializes a zone around an existing world, spatial index, and journal.</summary>
+    /// <summary>Initializes a zone around an existing world and spatial index.</summary>
     /// <param name="id">The stable zone identity.</param>
     /// <param name="world">The world the zone owns.</param>
     /// <param name="content">The content snapshot the zone starts on.</param>
     /// <param name="spatial">The spatial index of the zone.</param>
-    /// <param name="journal">The replication journal of the zone.</param>
     /// <param name="worldSeed">
     /// The world seed the zone derives its random streams from. Must be constant for the lifetime of the
     /// world; hosts pass the real seed and only tests rely on the neutral zero default.
@@ -65,7 +64,7 @@ public sealed class ZoneState
     /// <exception cref="ArgumentException"><paramref name="id"/> is <see cref="ZoneId.Empty"/>.</exception>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <remarks>
-    /// The caller hands over ownership: the world, index, and journal must not be used by another zone
+    /// The caller hands over ownership: the world and index must not be used by another zone
     /// or mutated outside the zone's tick.
     /// </remarks>
     public ZoneState(
@@ -73,7 +72,6 @@ public sealed class ZoneState
         World world,
         ContentSnapshot content,
         ZoneSpatialIndex spatial,
-        ReplicationJournal journal,
         ulong worldSeed = 0)
     {
         if (id.IsEmpty)
@@ -84,13 +82,11 @@ public sealed class ZoneState
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(spatial);
-        ArgumentNullException.ThrowIfNull(journal);
 
         Id = id;
         World = world;
         Content = content;
         Spatial = spatial;
-        Journal = journal;
         WorldSeed = worldSeed;
         Random = new ZoneRandomStreams(worldSeed, id);
         _tick = world.Tick;
@@ -130,8 +126,8 @@ public sealed class ZoneState
     /// <summary>The spatial index of the zone.</summary>
     public ZoneSpatialIndex Spatial { get; }
 
-    /// <summary>The replication journal of the zone.</summary>
-    public ReplicationJournal Journal { get; }
+    /// <summary>What each committed tick changed, for replication.</summary>
+    public ChangeTable Changes { get; } = new();
 
     /// <summary>The current simulation tick.</summary>
     public Tick Tick => _tick;
@@ -154,7 +150,7 @@ public sealed class ZoneState
     /// <remarks>
     /// The very first tick may equal the world's starting tick, so a zone can begin at
     /// <see cref="Tick.Zero"/>. Every later tick must increase: re-beginning a consumed tick would append
-    /// a second frame for a tick the journal already holds, which would then fail at
+    /// a second frame for a tick the change table already holds, which would then fail at
     /// <see cref="EndTick"/> and leave the tick open.
     /// </remarks>
     public void BeginTick(Tick tick, ContentSnapshot content)
@@ -186,7 +182,7 @@ public sealed class ZoneState
     /// <remarks>
     /// The frame is built from <see cref="World"/>'s current change set and appended before the set is
     /// cleared, so a rejected append leaves the tick open and the changes intact. A rejected append is not
-    /// recovered by retrying <see cref="EndTick"/> at the same tick, because the journal still rejects it;
+    /// recovered by retrying <see cref="EndTick"/> at the same tick, because the change table still rejects it;
     /// <see cref="AbortTick"/> is the recovery path. Systems are not run here; the scheduler owns their
     /// execution.
     /// </remarks>
@@ -197,7 +193,7 @@ public sealed class ZoneState
             throw new InvalidOperationException("No tick is in progress; call BeginTick first.");
         }
 
-        Journal.Append(BuildFrame());
+        Changes.Commit(BuildFrame());
         World.Changes.Clear();
         _tickOpen = false;
     }
@@ -215,9 +211,8 @@ public sealed class ZoneState
     /// <see cref="BeginTick"/> must advance past it.
     /// </para>
     /// <para>
-    /// The aborted tick's changes are not replicated and never will be, so the journal is invalidated
-    /// through that tick: a consumer whose baseline is at or before it must receive a keyframe instead of
-    /// an empty delta. That is why an abort also drops the previously retained frames.
+    /// The change table never hears of the aborted tick's changes, so it raises its epoch: a consumer
+    /// whose baseline is from an earlier epoch must receive a keyframe instead of a delta.
     /// </para>
     /// <para>
     /// The aborted tick must never be used as a snapshot, keyframe, join, or delta baseline. A host that
@@ -232,7 +227,7 @@ public sealed class ZoneState
             throw new InvalidOperationException("No tick is in progress; call BeginTick first.");
         }
 
-        Journal.InvalidateThrough(_tick);
+        Changes.Invalidate(_tick);
         World.Changes.Clear();
         _tickOpen = false;
     }

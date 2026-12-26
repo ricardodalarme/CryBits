@@ -8,8 +8,8 @@ namespace CryBits.Server.Ticking;
 /// <remarks>
 /// <para>
 /// Replication follows the documented tick sequence: it runs after a zone completed its graph and
-/// committed its journal frame, and before the global domain and the persistence pump. It therefore sees
-/// a closed tick and can read the journal, the interest state, and the world without racing a system.
+/// committed its change frame, and before the global domain and the persistence pump. It therefore sees
+/// a closed tick and can read the change table, the interest state, and the world without racing a system.
 /// </para>
 /// <para>
 /// A zone that aborted its tick is never replicated: its half-applied changes must not be encoded. The

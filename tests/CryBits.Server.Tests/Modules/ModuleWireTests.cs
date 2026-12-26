@@ -89,7 +89,6 @@ public sealed class ModuleWireTests
             world,
             content,
             new ZoneSpatialIndex(),
-            new ReplicationJournal(),
             worldSeed: 7);
         var interest = new InterestManager(new InterestPolicy(2));
         interest.RegisterZone(zone);
@@ -153,7 +152,6 @@ public sealed class ModuleWireTests
             content,
             TickContext.Create(tick, new TickRate(30), content.Revision, 7),
             zone.Spatial,
-            zone.Journal,
             zone.Random,
             boundary.Commands,
             boundary.Events,

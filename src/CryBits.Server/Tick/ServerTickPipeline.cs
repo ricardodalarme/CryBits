@@ -26,7 +26,7 @@ namespace CryBits.Server.Ticking;
 /// Run every zone sequentially, in ascending zone order: open the zone's effect scope, begin the tick,
 /// execute the zone graph through its <see cref="CryBits.Simulation.Buffers.BuffersPhaseBoundary"/>, preflight
 /// the staged persistence effects while the tick is still open, and end the tick. The replication
-/// baseline is marked only after the tick committed its journal frame and its staged effects were applied,
+/// baseline is marked only after the tick committed its change frame and its staged effects were applied,
 /// outside the abort path.
 /// </description></item>
 /// <item><description>
@@ -49,7 +49,7 @@ namespace CryBits.Server.Ticking;
 /// </description></item>
 /// </list>
 /// <para>
-/// A zone that throws is aborted, not repaired: its journal is invalidated, its buffers are reset, and
+/// A zone that throws is aborted, not repaired: its epoch is raised, its buffers are reset, and
 /// the remaining zones still run. The host then discards the zone and rebuilds it (ADR-069), because
 /// writes already made to its world cannot be undone.
 /// </para>
@@ -57,14 +57,14 @@ namespace CryBits.Server.Ticking;
 /// <b>Durable staging.</b> A zone's persistence and trade effects are staged before the tick and
 /// preflighted after the graph while the tick is still open, so a staged trade that cannot be reserved
 /// aborts the tick with zero durable effects. The staged effects are applied only after <c>EndTick</c>
-/// appends the journal frame; a commit-time refusal discards the zone without marking a baseline,
+/// appends the change frame; a commit-time refusal discards the zone without marking a baseline,
 /// replicating, or fanning facts out.
 /// </para>
 /// <para>
 /// Snapshot encoding and per-observer sending belong to W7-F, and so does the real replicable baseline.
 /// Until then the pipeline marks a zone as having a baseline only because the tick really did append a
-/// journal frame for it: <c>HasBaseline</c> therefore means "this zone has completed at least one
-/// authoritative tick and its journal holds a frame", which is the strongest honest guarantee a
+/// change frame for it: <c>HasBaseline</c> therefore means "this zone has completed at least one
+/// authoritative tick and its change table holds it", which is the strongest honest guarantee a
 /// pre-replication host can give the entry gate. A completed tick marks it even if it ran without
 /// sessions; a faulted or aborted tick never does. W7-F replaces the mark with a built snapshot baseline.
 /// </para>
@@ -112,7 +112,7 @@ public sealed class ServerTickPipeline : ITickStep
     /// <param name="replication">
     /// The per-zone replication seam, or <see langword="null"/> for
     /// <see cref="NoReplicationTickStep"/>. It runs after a zone committed its tick and before the global
-    /// domain, so a replication failure can never abort a zone that already produced its journal frame.
+    /// domain, so a replication failure can never abort a zone that already produced its change frame.
     /// </param>
     /// <param name="fanOut">
     /// The per-zone event fan-out seam, or <see langword="null"/> for <see cref="NoEventFanOutStep"/>. It
@@ -294,7 +294,6 @@ public sealed class ServerTickPipeline : ITickStep
                 zone.Content,
                 tickContext,
                 zone.Spatial,
-                zone.Journal,
                 zone.Random,
                 boundary.Commands,
                 boundary.Events,
@@ -321,7 +320,7 @@ public sealed class ServerTickPipeline : ITickStep
         {
             // Abort, never repair: a half-run tick must not be replicated, joined from, or used as a
             // baseline. Reset drops the phase buffers (including the unapplied structural commands and
-            // the unconsumed commands) and AbortTick invalidates the journal through this tick.
+            // the unconsumed commands) and AbortTick raises the change table's epoch.
             _staging?.DiscardZoneEffects();
             boundary.Reset();
 
@@ -340,7 +339,7 @@ public sealed class ServerTickPipeline : ITickStep
             return false;
         }
 
-        // EndTick succeeded and the journal frame is the irrevocable commit point. The staged effects are
+        // EndTick succeeded and the change frame is the irrevocable commit point. The staged effects are
         // applied now, after the commit. A refusal here cannot abort a framed tick: the zone is discarded
         // without marking a baseline, replicating, or fanning the tick out.
         try
@@ -360,7 +359,7 @@ public sealed class ServerTickPipeline : ITickStep
             return false;
         }
 
-        // The tick committed its journal frame and its staged effects, so the baseline seam runs outside
+        // The tick committed its change frame and its staged effects, so the baseline seam runs outside
         // the abort path. A seam failure is a host fault, not a simulation fault: the tick is not reset and
         // is not reported as faulted, but the failure is surfaced so an operator can see the entry gate
         // stays closed.
@@ -379,7 +378,7 @@ public sealed class ServerTickPipeline : ITickStep
         }
 
         // Replication is the next phase of a committed zone. It runs outside the abort path because the
-        // journal frame already exists: a broken encoder must not roll back a tick the world applied.
+        // change frame already exists: a broken encoder must not roll back a tick the world applied.
         try
         {
             _replication.Replicate(plan, tick);

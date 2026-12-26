@@ -243,7 +243,6 @@ public sealed class DeltaConvergenceTests
     {
         var harness = new ReplicationHarness(
             radiusChunks: 2,
-            journalCapacity: 1024,
             budget: new CryBits.Networking.Snapshots.SnapshotBandwidthPolicy(
                 InterestPolicy.DefaultMaxSnapshotBytes,
                 InterestPolicy.DefaultSlowClientBytes));
@@ -384,9 +383,90 @@ public sealed class DeltaConvergenceTests
         return EntityHandle.None;
     }
 
+    [Theory]
+    [InlineData(0x1UL)]
+    [InlineData(0x2UL)]
+    [InlineData(0x3UL)]
+    public void ChangesWrittenOnce_ReachAClientThatLosesSnapshotsAndSurviveAbortedTicks(ulong seed)
+    {
+        var harness = new ReplicationHarness(radiusChunks: 2);
+        EntityHandle[] npcs = new EntityHandle[8];
+        for (var index = 0; index < npcs.Length; index++)
+        {
+            npcs[index] = ReplicationTestKit.NewNpc(harness.Zone, 8 + index, 11);
+        }
+
+        // Written only by aborted ticks, so nothing later repairs what the client was not told.
+        EntityHandle quiet = ReplicationTestKit.NewNpc(harness.Zone, 16, 11);
+
+        var client = new ReplicaClient(harness.Zone.Id);
+        var deliveries = new List<(long Due, byte[] Payload)>();
+        var acks = new List<(long Due, uint Sequence)>();
+        var random = DeterministicRandom.Create(seed);
+        SnapshotBuildResult first = harness.Tick();
+        Assert.True(client.Apply(first).Applied);
+        harness.Ack(first.SnapshotSequence);
+        harness.Interest.SetPolicy(
+            harness.Session,
+            new InterestPolicy(2, budget: new SnapshotBandwidthPolicy(300, 300)));
+
+        // Nothing is written twice on purpose: a change that is lost and never resent stays missing.
+        for (var tick = 1; tick <= 200; tick++)
+        {
+            Deliver(deliveries, acks, tick, client, new StringBuilder());
+            ProcessAcks(acks, tick, harness);
+
+            EntityHandle npc = npcs[random.NextInt32(npcs.Length)];
+            int hp = 1 + random.NextInt32(9);
+            bool move = random.NextInt32(2) == 0;
+            int x = 8 + random.NextInt32(8);
+
+            void Write(ZoneState zone)
+            {
+                if (move)
+                {
+                    ReplicationTestKit.Move(zone, npc, x, 12);
+                }
+                else
+                {
+                    ReplicationTestKit.SetVitals(zone, npc, hp);
+                }
+            }
+
+            if (tick % 17 == 0)
+            {
+                harness.Zone.BeginTick(harness.Zone.Tick.Next, harness.Content);
+                ReplicationTestKit.SetVitals(harness.Zone, quiet, 1 + (tick % 9));
+                harness.Zone.AbortTick();
+                continue;
+            }
+
+            SnapshotBuildResult built = harness.Tick(Write);
+            if (built.HasPayload && random.NextInt32(100) >= 40)
+            {
+                deliveries.Add((tick + 1 + random.NextInt32(3), built.Payload.ToArray()));
+            }
+        }
+
+        // The budget stays as it is: a new interest policy would resend everything and hide a lost change.
+        for (var tick = 201; tick <= 260; tick++)
+        {
+            Deliver(deliveries, acks, tick, client, new StringBuilder());
+            ProcessAcks(acks, tick, harness);
+
+            SnapshotBuildResult built = harness.Tick();
+            if (built.HasPayload)
+            {
+                deliveries.Add((tick + 1, built.Payload.ToArray()));
+            }
+        }
+
+        AssertReplicaMatchesServer(harness, client);
+    }
+
     private static ScenarioOutcome RunLossyScenario(ulong seed, int ticks)
     {
-        var harness = new ReplicationHarness(radiusChunks: 2, journalCapacity: 1024);
+        var harness = new ReplicationHarness(radiusChunks: 2);
         EntityHandle[] npcs = new EntityHandle[8];
         for (var index = 0; index < npcs.Length; index++)
         {

@@ -9,6 +9,7 @@ namespace CryBits.Server.Replication;
 /// </summary>
 /// <param name="Sequence">The snapshot sequence the client will acknowledge.</param>
 /// <param name="Tick">The simulation tick the snapshot describes.</param>
+/// <param name="Epoch">The zone's epoch when it was built.</param>
 /// <param name="Keyframe">Whether the snapshot replaces the client's whole live set.</param>
 /// <param name="Spawns">The entity handles and aliases the snapshot introduces.</param>
 /// <param name="Pending">
@@ -21,6 +22,7 @@ namespace CryBits.Server.Replication;
 internal sealed record SentSnapshot(
     uint Sequence,
     long Tick,
+    int Epoch,
     bool Keyframe,
     (EntityHandle Handle, WireEntityId Alias)[] Spawns,
     WireEntityId[] Pending,
@@ -51,7 +53,7 @@ internal readonly record struct CachedKeyframe(
 /// lane coalesces payloads (ADR-039), so a sent snapshot can be replaced by a newer one before it is
 /// flushed; a delta encoded against an unacknowledged snapshot would therefore lose the changes of the
 /// superseded frame. Encoding against the acknowledged baseline makes every snapshot independently
-/// reconstructible, which is why the builder recomputes from the journal on every tick.
+/// reconstructible, which is why the builder recomputes the changes on every tick.
 /// </para>
 /// <para>
 /// The client's known alias set advances only when a snapshot is acknowledged. An acknowledgement names
@@ -70,9 +72,9 @@ internal readonly record struct CachedKeyframe(
 /// <b>Freshness</b> is the second half of the ack contract. Bandwidth deferral can omit one entity's
 /// update from a snapshot the client then acknowledges, so the acknowledged baseline alone overstates
 /// what the client knows about that entity. Each known alias therefore carries the tick its state is
-/// complete at, advanced only when a snapshot that carried it is acknowledged. The builder replays the
-/// journal from the oldest freshness, which is what makes a deferred update loss-free instead of a
-/// permanent desync.
+/// complete at, advanced only when a snapshot that carried it is acknowledged. The builder asks for what
+/// was written since that tick, which is what makes a deferred update loss-free instead of a permanent
+/// desync.
 /// </para>
 /// <para>
 /// A keyframe is authoritative: it resets the known set and the freshness on acknowledgement and clears
@@ -109,6 +111,7 @@ public sealed class ObserverReplicationLedger
     private uint _ackedSequence;
     private long _baselineTick = -1;
     private bool _hasBaseline;
+    private int _baselineEpoch;
     private bool _resyncRequired;
     private uint _keyframeOutstanding;
     private bool _keyframeOutstandingReliable;
@@ -170,6 +173,9 @@ public sealed class ObserverReplicationLedger
     /// <summary>Returns whether the observer has an acknowledged baseline.</summary>
     public bool HasBaseline => _hasBaseline;
 
+    /// <summary>The zone's epoch when the acknowledged snapshot was built.</summary>
+    public int BaselineEpoch => _baselineEpoch;
+
     /// <summary>The number of aliases quarantined because the server cannot encode them.</summary>
     /// <remarks>
     /// A quarantined alias is skipped instead of failing every snapshot of the observer, so one
@@ -215,25 +221,6 @@ public sealed class ObserverReplicationLedger
     /// <returns>The freshness tick, or -1 when the alias is not known.</returns>
     internal long FreshnessOf(WireEntityId alias) =>
         _freshness.TryGetValue(alias, out long tick) ? tick : -1;
-
-    /// <summary>
-    /// Returns the oldest tick the builder must replay to bring every known alias up to date.
-    /// </summary>
-    /// <param name="baselineTick">The acknowledged baseline tick.</param>
-    /// <returns>The oldest replay tick, or <paramref name="baselineTick"/> when nothing is stale.</returns>
-    internal long ReplayTick(long baselineTick)
-    {
-        long oldest = baselineTick;
-        foreach (var pair in _freshness)
-        {
-            if (pair.Value < oldest)
-            {
-                oldest = pair.Value;
-            }
-        }
-
-        return oldest;
-    }
 
     /// <summary>
     /// Consumes the observer's acknowledgement watermark and returns whether the next snapshot must be a
@@ -287,6 +274,7 @@ public sealed class ObserverReplicationLedger
         Apply(in acknowledged);
         _ackedSequence = acknowledged.Sequence;
         _baselineTick = acknowledged.Tick;
+        _baselineEpoch = acknowledged.Epoch;
         _hasBaseline = true;
 
         for (var pop = 0; pop <= index; pop++)
@@ -395,6 +383,7 @@ public sealed class ObserverReplicationLedger
     /// <summary>Records a built snapshot until the client acknowledges it.</summary>
     /// <param name="sequence">The snapshot sequence.</param>
     /// <param name="tick">The simulation tick the snapshot describes.</param>
+    /// <param name="epoch">The zone's epoch when it was built.</param>
     /// <param name="keyframe">Whether the snapshot is a keyframe.</param>
     /// <param name="spawns">The spawned entity handles and aliases.</param>
     /// <param name="pending">The aliases whose deferred change must keep an older freshness.</param>
@@ -405,6 +394,7 @@ public sealed class ObserverReplicationLedger
     internal void Record(
         uint sequence,
         long tick,
+        int epoch,
         bool keyframe,
         (EntityHandle Handle, WireEntityId Alias)[] spawns,
         WireEntityId[] pending,
@@ -430,6 +420,7 @@ public sealed class ObserverReplicationLedger
         _sent[slot] = new SentSnapshot(
             sequence,
             tick,
+            epoch,
             keyframe,
             spawns,
             pending,
@@ -575,6 +566,7 @@ public sealed class ObserverReplicationLedger
         _newestSent = 0;
         _ackedSequence = 0;
         _baselineTick = -1;
+        _baselineEpoch = 0;
         _hasBaseline = false;
         _resyncRequired = false;
         _keyframeOutstanding = 0;

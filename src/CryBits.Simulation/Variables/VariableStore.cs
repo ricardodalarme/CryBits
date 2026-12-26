@@ -91,6 +91,9 @@ public sealed class VariableStore
     private readonly Dictionary<string, VariableValue> _world = new(StringComparer.Ordinal);
     private readonly Dictionary<(VariableScope Scope, Guid OwnerId), Dictionary<string, VariableValue>> _scoped = [];
     private readonly Dictionary<Guid, string> _unreadable = [];
+
+    // Every character is offered to the save each tick, so its text is kept until a variable changes.
+    private readonly Dictionary<Guid, string> _serialized = [];
     private readonly List<VariableChange> _changes = [];
     private long _worldRevision;
 
@@ -371,7 +374,12 @@ public sealed class VariableStore
             return null;
         }
 
-        var json = SerializeMap(map);
+        if (!_serialized.TryGetValue(character.Value, out var json))
+        {
+            json = SerializeMap(map);
+            _serialized.Add(character.Value, json);
+        }
+
         return new ModuleSaveSection(CharacterSectionName, ModuleSaveSection.FirstVersion, json);
     }
 
@@ -391,6 +399,7 @@ public sealed class VariableStore
         }
 
         var map = GetOrCreateScoped(VariableScope.Character, character.Value);
+        _serialized.Remove(character.Value);
         map.Clear();
         var aboutMaps = 0;
         var others = 0;
@@ -457,6 +466,7 @@ public sealed class VariableStore
             if (scope == VariableScope.Character)
             {
                 _unreadable.Remove(ownerId);
+                _serialized.Remove(ownerId);
             }
         }
     }
@@ -500,8 +510,12 @@ public sealed class VariableStore
             return false;
         }
 
-        map.TryGetValue(key, out var previous);
+        var held = map.TryGetValue(key, out var previous);
         map[key] = next;
+        if (scope == VariableScope.Character && (!held || !previous.Equals(next)))
+        {
+            _serialized.Remove(ownerId);
+        }
 
         // Explored ground changes as characters walk, and is nothing quests or events react to.
         if (key.StartsWith(Systems.Maps.Explored.KeyPrefix, StringComparison.Ordinal))

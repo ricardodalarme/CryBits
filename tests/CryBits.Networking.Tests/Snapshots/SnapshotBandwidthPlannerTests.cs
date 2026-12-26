@@ -22,17 +22,12 @@ public sealed class SnapshotBandwidthPlannerTests
             new(PartyMember, SnapshotPriority.Party, 10),
             new(Local, SnapshotPriority.LocalPlayer, 10),
         ];
-        var observer = new FakeObserver { LocalPlayer = Local, Party = [PartyMember] };
 
-        SnapshotDeferralPlan plan = SnapshotBandwidthPlanner.Plan(
-            observer,
-            candidates,
-            new SnapshotBandwidthPolicy(35, 20));
+        Plan plan = Run(candidates, 35);
 
         Assert.Equal([Local, PartyMember, Nearby], plan.Send.Select(static candidate => candidate.Id));
         Assert.Equal([Distant], plan.Deferred.Select(static candidate => candidate.Id));
         Assert.Equal(30, plan.BytesUsed);
-        Assert.Equal(35, plan.BudgetBytes);
     }
 
     [Fact]
@@ -46,12 +41,8 @@ public sealed class SnapshotBandwidthPlannerTests
             new(Target, SnapshotPriority.Target, 10),
             new(Local, SnapshotPriority.LocalPlayer, 10),
         ];
-        var observer = new FakeObserver { LocalPlayer = Local, Party = [PartyMember] };
 
-        SnapshotDeferralPlan plan = SnapshotBandwidthPlanner.Plan(
-            observer,
-            candidates,
-            new SnapshotBandwidthPolicy(45, 20));
+        Plan plan = Run(candidates, 45);
 
         Assert.Equal([Local, Target, PartyMember, Nearby], plan.Send.Select(static candidate => candidate.Id));
         Assert.Equal([Distant], plan.Deferred.Select(static candidate => candidate.Id));
@@ -67,12 +58,8 @@ public sealed class SnapshotBandwidthPlannerTests
             new(newer, SnapshotPriority.Nearby, 10, WaitedSnapshots: 1),
             new(older, SnapshotPriority.Nearby, 10, WaitedSnapshots: 3),
         ];
-        var observer = new FakeObserver { LocalPlayer = Local };
 
-        SnapshotDeferralPlan plan = SnapshotBandwidthPlanner.Plan(
-            observer,
-            candidates,
-            new SnapshotBandwidthPolicy(10, 10));
+        Plan plan = Run(candidates, 10);
 
         Assert.Equal([older], plan.Send.Select(static candidate => candidate.Id));
         Assert.Equal([newer], plan.Deferred.Select(static candidate => candidate.Id));
@@ -86,42 +73,12 @@ public sealed class SnapshotBandwidthPlannerTests
             new(Local, SnapshotPriority.LocalPlayer, 100),
             new(Nearby, SnapshotPriority.Nearby, 10),
         ];
-        var observer = new FakeObserver { LocalPlayer = Local };
 
-        SnapshotDeferralPlan plan = SnapshotBandwidthPlanner.Plan(
-            observer,
-            candidates,
-            new SnapshotBandwidthPolicy(50, 10));
+        Plan plan = Run(candidates, 50);
 
         Assert.Equal([Local], plan.Send.Select(static candidate => candidate.Id));
         Assert.Equal([Nearby], plan.Deferred.Select(static candidate => candidate.Id));
         Assert.Equal(100, plan.BytesUsed);
-    }
-
-    [Fact]
-    public void Plan_SlowClientUsesTheReducedBudget()
-    {
-        SnapshotCandidate[] candidates =
-        [
-            new(Local, SnapshotPriority.LocalPlayer, 10),
-            new(PartyMember, SnapshotPriority.Party, 10),
-            new(Nearby, SnapshotPriority.Nearby, 10),
-        ];
-        var observer = new FakeObserver
-        {
-            LocalPlayer = Local,
-            Party = [PartyMember],
-            IsSlowClient = true,
-        };
-
-        SnapshotDeferralPlan plan = SnapshotBandwidthPlanner.Plan(
-            observer,
-            candidates,
-            new SnapshotBandwidthPolicy(100, 20));
-
-        Assert.Equal([Local, PartyMember], plan.Send.Select(static candidate => candidate.Id));
-        Assert.Equal([Nearby], plan.Deferred.Select(static candidate => candidate.Id));
-        Assert.Equal(20, plan.BudgetBytes);
     }
 
     [Fact]
@@ -134,42 +91,13 @@ public sealed class SnapshotBandwidthPlannerTests
             new(Nearby, SnapshotPriority.Nearby, 10),
         ];
         SnapshotCandidate[] reversed = [.. forward.Reverse()];
-        var observer = new FakeObserver { LocalPlayer = Local, Party = [PartyMember] };
 
-        SnapshotDeferralPlan first = SnapshotBandwidthPlanner.Plan(
-            observer,
-            forward,
-            new SnapshotBandwidthPolicy(100, 20));
-        SnapshotDeferralPlan second = SnapshotBandwidthPlanner.Plan(
-            observer,
-            reversed,
-            new SnapshotBandwidthPolicy(100, 20));
+        Plan first = Run(forward, 100);
+        Plan second = Run(reversed, 100);
 
         Assert.Equal(
             first.Send.Select(static candidate => candidate.Id),
             second.Send.Select(static candidate => candidate.Id));
-    }
-
-    [Fact]
-    public void Plan_DoesNotMutateTheObserverKnownEntitySet()
-    {
-        var known = new HashSet<WireEntityId> { Local, Nearby };
-        var observer = new FakeObserver
-        {
-            LocalPlayer = Local,
-            KnownEntities = known,
-        };
-        SnapshotCandidate[] candidates =
-        [
-            new(Local, SnapshotPriority.LocalPlayer, 10),
-            new(Nearby, SnapshotPriority.Nearby, 10),
-            new(Distant, SnapshotPriority.Normal, 10),
-        ];
-        WireEntityId[] before = [.. known];
-
-        _ = SnapshotBandwidthPlanner.Plan(observer, candidates, new SnapshotBandwidthPolicy(100, 20));
-
-        Assert.Equal(before, known);
     }
 
     [Fact]
@@ -181,10 +109,7 @@ public sealed class SnapshotBandwidthPlannerTests
             new(Nearby, SnapshotPriority.Nearby, 10),
         ];
 
-        SnapshotDeferralPlan plan = SnapshotBandwidthPlanner.Plan(
-            new FakeObserver { LocalPlayer = Local },
-            candidates,
-            new SnapshotBandwidthPolicy(0, 0));
+        Plan plan = Run(candidates, 0);
 
         Assert.Equal([Local], plan.Send.Select(static candidate => candidate.Id));
         Assert.Single(plan.Deferred);
@@ -195,10 +120,7 @@ public sealed class SnapshotBandwidthPlannerTests
     {
         SnapshotCandidate[] candidates = [new(Nearby, SnapshotPriority.Nearby, -1)];
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => SnapshotBandwidthPlanner.Plan(
-            new FakeObserver { LocalPlayer = Local },
-            candidates,
-            new SnapshotBandwidthPolicy(10, 10)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Run(candidates, 10));
     }
 
     [Fact]
@@ -206,25 +128,19 @@ public sealed class SnapshotBandwidthPlannerTests
     {
         SnapshotCandidate[] candidates = [new(Nearby, SnapshotPriority.Nearby, 10, WaitedSnapshots: -1)];
 
-        Assert.Throws<ArgumentOutOfRangeException>(() => SnapshotBandwidthPlanner.Plan(
-            new FakeObserver { LocalPlayer = Local },
-            candidates,
-            new SnapshotBandwidthPolicy(10, 10)));
+        Assert.Throws<ArgumentOutOfRangeException>(() => Run(candidates, 10));
     }
 
-    private sealed class FakeObserver : ISnapshotObserver
+    private static Plan Run(SnapshotCandidate[] candidates, int budget)
     {
-        public WireEntityId LocalPlayer { get; init; }
-
-        public IReadOnlyCollection<WireEntityId> Party { get; init; } = [];
-
-        public IReadOnlyCollection<WireEntityId> KnownEntities { get; init; } = [];
-
-        public bool IsSlowClient { get; init; }
-
-        public int DistanceChunks(WireEntityId id)
-        {
-            return id == LocalPlayer ? 0 : 1;
-        }
+        var selected = new bool[candidates.Length];
+        var order = new int[candidates.Length];
+        int used = SnapshotBandwidthPlanner.Select(candidates, budget, new ulong[candidates.Length], order, selected);
+        return new Plan(
+            [.. order.Where(i => selected[i]).Select(i => candidates[i])],
+            [.. order.Where(i => !selected[i]).Select(i => candidates[i])],
+            used);
     }
+
+    private sealed record Plan(SnapshotCandidate[] Send, SnapshotCandidate[] Deferred, int BytesUsed);
 }

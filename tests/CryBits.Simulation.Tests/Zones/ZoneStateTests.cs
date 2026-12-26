@@ -12,7 +12,7 @@ using CryBits.Simulation.Zones;
 namespace CryBits.Simulation.Tests.Zones;
 
 /// <summary>
-/// Verifies that a zone owns one world, index, and journal, and that a tick pins content and produces
+/// Verifies that a zone owns one world, index, and change table, and that a tick pins content and produces
 /// exactly one replication frame.
 /// </summary>
 public sealed class ZoneStateTests
@@ -24,7 +24,7 @@ public sealed class ZoneStateTests
     private static readonly ContentRevision RevisionTwo = new(Guid.Parse("77777777-7777-7777-7777-777777777777"));
 
     /// <summary>Creates a zone whose world has the Position component registered.</summary>
-    private static ZoneState NewZone(int journalCapacity = ReplicationJournal.DefaultCapacity, ulong worldSeed = 1)
+    private static ZoneState NewZone(ulong worldSeed = 1)
     {
         var world = new World();
         world.Components.Register<Position>(ComponentId.Position);
@@ -33,7 +33,6 @@ public sealed class ZoneStateTests
             world,
             ContentSnapshot.Empty,
             new ZoneSpatialIndex(),
-            new ReplicationJournal(journalCapacity),
             worldSeed);
     }
 
@@ -60,7 +59,7 @@ public sealed class ZoneStateTests
         Assert.NotNull(zone.World);
         Assert.Same(ContentSnapshot.Empty, zone.Content);
         Assert.NotNull(zone.Spatial);
-        Assert.NotNull(zone.Journal);
+        Assert.NotNull(zone.Changes);
         Assert.Equal(zone.World.Tick, zone.Tick);
         Assert.False(zone.IsTickOpen);
         Assert.Equal(1UL, zone.WorldSeed);
@@ -68,21 +67,18 @@ public sealed class ZoneStateTests
         Assert.Equal(1UL, zone.Random.WorldSeed);
     }
 
-    /// <summary>The zone keeps the exact world, index, and journal it was constructed with.</summary>
+    /// <summary>The zone keeps the exact world and index it was constructed with.</summary>
     [Fact]
     public void The_constructor_keeps_the_exact_instances_it_was_given()
     {
         var world = new World();
         var spatial = new ZoneSpatialIndex();
-        var journal = new ReplicationJournal(8);
 
-        var zone = new ZoneState(Zone, world, ContentSnapshot.Empty, spatial, journal);
+        var zone = new ZoneState(Zone, world, ContentSnapshot.Empty, spatial);
 
         Assert.Same(world, zone.World);
         Assert.Same(spatial, zone.Spatial);
-        Assert.Same(journal, zone.Journal);
         Assert.Same(ContentSnapshot.Empty, zone.Content);
-        Assert.Equal(8, zone.Journal.Capacity);
     }
 
     /// <summary>An empty identity cannot name a zone.</summary>
@@ -90,7 +86,7 @@ public sealed class ZoneStateTests
     public void The_constructor_rejects_an_empty_zone_id()
     {
         Assert.Throws<ArgumentException>(
-            () => new ZoneState(ZoneId.Empty, new World(), ContentSnapshot.Empty, new ZoneSpatialIndex(), new ReplicationJournal()));
+            () => new ZoneState(ZoneId.Empty, new World(), ContentSnapshot.Empty, new ZoneSpatialIndex()));
     }
 
     /// <summary>BeginTick advances the zone and the world and pins the supplied content.</summary>
@@ -117,7 +113,7 @@ public sealed class ZoneStateTests
         zone.BeginTick(Tick.Zero, ContentSnapshot.Empty);
         zone.EndTick();
 
-        Assert.Equal(0, zone.Journal.Latest!.Value.Tick.Value);
+        Assert.Equal(0, zone.Changes.Latest!.Value.Tick.Value);
     }
 
     /// <summary>EndTick appends exactly one frame and clears the change set.</summary>
@@ -132,8 +128,8 @@ public sealed class ZoneStateTests
 
         zone.EndTick();
 
-        Assert.Equal(1, zone.Journal.Count);
-        Assert.Equal(3, zone.Journal.Latest!.Value.Tick.Value);
+        Assert.NotNull(zone.Changes.Latest);
+        Assert.Equal(3, zone.Changes.Latest!.Value.Tick.Value);
         Assert.Equal(0, zone.World.Changes.DirtyCount);
         Assert.Empty(zone.World.Changes.StructuralChanges.ToArray());
         Assert.False(zone.IsTickOpen);
@@ -155,7 +151,7 @@ public sealed class ZoneStateTests
 
         zone.EndTick();
 
-        var frame = zone.Journal.Latest!.Value;
+        var frame = zone.Changes.Latest!.Value;
         Assert.Single(frame.Changes);
         Assert.Equal(entity, frame.Changes[0].Handle);
         Assert.True(frame.Changes[0].ChangedComponents.Has(ComponentId.Position));
@@ -173,7 +169,7 @@ public sealed class ZoneStateTests
         var zone = NewZone();
 
         Assert.Throws<InvalidOperationException>(() => zone.EndTick());
-        Assert.Equal(0, zone.Journal.Count);
+        Assert.Null(zone.Changes.Latest);
     }
 
     /// <summary>Two begins without an end would merge two ticks into one frame.</summary>
@@ -241,7 +237,7 @@ public sealed class ZoneStateTests
             () => zone.BeginTick(new Tick(4), ContentSnapshot.Empty));
         Assert.False(zone.IsTickOpen);
         Assert.Equal(4, zone.Tick.Value);
-        Assert.Equal(1, zone.Journal.Count);
+        Assert.NotNull(zone.Changes.Latest);
     }
 
     /// <summary>The starting tick can be simulated once and never again.</summary>
@@ -255,7 +251,7 @@ public sealed class ZoneStateTests
         Assert.Throws<ArgumentOutOfRangeException>(
             () => zone.BeginTick(Tick.Zero, ContentSnapshot.Empty));
         Assert.Equal(0, zone.Tick.Value);
-        Assert.Equal(1, zone.Journal.Count);
+        Assert.NotNull(zone.Changes.Latest);
     }
 
     /// <summary>Repeating a tick that is still open is rejected before time advances.</summary>
@@ -271,85 +267,101 @@ public sealed class ZoneStateTests
         Assert.True(zone.IsTickOpen);
     }
 
-    /// <summary>Each completed tick appends exactly one frame.</summary>
+    /// <summary>The table answers for any tick a client has seen, however old.</summary>
     [Fact]
-    public void Each_tick_appends_exactly_one_frame()
+    public void A_component_written_once_stays_changed_for_every_older_tick()
     {
-        var zone = NewZone(journalCapacity: 8);
+        var zone = NewZone();
+        zone.BeginTick(new Tick(1), ContentSnapshot.Empty);
+        var entity = zone.World.Create(Key);
+        _ = zone.World.Add(entity, new Position(Map(), WorldPosition.Zero, Direction.None));
+        using (var scope = zone.World.Write<Position>(entity))
+        {
+            scope.Value = new Position(Map(), WorldPosition.Zero, Direction.Down);
+        }
 
-        for (var tick = 1; tick <= 3; tick++)
+        zone.EndTick();
+
+        for (var tick = 2; tick <= 1000; tick++)
         {
             zone.BeginTick(new Tick(tick), ContentSnapshot.Empty);
             zone.EndTick();
         }
 
-        Assert.Equal(3, zone.Journal.Count);
-        Assert.True(zone.Journal.TryGetSince(Tick.Zero, out var frames));
-        Assert.Equal([1L, 2L, 3L], frames.Select(static frame => frame.Tick.Value).ToArray());
+        Assert.True(zone.Changes.ChangedSince(entity, 0).Has(ComponentId.Position));
+        Assert.True(zone.Changes.ChangedSince(entity, -1).Has(ComponentId.Position));
+        Assert.True(zone.Changes.ChangedSince(entity, 1).IsEmpty);
     }
 
-    /// <summary>
-    /// A rejected append leaves the tick open, and AbortTick unwedges it without a frame. The retained
-    /// frame ahead of the aborted tick is a later valid frame, so the abort only seals the baseline and
-    /// leaves it in place.
-    /// </summary>
+    /// <summary>A reused slot does not inherit what was written to the entity that had it before.</summary>
     [Fact]
-    public void A_rejected_append_is_recoverable_through_AbortTick()
+    public void A_reused_slot_starts_with_nothing_changed()
     {
-        var journal = new ReplicationJournal(4);
-        journal.Append(new ReplicationFrame(new Tick(5), [], []));
-        var zone = new ZoneState(Zone, new World(), ContentSnapshot.Empty, new ZoneSpatialIndex(), journal);
+        var zone = NewZone();
+        zone.BeginTick(new Tick(1), ContentSnapshot.Empty);
+        var first = zone.World.Create(Key);
+        _ = zone.World.Add(first, new Position(Map(), WorldPosition.Zero, Direction.None));
+        using (var scope = zone.World.Write<Position>(first))
+        {
+            scope.Value = new Position(Map(), WorldPosition.Zero, Direction.Down);
+        }
+
+        zone.EndTick();
+
+        zone.BeginTick(new Tick(2), ContentSnapshot.Empty);
+        zone.World.Destroy(first);
+        zone.EndTick();
+
+        zone.BeginTick(new Tick(3), ContentSnapshot.Empty);
+        var second = zone.World.Create(Key);
+        zone.EndTick();
+
+        Assert.Equal(first.Index, second.Index);
+        Assert.False(zone.Changes.ChangedSince(second, 0).Has(ComponentId.Position));
+    }
+
+    /// <summary>A rejected commit leaves the tick open, and AbortTick unwedges it.</summary>
+    [Fact]
+    public void A_rejected_commit_is_recoverable_through_AbortTick()
+    {
+        var zone = NewZone();
+        zone.Changes.Commit(new ReplicationFrame(new Tick(5), [], []));
 
         zone.BeginTick(new Tick(3), ContentSnapshot.Empty);
         _ = zone.World.Create(Key);
 
         Assert.Throws<ArgumentException>(() => zone.EndTick());
         Assert.True(zone.IsTickOpen);
-        Assert.Equal(1, journal.Count);
 
         zone.AbortTick();
 
         Assert.False(zone.IsTickOpen);
-        Assert.Equal(1, journal.Count);
         Assert.Equal(0, zone.World.Changes.DirtyCount);
         Assert.Empty(zone.World.Changes.StructuralChanges.ToArray());
-        Assert.False(journal.TryGetSince(new Tick(3), out _));
-        Assert.True(journal.TryGetSince(new Tick(5), out var frames));
-        Assert.Empty(frames);
 
         zone.BeginTick(new Tick(6), ContentSnapshot.Empty);
         zone.EndTick();
-        Assert.Equal(2, journal.Count);
-        Assert.Equal(6, journal.Latest!.Value.Tick.Value);
-        Assert.False(journal.TryGetSince(new Tick(3), out _));
+        Assert.Equal(6, zone.Changes.Latest!.Value.Tick.Value);
     }
 
-    /// <summary>Aborting a tick invalidates every baseline a pre-abort consumer could have held.</summary>
+    /// <summary>An abort raises the epoch: what was written in the tick is unknown to every client.</summary>
     [Fact]
-    public void AbortTick_invalidates_the_pre_abort_baseline()
+    public void Every_AbortTick_raises_the_epoch()
     {
-        var zone = NewZone(journalCapacity: 8);
-
+        var zone = NewZone();
         zone.BeginTick(new Tick(1), ContentSnapshot.Empty);
         zone.EndTick();
-        Assert.True(zone.Journal.TryGetSince(new Tick(1), out _));
+        Assert.Equal(0, zone.Changes.Epoch);
 
         zone.BeginTick(new Tick(2), ContentSnapshot.Empty);
-        _ = zone.World.Create(Key);
+        zone.AbortTick();
+        zone.BeginTick(new Tick(3), ContentSnapshot.Empty);
         zone.AbortTick();
 
-        Assert.Null(zone.Journal.Latest);
-        Assert.False(zone.Journal.TryGetSince(new Tick(1), out var frames));
-        Assert.Empty(frames);
-        Assert.False(zone.Journal.TryGetSince(new Tick(2), out _));
-
-        zone.BeginTick(new Tick(3), ContentSnapshot.Empty);
-        zone.EndTick();
-
-        Assert.True(zone.Journal.TryGetSince(new Tick(3), out frames));
-        Assert.Empty(frames);
-        Assert.False(zone.Journal.TryGetSince(new Tick(2), out _));
-        Assert.False(zone.Journal.TryGetSince(new Tick(1), out _));
+        Assert.Equal(2, zone.Changes.Epoch);
+        Assert.Null(zone.Changes.Latest);
+        Assert.Throws<ArgumentException>(
+            () => zone.Changes.Commit(new ReplicationFrame(new Tick(3), [], [])));
     }
 
     /// <summary>Aborting without an open tick is a caller error, like ending one.</summary>
@@ -376,88 +388,7 @@ public sealed class ZoneStateTests
 
         zone.BeginTick(new Tick(3), ContentSnapshot.Empty);
         zone.EndTick();
-        Assert.Equal(1, zone.Journal.Count);
-    }
-
-    /// <summary>Aborting the very first tick, tick zero, still seals that tick in the journal.</summary>
-    [Fact]
-    public void AbortTick_on_tick_zero_invalidates_tick_zero()
-    {
-        var zone = NewZone(journalCapacity: 4);
-
-        zone.BeginTick(Tick.Zero, ContentSnapshot.Empty);
-        _ = zone.World.Create(Key);
-        zone.AbortTick();
-
-        Assert.Null(zone.Journal.Latest);
-        Assert.False(zone.Journal.TryGetSince(Tick.Zero, out var frames));
-        Assert.Empty(frames);
-
-        zone.BeginTick(new Tick(1), ContentSnapshot.Empty);
-        zone.EndTick();
-
-        Assert.True(zone.Journal.TryGetSince(new Tick(1), out frames));
-        Assert.Empty(frames);
-        Assert.False(zone.Journal.TryGetSince(Tick.Zero, out _));
-    }
-
-    /// <summary>Two aborts in a row keep the invalid bound at the later tick.</summary>
-    [Fact]
-    public void Two_consecutive_aborts_invalidate_through_the_later_tick()
-    {
-        var zone = NewZone(journalCapacity: 4);
-
-        zone.BeginTick(new Tick(1), ContentSnapshot.Empty);
-        zone.AbortTick();
-
-        zone.BeginTick(new Tick(2), ContentSnapshot.Empty);
-        _ = zone.World.Create(Key);
-        zone.AbortTick();
-
-        Assert.Null(zone.Journal.Latest);
-        Assert.False(zone.Journal.TryGetSince(new Tick(1), out _));
-        Assert.False(zone.Journal.TryGetSince(new Tick(2), out _));
-        Assert.Throws<ArgumentException>(
-            () => zone.Journal.Append(new ReplicationFrame(new Tick(2), [], [])));
-
-        zone.BeginTick(new Tick(3), ContentSnapshot.Empty);
-        zone.EndTick();
-
-        Assert.True(zone.Journal.TryGetSince(new Tick(3), out var frames));
-        Assert.Empty(frames);
-        Assert.False(zone.Journal.TryGetSince(new Tick(2), out _));
-    }
-
-    /// <summary>An abort drops an evicted ring too: the retained window cannot survive it.</summary>
-    [Fact]
-    public void AbortTick_after_ring_eviction_clears_the_retained_window()
-    {
-        var zone = NewZone(journalCapacity: 2);
-
-        for (var tick = 1; tick <= 3; tick++)
-        {
-            zone.BeginTick(new Tick(tick), ContentSnapshot.Empty);
-            zone.EndTick();
-        }
-
-        Assert.Equal(2, zone.Journal.Count);
-
-        zone.BeginTick(new Tick(4), ContentSnapshot.Empty);
-        zone.AbortTick();
-
-        Assert.Equal(0, zone.Journal.Count);
-        Assert.Null(zone.Journal.Latest);
-        Assert.False(zone.Journal.TryGetSince(new Tick(3), out _));
-        Assert.False(zone.Journal.TryGetSince(new Tick(2), out _));
-        Assert.Throws<ArgumentException>(
-            () => zone.Journal.Append(new ReplicationFrame(new Tick(4), [], [])));
-
-        zone.BeginTick(new Tick(5), ContentSnapshot.Empty);
-        zone.EndTick();
-
-        Assert.True(zone.Journal.TryGetSince(new Tick(5), out var frames));
-        Assert.Empty(frames);
-        Assert.False(zone.Journal.TryGetSince(new Tick(4), out _));
+        Assert.NotNull(zone.Changes.Latest);
     }
 
     /// <summary>The same zone, tick, and stream always produce the same sequence.</summary>
@@ -489,7 +420,6 @@ public sealed class ZoneStateTests
             new World(),
             ContentSnapshot.Empty,
             new ZoneSpatialIndex(),
-            new ReplicationJournal(),
             worldSeed: 1);
         Assert.NotEqual(baseline, Draw(otherZone, tick, RandomStream.Loot, 4));
     }
@@ -520,8 +450,8 @@ public sealed class ZoneStateTests
         Drive(first);
         Drive(second);
 
-        var firstFrame = first.Journal.Latest!.Value;
-        var secondFrame = second.Journal.Latest!.Value;
+        var firstFrame = first.Changes.Latest!.Value;
+        var secondFrame = second.Changes.Latest!.Value;
 
         Assert.Equal(firstFrame.Tick, secondFrame.Tick);
         Assert.Equal(firstFrame.Changes.ToArray(), secondFrame.Changes.ToArray());

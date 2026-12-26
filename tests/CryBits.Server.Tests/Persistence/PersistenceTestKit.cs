@@ -33,7 +33,8 @@ internal static class PersistenceTestKit
         long tick = 12,
         InventoryState? inventoryOverride = null,
         ImmutableArray<CryBits.Contracts.Modules.ModuleSaveSection> sections = default,
-        ImmutableArray<CryBits.Contracts.Modules.EquipmentSaveSlot> customEquipment = default)
+        ImmutableArray<CryBits.Contracts.Modules.EquipmentSaveSlot> customEquipment = default,
+        WorldPosition? at = null)
     {
         var record = Record();
         var inventory = inventoryOverride ?? InventoryState.Empty.WithSlot(
@@ -56,7 +57,7 @@ internal static class PersistenceTestKit
             Revision,
             ContentSchemaVersion.Current,
             SimulationSnapshot.CurrentSchemaVersion,
-            new Position(record.State.Map, new WorldPosition((7 * 1024) + 700, (9 * 1024) + 900), Direction.Left),
+            new Position(record.State.Map, at ?? new WorldPosition((7 * 1024) + 700, (9 * 1024) + 900), Direction.Left),
             new PlayerProfile(FixedString64.From(record.State.DisplayName), classId ?? record.State.ClassId, 0),
             new Appearance(AssetId.Empty, 0, 0, 0, 0),
             new Vitals(hp, 10, 100, 30),

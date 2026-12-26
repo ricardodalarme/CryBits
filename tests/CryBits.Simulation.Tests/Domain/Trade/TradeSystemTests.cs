@@ -8,7 +8,6 @@ using CryBits.Contracts.Events;
 using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.GroundItems;
 using CryBits.Simulation.Systems.Spawning;
 using CryBits.Simulation.Tests.Systems.Core;
@@ -426,7 +425,6 @@ public sealed class TradeSystemTests
             content,
             DomainTestKit.TickContext(1),
             new ZoneSpatialIndex(),
-            new ReplicationJournal(8),
             new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone),
             boundary.Commands,
             boundary.Events,
@@ -452,7 +450,6 @@ public sealed class TradeSystemTests
         var a = DomainTestKit.AddPlayer(world, 1);
         var b = DomainTestKit.AddPlayer(world, 2);
         var spatial = new ZoneSpatialIndex();
-        var replication = new ReplicationJournal(8);
         var random = new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone);
         ISystem[] systems = [new GroundItemSystem(registry), new NpcSpawnSystem(), system];
         var descriptors = systems.Select(SystemDescriptor.FromInstance).ToArray();
@@ -466,7 +463,6 @@ public sealed class TradeSystemTests
             content,
             DomainTestKit.TickContext(1),
             spatial,
-            replication,
             random,
             commands,
             events: null,
@@ -487,7 +483,6 @@ public sealed class TradeSystemTests
             content,
             DomainTestKit.TickContext(2),
             spatial,
-            replication,
             random,
             boundary.Commands,
             boundary.Events,

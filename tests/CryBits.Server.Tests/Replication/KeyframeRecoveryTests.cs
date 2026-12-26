@@ -8,7 +8,7 @@ using WireKeyframeRequest = CryBits.Networking.Messages.KeyframeRequest;
 namespace CryBits.Server.Tests.Replication;
 
 /// <summary>
-/// Covers baseline recovery: journal gaps, missing baselines, aborted ticks, and keyframe requests.
+/// Covers baseline recovery: clients far behind, missing baselines, aborted ticks, and keyframe requests.
 /// </summary>
 [Collection(ReplicationCollection.Name)]
 public sealed class KeyframeRecoveryTests
@@ -25,21 +25,20 @@ public sealed class KeyframeRecoveryTests
     }
 
     [Fact]
-    public void ABaselineOutsideTheJournalWindowForcesAKeyframe()
+    public void AClientFarBehindStillGetsADelta()
     {
-        var harness = new ReplicationHarness(journalCapacity: 2);
+        var harness = new ReplicationHarness();
         SnapshotBuildResult first = harness.Tick();
         harness.Ack(first.SnapshotSequence);
 
-        for (var tick = 0; tick < 4; tick++)
+        for (var tick = 0; tick < 1000; tick++)
         {
             harness.Advance();
         }
 
         SnapshotBuildResult result = harness.Tick();
 
-        Assert.Equal(SnapshotBuildStatus.Keyframe, result.Status);
-        Assert.True(result.IsKeyframe);
+        Assert.Equal(SnapshotBuildStatus.Delta, result.Status);
     }
 
     [Fact]

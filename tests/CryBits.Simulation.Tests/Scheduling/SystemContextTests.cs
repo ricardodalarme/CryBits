@@ -4,7 +4,6 @@ using CryBits.Core.Time;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
 
 namespace CryBits.Simulation.Tests.Scheduling;
@@ -14,13 +13,12 @@ namespace CryBits.Simulation.Tests.Scheduling;
 /// </summary>
 public sealed class SystemContextTests
 {
-    /// <summary>The context exposes the world, content, timing, index, journal, and streams it was handed.</summary>
+    /// <summary>The context exposes the world, content, timing, index, and streams it was handed.</summary>
     [Fact]
     public void The_context_exposes_its_state()
     {
         var world = SchedulingTestKit.NewWorld();
         var spatial = new ZoneSpatialIndex();
-        var journal = new ReplicationJournal(4);
         var random = new ZoneRandomStreams(SchedulingTestKit.WorldSeed, SchedulingTestKit.Zone);
         var tick = new TickContext(
             new Tick(11),
@@ -28,13 +26,12 @@ public sealed class SystemContextTests
             SchedulingTestKit.Revision,
             SchedulingTestKit.WorldSeed);
 
-        var context = new SystemContext(world, SchedulingTestKit.Content, tick, spatial, journal, random);
+        var context = new SystemContext(world, SchedulingTestKit.Content, tick, spatial, random);
 
         Assert.Same(world, context.World);
         Assert.Same(SchedulingTestKit.Content, context.Content);
         Assert.Equal(tick, context.Tick);
         Assert.Same(spatial, context.Spatial);
-        Assert.Same(journal, context.Journal);
         Assert.Equal(SchedulingTestKit.Zone, context.Random.Zone);
         Assert.Equal(SchedulingTestKit.WorldSeed, context.Random.WorldSeed);
     }
@@ -52,13 +49,11 @@ public sealed class SystemContextTests
         var random = new ZoneRandomStreams(SchedulingTestKit.WorldSeed, SchedulingTestKit.Zone);
 
         Assert.Throws<ArgumentNullException>(() => new SystemContext(
-            null!, ContentSnapshot.Empty, tick, new ZoneSpatialIndex(), new ReplicationJournal(), random));
+            null!, ContentSnapshot.Empty, tick, new ZoneSpatialIndex(), random));
         Assert.Throws<ArgumentNullException>(() => new SystemContext(
-            world, null!, tick, new ZoneSpatialIndex(), new ReplicationJournal(), random));
+            world, null!, tick, new ZoneSpatialIndex(), random));
         Assert.Throws<ArgumentNullException>(() => new SystemContext(
-            world, ContentSnapshot.Empty, tick, null!, new ReplicationJournal(), random));
-        Assert.Throws<ArgumentNullException>(() => new SystemContext(
-            world, ContentSnapshot.Empty, tick, new ZoneSpatialIndex(), null!, random));
+            world, ContentSnapshot.Empty, tick, null!, random));
     }
 
     /// <summary>A default tick context cannot drive a deterministic tick, so it is rejected at construction.</summary>
@@ -73,7 +68,6 @@ public sealed class SystemContextTests
             ContentSnapshot.Empty,
             default,
             new ZoneSpatialIndex(),
-            new ReplicationJournal(),
             random));
     }
 
@@ -94,7 +88,6 @@ public sealed class SystemContextTests
             SchedulingTestKit.Content,
             tick,
             new ZoneSpatialIndex(),
-            new ReplicationJournal(),
             random));
     }
 
@@ -114,7 +107,6 @@ public sealed class SystemContextTests
             SchedulingTestKit.Content,
             tick,
             new ZoneSpatialIndex(),
-            new ReplicationJournal(),
             new ZoneRandomStreams(SchedulingTestKit.WorldSeed + 1, SchedulingTestKit.Zone)));
     }
 
@@ -134,7 +126,6 @@ public sealed class SystemContextTests
             ContentSnapshot.Empty,
             tick,
             new ZoneSpatialIndex(),
-            new ReplicationJournal(),
             new ZoneRandomStreams(SchedulingTestKit.WorldSeed, SchedulingTestKit.Zone)));
     }
 
@@ -155,7 +146,6 @@ public sealed class SystemContextTests
             SchedulingTestKit.Content,
             tick,
             new ZoneSpatialIndex(),
-            new ReplicationJournal(),
             new ZoneRandomStreams(SchedulingTestKit.WorldSeed, SchedulingTestKit.Zone),
             boundary.Commands,
             boundary.Events,

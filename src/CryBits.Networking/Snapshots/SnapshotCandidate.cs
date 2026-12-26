@@ -38,8 +38,10 @@ public enum SnapshotPriority : byte
 /// How many snapshots already deferred this entity; among equal priorities it breaks the tie in favor of
 /// the older waiter.
 /// </param>
+/// <param name="DistanceChunks">The chunk distance from the observer.</param>
 public readonly record struct SnapshotCandidate(
     WireEntityId Id,
     SnapshotPriority Priority,
     int CostBytes,
-    int WaitedSnapshots = 0);
+    int WaitedSnapshots = 0,
+    int DistanceChunks = 0);

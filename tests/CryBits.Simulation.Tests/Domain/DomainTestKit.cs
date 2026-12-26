@@ -110,7 +110,6 @@ internal static class DomainTestKit
             content,
             TickContext(tick),
             new ZoneSpatialIndex(),
-            new ReplicationJournal(8),
             new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, zone ?? CoreSystemTestKit.Zone));
 
     /// <summary>Adds a player entity with the complete character component set.</summary>

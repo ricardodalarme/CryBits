@@ -2,7 +2,6 @@ using CryBits.Contracts.Events;
 using CryBits.Contracts.Components;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
-using CryBits.Core.Time;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Commands;
 using CryBits.Networking.Errors;
@@ -10,10 +9,8 @@ using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
 using CryBits.Server.Interest;
 using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
 using System.Buffers;
-using System.Collections.Immutable;
 using System.Runtime.InteropServices;
 using KeyframeRequestMessage = CryBits.Networking.Messages.KeyframeRequest;
 using KeyframeResponseMessage = CryBits.Networking.Messages.KeyframeResponse;
@@ -25,17 +22,17 @@ namespace CryBits.Server.Replication;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The builder is the only encoder of snapshot payloads. It reads the zone's world, journal, spatial
+/// The builder is the only encoder of snapshot payloads. It reads the zone's world, change table, spatial
 /// interest, and content, and never mutates any of them: encoding a snapshot cannot change the observer's
 /// known or assigned alias set, the world, or the content catalog. The only state it owns is the
 /// per-observer <see cref="ObserverReplicationLedger"/>.
 /// </para>
 /// <para>
 /// <b>Baseline.</b> A delta is encoded against the observer's last <i>acknowledged</i> snapshot, never
-/// against the last sent one (ADR-039 coalesces payloads). The builder therefore replays the W4-D journal
-/// from the baseline tick on every tick, which makes a snapshot correct even when an earlier one was
-/// superseded before it reached the client. When the baseline is unknown, older than the journal
-/// retention window, or invalidated by an aborted tick, the snapshot becomes a keyframe.
+/// against the last sent one (ADR-039 coalesces payloads). The builder therefore asks the zone's change
+/// table what was written since, which makes a snapshot correct even when an earlier one was superseded
+/// before it reached the client. When the baseline is unknown or from before an aborted tick, the
+/// snapshot becomes a keyframe.
 /// </para>
 /// <para>
 /// <b>Spawns.</b> A spawn carries the entity's whole projected component set and is all-or-nothing: a
@@ -45,7 +42,7 @@ namespace CryBits.Server.Replication;
 /// so one unencodable entity cannot stall the observer's whole stream forever.
 /// </para>
 /// <para>
-/// <b>Updates.</b> An update carries only the components that changed in the replayed frames and are
+/// <b>Updates.</b> An update carries only the components written since the client last heard of the entity and are
 /// replicated for the entity's kind. The mask is derived from the encoded entries.
 /// </para>
 /// <para>
@@ -82,7 +79,11 @@ public sealed class SnapshotBuilder
     private readonly SnapshotClientFlowPolicy _flowPolicy;
     private readonly int _maxKeyframeResponseBytes;
     private readonly Dictionary<SessionId, ObserverReplicationLedger> _ledgers = [];
-    private readonly Dictionary<WireEntityId, BitSet256> _changed = [];
+    // What a player sees of another entity is the same for every player, so it is projected once. The owner's
+    // view carries private components and is projected for the owner alone.
+    private readonly Dictionary<EntityHandle, ProjectionResult> _sharedSpawns = [];
+    private readonly Dictionary<(EntityHandle Handle, BitSet256 Changed), ProjectionResult> _sharedUpdates = [];
+    private (long Tick, ulong Revision) _sharedAt = (-1, 0);
     private readonly List<RecordCandidate> _records = [];
     private readonly List<SnapshotCandidate> _candidates = [];
     private readonly List<(EntityHandle Handle, WireEntityId Alias)> _spawnPairs = [];
@@ -93,6 +94,8 @@ public sealed class SnapshotBuilder
     private readonly List<WireEntityId> _deferredAliases = [];
     private readonly List<EntityHandle> _spawned = [];
     private bool[] _selected = new bool[RecordScratch];
+    private ulong[] _keys = new ulong[RecordScratch];
+    private int[] _order = new int[RecordScratch];
     private readonly ArrayBufferWriter<byte> _payload = new(2048);
 
     private EntitySpawnSnapshot[] _spawns = new EntitySpawnSnapshot[RecordScratch];
@@ -245,11 +248,14 @@ public sealed class SnapshotBuilder
                 AlreadySentThisTick: true);
         }
 
+        // A request is answered between ticks, where entities can be added or removed without the revision
+        // moving, so nothing projected earlier is reused.
+        _sharedAt = (-1, 0);
+
         _hint = ComputeHint(observer);
         SnapshotDraft draft = Compose(
             observer,
             ledger,
-            [],
             keyframe: true,
             slow: _hint.SuggestedSlowClient,
             reliableKeyframe: true);
@@ -343,23 +349,13 @@ public sealed class SnapshotBuilder
         ObserverReplicationLedger ledger = GetLedger(observer.Session);
         bool keyframe = ledger.Reconcile(observer) || forceKeyframe;
 
+        // An aborted tick left the world with changes the change table never heard of.
+        keyframe |= ledger.BaselineEpoch != _zone.Changes.Epoch;
+
         if (keyframe && reliableKeyframe && !forceKeyframe && ledger.AwaitsKeyframe(observer, _zone.Tick.Value, _flowPolicy.KeyframeResendTicks))
         {
             _hint = ComputeHint(observer);
             return Skipped(observer);
-        }
-
-        ImmutableArray<ReplicationFrame> frames = [];
-        if (!keyframe)
-        {
-            // Deferral can leave one alias stale while the acknowledged baseline moves past its last
-            // delivered update, so the replay starts at the oldest freshness, not at the baseline.
-            long replayTick = ledger.ReplayTick(ledger.BaselineTick);
-            if (!_zone.Journal.TryGetSince(new Tick(replayTick), out frames))
-            {
-                // The needed range left the retained window: only a keyframe can close the gap.
-                keyframe = true;
-            }
         }
 
         _hint = ComputeHint(observer);
@@ -370,7 +366,7 @@ public sealed class SnapshotBuilder
             return Skipped(observer);
         }
 
-        SnapshotDraft draft = Compose(observer, ledger, frames, keyframe, slow, reliableKeyframe);
+        SnapshotDraft draft = Compose(observer, ledger, keyframe, slow, reliableKeyframe);
         if (draft.Status == SnapshotBuildStatus.Invariant)
         {
             return draft.Result;
@@ -403,7 +399,6 @@ public sealed class SnapshotBuilder
     /// </summary>
     /// <param name="observer">The observer to encode for.</param>
     /// <param name="ledger">The observer's ledger, read for freshness and quarantine.</param>
-    /// <param name="frames">The journal frames to replay for a delta; ignored for a keyframe.</param>
     /// <param name="keyframe">Whether to encode a full keyframe.</param>
     /// <param name="slow">Whether the reduced slow-client budget applies.</param>
     /// <param name="reliableKeyframe">Whether a keyframe has its own reliable lane and is not cut.</param>
@@ -411,14 +406,15 @@ public sealed class SnapshotBuilder
     private SnapshotDraft Compose(
         ObserverInterest observer,
         ObserverReplicationLedger ledger,
-        ImmutableArray<ReplicationFrame> frames,
         bool keyframe,
         bool slow,
         bool reliableKeyframe)
     {
-        if (!keyframe)
+        if (_sharedAt != (_zone.Tick.Value, _zone.World.Revision))
         {
-            AccumulateChanges(observer, ledger, frames);
+            _sharedSpawns.Clear();
+            _sharedUpdates.Clear();
+            _sharedAt = (_zone.Tick.Value, _zone.World.Revision);
         }
 
         _records.Clear();
@@ -442,7 +438,8 @@ public sealed class SnapshotBuilder
 
             if (!keyframe && ledger.KnownBinding.ContainsKey(alias))
             {
-                if (!_changed.TryGetValue(alias, out BitSet256 changed))
+                BitSet256 changed = _zone.Changes.ChangedSince(handle, ledger.FreshnessOf(alias));
+                if (changed.IsEmpty || !_zone.World.Entities.IsAlive(handle))
                 {
                     continue;
                 }
@@ -691,6 +688,7 @@ public sealed class SnapshotBuilder
         ledger.Record(
             draft.Sequence,
             draft.Tick,
+            _zone.Changes.Epoch,
             draft.Keyframe,
             draft.Spawns,
             draft.Pending,
@@ -721,7 +719,17 @@ public sealed class SnapshotBuilder
         bool isOwner,
         out SnapshotError error)
     {
-        ProjectionResult projection = _projection.ProjectSpawn(_zone, handle, isOwner);
+        ProjectionResult projection;
+        if (isOwner)
+        {
+            projection = _projection.ProjectSpawn(_zone, handle, isOwner: true);
+        }
+        else if (!_sharedSpawns.TryGetValue(handle, out projection))
+        {
+            projection = _projection.ProjectSpawn(_zone, handle, isOwner: false);
+            _sharedSpawns.Add(handle, projection);
+        }
+
         if (projection.Status == ProjectionStatus.Invariant)
         {
             error = projection.Error;
@@ -754,19 +762,17 @@ public sealed class SnapshotBuilder
         InventoryState? baselineInventory = null,
         uint forceInventorySlotMask = 0)
     {
-        if (!_projection.TryClassify(_zone, handle, out EntityKind kind))
+        ProjectionResult projection;
+        if (isOwner)
         {
-            return;
+            projection = ProjectUpdate(handle, changed, isOwner: true, baselineInventory, forceInventorySlotMask);
+        }
+        else if (!_sharedUpdates.TryGetValue((handle, changed), out projection))
+        {
+            projection = ProjectUpdate(handle, changed, isOwner: false);
+            _sharedUpdates.Add((handle, changed), projection);
         }
 
-        ProjectionResult projection = _projection.ProjectUpdate(
-            _zone,
-            handle,
-            kind,
-            changed,
-            isOwner,
-            baselineInventory,
-            forceInventorySlotMask);
         if (projection.Status != ProjectionStatus.Encoded)
         {
             return;
@@ -776,7 +782,7 @@ public sealed class SnapshotBuilder
             alias,
             handle,
             default,
-            kind,
+            projection.Kind,
             projection.Components,
             projection.Mask,
             IsSpawn: false,
@@ -784,6 +790,16 @@ public sealed class SnapshotBuilder
     }
 
     /// <summary>Applies the bandwidth budget and marks the selected records.</summary>
+    private ProjectionResult ProjectUpdate(
+        EntityHandle handle,
+        BitSet256 changed,
+        bool isOwner,
+        InventoryState? baselineInventory = null,
+        uint forceInventorySlotMask = 0) =>
+        _projection.TryClassify(_zone, handle, out EntityKind kind)
+            ? _projection.ProjectUpdate(_zone, handle, kind, changed, isOwner, baselineInventory, forceInventorySlotMask)
+            : default;
+
     private void SelectByBudget(
         ObserverInterest observer,
         ObserverReplicationLedger ledger,
@@ -797,66 +813,40 @@ public sealed class SnapshotBuilder
         EnsureSelectionCapacity(_records.Count);
         _candidates.Clear();
 
-        for (var index = 0; index < _records.Count; index++)
-        {
-            RecordCandidate record = _records[index];
-            _selected[index] = false;
-            _candidates.Add(new SnapshotCandidate(
-                record.Alias,
-                PriorityOf(observer, ledger, record),
-                record.Cost,
-                ledger.DeferredCount(record.Alias)));
-        }
-
-        if (_candidates.Count == 0)
+        if (_records.Count == 0)
         {
             return;
         }
 
-        SnapshotDeferralPlan plan = SnapshotBandwidthPlanner.Plan(
-            observer,
+        (EntityHandle combatTarget, EntityHandle npcTarget) = TargetsOf(observer);
+        for (var index = 0; index < _records.Count; index++)
+        {
+            RecordCandidate record = _records[index];
+            int distance = observer.DistanceChunks(record.Alias);
+            int waited = ledger.DeferredCount(record.Alias);
+            bool isTarget = !record.Handle.IsNone && (record.Handle == combatTarget || record.Handle == npcTarget);
+            _candidates.Add(new SnapshotCandidate(
+                record.Alias,
+                PriorityOf(observer, record, isTarget, distance, waited),
+                record.Cost,
+                waited,
+                distance));
+        }
+
+        bytesUsed = SnapshotBandwidthPlanner.Select(
             CollectionsMarshal.AsSpan(_candidates),
-            new SnapshotBandwidthPolicy(budgetBytes, budgetBytes));
+            budgetBytes,
+            _keys,
+            _order,
+            _selected);
 
-        for (var index = 0; index < plan.Send.Count; index++)
+        for (var index = 0; index < _records.Count; index++)
         {
-            int slot = IndexOf(plan.Send[index].Id);
-            if (slot >= 0)
+            if (!_selected[index])
             {
-                _selected[slot] = true;
+                deferred++;
             }
         }
-
-        deferred = plan.Deferred.Count;
-        bytesUsed = plan.BytesUsed;
-    }
-
-    /// <summary>Returns the record index of an alias, or -1 when it is absent.</summary>
-    private int IndexOf(WireEntityId alias)
-    {
-        var low = 0;
-        var high = _records.Count - 1;
-
-        while (low <= high)
-        {
-            int middle = low + ((high - low) / 2);
-            int order = _records[middle].Alias.CompareTo(alias);
-            if (order == 0)
-            {
-                return middle;
-            }
-
-            if (order < 0)
-            {
-                low = middle + 1;
-            }
-            else
-            {
-                high = middle - 1;
-            }
-        }
-
-        return -1;
     }
 
     /// <summary>Returns the replication priority of one record.</summary>
@@ -865,10 +855,12 @@ public sealed class SnapshotBuilder
     /// priority one step per deferred snapshot, capped at the target tier, so a starved entity eventually
     /// overtakes fresh lower-priority work without ever displacing the local player.
     /// </remarks>
-    private SnapshotPriority PriorityOf(
+    private static SnapshotPriority PriorityOf(
         ObserverInterest observer,
-        ObserverReplicationLedger ledger,
-        in RecordCandidate record)
+        in RecordCandidate record,
+        bool isTarget,
+        int distance,
+        int waited)
     {
         if (record.Alias == observer.LocalPlayer)
         {
@@ -876,7 +868,7 @@ public sealed class SnapshotBuilder
         }
 
         SnapshotPriority priority;
-        if (IsObserverTarget(observer, record.Handle))
+        if (isTarget)
         {
             priority = SnapshotPriority.Target;
         }
@@ -886,72 +878,33 @@ public sealed class SnapshotBuilder
         }
         else
         {
-            priority = observer.DistanceChunks(record.Alias) <= 1
-                ? SnapshotPriority.Nearby
-                : SnapshotPriority.Normal;
+            priority = distance <= 1 ? SnapshotPriority.Nearby : SnapshotPriority.Normal;
         }
 
-        int wait = Math.Min(
-            ledger.DeferredCount(record.Alias),
-            Math.Max(0, (int)priority - (int)SnapshotPriority.Target));
+        int wait = Math.Min(waited, Math.Max(0, (int)priority - (int)SnapshotPriority.Target));
         return (SnapshotPriority)((int)priority - wait);
     }
 
-    /// <summary>Returns whether an entity is the observer's own current attack or focus target.</summary>
-    private bool IsObserverTarget(ObserverInterest observer, EntityHandle handle)
+    private (EntityHandle Combat, EntityHandle Npc) TargetsOf(ObserverInterest observer)
     {
+        (EntityHandle Combat, EntityHandle Npc) targets = (EntityHandle.None, EntityHandle.None);
         EntityHandle local = observer.LocalPlayerHandle;
-        if (local.IsNone || handle.IsNone || !_zone.World.Entities.IsAlive(local))
+        if (local.IsNone || !_zone.World.Entities.IsAlive(local))
         {
-            return false;
+            return targets;
         }
 
-        if (_zone.World.Components.TryGet<Combat>(out var combats)
-            && combats.Has(local)
-            && combats.Read(local).Target == handle)
+        if (_zone.World.Components.TryGet<Combat>(out var combats) && combats.Has(local))
         {
-            return true;
+            targets.Combat = combats.Read(local).Target;
         }
 
-        return _zone.World.Components.TryGet<NpcState>(out var npcs)
-            && npcs.Has(local)
-            && npcs.Read(local).Target == handle;
-    }
-
-    /// <summary>
-    /// Replays the journal frames into one changed-component mask per visible alias, skipping changes the
-    /// client already has for that alias.
-    /// </summary>
-    private void AccumulateChanges(
-        ObserverInterest observer,
-        ObserverReplicationLedger ledger,
-        ImmutableArray<ReplicationFrame> frames)
-    {
-        _changed.Clear();
-
-        for (var frameIndex = 0; frameIndex < frames.Length; frameIndex++)
+        if (_zone.World.Components.TryGet<NpcState>(out var npcs) && npcs.Has(local))
         {
-            ReplicationFrame frame = frames[frameIndex];
-            ImmutableArray<EntityChange> changes = frame.Changes;
-            for (var index = 0; index < changes.Length; index++)
-            {
-                EntityChange change = changes[index];
-                if (!_zone.World.Entities.IsAlive(change.Handle)
-                    || !observer.Aliases.TryGetAlias(change.Handle, out WireEntityId alias))
-                {
-                    continue;
-                }
-
-                long freshness = ledger.FreshnessOf(alias);
-                if (freshness >= frame.Tick.Value)
-                {
-                    continue;
-                }
-
-                ref BitSet256 mask = ref CollectionsMarshal.GetValueRefOrAddDefault(_changed, alias, out _);
-                mask.UnionWith(change.ChangedComponents);
-            }
+            targets.Npc = npcs.Read(local).Target;
         }
+
+        return targets;
     }
 
     private SnapshotBuildResult Invariant(ObserverInterest observer, SnapshotError error)
@@ -1033,7 +986,10 @@ public sealed class SnapshotBuilder
     {
         if (needed > _selected.Length)
         {
-            _selected = new bool[Math.Max(needed, _selected.Length * 2)];
+            int length = Math.Max(needed, _selected.Length * 2);
+            _selected = new bool[length];
+            _keys = new ulong[length];
+            _order = new int[length];
         }
     }
 

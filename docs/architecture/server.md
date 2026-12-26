@@ -21,7 +21,7 @@ background worker drains the last one.
 
 Decided in [ADR-073](../decisions/0073-one-map-instance-is-one-zone.md): one running
 copy of a map is one zone. A zone has its own entities, random streams, spatial index
-and change journal, and shares no mutable state with others.
+and change table, and shares no mutable state with others.
 
 ```mermaid
 flowchart TB
@@ -71,6 +71,16 @@ reach the game connection. Account security changes end every session for the ac
 | `EntityHandle` | while the entity exists in a zone | systems |
 | `WireEntityId` | one connection | packets |
 
+## What players are told
+
+The zone keeps a change table: for every entity and component, the tick it was last written. A
+snapshot holds what was written since the tick the client last confirmed, so a client far behind
+gets a larger update, not a full one. What players see of another entity is built once per tick;
+only the owner's private part is built per player.
+
+A tick that fails leaves writes the table never heard of. The zone raises its epoch, and every
+player whose confirmed snapshot is from an earlier epoch gets a full one.
+
 ## When a system fails
 
 ```mermaid
@@ -102,8 +112,8 @@ sequenceDiagram
     end
 ```
 
-- Characters are saved on a cadence, on logout, on zone change and after important
-  events.
+- A character is offered to the save queue on every tick it changes. A character who only walked
+  moves the last record; nothing else is built again.
 - Gameplay state is one JSON document with a section per module
   ([ADR-072](../decisions/0072-modules-own-their-save-data.md)).
 - A trade writes both characters in one transaction. Players see "trade complete"
@@ -127,15 +137,15 @@ sending the way the UDP transport does. Two runs.
 
 | Players | Layout | Tick p50 ms | Allocated per tick | Snapshot bytes per player per tick |
 |---:|---|---:|---:|---:|
-| 50 | spread | 5–6 | 0.7 MB | 0.6 kB |
-| 50 | one place | 3 | 0.9 MB | 1.1 kB |
-| 200 | spread | 4 | 2.8 MB | 0.9 kB |
-| 200 | one place | 19–20 | 8.1 MB | 1.1 kB |
-| 500 | spread | 16–18 | 8.6 MB | 1.1 kB |
-| 500 | one place | 231–245 | 42 MB | 1.1 kB |
+| 50 | spread | 2–5 | 0.2 MB | 0.6 kB |
+| 50 | one place | 2–3 | 0.2 MB | 1.1 kB |
+| 200 | spread | 4 | 0.8 MB | 0.9 kB |
+| 200 | one place | 10 | 1.1 MB | 1.1 kB |
+| 500 | spread | 11–12 | 2.1 MB | 1.1 kB |
+| 500 | one place | 48–53 | 4.0 MB | 1.1 kB |
 
-Goals, not yet met in a crowd: tick under 12 ms with 200 players in one place and under 60 ms with
-500, then under one tick (33 ms). Save delay against a real database is not measured yet: the load
+With 500 players in one place a tick still takes longer than the 33 ms it has. That is the next
+goal. Save delay against a real database is not measured yet: the load
 test saves to memory. `--check-budgets` fails only on a change for the worse: allocation or bytes
 about 25% above this table, or a tick several times slower.
 

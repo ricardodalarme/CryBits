@@ -1,3 +1,4 @@
+using CryBits.Core.Math;
 using CryBits.Simulation.Systems.GroundItems;
 using CryBits.Contracts.Components;
 using CryBits.Core.Ids;
@@ -836,6 +837,31 @@ public sealed class TickCharacterPersistenceTests
         Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 50, inventoryOverride: afterDrop)));
         Assert.Equal(1, persistence.Pump(new Tick(80)).Enqueued);
         Assert.Equal(1, worker.Enqueued[1].Record.State.Inventory[0].Amount);
+    }
+
+    // A character who only walked moves the last record. A projection that never became the retained
+    // record must not be the one that is moved, or the change it carried is lost.
+    [Fact]
+    public void AWalkAfterADiscardedTickStillSavesWhatThatTickChanged()
+    {
+        var worker = new FakeWorker();
+        var persistence = NewPersistence(worker, metrics: null);
+        var owner = PersistenceTestKit.Record();
+        persistence.BindCharacter(PersistenceTestKit.Key, owner);
+        persistence.BeginTick(new Tick(10));
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10)));
+        Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
+
+        persistence.BeginZoneEffects(owner.State.Zone);
+        Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 50, hp: 42)));
+        persistence.DiscardZoneEffects();
+
+        var walked = PersistenceTestKit.Snapshot(tick: 51, hp: 42, at: new WorldPosition(2048, 4096));
+        Assert.True(persistence.TryEnqueue(in walked));
+        Assert.Equal(1, persistence.Pump(new Tick(90)).Enqueued);
+
+        Assert.Equal(42, worker.Enqueued[1].Record.State.Vitals.Hp);
+        Assert.Equal(new WorldPosition(2048, 4096), worker.Enqueued[1].Record.State.World);
     }
 
     [Fact]

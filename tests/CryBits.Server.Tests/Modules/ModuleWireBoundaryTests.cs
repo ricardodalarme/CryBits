@@ -294,7 +294,6 @@ public sealed class ModuleWireBoundaryTests
                 Model.Server().CreateWorld(),
                 Content,
                 new ZoneSpatialIndex(),
-                new ReplicationJournal(),
                 worldSeed: 7);
             Interest = new InterestManager(new InterestPolicy(2));
             Interest.RegisterZone(Zone);
@@ -406,7 +405,6 @@ public sealed class ModuleWireBoundaryTests
                 Content,
                 TickContext.Create(new Tick(1), new TickRate(30), Content.Revision, 7),
                 Zone.Spatial,
-                Zone.Journal,
                 Zone.Random,
                 Boundary.Commands,
                 Boundary.Events,

@@ -40,7 +40,7 @@ namespace CryBits.Server.Interest;
 /// The instance is not thread-safe. It is mutated only by the tick thread that owns the observer.
 /// </para>
 /// </remarks>
-public sealed class ObserverInterest : ISnapshotObserver
+public sealed class ObserverInterest
 {
     private List<EntityHandle> _current = [];
     private List<EntityHandle> _next = [];
@@ -211,9 +211,6 @@ public sealed class ObserverInterest : ISnapshotObserver
     /// visible, and the client only learns it from the spawn record the replication step encodes.
     /// </remarks>
     public IReadOnlyCollection<WireEntityId> AssignedAliases => Aliases.LiveAliases;
-
-    /// <summary>The aliases the bandwidth planner reads. Equal to <see cref="AssignedAliases"/>.</summary>
-    IReadOnlyCollection<WireEntityId> ISnapshotObserver.KnownEntities => Aliases.LiveAliases;
 
     /// <summary>Records whether the observer is on the reduced snapshot budget.</summary>
     /// <param name="slowClient">Whether the client is slow.</param>

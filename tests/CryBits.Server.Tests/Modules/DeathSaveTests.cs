@@ -120,7 +120,6 @@ public sealed class DeathSaveTests
             _content,
             TickContext.Create(new Tick(tick), new TickRate(30), _content.Revision, _layout.WorldSeed),
             _zone.Spatial,
-            _zone.Journal,
             _zone.Random,
             _plan.Boundary.Commands,
             _plan.Boundary.Events,

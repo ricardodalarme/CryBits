@@ -12,7 +12,6 @@ using CryBits.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.Ai;
 using CryBits.Simulation.Systems.Chat;
 using CryBits.Simulation.Systems.Combat;
@@ -546,7 +545,6 @@ internal sealed class SpawnZone
         Content = content;
         World = AiTestKit.NewWorld();
         Spatial = new ZoneSpatialIndex();
-        Journal = new ReplicationJournal(8);
         Boundary = new BuffersPhaseBoundary(World);
         Random = new ZoneRandomStreams(AiTestKit.WorldSeed, AiTestKit.Zone);
 
@@ -595,9 +593,6 @@ internal sealed class SpawnZone
 
     /// <summary>The zone spatial index.</summary>
     internal ZoneSpatialIndex Spatial { get; }
-
-    /// <summary>The replication journal.</summary>
-    internal ReplicationJournal Journal { get; }
 
     /// <summary>The phase boundary that owns the buffers.</summary>
     internal BuffersPhaseBoundary Boundary { get; }
@@ -680,7 +675,6 @@ internal sealed class SpawnZone
                 CoreSystemTestKit.Revision,
                 CoreSystemTestKit.WorldSeed),
             Spatial,
-            Journal,
             Random,
             Boundary.Commands,
             Boundary.Events,

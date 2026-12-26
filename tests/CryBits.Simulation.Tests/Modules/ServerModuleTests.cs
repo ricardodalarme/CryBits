@@ -482,7 +482,6 @@ public sealed class ServerModuleTests
             content,
             TickContext.Create(new Tick(1), new TickRate(30), content.Revision, 7),
             new ZoneSpatialIndex(),
-            new ReplicationJournal(),
             new ZoneRandomStreams(7, TestMapCatalog.ZoneId),
             boundary.Commands,
             boundary.Events,

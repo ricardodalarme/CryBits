@@ -30,7 +30,7 @@ namespace CryBits.Testing;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The harness owns one <see cref="ZoneState"/> with its real world, spatial index, replication journal, and
+/// The harness owns one <see cref="ZoneState"/> with its real world, spatial index, change table, and
 /// deterministic random streams, one <see cref="BuffersPhaseBoundary"/> with its command, event, and
 /// structural buffers, and one validated <see cref="SystemGraph"/> of the production systems. Nothing is
 /// mocked: a tick runs the same movement kernel, combat resolution, loot roll, death and respawn transition,
@@ -76,9 +76,8 @@ public sealed class HarnessWorld
         var world = server.CreateWorld();
         World = world;
         Spatial = new ZoneSpatialIndex();
-        Journal = new ReplicationJournal(options.JournalCapacity);
         Boundary = new BuffersPhaseBoundary(world);
-        State = new ZoneState(options.Zone, world, options.Content, Spatial, Journal, options.WorldSeed);
+        State = new ZoneState(options.Zone, world, options.Content, Spatial, options.WorldSeed);
         Clock = new HarnessClock(options.StartTick, options.Rate);
 
         _partyStore = options.PartyStore ?? new InMemoryPartyStore();
@@ -115,9 +114,6 @@ public sealed class HarnessWorld
 
     /// <summary>Gets the spatial index of the zone.</summary>
     public ZoneSpatialIndex Spatial { get; }
-
-    /// <summary>Gets the replication journal of the zone.</summary>
-    public ReplicationJournal Journal { get; }
 
     /// <summary>Gets the phase boundary that owns the command, event, and structural buffers.</summary>
     public BuffersPhaseBoundary Boundary { get; }
@@ -252,7 +248,6 @@ public sealed class HarnessWorld
                 Content,
                 new TickContext(tick, Options.Rate, Content.Revision, Options.WorldSeed),
                 Spatial,
-                Journal,
                 State.Random,
                 Boundary.Commands,
                 Boundary.Events,
@@ -620,9 +615,5 @@ public sealed class HarnessWorld
                 nameof(options));
         }
 
-        if (options.JournalCapacity <= 0)
-        {
-            throw new ArgumentException("The replication journal capacity must be positive.", nameof(options));
-        }
     }
 }

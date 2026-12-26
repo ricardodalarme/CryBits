@@ -848,7 +848,6 @@ public sealed class AdminCommandsTests
                 content.Revision,
                 zone.WorldSeed),
             zone.Spatial,
-            zone.Journal,
             zone.Random,
             boundary.Commands,
             boundary.Events,

@@ -58,8 +58,7 @@ public sealed class SnapshotPayloadTests
         SnapshotBuildResult first = harness.Tick();
         harness.Ack(first.SnapshotSequence);
 
-        // The journal retains 256 frames. A static world must not force a keyframe when the window
-        // slides, because the client already holds every entity's state.
+        // Far longer than any retained window would have been: a static world never forces a keyframe.
         for (var tick = 0; tick < 300; tick++)
         {
             SnapshotBuildResult delta = harness.Tick();

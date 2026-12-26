@@ -3,7 +3,6 @@ using CryBits.Core.Time;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
 using Xunit;
 
@@ -39,7 +38,6 @@ public sealed class DeclaredWriteTests
             SchedulingTestKit.Content,
             tick,
             new ZoneSpatialIndex(),
-            new ReplicationJournal(),
             new ZoneRandomStreams(1, new ZoneId(new Guid(1, 0, 0, new byte[8]))))));
 
         Assert.Equal(enforced, error?.Message.Contains("typeof(Health)", StringComparison.Ordinal) ?? false);

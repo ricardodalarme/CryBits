@@ -16,7 +16,6 @@ using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.GroundItems;
 using CryBits.Simulation.Systems.Inventory;
 using CryBits.Simulation.Tests.Systems.Ai;
@@ -225,7 +224,6 @@ internal sealed class GroundZone
         Content = content;
         World = GroundItemTestKit.NewWorld();
         Spatial = new ZoneSpatialIndex();
-        Journal = new ReplicationJournal(8);
         Boundary = new BuffersPhaseBoundary(World);
         Random = new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone);
 
@@ -242,9 +240,6 @@ internal sealed class GroundZone
 
     /// <summary>The zone spatial index.</summary>
     internal ZoneSpatialIndex Spatial { get; }
-
-    /// <summary>The replication journal.</summary>
-    internal ReplicationJournal Journal { get; }
 
     /// <summary>The phase boundary that owns the buffers.</summary>
     internal BuffersPhaseBoundary Boundary { get; }
@@ -365,7 +360,6 @@ internal sealed class GroundZone
                 CoreSystemTestKit.Revision,
                 CoreSystemTestKit.WorldSeed),
             Spatial,
-            Journal,
             Random,
             Boundary.Commands,
             Boundary.Events,

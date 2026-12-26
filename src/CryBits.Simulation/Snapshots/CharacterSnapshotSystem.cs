@@ -10,6 +10,7 @@ using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Variables;
 using System.Collections.Immutable;
 using System.Diagnostics;
+using System.Runtime.InteropServices;
 
 namespace CryBits.Simulation.Snapshots;
 
@@ -36,6 +37,123 @@ namespace CryBits.Simulation.Snapshots;
 /// </remarks>
 public readonly struct CharacterSnapshot
 {
+    /// <summary>Whether two snapshots save the same character, wherever it stands and whenever it was taken.</summary>
+    /// <param name="other">The snapshot to compare with.</param>
+    /// <returns><see langword="true"/> when nothing but the position and the tick can differ.</returns>
+    public bool SameExceptPosition(in CharacterSnapshot other) =>
+        !(!other.ContentRevision.Equals(ContentRevision)
+        || !other.Profile.Equals(Profile)
+        || !other.Appearance.Equals(Appearance)
+        || !other.Vitals.Equals(Vitals)
+        || !other.Progression.Equals(Progression)
+        || !other.Inventory.Equals(Inventory)
+        || !other.Equipment.Equals(Equipment)
+        || !other.Hotbar.Equals(Hotbar)
+        || !other.Quests.Equals(Quests)
+        || !other.Party.Equals(Party)
+        || other.HasPendingTransfer != HasPendingTransfer
+        || !other.Transfer.Equals(Transfer)
+        || !SameSections(other.Sections, Sections)
+        || !SameStats(other.Stats, Stats)
+        || !SameVitals(other.CustomVitals, CustomVitals)
+        || !SameEquipment(other.CustomEquipment, CustomEquipment)
+        || !SameStatuses(other.ActiveStatuses, ActiveStatuses)
+        || !other.Spells.SequenceEqual(Spells));
+
+    private static bool SameStatuses(ImmutableArray<StatusSaveValue> left, ImmutableArray<StatusSaveValue> right)
+    {
+        if (left.Length != right.Length)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < left.Length; index++)
+        {
+            if (!left[index].Equals(right[index]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Compares the saved content-defined vital values in order.</summary>
+    private static bool SameVitals(ImmutableArray<VitalSaveValue> left, ImmutableArray<VitalSaveValue> right)
+    {
+        if (left.Length != right.Length)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < left.Length; index++)
+        {
+            if (!left[index].Equals(right[index]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Compares the saved custom equipment slots in order.</summary>
+    private static bool SameEquipment(ImmutableArray<EquipmentSaveSlot> left, ImmutableArray<EquipmentSaveSlot> right)
+    {
+        if (left.Length != right.Length)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < left.Length; index++)
+        {
+            if (!left[index].Equals(right[index]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Compares the saved content-defined stat values in order.</summary>
+    private static bool SameStats(ImmutableArray<StatSaveValue> left, ImmutableArray<StatSaveValue> right)
+    {
+        if (left.Length != right.Length)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < left.Length; index++)
+        {
+            if (!left[index].Equals(right[index]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>Compares the saved module sections in order.</summary>
+    private static bool SameSections(ImmutableArray<ModuleSaveSection> left, ImmutableArray<ModuleSaveSection> right)
+    {
+        if (left.Length != right.Length)
+        {
+            return false;
+        }
+
+        for (var index = 0; index < left.Length; index++)
+        {
+            if (!left[index].Equals(right[index]))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
     /// <summary>The schema version of the durable character row this build produces.</summary>
     public const int CurrentSchemaVersion = 2;
 
@@ -447,6 +565,13 @@ public sealed class CharacterSnapshotSystem : ISystem
     private readonly CharacterSnapshotOptions _options;
     private readonly TrackedCharacter[] _tracked;
 
+    // Scratch for the lists of one character, so a list that did not change costs no allocation.
+    private readonly List<SpellSaveValue> _spells = [];
+    private readonly List<StatusSaveValue> _statuses = [];
+    private readonly List<EquipmentSaveSlot> _customEquipment = [];
+    private readonly List<VitalSaveValue> _customVitals = [];
+    private readonly List<StatSaveValue> _stats = [];
+
     private int _invariantViolationCount;
     private int _rejectedSnapshotCount;
     private int _trackingExhaustedCount;
@@ -608,11 +733,25 @@ public sealed class CharacterSnapshotSystem : ISystem
                 continue;
             }
 
-            var snapshot = Build(context, world, handle, key, zone);
+            var snapshot = Build(context, world, handle, key, zone, LastSaved(handle, key));
             Save(snapshot, handle, key, zone, tick);
         }
 
         EvictOrphans(world);
+    }
+
+    private CharacterSnapshot LastSaved(EntityHandle handle, EntityKey key) =>
+        handle.Index < (uint)_tracked.Length && _tracked[(int)handle.Index] is { HasSnapshot: true } row && row.Key.Equals(key)
+            ? row.Snapshot
+            : default;
+
+    /// <summary>The previous list when it already says the same, so only a change allocates.</summary>
+    private static ImmutableArray<T> Keep<T>(ImmutableArray<T> previous, List<T> current)
+    {
+        ReadOnlySpan<T> items = CollectionsMarshal.AsSpan(current);
+        return !previous.IsDefault && previous.AsSpan().SequenceEqual(items, EqualityComparer<T>.Default)
+            ? previous
+            : ImmutableArray.Create(items);
     }
 
     /// <summary>Reports every deferred refusal recorded for this zone by the sink since the last run.</summary>
@@ -760,121 +899,9 @@ public sealed class CharacterSnapshotSystem : ISystem
 
     /// <summary>Compares the saved and current snapshot state, excluding the extraction tick.</summary>
     private static bool HasChanged(in CharacterSnapshot previous, in CharacterSnapshot current) =>
-        !previous.ContentRevision.Equals(current.ContentRevision)
-        || !previous.Position.Equals(current.Position)
-        || !previous.Profile.Equals(current.Profile)
-        || !previous.Appearance.Equals(current.Appearance)
-        || !previous.Vitals.Equals(current.Vitals)
-        || !previous.Progression.Equals(current.Progression)
-        || !previous.Inventory.Equals(current.Inventory)
-        || !previous.Equipment.Equals(current.Equipment)
-        || !previous.Hotbar.Equals(current.Hotbar)
-        || !previous.Quests.Equals(current.Quests)
-        || !previous.Party.Equals(current.Party)
-        || previous.HasPendingTransfer != current.HasPendingTransfer
-        || !previous.Transfer.Equals(current.Transfer)
-        || !SameSections(previous.Sections, current.Sections)
-        || !SameStats(previous.Stats, current.Stats)
-        || !SameVitals(previous.CustomVitals, current.CustomVitals)
-        || !SameEquipment(previous.CustomEquipment, current.CustomEquipment)
-        || !SameStatuses(previous.ActiveStatuses, current.ActiveStatuses)
-        || !previous.Spells.SequenceEqual(current.Spells);
+        !previous.Position.Equals(current.Position) || !current.SameExceptPosition(in previous);
 
     /// <summary>Compares the saved active statuses in order.</summary>
-    private static bool SameStatuses(ImmutableArray<StatusSaveValue> left, ImmutableArray<StatusSaveValue> right)
-    {
-        if (left.Length != right.Length)
-        {
-            return false;
-        }
-
-        for (var index = 0; index < left.Length; index++)
-        {
-            if (!left[index].Equals(right[index]))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /// <summary>Compares the saved content-defined vital values in order.</summary>
-    private static bool SameVitals(ImmutableArray<VitalSaveValue> left, ImmutableArray<VitalSaveValue> right)
-    {
-        if (left.Length != right.Length)
-        {
-            return false;
-        }
-
-        for (var index = 0; index < left.Length; index++)
-        {
-            if (!left[index].Equals(right[index]))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /// <summary>Compares the saved custom equipment slots in order.</summary>
-    private static bool SameEquipment(ImmutableArray<EquipmentSaveSlot> left, ImmutableArray<EquipmentSaveSlot> right)
-    {
-        if (left.Length != right.Length)
-        {
-            return false;
-        }
-
-        for (var index = 0; index < left.Length; index++)
-        {
-            if (!left[index].Equals(right[index]))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /// <summary>Compares the saved content-defined stat values in order.</summary>
-    private static bool SameStats(ImmutableArray<StatSaveValue> left, ImmutableArray<StatSaveValue> right)
-    {
-        if (left.Length != right.Length)
-        {
-            return false;
-        }
-
-        for (var index = 0; index < left.Length; index++)
-        {
-            if (!left[index].Equals(right[index]))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /// <summary>Compares the saved module sections in order.</summary>
-    private static bool SameSections(ImmutableArray<ModuleSaveSection> left, ImmutableArray<ModuleSaveSection> right)
-    {
-        if (left.Length != right.Length)
-        {
-            return false;
-        }
-
-        for (var index = 0; index < left.Length; index++)
-        {
-            if (!left[index].Equals(right[index]))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
     /// <summary>Computes the bit set of required components the entity does not own.</summary>
     private static RequiredComponents MissingComponents(World world, EntityHandle handle)
     {
@@ -929,7 +956,8 @@ public sealed class CharacterSnapshotSystem : ISystem
         World world,
         EntityHandle handle,
         EntityKey key,
-        ZoneId zone)
+        ZoneId zone,
+        in CharacterSnapshot previous)
     {
         var hasTransfer = world.Has<ZoneTransfer>(handle);
         var transfer = hasTransfer ? world.Read<ZoneTransfer>(handle) : default;
@@ -939,22 +967,27 @@ public sealed class CharacterSnapshotSystem : ISystem
         var sections = world.Components.CaptureSaved(world, handle);
         if (_variables?.CaptureCharacterSection(key) is { } variableSection)
         {
-            sections = sections.IsDefaultOrEmpty ? [variableSection] : sections.Add(variableSection);
+            sections = !sections.IsDefaultOrEmpty
+                ? sections.Add(variableSection)
+                : previous.Sections is { IsDefault: false, Length: 1 } kept && kept[0].Equals(variableSection)
+                    ? kept
+                    : [variableSection];
         }
         var progression = world.Read<Progression>(handle);
-        var statValues = CaptureStats(context.Content, progression);
+        var statValues = CaptureStats(context.Content, progression, previous.Stats);
         var equipment = world.Read<EquipmentState>(handle);
-        var customEquipment = CaptureCustomEquipment(context.Content, equipment);
+        var customEquipment = CaptureCustomEquipment(context.Content, equipment, previous.CustomEquipment);
         var customPools = world.Components.TryGet<CustomVitals>(out _) && world.Has<CustomVitals>(handle)
             ? world.Read<CustomVitals>(handle)
             : default;
-        var customVitals = CaptureCustomVitals(context.Content, customPools);
+        var customVitals = CaptureCustomVitals(context.Content, customPools, previous.CustomVitals);
         var activeStatuses = CaptureActiveStatuses(
             context.Content,
             world.Components.TryGet<ActiveStatuses>(out _) && world.Has<ActiveStatuses>(handle)
                 ? world.Read<ActiveStatuses>(handle)
                 : default,
-            context.Tick.Tick.Value);
+            context.Tick.Tick.Value,
+            previous.ActiveStatuses);
 
         return new CharacterSnapshot(
             key,
@@ -985,36 +1018,41 @@ public sealed class CharacterSnapshotSystem : ISystem
                 world.Components.TryGet<Spellbook>(out _) && world.Has<Spellbook>(handle)
                     ? world.Read<Spellbook>(handle)
                     : default,
-                context.Tick.Tick.Value));
+                context.Tick.Tick.Value,
+                previous.Spells));
     }
 
     /// <summary>Captures known spells with what is left of their cooldowns.</summary>
-    private static ImmutableArray<SpellSaveValue> CaptureSpells(in Spellbook book, long currentTick)
+    private ImmutableArray<SpellSaveValue> CaptureSpells(
+        in Spellbook book,
+        long currentTick,
+        ImmutableArray<SpellSaveValue> previous)
     {
-        var builder = ImmutableArray.CreateBuilder<SpellSaveValue>();
+        _spells.Clear();
         foreach (var slot in book.Slots)
         {
             if (!slot.IsEmpty)
             {
-                builder.Add(new SpellSaveValue(slot.Spell.Value, Math.Max(0, slot.ReadyAtTick - currentTick)));
+                _spells.Add(new SpellSaveValue(slot.Spell.Value, Math.Max(0, slot.ReadyAtTick - currentTick)));
             }
         }
 
-        return builder.ToImmutable();
+        return Keep(previous, _spells);
     }
 
     /// <summary>Captures active statuses that survive logout, keyed by status key with remaining ticks.</summary>
-    private static ImmutableArray<StatusSaveValue> CaptureActiveStatuses(
+    private ImmutableArray<StatusSaveValue> CaptureActiveStatuses(
         ContentSnapshot content,
         in ActiveStatuses statuses,
-        long currentTick)
+        long currentTick,
+        ImmutableArray<StatusSaveValue> previous)
     {
         if (statuses.IsEmpty)
         {
             return ImmutableArray<StatusSaveValue>.Empty;
         }
 
-        var builder = ImmutableArray.CreateBuilder<StatusSaveValue>();
+        _statuses.Clear();
         var slots = statuses.Slots;
         for (var i = 0; i < slots.Length; i++)
         {
@@ -1030,7 +1068,7 @@ public sealed class CharacterSnapshotSystem : ISystem
             }
 
             var remaining = slot.ExpiresAtTick > 0 ? Math.Max(1L, slot.ExpiresAtTick - currentTick) : 0L;
-            builder.Add(new StatusSaveValue(
+            _statuses.Add(new StatusSaveValue(
                 def.Key,
                 slot.Caster,
                 remaining,
@@ -1039,13 +1077,14 @@ public sealed class CharacterSnapshotSystem : ISystem
                 def.CountsOffline));
         }
 
-        return builder.Count == 0 ? ImmutableArray<StatusSaveValue>.Empty : builder.ToImmutable();
+        return Keep(previous, _statuses);
     }
 
     /// <summary>Captures every content-defined equipment slot, worn or empty, by its stable key.</summary>
-    private static ImmutableArray<EquipmentSaveSlot> CaptureCustomEquipment(
+    private ImmutableArray<EquipmentSaveSlot> CaptureCustomEquipment(
         ContentSnapshot content,
-        in EquipmentState equipment)
+        in EquipmentState equipment,
+        ImmutableArray<EquipmentSaveSlot> previous)
     {
         var definitions = content.Definitions;
         var count = EquipmentSlotCatalog.CustomSlotCount(definitions);
@@ -1054,7 +1093,7 @@ public sealed class CharacterSnapshotSystem : ISystem
             return ImmutableArray<EquipmentSaveSlot>.Empty;
         }
 
-        var builder = ImmutableArray.CreateBuilder<EquipmentSaveSlot>();
+        _customEquipment.Clear();
         for (var customIndex = 0; customIndex < count; customIndex++)
         {
             var absolute = EquipmentSlotCatalog.BuiltInCapacity + customIndex;
@@ -1070,16 +1109,17 @@ public sealed class CharacterSnapshotSystem : ISystem
             }
 
             // An empty slot is listed too: the save must tell "nothing worn" from "slot no longer defined".
-            builder.Add(new EquipmentSaveSlot(definition.Key, copy, equipment.Get(absolute).Item));
+            _customEquipment.Add(new EquipmentSaveSlot(definition.Key, copy, equipment.Get(absolute).Item));
         }
 
-        return builder.Count == 0 ? ImmutableArray<EquipmentSaveSlot>.Empty : builder.ToImmutable();
+        return Keep(previous, _customEquipment);
     }
 
     /// <summary>Captures every content-defined vital pool by its stable key.</summary>
-    private static ImmutableArray<VitalSaveValue> CaptureCustomVitals(
+    private ImmutableArray<VitalSaveValue> CaptureCustomVitals(
         ContentSnapshot content,
-        in CustomVitals pools)
+        in CustomVitals pools,
+        ImmutableArray<VitalSaveValue> previous)
     {
         var definitions = content.Definitions.Vitals;
         if (definitions.Count == 0)
@@ -1089,19 +1129,20 @@ public sealed class CharacterSnapshotSystem : ISystem
 
         var all = definitions.All;
         var count = Math.Min(all.Length, CustomVitals.Capacity);
-        var builder = ImmutableArray.CreateBuilder<VitalSaveValue>(count);
+        _customVitals.Clear();
         for (var index = 0; index < count; index++)
         {
-            builder.Add(new VitalSaveValue(all[index].Key, pools.Current(index)));
+            _customVitals.Add(new VitalSaveValue(all[index].Key, pools.Current(index)));
         }
 
-        return builder.MoveToImmutable();
+        return Keep(previous, _customVitals);
     }
 
     /// <summary>Captures every content-defined stat allocation by its stable key.</summary>
-    private static ImmutableArray<StatSaveValue> CaptureStats(
+    private ImmutableArray<StatSaveValue> CaptureStats(
         ContentSnapshot content,
-        in Progression progression)
+        in Progression progression,
+        ImmutableArray<StatSaveValue> previous)
     {
         var stats = content.Definitions.Stats;
         if (stats.Count == 0)
@@ -1111,13 +1152,13 @@ public sealed class CharacterSnapshotSystem : ISystem
 
         var all = stats.All;
         var count = Math.Min(all.Length, StatValues.Capacity);
-        var builder = ImmutableArray.CreateBuilder<StatSaveValue>(count);
+        _stats.Clear();
         for (var index = 0; index < count; index++)
         {
-            builder.Add(new StatSaveValue(all[index].Key, progression.CustomStats.Get(index)));
+            _stats.Add(new StatSaveValue(all[index].Key, progression.CustomStats.Get(index)));
         }
 
-        return builder.MoveToImmutable();
+        return Keep(previous, _stats);
     }
 
     /// <summary>Reports every missing required component through the diagnostics port and the trace channel.</summary>

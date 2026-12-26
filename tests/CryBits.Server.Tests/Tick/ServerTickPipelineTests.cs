@@ -330,7 +330,7 @@ public sealed class ServerTickPipelineTests
 
         var result = pipeline.Execute(Tick.Zero);
 
-        // The zone committed its journal frame before replication ran, so the tick is not aborted: the
+        // The zone committed its change frame before replication ran, so the tick is not aborted: the
         // encoder failure is reported, the baseline stays, and the next tick still runs.
         Assert.True(result.ReplicationFaulted);
         Assert.True(result.IsFaulted);
@@ -523,7 +523,7 @@ public sealed class ServerTickPipelineTests
         Assert.DoesNotContain("fanout", order);
         Assert.False(zone.IsTickOpen);
         Assert.Equal(Tick.Zero, zone.Tick);
-        Assert.Equal(0, zone.Journal.Count);
+        Assert.Null(zone.Changes.Latest);
 
         string message = Assert.Single(logger.Messages);
         Assert.Contains("PersistenceCommit", message, StringComparison.Ordinal);
@@ -716,7 +716,7 @@ public sealed class ServerTickPipelineTests
         Assert.Equal(0, worker.TradeAttempts);
         Assert.Empty(worker.Trades);
         Assert.Equal(0, persistence.Queue.Count);
-        Assert.Equal(0, zone.Journal.Count);
+        Assert.Null(zone.Changes.Latest);
         Assert.False(zone.IsTickOpen);
         Assert.False(snapshots.HasBaseline(zone.Id));
         Assert.DoesNotContain("replication", order);
@@ -780,7 +780,7 @@ public sealed class ServerTickPipelineTests
 
         // The journal already consumed tick zero, so EndTick rejects the duplicate frame after both the
         // trade and the snapshot were staged.
-        zone.Journal.Append(new ReplicationFrame(Tick.Zero, [], []));
+        zone.Changes.Commit(new ReplicationFrame(Tick.Zero, [], []));
 
         var pipeline = NewPipeline(
             new RecordingIngressStep(order),

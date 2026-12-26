@@ -776,12 +776,16 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     {
         CharacterRecord? baseline = null;
         long playedTicks = 0;
+        var moveOnly = false;
 
         lock (_stateGate)
         {
             if (_entriesByKey.TryGetValue(snapshot.Key, out var entry) && entry.Bound)
             {
                 baseline = entry.Raw;
+                moveOnly = ReferenceEquals(entry.Projected, baseline)
+                    && !snapshot.Position.Map.IsEmpty
+                    && snapshot.SameExceptPosition(in entry.ProjectedFrom);
                 playedTicks = entry.Played is { } clock
                     ? clock.TotalTicks + Math.Max(0, snapshot.Tick.Value - clock.SavedAtTick)
                     : baseline.State.PlayedTicks;
@@ -804,7 +808,11 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         var updatedAt = _timeProvider.GetUtcNow();
 
         // The projection is pure and runs outside the gate, so the tick never holds it over record copying.
-        if (!CharacterSnapshotProjector.TryProject(
+        if (moveOnly)
+        {
+            record = CharacterSnapshotProjector.ProjectMove(baseline, in snapshot, updatedAt, playedTicks);
+        }
+        else if (!CharacterSnapshotProjector.TryProject(
                 baseline,
                 in snapshot,
                 updatedAt,
@@ -820,6 +828,17 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
             record = null!;
             tick = snapshot.Tick;
             return false;
+        }
+
+        lock (_stateGate)
+        {
+            if (_entriesByKey.TryGetValue(snapshot.Key, out var entry))
+            {
+                // Holds only while this very record is what the entry retains: a custody change or a
+                // discarded tick leaves another one, and the next snapshot is projected in full.
+                entry.Projected = record;
+                entry.ProjectedFrom = snapshot;
+            }
         }
 
         tick = snapshot.Tick;
@@ -2452,6 +2471,12 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
         /// <summary>Whether the character is in the world without a session.</summary>
         internal bool Lingering { get; set; }
+
+        /// <summary>The record the last snapshot was projected into.</summary>
+        internal CharacterRecord? Projected { get; set; }
+
+        /// <summary>That snapshot. A field, so comparing with it copies nothing.</summary>
+        internal SimulationSnapshot ProjectedFrom;
     }
 
     /// <summary>Where a player-dropped stack lies and who dropped it.</summary>

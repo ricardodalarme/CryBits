@@ -37,7 +37,6 @@ public readonly ref struct SystemContext
     /// <param name="content">The content snapshot pinned for the tick.</param>
     /// <param name="tick">The timing context of the tick.</param>
     /// <param name="spatial">The spatial index of the zone.</param>
-    /// <param name="journal">The replication journal of the zone.</param>
     /// <param name="random">The deterministic random streams of the zone.</param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
     /// <exception cref="InvalidOperationException">
@@ -57,9 +56,8 @@ public readonly ref struct SystemContext
         ContentSnapshot content,
         TickContext tick,
         ZoneSpatialIndex spatial,
-        ReplicationJournal journal,
         ZoneRandomStreams random)
-        : this(world, content, tick, spatial, journal, random, null, null, null)
+        : this(world, content, tick, spatial, random, null, null, null)
     {
     }
 
@@ -68,7 +66,6 @@ public readonly ref struct SystemContext
     /// <param name="content">The content snapshot pinned for the tick.</param>
     /// <param name="tick">The timing context of the tick.</param>
     /// <param name="spatial">The spatial index of the zone.</param>
-    /// <param name="journal">The replication journal of the zone.</param>
     /// <param name="random">The deterministic random streams of the zone.</param>
     /// <param name="commands">
     /// The command buffer of the zone, or <see langword="null"/> when the graph has no phase boundary.
@@ -94,7 +91,6 @@ public readonly ref struct SystemContext
         ContentSnapshot content,
         TickContext tick,
         ZoneSpatialIndex spatial,
-        ReplicationJournal journal,
         ZoneRandomStreams random,
         CommandBuffer? commands,
         EventBuffer? events,
@@ -103,7 +99,6 @@ public readonly ref struct SystemContext
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(content);
         ArgumentNullException.ThrowIfNull(spatial);
-        ArgumentNullException.ThrowIfNull(journal);
 
         tick.ThrowIfInvalid();
 
@@ -132,7 +127,6 @@ public readonly ref struct SystemContext
         Content = content;
         Tick = tick;
         Spatial = spatial;
-        Journal = journal;
         Random = random;
         Commands = commands;
         Events = events;
@@ -158,13 +152,6 @@ public readonly ref struct SystemContext
     /// the call site.
     /// </remarks>
     public ZoneSpatialIndex Spatial { get; }
-
-    /// <summary>The replication journal of the zone.</summary>
-    /// <remarks>
-    /// The journal is appended once per tick by the zone, after the systems of the tick ran. A system must
-    /// not append frames itself.
-    /// </remarks>
-    public ReplicationJournal Journal { get; }
 
     /// <summary>The deterministic random streams of the zone.</summary>
     /// <remarks>

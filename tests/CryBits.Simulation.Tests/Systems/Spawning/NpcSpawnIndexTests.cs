@@ -99,7 +99,6 @@ public sealed class NpcSpawnIndexTests
             zone.World,
             content,
             zone.Spatial,
-            zone.Journal,
             AiTestKit.WorldSeed);
 
         state.BeginTick(new Tick(0), content);

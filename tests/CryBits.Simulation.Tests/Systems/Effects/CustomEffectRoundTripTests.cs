@@ -17,7 +17,6 @@ using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Systems.Inventory;
 using CryBits.Simulation.Zones;
 using Mining.Server;
@@ -119,7 +118,6 @@ public sealed class CustomEffectRoundTripTests
                 read.Snapshot.Revision,
                 CompilerTestWorkspace.ZoneId == Guid.Empty ? 1UL : 7UL),
             new ZoneSpatialIndex(),
-            new ReplicationJournal(),
             new ZoneRandomStreams(7, new ZoneId(CompilerTestWorkspace.ZoneId)),
             commands,
             events,
@@ -179,7 +177,6 @@ public sealed class CustomEffectRoundTripTests
             content,
             TickContext.Create(new Tick(1), new TickRate(30), content.Revision, 7),
             new ZoneSpatialIndex(),
-            new ReplicationJournal(),
             new ZoneRandomStreams(7, StaggerZone),
             commands,
             events,
