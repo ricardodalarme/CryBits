@@ -18,7 +18,8 @@ public static class MapSection
 
     /// <summary>Encodes the maps in identity order and their chunks in coordinate order.</summary>
     /// <param name="maps">The maps.</param>
-    public static byte[] Write(MapCatalog maps)
+    /// <param name="vocabulary">The effects and conditions the maps may name.</param>
+    public static byte[] Write(MapCatalog maps, ContentVocabulary vocabulary)
     {
         ArgumentNullException.ThrowIfNull(maps);
         var writer = new SectionWriter(4096);
@@ -28,7 +29,7 @@ public static class MapSection
         writer.WriteUInt32(checked((uint)maps.Count));
         foreach (var map in maps.All)
         {
-            var json = JsonSerializer.SerializeToUtf8Bytes(map.Definition, ContentJson.Options());
+            var json = JsonSerializer.SerializeToUtf8Bytes(map.Definition, ContentJson.Options(vocabulary));
             writer.WriteUInt32(checked((uint)json.Length));
             writer.WriteBytes(json);
             writer.WriteUInt32(checked((uint)map.Chunks.Count));
@@ -43,7 +44,7 @@ public static class MapSection
         return writer.ToArray();
     }
 
-    internal static MapCatalog Read(ReadOnlySpan<byte> payload)
+    internal static MapCatalog Read(ReadOnlySpan<byte> payload, ContentVocabulary vocabulary)
     {
         var reader = new SectionPayloadReader(payload);
         reader.ReadHeader(Magic, "maps", Version);
@@ -54,7 +55,7 @@ public static class MapSection
         {
             for (var i = 0; i < count; i++)
             {
-                maps.Add(ReadMap(ref reader));
+                maps.Add(ReadMap(ref reader, vocabulary));
             }
 
             reader.EnsureEnd();
@@ -67,9 +68,9 @@ public static class MapSection
         }
     }
 
-    private static MapContent ReadMap(ref SectionPayloadReader reader)
+    private static MapContent ReadMap(ref SectionPayloadReader reader, ContentVocabulary vocabulary)
     {
-        var definition = JsonSerializer.Deserialize<MapDefinition>(reader.ReadBlob(), ContentJson.Options())
+        var definition = JsonSerializer.Deserialize<MapDefinition>(reader.ReadBlob(), ContentJson.Options(vocabulary))
             ?? throw new SectionDecodeException("A map is missing.", reader.Offset);
         if (definition.Id.IsEmpty || definition.Zone.Value == Guid.Empty)
         {

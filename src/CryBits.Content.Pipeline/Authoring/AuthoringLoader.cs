@@ -111,7 +111,7 @@ internal static class AuthoringLoader
         {
             var relative = AuthoringPaths.Relative(authoringRoot, file);
             if (AuthoringJson.ReadBytes(file, relative, diagnostics) is { } bytes
-                && MapFile.Read(bytes, relative, diagnostics) is { } map)
+                && MapFile.Read(bytes, relative, diagnostics, registry) is { } map)
             {
                 maps.Add(map);
             }

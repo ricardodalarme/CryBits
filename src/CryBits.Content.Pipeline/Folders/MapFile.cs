@@ -39,22 +39,22 @@ internal static class MapFile
     private const string Chunks = "chunks";
     private const int Width = TileGeometry.ChunkSizeInTiles;
 
-    internal static byte[] Write(MapContent map)
+    internal static byte[] Write(MapContent map, Definitions.ContentVocabulary vocabulary)
     {
-        var head = JsonSerializer.SerializeToNode(map.Definition, ContentJson.Options())!;
+        var head = JsonSerializer.SerializeToNode(map.Definition, ContentJson.Options(vocabulary))!;
         // Only the outer brace comes off: the last property may itself be an object.
         var text = Encoding.UTF8.GetString(ProjectFolder.Serialize(head)).TrimEnd('\n')[..^1].TrimEnd('\n');
         var chunks = map.Chunks.Values
             .OrderBy(static chunk => chunk.Coord.X)
             .ThenBy(static chunk => chunk.Coord.Y)
-            .Select(chunk => Chunk(map.Definition, chunk))
+            .Select(chunk => Chunk(map.Definition, chunk, vocabulary))
             .ToArray();
         var body = chunks.Length == 0 ? "[]" : $"[\n{string.Join(",\n", chunks)}\n  ]";
         return Encoding.UTF8.GetBytes($"{text},\n  \"{Chunks}\": {body}\n}}\n");
     }
 
     /// <summary>Reads one file, reporting what cannot be read.</summary>
-    internal static MapSource? Read(byte[] bytes, string relativePath, CompileDiagnosticBag diagnostics)
+    internal static MapSource? Read(byte[] bytes, string relativePath, CompileDiagnosticBag diagnostics, Definitions.ContentVocabulary vocabulary)
     {
         var source = CompileSources.Document(relativePath);
         if (!AuthoringJson.HasValidSyntax(bytes, source, diagnostics))
@@ -78,7 +78,7 @@ internal static class MapFile
             document["zone"] = own.DeepClone();
         }
 
-        if (!TryRead(document, source, diagnostics, out MapDefinition definition))
+        if (!TryRead(document, source, diagnostics, vocabulary, out MapDefinition definition))
         {
             return null;
         }
@@ -95,7 +95,7 @@ internal static class MapFile
             for (var i = 0; i < list.Count; i++)
             {
                 var at = CompileSources.Entry(relativePath, FormattableString.Invariant($"chunks[{i}]"));
-                if (ReadChunk(list[i], at, diagnostics) is { } chunk)
+                if (ReadChunk(list[i], at, diagnostics, vocabulary) is { } chunk)
                 {
                     read.Add(chunk);
                 }
@@ -109,11 +109,11 @@ internal static class MapFile
         return new MapSource(definition, read.ToImmutable(), relativePath);
     }
 
-    private static bool TryRead<T>(JsonNode? node, string source, CompileDiagnosticBag diagnostics, out T value)
+    private static bool TryRead<T>(JsonNode? node, string source, CompileDiagnosticBag diagnostics, Definitions.ContentVocabulary vocabulary, out T value)
         where T : notnull
     {
         using var element = JsonDocument.Parse(node?.ToJsonString() ?? "null");
-        if (DefinitionJson.ReadValue(element.RootElement, typeof(T), source, Definitions.ContentVocabulary.BuiltIn, diagnostics) is T read)
+        if (DefinitionJson.ReadValue(element.RootElement, typeof(T), source, vocabulary, diagnostics) is T read)
         {
             value = read;
             return true;
@@ -123,9 +123,9 @@ internal static class MapFile
         return false;
     }
 
-    private static ChunkSource? ReadChunk(JsonNode? node, string source, CompileDiagnosticBag diagnostics)
+    private static ChunkSource? ReadChunk(JsonNode? node, string source, CompileDiagnosticBag diagnostics, Definitions.ContentVocabulary vocabulary)
     {
-        if (!TryRead(node, source, diagnostics, out ChunkText chunk))
+        if (!TryRead(node, source, diagnostics, vocabulary, out ChunkText chunk))
         {
             return null;
         }
@@ -147,7 +147,7 @@ internal static class MapFile
                 fields.Remove("x");
                 fields.Remove("y");
                 var index = TileGeometry.LocalIndex(x, y);
-                if (TryRead(fields, source, diagnostics, out TileAttribute attribute))
+                if (TryRead(fields, source, diagnostics, vocabulary, out TileAttribute attribute))
                 {
                     attributes[index] = attribute;
                 }
@@ -185,15 +185,15 @@ internal static class MapFile
             layer.Flags.IsDefaultOrEmpty ? [.. new TileFlags[TileLayer.Length]] : layer.Flags);
     }
 
-    private static string Chunk(MapDefinition map, MapChunk chunk)
+    private static string Chunk(MapDefinition map, MapChunk chunk, Definitions.ContentVocabulary vocabulary)
     {
         var parts = new List<string>
         {
             Invariant($"      \"x\": {chunk.Coord.X}"),
             Invariant($"      \"y\": {chunk.Coord.Y}"),
         };
-        Layer(parts, "ground", chunk.Ground);
-        Layer(parts, "fringe", chunk.Fringe);
+        Layer(parts, "ground", chunk.Ground, vocabulary);
+        Layer(parts, "fringe", chunk.Fringe, vocabulary);
 
         var blocked = new List<(int X, int Y)>();
         for (var index = 0; index < TileLayer.Length; index++)
@@ -212,17 +212,17 @@ internal static class MapFile
             parts.Add($"      \"collision\": {{\n        \"blocked\": [\n{string.Join(",\n", rows)}\n        ]\n      }}");
         }
 
-        var attributes = Attributes(map, chunk);
+        var attributes = Attributes(map, chunk, vocabulary);
         if (attributes.Count > 0)
         {
-            var rows = attributes.Select(static attribute => "        " + attribute.ToJsonString(ContentJson.Options()));
+            var rows = attributes.Select(attribute => "        " + attribute.ToJsonString(ContentJson.Options(vocabulary)));
             parts.Add($"      \"attributes\": [\n{string.Join(",\n", rows)}\n      ]");
         }
 
         return $"    {{\n{string.Join(",\n", parts)}\n    }}";
     }
 
-    private static void Layer(List<string> parts, string name, TileLayer layer)
+    private static void Layer(List<string> parts, string name, TileLayer layer, Definitions.ContentVocabulary vocabulary)
     {
         if (layer.IsEmpty)
         {
@@ -237,7 +237,7 @@ internal static class MapFile
         };
         if (layer.Flags.Any(static flag => flag != TileFlags.None))
         {
-            arrays.Add(Rows("flags", layer.Flags.Select(static flag => JsonSerializer.SerializeToNode(flag, ContentJson.Options())!.ToJsonString(Compact))));
+            arrays.Add(Rows("flags", layer.Flags.Select(flag => JsonSerializer.SerializeToNode(flag, ContentJson.Options(vocabulary))!.ToJsonString(Compact))));
         }
 
         parts.Add($"      \"{name}\": {{\n{string.Join(",\n", arrays)}\n      }}");
@@ -255,7 +255,7 @@ internal static class MapFile
     /// The compiler copies spawns, NPC placements and warps onto their tiles. Only what a tile says
     /// beyond those copies belongs in the file.
     /// </summary>
-    private static List<JsonObject> Attributes(MapDefinition map, MapChunk chunk)
+    private static List<JsonObject> Attributes(MapDefinition map, MapChunk chunk, Definitions.ContentVocabulary vocabulary)
     {
         var spawns = new Dictionary<int, SpawnPoint>();
         foreach (var spawn in map.Spawns.Where(spawn => TileGeometry.ChunkOf(spawn.Position) == chunk.Coord))
@@ -282,7 +282,7 @@ internal static class MapFile
                 Warp = attribute.Warp is { } warp && warps.TryGetValue(index, out var copiedWarp) && copiedWarp == warp ? null : attribute.Warp,
                 Spawn = attribute.Spawn is { } spawn && spawns.TryGetValue(index, out var copiedSpawn) && copiedSpawn == spawn ? null : attribute.Spawn,
             };
-            var fields = (JsonObject)JsonSerializer.SerializeToNode(own, ContentJson.Options())!;
+            var fields = (JsonObject)JsonSerializer.SerializeToNode(own, ContentJson.Options(vocabulary))!;
             if (fields.Count == 0)
             {
                 continue;

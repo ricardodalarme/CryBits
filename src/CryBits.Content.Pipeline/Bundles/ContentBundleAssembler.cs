@@ -103,7 +103,7 @@ internal static class ContentBundleAssembler
             new ContentSection(
                 ContentSectionId.Maps,
                 1,
-                MapSection.Write(snapshot.Maps),
+                MapSection.Write(snapshot.Maps, effects ?? ContentVocabulary.BuiltIn),
                 false),
             new ContentSection(
                 ContentSectionId.Rules,

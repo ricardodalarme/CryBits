@@ -71,7 +71,7 @@ public sealed partial class ContentProject
     public string ReadMapJson(MapId mapId)
     {
         var map = RequireMap(mapId);
-        return Encoding.UTF8.GetString(MapFile.Write(map));
+        return Encoding.UTF8.GetString(MapFile.Write(map, _effects));
     }
 
     /// <summary>Creates an empty map and its display-name localization entry.</summary>

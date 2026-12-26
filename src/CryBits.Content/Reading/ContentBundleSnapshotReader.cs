@@ -147,7 +147,7 @@ public static class ContentBundleSnapshotReader
             }
 
             current = ContentSectionId.Maps;
-            var maps = MapSection.Read(Payload(sections, current));
+            var maps = MapSection.Read(Payload(sections, current), effects ?? ContentVocabulary.BuiltIn);
 
             current = ContentSectionId.Rules;
             var rules = RulesSectionReader.Read(Payload(sections, current));
