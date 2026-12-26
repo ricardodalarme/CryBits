@@ -110,25 +110,6 @@ public static class AdminPermissions
         AdminRole.Admin or AdminRole.Owner => AdminRolePermissions,
         _ => AdminPermission.None,
     };
-
-    /// <summary>Returns the permission a command requires.</summary>
-    /// <param name="name">The command name.</param>
-    /// <returns>The permission, or <see cref="AdminPermission.None"/> for an unknown command.</returns>
-    public static AdminPermission RequiredFor(string name) =>
-        name.Trim().ToLowerInvariant() switch
-        {
-            "status" or "sessions" => AdminPermission.ReadStatus,
-            "kick" => AdminPermission.Kick,
-            "ban" or "unban" => AdminPermission.Ban,
-            "mute" or "unmute" => AdminPermission.Mute,
-            "teleport" => AdminPermission.Teleport,
-            "announce" => AdminPermission.Announce,
-            "save-all" => AdminPermission.SaveAll,
-            "reload-content" => AdminPermission.ReloadContent,
-            "reset-account" => AdminPermission.ResetAccount,
-            "pause" or "resume" or "step" or "seed" => AdminPermission.Development,
-            _ => AdminPermission.None,
-        };
 }
 
 /// <summary>
@@ -141,7 +122,7 @@ public sealed class RoleAdminAuthorization : IAdminAuthorization
     public const AdminRole HostRole = AdminRole.Owner;
 
     /// <inheritdoc />
-    public Result Authorize(AdminCommand command)
+    public Result Authorize(AdminCommand command, AdminPermission required)
     {
         ArgumentNullException.ThrowIfNull(command);
 
@@ -150,7 +131,6 @@ public sealed class RoleAdminAuthorization : IAdminAuthorization
             return Result.Ok();
         }
 
-        AdminPermission required = AdminPermissions.RequiredFor(command.Name);
         if (required == AdminPermission.None)
         {
             // An unknown command is refused by the service as an unknown command, not by authorization:

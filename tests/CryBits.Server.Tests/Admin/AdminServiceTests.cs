@@ -133,7 +133,7 @@ public sealed class AdminServiceTests
 
     private sealed class DenyAllAuthorization : IAdminAuthorization
     {
-        public CryBits.Core.Results.Result Authorize(AdminCommand command) =>
+        public CryBits.Core.Results.Result Authorize(AdminCommand command, AdminPermission required) =>
             CryBits.Core.Results.Result.Fail(AdminErrors.UnauthorizedError(command.Name));
     }
 

@@ -44,18 +44,18 @@ public sealed class AdminCommandsTests
         var authorization = new RoleAdminAuthorization();
         Assert.True(
             authorization.Authorize(
-                new AdminCommand("ban", ["Alice"], "account:mod") { AccessLevel = 1 }).IsFailure);
+                new AdminCommand("ban", ["Alice"], "account:mod") { AccessLevel = 1 }, AdminPermission.Ban).IsFailure);
         Assert.True(
             authorization.Authorize(
-                new AdminCommand("kick", ["Alice"], "account:mod") { AccessLevel = 1 }).IsSuccess);
+                new AdminCommand("kick", ["Alice"], "account:mod") { AccessLevel = 1 }, AdminPermission.Kick).IsSuccess);
         Assert.True(
             authorization.Authorize(
-                new AdminCommand("ban", ["Alice"], "account:admin") { AccessLevel = 2 }).IsSuccess);
+                new AdminCommand("ban", ["Alice"], "account:admin") { AccessLevel = 2 }, AdminPermission.Ban).IsSuccess);
         Assert.True(
             authorization.Authorize(
-                new AdminCommand("reload-content", [], "account:player") { AccessLevel = 0 }).IsFailure);
+                new AdminCommand("reload-content", [], "account:player") { AccessLevel = 0 }, AdminPermission.ReloadContent).IsFailure);
         Assert.True(
-            authorization.Authorize(new AdminCommand("ban", ["Alice"], HostAdminAuthorization.HostRequester)).IsSuccess);
+            authorization.Authorize(new AdminCommand("ban", ["Alice"], HostAdminAuthorization.HostRequester), AdminPermission.Ban).IsSuccess);
     }
 
     [Fact]
@@ -798,7 +798,6 @@ public sealed class AdminCommandsTests
             teleports: harness.AdminTeleports,
             tickPersistence: harness.Persistence,
             content: harness.Readiness,
-            contentState: harness.Readiness,
             reloadSource: reloadSource,
             timeProvider: TimeProvider.System);
 

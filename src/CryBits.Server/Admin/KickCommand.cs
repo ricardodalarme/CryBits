@@ -1,0 +1,87 @@
+using System.Globalization;
+using CryBits.Core.Results;
+using CryBits.Server.Sessions;
+
+namespace CryBits.Server.Admin;
+
+/// <summary>Ends the sessions of a player.</summary>
+internal sealed class KickCommand : AdminCommandHandler
+{
+    private readonly ISessionManager _sessions;
+    private readonly AdminPlayers _players;
+
+    public KickCommand(ISessionManager sessions, AdminPlayers players)
+    {
+        _sessions = sessions;
+        _players = players;
+    }
+
+    public override string Name => "kick";
+
+    public override AdminPermission Permission => AdminPermission.Kick;
+
+    public override Task<Result<AdminResult>> RunAsync(AdminCommand command, CancellationToken cancellationToken) =>
+        Task.FromResult(Kick(command));
+
+    private Result<AdminResult> Kick(AdminCommand command)
+    {
+        if (command.Arguments.Count is < 1 or > 2 || string.IsNullOrWhiteSpace(command.Arguments[0]))
+        {
+            return Result<AdminResult>.Fail(
+                AdminErrors.InvalidArgumentsError("Usage: kick <player> [reason]."));
+        }
+
+        var target = command.Arguments[0].Trim();
+        var reason = command.Arguments.Count > 1 ? string.Join(' ', command.Arguments.Skip(1)).Trim() : string.Empty;
+        var accountId = _players.FindOnlineAccountId(target);
+        var disconnected = 0;
+
+        foreach (var actor in _sessions.Sessions)
+        {
+            if (MatchesKick(actor, target, accountId)
+                && _players.CheckRank(command, actor.AccountId, AdminPermissions.RoleFor(actor.AccessLevel)) is { IsFailure: true } refused)
+            {
+                return Result<AdminResult>.Fail(refused.Error);
+            }
+        }
+
+        foreach (var actor in _sessions.Sessions)
+        {
+            if (!MatchesKick(actor, target, accountId))
+            {
+                continue;
+            }
+
+            if (actor.State == SessionState.Closed || actor.HasDisconnected)
+            {
+                continue;
+            }
+
+            actor.RequestAbort(SessionCloseReason.Kicked);
+            disconnected++;
+        }
+
+        if (disconnected == 0)
+        {
+            return Result<AdminResult>.Fail(
+                AdminErrors.NotFoundError($"No online player matches '{target}'."));
+        }
+
+        var values = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["target"] = target,
+            ["disconnected"] = disconnected.ToString(CultureInfo.InvariantCulture),
+        };
+        if (reason.Length > 0)
+        {
+            values["reason"] = reason;
+        }
+
+        return Result<AdminResult>.Ok(
+            new AdminResult($"Kicked {disconnected} session(s) matching '{target}'.", values));
+    }
+
+    private bool MatchesKick(SessionActor actor, string target, Guid? accountId) =>
+        _players.MatchesPlayer(actor, target, accountId)
+        || string.Equals(actor.Id.Value.ToString("D"), target, StringComparison.OrdinalIgnoreCase);
+}

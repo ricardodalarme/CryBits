@@ -300,7 +300,6 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<AdminTeleportQueue>(),
                 provider.GetRequiredService<TickCharacterPersistence>(),
                 content,
-                content,
                 provider.GetRequiredService<IContentReloadSource>(),
                 provider.GetRequiredService<ServerTelemetry>(),
                 provider.GetRequiredService<TimeProvider>(),
