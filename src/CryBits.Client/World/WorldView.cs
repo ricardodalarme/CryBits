@@ -108,7 +108,7 @@ internal sealed partial class WorldView : IDisposable
         _labels.Update(seconds);
         while (_events.TryRead(out ClientEvent raised))
         {
-            if (raised.Kind == ClientEventKind.ReplicaReset)
+            if (raised is ReplicaResetRaised)
             {
                 _clockStarted = false;
                 _shown.Clear();
@@ -119,7 +119,7 @@ internal sealed partial class WorldView : IDisposable
                 _pictures.Clear();
             }
 
-            if (raised.Kind == ClientEventKind.EntityDespawned)
+            if (raised is EntityDespawnedRaised)
             {
                 _pictures.Remove(raised.Subject);
             }
@@ -394,7 +394,7 @@ internal sealed partial class WorldView : IDisposable
     public Func<string, string, string>? Words { get; set; }
 
     private bool IsSmallHit(in ClientEvent raised) =>
-        raised.Kind == ClientEventKind.Damage
+        raised is DamageRaised
         && _replica.TryGet(raised.Target, out ReplicaEntity? target)
         && (long)raised.Amount * 20 < target.Vitals.MaxHp;
 }

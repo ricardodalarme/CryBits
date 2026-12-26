@@ -57,7 +57,7 @@ public sealed class ClientEventReader
 
         if (Position >= _stream.PublishedEvents)
         {
-            clientEvent = default;
+            clientEvent = null!;
             return false;
         }
 

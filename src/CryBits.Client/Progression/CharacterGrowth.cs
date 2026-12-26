@@ -44,7 +44,7 @@ public sealed class CharacterGrowth(ScreenContext context) : ScreenPart(context)
     /// <inheritdoc />
     public override void OnEvent(in ClientEvent raised)
     {
-        if (raised.Kind != ClientEventKind.LevelUp || raised.Subject != Context.Player.Key)
+        if (raised is not LevelUpRaised || raised.Subject != Context.Player.Key)
         {
             return;
         }

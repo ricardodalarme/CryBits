@@ -110,7 +110,7 @@ public sealed class AdminWireTests
             session.Pump();
             while (reader.TryRead(out ClientEvent next))
             {
-                if (next.Kind == ClientEventKind.Chat)
+                if (next is ChatRaised)
                 {
                     observed = next;
                 }
@@ -118,7 +118,7 @@ public sealed class AdminWireTests
         }
 
         Assert.NotNull(observed);
-        Assert.Contains("not allowed", observed.Value.Message, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("not allowed", observed.Message, StringComparison.OrdinalIgnoreCase);
         await session.DisposeAsync();
     }
 

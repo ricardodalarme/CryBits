@@ -59,9 +59,9 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
     public override void OnEvent(in ClientEvent raised)
     {
         var self = Context.Player.Key;
-        switch (raised.Kind)
+        switch (raised)
         {
-            case ClientEventKind.Chat when raised.Channel == ChatChannel.System:
+            case ChatRaised when raised.Channel == ChatChannel.System:
                 Context.Log.Add(raised.Message ?? string.Empty);
                 // A boss refusing its loot would be missed among the hits.
                 if (IsBoss(raised.Subject))
@@ -70,7 +70,7 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
                 }
 
                 break;
-            case ClientEventKind.Chat:
+            case ChatRaised:
                 Context.Log.Add(raised.Subject == self
                     ? Context.Texts.Format("ui.chat.you", "You: {0}", raised.Message ?? string.Empty)
                     : Context.Texts.Format(
@@ -85,7 +85,7 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
                 }
 
                 break;
-            case ClientEventKind.Damage when (HitOutcome)raised.Detail != HitOutcome.Heal:
+            case DamageRaised when (HitOutcome)raised.Detail != HitOutcome.Heal:
                 var plain = (HitOutcome)raised.Detail is HitOutcome.Normal or HitOutcome.Critical;
                 if (raised.Subject == self && raised.Target != self)
                 {
@@ -101,10 +101,10 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
                 }
 
                 break;
-            case ClientEventKind.Experience when raised.Subject == self:
+            case ExperienceRaised when raised.Subject == self:
                 Context.Log.Add(Context.Texts.Format("ui.chat.experience", "You gain {0} experience.", raised.Amount));
                 break;
-            case ClientEventKind.EntityDied when raised.Subject == self:
+            case EntityDiedRaised when raised.Subject == self:
                 Context.Log.Add(Context.Texts.Local("ui.chat.defeated", "You were defeated."));
                 Context.Log.Announce(DeathNotice(), 6);
                 break;

@@ -28,12 +28,12 @@ public sealed class ShopSession(ScreenContext context) : ScreenPart(context)
     public override void OnEvent(in ClientEvent raised)
     {
         var self = Context.Player.Key;
-        switch (raised.Kind)
+        switch (raised)
         {
-            case ClientEventKind.ShopOpened when raised.Subject == self:
+            case ShopOpenedRaised when raised.Subject == self:
                 Current = raised.ShopId;
                 break;
-            case ClientEventKind.ShopClosed when raised.Subject == self:
+            case ShopClosedRaised when raised.Subject == self:
                 Current = null;
                 break;
         }

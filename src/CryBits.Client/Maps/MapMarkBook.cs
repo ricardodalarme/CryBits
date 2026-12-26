@@ -176,14 +176,14 @@ public sealed class MapMarkBook(ScreenContext context, int fogVersion = 0) : Scr
     /// <inheritdoc />
     public override void OnEvent(in ClientEvent raised)
     {
-        if (raised.Kind == ClientEventKind.MapMarks)
+        if (raised is MapMarksRaised)
         {
             ForgetAnotherCharacter();
             _toldMap = raised.Map;
             _told = raised.Marks;
             Context.Changed();
         }
-        else if (raised.Kind == ClientEventKind.MapExplored)
+        else if (raised is MapExploredRaised)
         {
             ForgetAnotherCharacter();
             if (_exploredMap != raised.Map)

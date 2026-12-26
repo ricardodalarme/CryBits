@@ -33,7 +33,7 @@ public sealed class InventoryWindow : ClientWindow
     public override void OnEvent(in ClientEvent raised)
     {
         // The bag opens beside a shop, to sell from.
-        if (raised.Kind == ClientEventKind.ShopOpened && raised.Subject == Context.Player.Key)
+        if (raised is ShopOpenedRaised && raised.Subject == Context.Player.Key)
         {
             IsOpen = true;
         }

@@ -65,7 +65,7 @@ public sealed class CombatLogWindow(ScreenContext context) : ClientWindow(contex
     /// <inheritdoc />
     public override void OnEvent(in ClientEvent raised)
     {
-        if (raised.Kind != ClientEventKind.Damage)
+        if (raised is not DamageRaised)
         {
             return;
         }

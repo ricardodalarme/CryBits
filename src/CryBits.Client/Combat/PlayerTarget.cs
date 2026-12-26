@@ -209,19 +209,19 @@ public sealed class PlayerTarget(ScreenContext context, PartyRoster party) : Scr
     public override void OnEvent(in ClientEvent raised)
     {
         var self = Context.Player.Key;
-        switch (raised.Kind)
+        switch (raised)
         {
             // Healing starts no fight and picks no target, and a chosen party member stays chosen.
-            case ClientEventKind.Damage when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Subject == self && raised.Target != self && !_party.Contains(_key) && !_asAlly:
+            case DamageRaised when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Subject == self && raised.Target != self && !_party.Contains(_key) && !_asAlly:
                 Select(raised.Target);
                 break;
-            case ClientEventKind.Damage when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Target == self && Key.IsEmpty:
+            case DamageRaised when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Target == self && Key.IsEmpty:
                 Select(raised.Subject);
                 break;
-            case ClientEventKind.ReplicaReset:
+            case ReplicaResetRaised:
                 Clear();
                 break;
-            case ClientEventKind.EntityDied when raised.Subject == self || raised.Subject == _key:
+            case EntityDiedRaised when raised.Subject == self || raised.Subject == _key:
                 Clear();
                 break;
         }

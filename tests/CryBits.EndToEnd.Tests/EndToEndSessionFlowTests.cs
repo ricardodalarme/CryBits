@@ -180,11 +180,11 @@ public sealed class EndToEndSessionFlowTests
                     events.Add(published);
                 }
 
-                return events.Any(item => item.Kind == ClientEventKind.LevelUp);
+                return events.Any(item => item is LevelUpRaised);
             },
             "the level-up fact was never published");
 
-        ClientEvent levelUp = Assert.Single(events, item => item.Kind == ClientEventKind.LevelUp);
+        ClientEvent levelUp = Assert.Single(events, item => item is LevelUpRaised);
         Assert.Equal(playerKey, levelUp.Subject);
         Assert.Equal(5, levelUp.Amount);
 

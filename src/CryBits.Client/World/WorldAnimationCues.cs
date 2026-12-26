@@ -32,26 +32,26 @@ public sealed class WorldAnimationCues
     /// <param name="tick">The shared animation clock tick when the event was observed.</param>
     public void Record(in ClientEvent raised, ulong tick)
     {
-        switch (raised.Kind)
+        switch (raised)
         {
-            case ClientEventKind.Damage:
+            case DamageRaised:
                 Swing(raised, tick);
                 Flinch(raised, tick);
                 break;
-            case ClientEventKind.EntityDied:
+            case EntityDiedRaised:
                 _cues[raised.Subject] = new CharacterAnimationCue(CharacterAnimation.Death, tick);
                 break;
-            case ClientEventKind.EntityDespawned:
+            case EntityDespawnedRaised:
                 _dead.Remove(raised.Subject);
                 _cues.Remove(raised.Subject);
                 _emotes.Remove(raised.Subject);
                 break;
-            case ClientEventKind.ReplicaReset:
+            case ReplicaResetRaised:
                 _cues.Clear();
                 _dead.Clear();
                 _emotes.Clear();
                 break;
-            case ClientEventKind.Spell:
+            case SpellRaised:
                 if ((SpellEventKind)raised.Detail == SpellEventKind.Cast)
                 {
                     _cues[raised.Subject] = new CharacterAnimationCue(CharacterAnimation.Cast, tick);

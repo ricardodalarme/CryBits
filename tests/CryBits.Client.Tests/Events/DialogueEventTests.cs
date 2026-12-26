@@ -43,7 +43,7 @@ public sealed class DialogueEventTests
             node: 2,
             choices: 41);
 
-        Assert.Equal(ClientEventKind.DialogueShown, shown.Kind);
+        Assert.IsType<DialogueShownRaised>(shown);
         Assert.Equal(12ul, shown.ServerTick);
         Assert.Equal(Local, shown.Subject);
         Assert.Equal(2, shown.Amount);
@@ -58,7 +58,7 @@ public sealed class DialogueEventTests
     {
         var closed = ClientEvent.DialogueClosed(13, Local);
 
-        Assert.Equal(ClientEventKind.DialogueClosed, closed.Kind);
+        Assert.IsType<DialogueClosedRaised>(closed);
         Assert.Equal(13ul, closed.ServerTick);
         Assert.Equal(Local, closed.Subject);
     }
@@ -76,7 +76,7 @@ public sealed class DialogueEventTests
         var events = new List<ClientEvent>();
         Assert.Equal(2, reader.Drain(events));
         Assert.Equal(
-            [ClientEventKind.DialogueShown, ClientEventKind.DialogueClosed],
-            events.Select(static item => item.Kind));
+            [typeof(DialogueShownRaised), typeof(DialogueClosedRaised)],
+            events.Select(static item => item.GetType()));
     }
 }

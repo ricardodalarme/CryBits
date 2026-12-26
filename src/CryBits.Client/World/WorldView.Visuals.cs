@@ -19,13 +19,13 @@ internal sealed partial class WorldView
 
     private void StartVisual(in ClientEvent raised)
     {
-        if (raised.Kind == ClientEventKind.Spell)
+        if (raised is SpellRaised)
         {
             StartCast(raised);
             return;
         }
 
-        if (raised.Kind != ClientEventKind.VisualCue)
+        if (raised is not VisualCueRaised)
         {
             StartMoments(raised);
             return;
@@ -98,12 +98,12 @@ internal sealed partial class WorldView
     }
 
     private static (VisualEffectMoment Moment, EntityKey On, EntityKey By) Moment(in ClientEvent raised) =>
-        raised.Kind switch
+        raised switch
         {
-            ClientEventKind.LevelUp => (VisualEffectMoment.LevelUp, raised.Subject, default),
-            ClientEventKind.EntityDied => (VisualEffectMoment.Death, raised.Subject, default),
-            ClientEventKind.PickUp => (VisualEffectMoment.PickUp, raised.Subject, default),
-            ClientEventKind.Damage => ((HitOutcome)raised.Detail switch
+            LevelUpRaised => (VisualEffectMoment.LevelUp, raised.Subject, default),
+            EntityDiedRaised => (VisualEffectMoment.Death, raised.Subject, default),
+            PickUpRaised => (VisualEffectMoment.PickUp, raised.Subject, default),
+            DamageRaised => ((HitOutcome)raised.Detail switch
             {
                 HitOutcome.Heal => VisualEffectMoment.Heal,
                 HitOutcome.Critical => VisualEffectMoment.Critical,

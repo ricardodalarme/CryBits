@@ -184,7 +184,7 @@ public sealed class Player : IAsyncDisposable
 
     private void Track(in ClientEvent happened)
     {
-        if (happened.Kind == ClientEventKind.ReplicaReset)
+        if (happened is ReplicaResetRaised)
         {
             DialogueId = default;
             DialogueNode = 0;
@@ -196,26 +196,26 @@ public sealed class Player : IAsyncDisposable
             return;
         }
 
-        switch (happened.Kind)
+        switch (happened)
         {
-            case ClientEventKind.DialogueShown:
+            case DialogueShownRaised:
                 DialogueId = happened.DialogueId;
                 DialogueNode = happened.Amount;
                 InteractionChanges++;
                 break;
-            case ClientEventKind.DialogueClosed:
+            case DialogueClosedRaised:
                 DialogueId = default;
                 DialogueNode = 0;
                 InteractionChanges++;
                 break;
-            case ClientEventKind.ShopOpened:
-            case ClientEventKind.ShopClosed:
+            case ShopOpenedRaised:
+            case ShopClosedRaised:
                 InteractionChanges++;
                 break;
-            case ClientEventKind.CommandRejected:
+            case CommandRejectedRaised:
                 Rejections++;
                 break;
-            case ClientEventKind.EntityDied:
+            case EntityDiedRaised:
                 Deaths++;
                 break;
         }

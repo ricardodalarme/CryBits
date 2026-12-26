@@ -13,176 +13,72 @@ using CryBits.Core.Math;
 namespace CryBits.Client.Events;
 
 /// <summary>
-/// What happened, from the point of view of the user interface and the audio layer.
+/// One immutable fact for the user interface and the audio layer. A consumer matches on the type; a game adds
+/// its own by deriving a record, and publishes it from an event handler of its client module.
 /// </summary>
 /// <remarks>
-/// The values are stable: a consumer switches on them and a new kind is appended, never renumbered.
+/// Entities are named by durable <see cref="EntityKey"/>, never by zone-local handles: the UI outlives one zone,
+/// one alias table, and one session.
 /// </remarks>
-public enum ClientEventKind : byte
+public abstract record ClientEvent
 {
-    /// <summary>One entity damaged another.</summary>
-    Damage = 0,
+    /// <summary>The authoritative tick the fact belongs to.</summary>
+    public ulong ServerTick { get; init; }
 
-    /// <summary>A chat message arrived.</summary>
-    Chat = 1,
+    /// <summary>The entity the fact is about.</summary>
+    public EntityKey Subject { get; init; }
 
-    /// <summary>A shop transaction completed.</summary>
-    Shop = 2,
+    /// <summary>The second entity involved, or <see cref="EntityKey.Empty"/>.</summary>
+    public EntityKey Target { get; init; }
 
-    /// <summary>A party membership changed.</summary>
-    Party = 3,
+    /// <summary>A count: damage, item amount, or level.</summary>
+    public int Amount { get; init; }
 
-    /// <summary>A trade completed.</summary>
-    Trade = 4,
+    /// <summary>The total price of a shop transaction, or zero.</summary>
+    public int Price { get; init; }
 
-    /// <summary>An entity gained a level.</summary>
-    LevelUp = 5,
+    /// <summary>A number whose meaning the event type gives.</summary>
+    public int Detail { get; init; }
 
-    /// <summary>The server rejected a command this client sent.</summary>
-    CommandRejected = 6,
+    /// <summary>The chat channel, for chat events.</summary>
+    public ChatChannel Channel { get; init; }
 
-    /// <summary>An entity changed tile.</summary>
-    EntityMoved = 7,
+    /// <summary>The item involved, for shop events.</summary>
+    public ContentId<ItemDefinition> Item { get; init; }
 
-    /// <summary>An entity died.</summary>
-    EntityDied = 8,
+    /// <summary>The chat text, or <see langword="null"/>.</summary>
+    public string? Message { get; init; }
 
-    /// <summary>An entity appeared in the replica.</summary>
-    EntitySpawned = 9,
-
-    /// <summary>An entity left the replica.</summary>
-    EntityDespawned = 10,
-
-    /// <summary>A keyframe replaced the replica's live set; rebuild per-entity UI state.</summary>
-    ReplicaReset = 11,
-
-    /// <summary>An entity was awarded experience.</summary>
-    Experience = 12,
-
-    /// <summary>A shop opened for the local player.</summary>
-    ShopOpened = 13,
-
-    /// <summary>The server closed the local player's shop.</summary>
-    ShopClosed = 14,
-
-    /// <summary>A dialogue node is shown to the local player.</summary>
-    DialogueShown = 15,
-
-    /// <summary>The local player's dialogue closed.</summary>
-    DialogueClosed = 16,
-
-    /// <summary>The party roster, with member names and vitals, was pushed.</summary>
-    PartyRoster = 17,
-
-    /// <summary>The visible state of an open trade changed.</summary>
-    TradeUpdated = 18,
-
-    /// <summary>A spell was started, cast, interrupted or learned.</summary>
-    Spell = 19,
-
-    /// <summary>A map event showed or played something.</summary>
-    EventCue = 20,
-
-    /// <summary>A visual effect to show.</summary>
-    VisualCue = 21,
-
-    /// <summary>A character picked something up.</summary>
-    PickUp = 22,
-
-    /// <summary>The marks of the player's map arrived.</summary>
-    MapMarks = 23,
-
-    /// <summary>The server told what the character has explored of a map.</summary>
-    MapExplored = 24,
-}
-
-/// <summary>
-/// One immutable fact for the user interface and the audio layer.
-/// </summary>
-/// <remarks>
-/// <para>
-/// The event is a flat, allocation-free value keyed by durable <see cref="EntityKey"/> identities, never
-/// by zone-local handles: the UI outlives one zone, one alias table, and one session. A field that does
-/// not apply to <see cref="Kind"/> keeps its default, which keeps the type copyable inside a ring buffer
-/// without boxing or inheritance.
-/// </para>
-/// <para>
-/// <see cref="Detail"/> is a kind-specific number: for <see cref="ClientEventKind.Damage"/> it is the
-/// <c>HitOutcome</c> value (and <see cref="Price"/> is what a shield absorbed), for <see cref="ClientEventKind.Party"/> it is the
-/// <see cref="PartyChangeKind"/> value, for <see cref="ClientEventKind.CommandRejected"/> it is the
-/// <see cref="CommandRejectionReason"/> value, and for <see cref="ClientEventKind.DialogueShown"/> it is
-/// the offered-choices bitmask while <see cref="Amount"/> is the node index.
-/// </para>
-/// <para>
-/// <see cref="ClientEventKind.ReplicaReset"/> is published before the keyframe's spawn events. It means
-/// the entire live set was replaced: the UI must drop every per-entity cache it built from the previous
-/// set and rebuild from <c>ReplicaWorld</c> rather than carrying the cache across the keyframe. The new
-/// spawns are published in the same pass, so the replica holds the new set by the time the consumer
-/// drains the stream. It is not a despawn for each old entity, because a keyframe is a replacement, not
-/// an ordered sequence of removals.
-/// </para>
-/// <para>
-/// <see cref="Channel"/>, <see cref="PartyChangeKind"/>, and <see cref="CommandRejectionReason"/> are the
-/// shared contract enums, declared once in <c>CryBits.Contracts</c>. The client references the contracts
-/// directly, so an event carries the same value the wire and simulation use.
-/// </para>
-/// <para>
-/// <see cref="Message"/> is the only reference field and is only set for chat. Strings are immutable, so
-/// publishing one never hands out mutable state.
-/// </para>
-/// </remarks>
-/// <param name="Kind">What happened.</param>
-/// <param name="ServerTick">The authoritative tick the fact belongs to.</param>
-/// <param name="Subject">The entity the fact is about.</param>
-/// <param name="Target">The second entity involved, or <see cref="EntityKey.Empty"/>.</param>
-/// <param name="Amount">A kind-specific count: damage, item amount, or level.</param>
-/// <param name="Price">The total price of a shop transaction, or zero.</param>
-/// <param name="Detail">A kind-specific flag or enum value.</param>
-/// <param name="Channel">The chat channel, for chat events.</param>
-/// <param name="Item">The item involved, for shop events.</param>
-/// <param name="Message">The chat text, or <see langword="null"/>.</param>
-public readonly record struct ClientEvent(
-    ClientEventKind Kind,
-    ulong ServerTick,
-    EntityKey Subject,
-    EntityKey Target,
-    int Amount,
-    int Price,
-    int Detail,
-    ChatChannel Channel,
-    ContentId<ItemDefinition> Item,
-    string? Message)
-{
-    /// <summary>Gets what did the damage, for <see cref="ClientEventKind.Damage"/>.</summary>
+    /// <summary>Gets what did the damage, for <see cref="DamageRaised"/>.</summary>
     public DamageSource Source { get; init; }
 
-    /// <summary>Gets the shop, for <see cref="ClientEventKind.ShopOpened"/>.</summary>
+    /// <summary>Gets the shop, for <see cref="ShopOpenedRaised"/>.</summary>
     public ContentId<ShopDefinition> ShopId { get; init; }
 
-    /// <summary>Gets the speaker NPC, for <see cref="ClientEventKind.DialogueShown"/>.</summary>
+    /// <summary>Gets the speaker NPC, for <see cref="DialogueShownRaised"/>.</summary>
     public ContentId<NpcDefinition> SpeakerId { get; init; }
 
     /// <summary>
-    /// Gets the conversation, for <see cref="ClientEventKind.DialogueShown"/>, or empty for a single line.
+    /// Gets the conversation, for <see cref="DialogueShownRaised"/>, or empty for a single line.
     /// </summary>
     public ContentId<DialogueDefinition> DialogueId { get; init; }
 
-    /// <summary>Gets the members of the party pushed by a <see cref="ClientEventKind.PartyRoster"/> event.</summary>
+    /// <summary>Gets the members of the party pushed by a <see cref="PartyRosterRaised"/> event.</summary>
     public ImmutableArray<ClientPartyMember> PartyMembers { get; init; }
 
-    /// <summary>Gets the marks of a <see cref="ClientEventKind.MapMarks"/> event.</summary>
+    /// <summary>Gets the marks of a <see cref="MapMarksRaised"/> event.</summary>
     public ImmutableArray<MapMark> Marks { get; init; }
 
-    /// <summary>Gets the map of a <see cref="ClientEventKind.MapMarks"/> event.</summary>
+    /// <summary>Gets the map of a <see cref="MapMarksRaised"/> event.</summary>
     public MapId Map { get; init; }
 
-    /// <summary>Gets the chunks of a <see cref="ClientEventKind.MapExplored"/> event.</summary>
+    /// <summary>Gets the chunks of a <see cref="MapExploredRaised"/> event.</summary>
     public ImmutableArray<ExploredChunk> Chunks { get; init; }
 
-    /// <summary>Gets the local player's offers in a <see cref="ClientEventKind.TradeUpdated"/> event.</summary>
+    /// <summary>Gets the local player's offers in a <see cref="TradeUpdatedRaised"/> event.</summary>
     public ImmutableArray<ClientTradeOffer> OwnOffers { get; init; }
 
-    /// <summary>Gets the partner's offers in a <see cref="ClientEventKind.TradeUpdated"/> event.</summary>
+    /// <summary>Gets the partner's offers in a <see cref="TradeUpdatedRaised"/> event.</summary>
     public ImmutableArray<ClientTradeOffer> PartnerOffers { get; init; }
 
     /// <summary>Gets whether the local player confirmed the trade version in a trade event.</summary>
@@ -193,11 +89,7 @@ public readonly record struct ClientEvent(
 
     /// <summary>Creates a report of explored ground.</summary>
     public static ClientEvent Explored(MapId map, ImmutableArray<ExploredChunk> chunks) =>
-        new(ClientEventKind.MapExplored, 0, EntityKey.Empty, EntityKey.Empty, 0, 0, 0, default, default, null)
-        {
-            Map = map,
-            Chunks = chunks,
-        };
+        new MapExploredRaised { Map = map, Chunks = chunks };
 
     /// <summary>Creates an event with every mark of one map.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -205,11 +97,7 @@ public readonly record struct ClientEvent(
     /// <param name="marks">The marks, which replace the earlier ones.</param>
     /// <returns>The event.</returns>
     public static ClientEvent MapMarked(ulong serverTick, MapId map, ImmutableArray<MapMark> marks) =>
-        new(ClientEventKind.MapMarks, serverTick, EntityKey.Empty, EntityKey.Empty, 0, 0, 0, default, default, null)
-        {
-            Map = map,
-            Marks = marks,
-        };
+        new MapMarksRaised { ServerTick = serverTick, Map = map, Marks = marks };
 
     /// <summary>Creates a shop-opened event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -217,14 +105,14 @@ public readonly record struct ClientEvent(
     /// <param name="shop">The shop.</param>
     /// <returns>The event.</returns>
     public static ClientEvent ShopOpened(ulong serverTick, EntityKey entity, ContentId<ShopDefinition> shop) =>
-        new(ClientEventKind.ShopOpened, serverTick, entity, EntityKey.Empty, 0, 0, 0, default, default, null) { ShopId = shop };
+        new ShopOpenedRaised { ServerTick = serverTick, Subject = entity, ShopId = shop };
 
     /// <summary>Creates a shop-closed event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
     /// <param name="entity">The player whose shop closed.</param>
     /// <returns>The event.</returns>
     public static ClientEvent ShopClosed(ulong serverTick, EntityKey entity) =>
-        new(ClientEventKind.ShopClosed, serverTick, entity, EntityKey.Empty, 0, 0, 0, default, default, null);
+        new ShopClosedRaised { ServerTick = serverTick, Subject = entity };
 
     /// <summary>Creates a dialogue-shown event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -241,8 +129,12 @@ public readonly record struct ClientEvent(
         ContentId<DialogueDefinition> dialogue,
         int node,
         int choices) =>
-        new(ClientEventKind.DialogueShown, serverTick, entity, EntityKey.Empty, node, 0, choices, default, default, null)
+        new DialogueShownRaised
         {
+            ServerTick = serverTick,
+            Subject = entity,
+            Amount = node,
+            Detail = choices,
             SpeakerId = speaker,
             DialogueId = dialogue,
         };
@@ -252,7 +144,7 @@ public readonly record struct ClientEvent(
     /// <param name="entity">The player whose dialogue closed.</param>
     /// <returns>The event.</returns>
     public static ClientEvent DialogueClosed(ulong serverTick, EntityKey entity) =>
-        new(ClientEventKind.DialogueClosed, serverTick, entity, EntityKey.Empty, 0, 0, 0, default, default, null);
+        new DialogueClosedRaised { ServerTick = serverTick, Subject = entity };
 
     /// <summary>Creates a damage event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -275,8 +167,14 @@ public readonly record struct ClientEvent(
         DamageSource source = DamageSource.Swing)
     {
         var resolved = outcome == HitOutcome.Normal && critical ? HitOutcome.Critical : outcome;
-        return new(ClientEventKind.Damage, serverTick, attacker, victim, amount, shieldAbsorbed, (int)resolved, default, default, null)
+        return new DamageRaised
         {
+            ServerTick = serverTick,
+            Subject = attacker,
+            Target = victim,
+            Amount = amount,
+            Price = shieldAbsorbed,
+            Detail = (int)resolved,
             Source = source,
         };
     }
@@ -291,12 +189,17 @@ public readonly record struct ClientEvent(
     /// <returns>The event.</returns>
     public static ClientEvent EventCue(
         ulong serverTick, EntityKey player, Guid eventId, int page, int step, ImmutableArray<string> values) =>
-        new(ClientEventKind.EventCue, serverTick, player, EntityKey.Empty, page, 0, step, default, default, eventId.ToString("D"))
+        new EventCueRaised
         {
+            ServerTick = serverTick,
+            Subject = player,
+            Amount = page,
+            Detail = step,
+            Message = eventId.ToString("D"),
             TextValues = values,
         };
 
-    /// <summary>The values of the text codes, for <see cref="ClientEventKind.EventCue"/>.</summary>
+    /// <summary>The values of the text codes, for <see cref="EventCueRaised"/>.</summary>
     public ImmutableArray<string> TextValues { get; init; }
 
     /// <summary>The command a cue names, or <see langword="null"/> when the content does not have it.</summary>
@@ -305,7 +208,7 @@ public readonly record struct ClientEvent(
     public EventCommand? CueCommand(ContentSnapshot content)
     {
         ArgumentNullException.ThrowIfNull(content);
-        if (Kind != ClientEventKind.EventCue
+        if (this is not EventCueRaised
             || !Guid.TryParse(Message, out var id)
             || !content.Definitions.Events.TryGet(new ContentId<EventDefinition>(id), out var definition)
             || (uint)Amount >= (uint)definition.Pages.Length)
@@ -317,10 +220,10 @@ public readonly record struct ClientEvent(
         return (uint)Detail < (uint)program.Length ? program[Detail].Command : null;
     }
 
-    /// <summary>The visual effect, for <see cref="ClientEventKind.VisualCue"/>.</summary>
+    /// <summary>The visual effect, for <see cref="VisualCueRaised"/>.</summary>
     public ContentId<VisualEffectDefinition> Visual { get; init; }
 
-    /// <summary>Where the effect happens, for <see cref="ClientEventKind.VisualCue"/>.</summary>
+    /// <summary>Where the effect happens, for <see cref="VisualCueRaised"/>.</summary>
     public WorldPosition At { get; init; }
 
     /// <summary>Whether a visual cue waits for the swing of its source to land.</summary>
@@ -334,7 +237,7 @@ public readonly record struct ClientEvent(
     /// <param name="entity">Who picked something up.</param>
     /// <returns>The event.</returns>
     public static ClientEvent PickUp(ulong serverTick, EntityKey entity) =>
-        new(ClientEventKind.PickUp, serverTick, entity, EntityKey.Empty, 0, 0, 0, default, default, null);
+        new PickUpRaised { ServerTick = serverTick, Subject = entity };
 
     /// <summary>Creates a visual cue.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -348,8 +251,11 @@ public readonly record struct ClientEvent(
     public static ClientEvent VisualCue(
         ulong serverTick, EntityKey entity, ContentId<VisualEffectDefinition> visual, WorldPosition at,
         EntityKey source = default, bool onBlow = false, bool swing = false) =>
-        new(ClientEventKind.VisualCue, serverTick, entity, source, 0, 0, 0, default, default, null)
+        new VisualCueRaised
         {
+            ServerTick = serverTick,
+            Subject = entity,
+            Target = source,
             Visual = visual,
             At = at,
             OnBlow = onBlow,
@@ -364,7 +270,14 @@ public readonly record struct ClientEvent(
     /// <param name="kind">What happened.</param>
     /// <returns>The event.</returns>
     public static ClientEvent Spell(ulong serverTick, EntityKey caster, EntityKey target, Guid spell, SpellEventKind kind) =>
-        new(ClientEventKind.Spell, serverTick, caster, target, 0, 0, (int)kind, default, default, spell.ToString("D"));
+        new SpellRaised
+        {
+            ServerTick = serverTick,
+            Subject = caster,
+            Target = target,
+            Detail = (int)kind,
+            Message = spell.ToString("D"),
+        };
 
     /// <summary>Creates a chat event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -373,7 +286,7 @@ public readonly record struct ClientEvent(
     /// <param name="message">The message text.</param>
     /// <returns>The event.</returns>
     public static ClientEvent Chat(ulong serverTick, EntityKey sender, ChatChannel channel, string message) =>
-        new(ClientEventKind.Chat, serverTick, sender, EntityKey.Empty, 0, 0, 0, channel, default, message);
+        new ChatRaised { ServerTick = serverTick, Subject = sender, Channel = channel, Message = message };
 
     /// <summary>Creates a shop event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -390,7 +303,15 @@ public readonly record struct ClientEvent(
         int amount,
         int totalPrice,
         bool bought = true) =>
-        new(ClientEventKind.Shop, serverTick, entity, EntityKey.Empty, amount, totalPrice, bought ? 1 : 0, default, item, null);
+        new ShopRaised
+        {
+            ServerTick = serverTick,
+            Subject = entity,
+            Amount = amount,
+            Price = totalPrice,
+            Detail = bought ? 1 : 0,
+            Item = item,
+        };
 
     /// <summary>Creates a party event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -403,7 +324,7 @@ public readonly record struct ClientEvent(
         EntityKey entity,
         PartyChangeKind change,
         EntityKey leader = default) =>
-        new(ClientEventKind.Party, serverTick, entity, leader, 0, 0, (int)change, default, default, null);
+        new PartyRaised { ServerTick = serverTick, Subject = entity, Target = leader, Detail = (int)change };
 
     /// <summary>Creates a party-roster event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -414,10 +335,7 @@ public readonly record struct ClientEvent(
         ulong serverTick,
         EntityKey leader,
         ImmutableArray<ClientPartyMember> members) =>
-        new(ClientEventKind.PartyRoster, serverTick, leader, EntityKey.Empty, 0, 0, 0, default, default, null)
-        {
-            PartyMembers = members,
-        };
+        new PartyRosterRaised { ServerTick = serverTick, Subject = leader, PartyMembers = members };
 
     /// <summary>Creates a visible trade-state update event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -440,8 +358,13 @@ public readonly record struct ClientEvent(
         bool partnerConfirmed,
         ImmutableArray<ClientTradeOffer> ownOffers,
         ImmutableArray<ClientTradeOffer> partnerOffers) =>
-        new(ClientEventKind.TradeUpdated, serverTick, self, partner, version, 0, (int)change, default, default, null)
+        new TradeUpdatedRaised
         {
+            ServerTick = serverTick,
+            Subject = self,
+            Target = partner,
+            Amount = version,
+            Detail = (int)change,
             OwnConfirmed = ownConfirmed,
             PartnerConfirmed = partnerConfirmed,
             OwnOffers = ownOffers,
@@ -454,7 +377,7 @@ public readonly record struct ClientEvent(
     /// <param name="second">The second trader.</param>
     /// <returns>The event.</returns>
     public static ClientEvent Trade(ulong serverTick, EntityKey first, EntityKey second) =>
-        new(ClientEventKind.Trade, serverTick, first, second, 0, 0, 0, default, default, null);
+        new TradeRaised { ServerTick = serverTick, Subject = first, Target = second };
 
     /// <summary>Creates an experience award event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -462,7 +385,7 @@ public readonly record struct ClientEvent(
     /// <param name="amount">The experience, negative for a correction.</param>
     /// <returns>The event.</returns>
     public static ClientEvent Experience(ulong serverTick, EntityKey entity, int amount) =>
-        new(ClientEventKind.Experience, serverTick, entity, EntityKey.Empty, amount, 0, 0, default, default, null);
+        new ExperienceRaised { ServerTick = serverTick, Subject = entity, Amount = amount };
 
     /// <summary>Creates a level-up event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -470,7 +393,7 @@ public readonly record struct ClientEvent(
     /// <param name="level">The new level.</param>
     /// <returns>The event.</returns>
     public static ClientEvent LevelUp(ulong serverTick, EntityKey entity, int level) =>
-        new(ClientEventKind.LevelUp, serverTick, entity, EntityKey.Empty, level, 0, 0, default, default, null);
+        new LevelUpRaised { ServerTick = serverTick, Subject = entity, Amount = level };
 
     /// <summary>Creates a command-rejected event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -481,14 +404,14 @@ public readonly record struct ClientEvent(
         ulong serverTick,
         EntityKey entity,
         CommandRejectionReason reason) =>
-        new(ClientEventKind.CommandRejected, serverTick, entity, EntityKey.Empty, 0, 0, (int)reason, default, default, null);
+        new CommandRejectedRaised { ServerTick = serverTick, Subject = entity, Detail = (int)reason };
 
     /// <summary>Creates an entity-moved event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
     /// <param name="entity">The entity that moved.</param>
     /// <returns>The event.</returns>
     public static ClientEvent EntityMoved(ulong serverTick, EntityKey entity) =>
-        new(ClientEventKind.EntityMoved, serverTick, entity, EntityKey.Empty, 0, 0, 0, default, default, null);
+        new EntityMovedRaised { ServerTick = serverTick, Subject = entity };
 
     /// <summary>Creates an entity-died event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
@@ -496,21 +419,21 @@ public readonly record struct ClientEvent(
     /// <param name="killer">The entity that killed it, or <see cref="EntityKey.Empty"/>.</param>
     /// <returns>The event.</returns>
     public static ClientEvent EntityDied(ulong serverTick, EntityKey entity, EntityKey killer) =>
-        new(ClientEventKind.EntityDied, serverTick, entity, killer, 0, 0, 0, default, default, null);
+        new EntityDiedRaised { ServerTick = serverTick, Subject = entity, Target = killer };
 
     /// <summary>Creates an entity-spawned event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
     /// <param name="entity">The entity that appeared.</param>
     /// <returns>The event.</returns>
     public static ClientEvent EntitySpawned(ulong serverTick, EntityKey entity) =>
-        new(ClientEventKind.EntitySpawned, serverTick, entity, EntityKey.Empty, 0, 0, 0, default, default, null);
+        new EntitySpawnedRaised { ServerTick = serverTick, Subject = entity };
 
     /// <summary>Creates an entity-despawned event.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
     /// <param name="entity">The entity that left.</param>
     /// <returns>The event.</returns>
     public static ClientEvent EntityDespawned(ulong serverTick, EntityKey entity) =>
-        new(ClientEventKind.EntityDespawned, serverTick, entity, EntityKey.Empty, 0, 0, 0, default, default, null);
+        new EntityDespawnedRaised { ServerTick = serverTick, Subject = entity };
 
     /// <summary>Creates a replica-reset event.</summary>
     /// <param name="serverTick">The authoritative tick of the keyframe.</param>
@@ -520,5 +443,80 @@ public readonly record struct ClientEvent(
     /// The subject is empty: the reset is about the whole replica, not one entity.
     /// </remarks>
     public static ClientEvent ReplicaReset(ulong serverTick) =>
-        new(ClientEventKind.ReplicaReset, serverTick, EntityKey.Empty, EntityKey.Empty, 0, 0, 0, default, default, null);
+        new ReplicaResetRaised { ServerTick = serverTick };
 }
+
+/// <summary>One entity damaged another.</summary>
+public sealed record DamageRaised : ClientEvent;
+
+/// <summary>A chat message arrived.</summary>
+public sealed record ChatRaised : ClientEvent;
+
+/// <summary>A shop transaction completed.</summary>
+public sealed record ShopRaised : ClientEvent;
+
+/// <summary>A party membership changed.</summary>
+public sealed record PartyRaised : ClientEvent;
+
+/// <summary>A trade completed.</summary>
+public sealed record TradeRaised : ClientEvent;
+
+/// <summary>An entity gained a level.</summary>
+public sealed record LevelUpRaised : ClientEvent;
+
+/// <summary>The server rejected a command this client sent.</summary>
+public sealed record CommandRejectedRaised : ClientEvent;
+
+/// <summary>An entity changed tile.</summary>
+public sealed record EntityMovedRaised : ClientEvent;
+
+/// <summary>An entity died.</summary>
+public sealed record EntityDiedRaised : ClientEvent;
+
+/// <summary>An entity appeared in the replica.</summary>
+public sealed record EntitySpawnedRaised : ClientEvent;
+
+/// <summary>An entity left the replica.</summary>
+public sealed record EntityDespawnedRaised : ClientEvent;
+
+/// <summary>A keyframe replaced the replica's live set; rebuild per-entity UI state.</summary>
+public sealed record ReplicaResetRaised : ClientEvent;
+
+/// <summary>An entity was awarded experience.</summary>
+public sealed record ExperienceRaised : ClientEvent;
+
+/// <summary>A shop opened for the local player.</summary>
+public sealed record ShopOpenedRaised : ClientEvent;
+
+/// <summary>The server closed the local player's shop.</summary>
+public sealed record ShopClosedRaised : ClientEvent;
+
+/// <summary>A dialogue node is shown to the local player.</summary>
+public sealed record DialogueShownRaised : ClientEvent;
+
+/// <summary>The local player's dialogue closed.</summary>
+public sealed record DialogueClosedRaised : ClientEvent;
+
+/// <summary>The party roster, with member names and vitals, was pushed.</summary>
+public sealed record PartyRosterRaised : ClientEvent;
+
+/// <summary>The visible state of an open trade changed.</summary>
+public sealed record TradeUpdatedRaised : ClientEvent;
+
+/// <summary>A spell was started, cast, interrupted or learned.</summary>
+public sealed record SpellRaised : ClientEvent;
+
+/// <summary>A map event showed or played something.</summary>
+public sealed record EventCueRaised : ClientEvent;
+
+/// <summary>A visual effect to show.</summary>
+public sealed record VisualCueRaised : ClientEvent;
+
+/// <summary>A character picked something up.</summary>
+public sealed record PickUpRaised : ClientEvent;
+
+/// <summary>The marks of the player's map arrived.</summary>
+public sealed record MapMarksRaised : ClientEvent;
+
+/// <summary>The server told what the character has explored of a map.</summary>
+public sealed record MapExploredRaised : ClientEvent;

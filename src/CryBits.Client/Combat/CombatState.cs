@@ -55,17 +55,17 @@ public sealed class CombatState(ScreenContext context) : ScreenPart(context)
     public override void OnEvent(in ClientEvent raised)
     {
         var self = Context.Player.Key;
-        switch (raised.Kind)
+        switch (raised)
         {
             // Healing starts no fight and picks no target.
-            case ClientEventKind.Damage when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Subject == self && raised.Target != self:
+            case DamageRaised when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Subject == self && raised.Target != self:
                 Record(raised.Target);
                 break;
-            case ClientEventKind.Damage when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Target == self:
+            case DamageRaised when (HitOutcome)raised.Detail != HitOutcome.Heal && raised.Target == self:
                 Record(raised.Subject);
                 break;
-            case ClientEventKind.ReplicaReset:
-            case ClientEventKind.EntityDied when raised.Subject == self:
+            case ReplicaResetRaised:
+            case EntityDiedRaised when raised.Subject == self:
                 Clear();
                 break;
         }

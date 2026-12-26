@@ -57,7 +57,7 @@ internal sealed partial class CryBitsGame
 
         while (_heard.TryRead(out ClientEvent raised))
         {
-            if (raised.Kind == ClientEventKind.EventCue)
+            if (raised is EventCueRaised)
             {
                 if (raised.Subject == self)
                 {
@@ -75,7 +75,7 @@ internal sealed partial class CryBitsGame
                 continue;
             }
 
-            if (raised.Kind == ClientEventKind.VisualCue)
+            if (raised is VisualCueRaised)
             {
                 if (raised.Swing && raised.Subject == self)
                 {
@@ -92,14 +92,14 @@ internal sealed partial class CryBitsGame
                 continue;
             }
 
-            if (raised.Kind == ClientEventKind.ReplicaReset)
+            if (raised is ReplicaResetRaised)
             {
                 _effectSounds.Clear();
                 _blows.Clear();
                 _eventMusic = null;
             }
 
-            if (raised.Kind == ClientEventKind.Spell)
+            if (raised is SpellRaised)
             {
                 HearSpell(raised, self, listener);
                 continue;

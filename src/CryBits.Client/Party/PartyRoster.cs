@@ -21,7 +21,7 @@ public sealed class PartyRoster(ScreenContext context) : ScreenPart(context)
     public override void OnEvent(in ClientEvent raised)
     {
         var self = Context.Player.Key;
-        if (raised.Kind == ClientEventKind.PartyRoster)
+        if (raised is PartyRosterRaised)
         {
             _members.Clear();
             foreach (var member in raised.PartyMembers)
@@ -32,7 +32,7 @@ public sealed class PartyRoster(ScreenContext context) : ScreenPart(context)
                 }
             }
         }
-        else if (raised.Kind == ClientEventKind.Party)
+        else if (raised is PartyRaised)
         {
             var kind = (PartyChangeKind)raised.Detail;
             if (kind == PartyChangeKind.Disbanded

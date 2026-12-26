@@ -242,11 +242,11 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
     /// <inheritdoc />
     public override void OnEvent(in ClientEvent raised)
     {
-        if (raised.Kind == ClientEventKind.Party)
+        if (raised is PartyRaised)
         {
             RecordParty(raised);
         }
-        else if (raised.Kind == ClientEventKind.PartyRoster)
+        else if (raised is PartyRosterRaised)
         {
             RecordPartyRoster(raised);
         }

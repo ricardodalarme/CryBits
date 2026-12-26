@@ -25,9 +25,9 @@ public static class Feedback
         ArgumentNullException.ThrowIfNull(labels);
 
         string Number(int amount) => amount.ToString(CultureInfo.InvariantCulture);
-        switch (raised.Kind)
+        switch (raised)
         {
-            case ClientEventKind.Damage:
+            case DamageRaised:
                 var outcome = (HitOutcome)raised.Detail;
                 if (hideNumber && outcome == HitOutcome.Normal)
                 {
@@ -59,10 +59,10 @@ public static class Feedback
                         ? new Rgba(255, 90, 90, 255)
                         : color);
                 break;
-            case ClientEventKind.Experience when raised.Subject == self:
+            case ExperienceRaised when raised.Subject == self:
                 labels.Float(self, "+" + Number(raised.Amount) + " XP", new Rgba(190, 140, 255, 255));
                 break;
-            case ClientEventKind.LevelUp:
+            case LevelUpRaised:
                 labels.Float(raised.Subject, "Level up!", new Rgba(255, 220, 90, 255));
                 break;
         }

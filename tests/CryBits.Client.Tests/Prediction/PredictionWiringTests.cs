@@ -162,12 +162,12 @@ public sealed class PredictionWiringTests
         Assert.Equal(predicted, fixture.Runtime.Prediction.Position.World);
         Assert.True(events.TryRead(out ClientEvent rejected));
         // Other events may precede it (spawns from the keyframe).
-        while (rejected.Kind != ClientEventKind.CommandRejected && events.TryRead(out ClientEvent next))
+        while (rejected is not CommandRejectedRaised && events.TryRead(out ClientEvent next))
         {
             rejected = next;
         }
 
-        Assert.Equal(ClientEventKind.CommandRejected, rejected.Kind);
+        Assert.IsType<CommandRejectedRaised>(rejected);
         Assert.Equal((int)CryBits.Contracts.Common.CommandRejectionReason.InvalidState, rejected.Detail);
     }
 

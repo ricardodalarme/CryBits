@@ -86,10 +86,10 @@ public sealed class SoundBoard : IDisposable
     /// <summary>The sound an event makes, or <see langword="null"/>.</summary>
     /// <param name="raised">What happened.</param>
     /// <param name="self">The player's character.</param>
-    public static string? Cue(in ClientEvent raised, EntityKey self) => raised.Kind switch
+    public static string? Cue(in ClientEvent raised, EntityKey self) => raised switch
     {
-        ClientEventKind.Damage when raised.Target != self && raised.Subject != self => null,
-        ClientEventKind.Damage => (HitOutcome)raised.Detail switch
+        DamageRaised when raised.Target != self && raised.Subject != self => null,
+        DamageRaised => (HitOutcome)raised.Detail switch
         {
             HitOutcome.Miss or HitOutcome.Dodge => "miss",
             HitOutcome.Block => "block",
@@ -98,9 +98,9 @@ public sealed class SoundBoard : IDisposable
             HitOutcome.Heal => "heal",
             _ => raised.Target == self ? "hurt" : "hit",
         },
-        ClientEventKind.EntityDied => raised.Subject == self ? "death" : "kill",
-        ClientEventKind.LevelUp when raised.Subject == self => "levelup",
-        ClientEventKind.Shop when raised.Subject == self => "coin",
+        EntityDiedRaised => raised.Subject == self ? "death" : "kill",
+        LevelUpRaised when raised.Subject == self => "levelup",
+        ShopRaised when raised.Subject == self => "coin",
         _ => null,
     };
 

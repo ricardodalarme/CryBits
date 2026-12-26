@@ -379,15 +379,15 @@ public sealed class TradeState(ScreenContext context, PlayerNames names) : Scree
     /// <inheritdoc />
     public override void OnEvent(in ClientEvent raised)
     {
-        switch (raised.Kind)
+        switch (raised)
         {
-            case ClientEventKind.Trade:
+            case TradeRaised:
                 RecordTrade(raised);
                 break;
-            case ClientEventKind.TradeUpdated:
+            case TradeUpdatedRaised:
                 RecordTradeUpdate(raised);
                 break;
-            case ClientEventKind.ReplicaReset:
+            case ReplicaResetRaised:
                 ResetTradeOnZoneChange();
                 break;
         }

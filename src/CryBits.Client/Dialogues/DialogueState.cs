@@ -432,15 +432,15 @@ public sealed class DialogueState(ScreenContext context) : ScreenPart(context)
     public override void OnEvent(in ClientEvent raised)
     {
         var self = Context.Player.Key;
-        switch (raised.Kind)
+        switch (raised)
         {
-            case ClientEventKind.DialogueShown when raised.Subject == self:
+            case DialogueShownRaised when raised.Subject == self:
                 Show(raised);
                 break;
-            case ClientEventKind.EventCue when raised.Subject == self && raised.Detail == EventCueEvent.CommandListed:
+            case EventCueRaised when raised.Subject == self && raised.Detail == EventCueEvent.CommandListed:
                 ListCommand(raised);
                 break;
-            case ClientEventKind.EventCue when raised.Subject == self:
+            case EventCueRaised when raised.Subject == self:
                 if (raised.CueCommand(Context.Content) is NoticeCommand notice)
                 {
                     var codes = TextCodes.Of(Context.Content.Localization, TextCodes.Keys(notice));
@@ -448,8 +448,8 @@ public sealed class DialogueState(ScreenContext context) : ScreenPart(context)
                 }
 
                 break;
-            case ClientEventKind.DialogueClosed when raised.Subject == self:
-            case ClientEventKind.ReplicaReset:
+            case DialogueClosedRaised when raised.Subject == self:
+            case ReplicaResetRaised:
                 Close();
                 break;
         }

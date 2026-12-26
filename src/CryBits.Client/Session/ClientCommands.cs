@@ -285,7 +285,7 @@ public sealed class ClientCommands : ICommandSink
     public Task<ClientCommandResult> UnequipSlotAsync(int slotIndex, CancellationToken cancellationToken = default) =>
         SendModuleCommandAsync(new UnequipItem(EquipmentSlot.Weapon, slotIndex), cancellationToken);
 
-    /// <summary>Talks to another entity. A shop keeper answers with <see cref="ClientEventKind.ShopOpened"/>.</summary>
+    /// <summary>Talks to another entity. A shop keeper answers with <see cref="ShopOpenedRaised"/>.</summary>
     public Task<ClientCommandResult> InteractAsync(EntityKey target, CancellationToken cancellationToken = default) =>
         SendTargetAsync(target, static handle => new Interact(handle), cancellationToken);
 

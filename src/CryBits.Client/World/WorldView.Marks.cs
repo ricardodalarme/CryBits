@@ -41,10 +41,10 @@ internal sealed partial class WorldView
 
     /// <summary>The seconds a damage or what it shows waits: only a blow that reaches its target has a marked step.</summary>
     public double HitDelaySeconds(in ClientEvent raised) =>
-        raised is { Kind: ClientEventKind.Damage, Source: DamageSource.Swing }
+        raised is DamageRaised { Source: DamageSource.Swing }
         && (HitOutcome)raised.Detail != HitOutcome.Heal
             ? HitDelaySeconds(raised.Subject)
-            : raised is { Kind: ClientEventKind.VisualCue, OnBlow: true }
+            : raised is VisualCueRaised { OnBlow: true }
                 ? HitDelaySeconds(raised.Target)
                 : 0;
 
@@ -123,7 +123,7 @@ internal sealed partial class WorldView
             return false;
         }
 
-        if (raised.Kind == ClientEventKind.Damage)
+        if (raised is DamageRaised)
         {
             _animationCues.Swing(raised, _animationTick);
         }
@@ -144,7 +144,7 @@ internal sealed partial class WorldView
             }
 
             _landing.RemoveAt(index--);
-            if (raised.Kind == ClientEventKind.Damage)
+            if (raised is DamageRaised)
             {
                 _animationCues.Flinch(raised, _animationTick);
             }

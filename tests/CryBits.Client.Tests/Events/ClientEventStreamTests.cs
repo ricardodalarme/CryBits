@@ -55,8 +55,8 @@ public sealed class ClientEventStreamTests
         stream.Publish(ClientEvent.EntityDied(2, Local, EntityKey.Empty));
         Assert.True(reader.TryRead(out ClientEvent second));
 
-        Assert.Equal(ClientEventKind.EntityMoved, first.Kind);
-        Assert.Equal(ClientEventKind.EntityDied, second.Kind);
+        Assert.IsType<EntityMovedRaised>(first);
+        Assert.IsType<EntityDiedRaised>(second);
     }
 
     [Fact]
@@ -151,7 +151,7 @@ public sealed class ClientEventStreamTests
         Assert.Equal(item, shop.Item.Value);
         Assert.True(damage.Detail == 1);
         Assert.Equal((int)PartyChangeKind.Joined, party.Detail);
-        Assert.Equal(ClientEventKind.Shop, shop.Kind);
+        Assert.IsType<ShopRaised>(shop);
     }
 
     [Fact]
@@ -191,8 +191,8 @@ public sealed class ClientEventStreamTests
 
         // Losing all health publishes nothing: the server's death event is the one report of it.
         Assert.Equal(
-            new[] { ClientEventKind.EntitySpawned, ClientEventKind.EntityMoved, ClientEventKind.EntityDespawned },
-            events.Select(static item => item.Kind));
+            new[] { typeof(EntitySpawnedRaised), typeof(EntityMovedRaised), typeof(EntityDespawnedRaised) },
+            events.Select(static item => item.GetType()));
         Assert.Equal(new ulong[] { 100, 110, 130 }, events.Select(static item => item.ServerTick));
         Assert.All(events, item => Assert.Equal(Local, item.Subject));
     }
@@ -231,7 +231,7 @@ public sealed class ClientEventStreamTests
         var events = new List<ClientEvent>();
         Assert.Equal(2, reader.Drain(events));
 
-        Assert.Equal(new[] { ClientEventKind.ReplicaReset, ClientEventKind.EntitySpawned }, events.Select(static item => item.Kind));
+        Assert.Equal(new[] { typeof(ReplicaResetRaised), typeof(EntitySpawnedRaised) }, events.Select(static item => item.GetType()));
         Assert.Equal(200ul, events[0].ServerTick);
         Assert.Equal(EntityKey.Empty, events[0].Subject);
         Assert.Equal(newcomer, events[1].Subject);
@@ -310,7 +310,7 @@ public sealed class ClientEventStreamTests
 
         Assert.True(removed);
         Assert.True(reader.TryRead(out ClientEvent rejected));
-        Assert.Equal(ClientEventKind.CommandRejected, rejected.Kind);
+        Assert.IsType<CommandRejectedRaised>(rejected);
         Assert.Equal(42ul, rejected.ServerTick);
         Assert.Equal((int)CommandRejectionReason.InvalidState, rejected.Detail);
         Assert.Empty(prediction.Unacked);
@@ -327,7 +327,7 @@ public sealed class ClientEventStreamTests
         runtime.Publish(ClientEvent.Chat(11, Local, ChatChannel.Global, "hello"));
 
         Assert.True(reader.TryRead(out ClientEvent chat));
-        Assert.Equal(ClientEventKind.Chat, chat.Kind);
+        Assert.IsType<ChatRaised>(chat);
         Assert.Equal("hello", chat.Message);
         Assert.Equal(ChatChannel.Global, chat.Channel);
     }

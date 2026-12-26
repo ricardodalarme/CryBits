@@ -54,7 +54,7 @@ public sealed class HotbarWindow : ClientWindow
     /// <inheritdoc />
     public override void OnEvent(in ClientEvent raised)
     {
-        if (raised.Kind == ClientEventKind.ReplicaReset)
+        if (raised is ReplicaResetRaised)
         {
             ClearPendingHotbar();
         }

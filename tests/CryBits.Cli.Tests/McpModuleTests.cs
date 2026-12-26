@@ -62,7 +62,7 @@ public sealed class McpModuleTests
             var until = DateTime.UtcNow.AddSeconds(20);
             while (mined is null && DateTime.UtcNow < until)
             {
-                player.Pump(static (_, happened) => happened.Kind == ClientEventKind.Chat ? happened.Message : null);
+                player.Pump(static (_, happened) => happened is ChatRaised ? happened.Message : null);
                 if (player.World.Entities.FirstOrDefault(e => e.Npc == MiningContent.NodeDefinition) is { } node)
                 {
                     await player.Session.Commands.SendModuleCommandAsync(new Mine(new EntityHandle(node.WireId.Value, 1)), ct);

@@ -28,13 +28,13 @@ public sealed partial class OnlineTwoPlayerTests
         await WaitUntilAsync(() => Sees(first, second) && Sees(second, first), () => first.Pump() + second.Pump(), ct);
         MapId village = first.Runtime.Synchronizer.World.CurrentMap;
 
-        ClientEvent latest = default;
+        ClientEvent latest = new MapMarksRaised();
         int Hear(LiveClientSession client, ClientEventReader heard)
         {
             var read = client.Pump();
             while (heard.TryRead(out ClientEvent raised))
             {
-                if (raised.Kind == ClientEventKind.MapMarks)
+                if (raised is MapMarksRaised)
                 {
                     latest = raised;
                 }
@@ -60,7 +60,7 @@ public sealed partial class OnlineTwoPlayerTests
         // Strangers are never marked; a party member is.
         await first.Commands.PartyInviteAsync(second.LocalPlayer.Key, ct);
         await WaitUntilAsync(
-            () => secondHeard.TryRead(out ClientEvent invited) && invited.Kind == ClientEventKind.Party,
+            () => secondHeard.TryRead(out ClientEvent invited) && invited is PartyRaised,
             () => second.Pump(),
             ct);
         await second.Commands.PartyAcceptAsync(first.LocalPlayer.Key, ct);
@@ -80,7 +80,7 @@ public sealed partial class OnlineTwoPlayerTests
             ct);
 
         // And the wilds, with nothing but spiders, list no one: only, if it came to that, the player's own death.
-        ClientEvent wilds = default;
+        ClientEvent wilds = new MapMarksRaised();
         await WaitUntilAsync(
             () => wilds.Marks is { IsDefault: false },
             () =>
@@ -88,7 +88,7 @@ public sealed partial class OnlineTwoPlayerTests
                 var read = second.Pump() + first.Pump();
                 while (secondHeard.TryRead(out ClientEvent raised))
                 {
-                    if (raised.Kind == ClientEventKind.MapMarks && raised.Map != village)
+                    if (raised is MapMarksRaised && raised.Map != village)
                     {
                         wilds = raised;
                     }
@@ -111,13 +111,13 @@ public sealed partial class OnlineTwoPlayerTests
             await using LiveClientSession alice = server.Client();
             await using LiveClientSession bruno = server.Client();
             ClientEventReader heard = alice.Runtime.Events.Subscribe();
-            ClientEvent latest = default;
+            ClientEvent latest = new MapMarksRaised();
             int Pump()
             {
                 var read = alice.Pump() + bruno.Pump();
                 while (heard.TryRead(out ClientEvent raised))
                 {
-                    if (raised.Kind == ClientEventKind.MapMarks)
+                    if (raised is MapMarksRaised)
                     {
                         latest = raised;
                     }
@@ -278,7 +278,7 @@ public sealed partial class OnlineTwoPlayerTests
             var read = client.Pump();
             while (_heard.TryRead(out ClientEvent raised))
             {
-                if (raised.Kind == ClientEventKind.MapExplored)
+                if (raised is MapExploredRaised)
                 {
                     foreach (ExploredChunk chunk in raised.Chunks)
                     {
@@ -295,7 +295,7 @@ public sealed partial class OnlineTwoPlayerTests
     {
         private readonly ClientEventReader _heard = client.Runtime.Events.Subscribe();
 
-        public ClientEvent Latest { get; private set; }
+        public ClientEvent Latest { get; private set; } = new MapMarksRaised();
 
         public string? Note => Latest.Marks.IsDefault
             ? null
@@ -306,7 +306,7 @@ public sealed partial class OnlineTwoPlayerTests
             var read = client.Pump();
             while (_heard.TryRead(out ClientEvent raised))
             {
-                if (raised.Kind == ClientEventKind.MapMarks)
+                if (raised is MapMarksRaised)
                 {
                     Latest = raised;
                 }

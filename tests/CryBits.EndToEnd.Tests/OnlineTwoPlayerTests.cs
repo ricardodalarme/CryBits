@@ -122,7 +122,7 @@ public sealed partial class OnlineTwoPlayerTests
 
         while (events.TryRead(out ClientEvent raised))
         {
-            Assert.NotEqual(ClientEventKind.CommandRejected, raised.Kind);
+            Assert.IsNotType<CommandRejectedRaised>(raised);
         }
     }
 
@@ -206,7 +206,7 @@ public sealed partial class OnlineTwoPlayerTests
             () =>
             {
                 heard.Drain(events);
-                return events.Any(static raised => raised.Kind == ClientEventKind.PickUp);
+                return events.Any(static raised => raised is PickUpRaised);
             },
             () => first.Pump() + second.Pump(),
             ct);
@@ -252,7 +252,7 @@ public sealed partial class OnlineTwoPlayerTests
             first.Pump();
             while (marks.TryRead(out ClientEvent raised))
             {
-                fell |= raised.Kind == ClientEventKind.MapMarks
+                fell |= raised is MapMarksRaised
                     && raised.Map != village
                     && raised.Marks.Any(static mark => mark.Kind == MapMarkKind.Death);
             }
@@ -565,7 +565,7 @@ public sealed partial class OnlineTwoPlayerTests
             client, keeper.Position.World, at => at.DistanceSquared(keeper.Position.World) <= 1500L * 1500L, ct);
         await FaceAsync(client, keeper.Position.World, ct);
         await client.Commands.InteractAsync(keeper.Key, ct);
-        return (keeper, await NextAsync(client, events, ClientEventKind.DialogueShown, ct));
+        return (keeper, await NextAsync<DialogueShownRaised>(client, events, ct));
     }
 
     [Fact]
@@ -589,13 +589,13 @@ public sealed partial class OnlineTwoPlayerTests
             client, keeper.Position.World, at => at.DistanceSquared(keeper.Position.World) <= 1500L * 1500L, ct);
         await FaceAsync(client, keeper.Position.World, ct);
         await client.Commands.InteractAsync(keeper.Key, ct);
-        ClientEvent dialogue = await NextAsync(client, events, ClientEventKind.DialogueShown, ct);
+        ClientEvent dialogue = await NextAsync<DialogueShownRaised>(client, events, ct);
         Assert.Equal(0, dialogue.Amount);
         Assert.Equal(0b101111, dialogue.Detail);
 
         // The merchant offers Trade, Ask about the ring, a newcomer gift and Goodbye; Trade opens the shop.
         await client.Commands.ChooseDialogueAsync(dialogue.Amount, 0, ct);
-        ContentId<ShopDefinition> shop = (await NextAsync(client, events, ClientEventKind.ShopOpened, ct)).ShopId;
+        ContentId<ShopDefinition> shop = (await NextAsync<ShopOpenedRaised>(client, events, ct)).ShopId;
         var potion = new ContentId<ItemDefinition>(Guid.Parse("3f3fbc82-1cc1-57c1-8981-958a3893510d"));
         var gold = new ContentId<ItemDefinition>(Guid.Parse("eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3"));
         var potions = Count(client, potion);
@@ -616,7 +616,7 @@ public sealed partial class OnlineTwoPlayerTests
         await WaitUntilAsync(() => Count(client, gold) == 42, client.Pump, ct);
 
         await client.Commands.BuyAsync(shop, potion, 10, ct);
-        ClientEvent refused = await NextAsync(client, events, ClientEventKind.CommandRejected, ct);
+        ClientEvent refused = await NextAsync<CommandRejectedRaised>(client, events, ct);
         Assert.Equal((int)CommandRejectionReason.NotEnoughCurrency, refused.Detail);
 
         // Walking away closes the shop.
@@ -628,7 +628,7 @@ public sealed partial class OnlineTwoPlayerTests
             client.Pump();
         }
 
-        await NextAsync(client, events, ClientEventKind.ShopClosed, ct);
+        await NextAsync<ShopClosedRaised>(client, events, ct);
     }
 
     [Fact]
@@ -782,7 +782,7 @@ public sealed partial class OnlineTwoPlayerTests
             {
                 while (events.TryRead(out ClientEvent raised))
                 {
-                    if (raised.Kind == ClientEventKind.Chat
+                    if (raised is ChatRaised
                         && (raised.Message ?? string.Empty).Contains("TopSecretChatNine", StringComparison.Ordinal))
                     {
                         sawChat = true;
@@ -847,20 +847,20 @@ public sealed partial class OnlineTwoPlayerTests
         return -1;
     }
 
-    private static async Task<ClientEvent> NextAsync(
+    private static async Task<ClientEvent> NextAsync<TRaised>(
         LiveClientSession client,
         ClientEventReader events,
-        ClientEventKind kind,
         CancellationToken ct)
+        where TRaised : ClientEvent
     {
-        ClientEvent found = default;
+        ClientEvent found = null!;
         var matched = false;
         await WaitUntilAsync(
             () =>
             {
                 while (!matched && events.TryRead(out ClientEvent raised))
                 {
-                    matched = raised.Kind == kind;
+                    matched = raised is TRaised;
                     found = raised;
                 }
 
@@ -1140,9 +1140,9 @@ public sealed partial class OnlineTwoPlayerTests
                     shopDeadline.Token);
                 await FaceAsync(alice, keeper.Position.World, shopDeadline.Token);
                 await alice.Commands.InteractAsync(keeper.Key, shopDeadline.Token);
-                ClientEvent dialogue = await NextAsync(alice, events, ClientEventKind.DialogueShown, shopDeadline.Token);
+                ClientEvent dialogue = await NextAsync<DialogueShownRaised>(alice, events, shopDeadline.Token);
                 await alice.Commands.ChooseDialogueAsync(dialogue.Amount, 0, shopDeadline.Token);
-                ContentId<ShopDefinition> shop = (await NextAsync(alice, events, ClientEventKind.ShopOpened, shopDeadline.Token)).ShopId;
+                ContentId<ShopDefinition> shop = (await NextAsync<ShopOpenedRaised>(alice, events, shopDeadline.Token)).ShopId;
                 int potionsBefore = Count(alice, potion);
                 int goldBefore = Count(alice, gold);
                 await alice.Commands.BuyAsync(shop, potion, 1, shopDeadline.Token);

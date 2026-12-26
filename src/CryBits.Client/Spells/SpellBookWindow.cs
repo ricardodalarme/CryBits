@@ -158,7 +158,7 @@ public sealed class SpellBookWindow(ScreenContext context) : ClientWindow(contex
     /// <inheritdoc />
     public override void OnEvent(in ClientEvent raised)
     {
-        if (raised.Kind != ClientEventKind.Spell
+        if (raised is not SpellRaised
             || raised.Subject != Context.Player.Key
             || !Guid.TryParse(raised.Message, out var value)
             || _spells.Spell(new ContentId<SpellDefinition>(value)) is not { } spell)

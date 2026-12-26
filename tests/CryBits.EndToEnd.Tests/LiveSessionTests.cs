@@ -268,7 +268,7 @@ public sealed class LiveSessionTests
             "the damage fact was never published");
 
         Assert.True(reader.TryRead(out ClientEvent published));
-        Assert.Equal(ClientEventKind.Damage, published.Kind);
+        Assert.IsType<DamageRaised>(published);
         Assert.Equal(17, published.Amount);
     }
 
@@ -323,7 +323,7 @@ public sealed class LiveSessionTests
         var events = new List<ClientEvent>();
         Assert.Equal(2, reader.Drain(events));
 
-        var shown = Assert.Single(events, static item => item.Kind == ClientEventKind.DialogueShown);
+        var shown = Assert.Single(events, static item => item is DialogueShownRaised);
         Assert.Equal(key, shown.Subject);
         Assert.Equal(speaker, shown.SpeakerId.Value);
         Assert.Equal(dialogue, shown.DialogueId.Value);
@@ -331,7 +331,7 @@ public sealed class LiveSessionTests
         Assert.Equal(41, shown.Detail);
         Assert.Equal(12ul, shown.ServerTick);
 
-        var closed = Assert.Single(events, static item => item.Kind == ClientEventKind.DialogueClosed);
+        var closed = Assert.Single(events, static item => item is DialogueClosedRaised);
         Assert.Equal(key, closed.Subject);
         Assert.Equal(13ul, closed.ServerTick);
         Assert.Equal(0, session.Decoder.Failures);

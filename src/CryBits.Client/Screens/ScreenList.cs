@@ -118,7 +118,7 @@ public sealed class ScreenList
         while (_events.TryRead(out ClientEvent raised))
         {
             eventsRead = true;
-            if (raised.Kind == ClientEventKind.CommandRejected)
+            if (raised is CommandRejectedRaised)
             {
                 Refused((CommandRejectionReason)raised.Detail);
                 continue;

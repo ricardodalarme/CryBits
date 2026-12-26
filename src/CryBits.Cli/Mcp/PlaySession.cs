@@ -725,24 +725,24 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
             _ => $"{attacker} hit {target} for {happened.Amount}",
         };
 
-    private string? Describe(Player player, ClientEvent happened) => happened.Kind switch
+    private string? Describe(Player player, ClientEvent happened) => happened switch
     {
-        ClientEventKind.Chat => $"chat {Who(happened.Subject)}: {happened.Message}",
-        ClientEventKind.EventCue when happened.Detail == EventCueEvent.CommandListed => CommandListed(happened),
-        ClientEventKind.EventCue => happened.CueCommand(Content) switch
+        ChatRaised => $"chat {Who(happened.Subject)}: {happened.Message}",
+        EventCueRaised when happened.Detail == EventCueEvent.CommandListed => CommandListed(happened),
+        EventCueRaised => happened.CueCommand(Content) switch
         {
             NoticeCommand notice => $"notice: {Filled(player, notice, happened.TextValues)}",
             SoundCommand played => $"sound: {played.Sound.Value:D}",
             MusicCommand music => music.Music.IsEmpty ? "music: the map's own" : $"music: {music.Music.Value:D}",
             _ => null,
         },
-        ClientEventKind.Damage => Hit(happened, Who(happened.Subject), Who(happened.Target)),
-        ClientEventKind.EntityDied => $"{Who(happened.Subject)} died (killer: {Who(happened.Target)})",
-        ClientEventKind.LevelUp => $"{Who(happened.Subject)} reached level {happened.Amount}",
-        ClientEventKind.Shop => $"shop: {Who(happened.Subject)} {(happened.Detail != 0 ? "bought" : "sold")} {happened.Amount} {ItemName(happened.Item)} for {happened.Price}",
-        ClientEventKind.CommandRejected => $"REJECTED by server: {(CryBits.Contracts.Common.CommandRejectionReason)happened.Detail}",
+        DamageRaised => Hit(happened, Who(happened.Subject), Who(happened.Target)),
+        EntityDiedRaised => $"{Who(happened.Subject)} died (killer: {Who(happened.Target)})",
+        LevelUpRaised => $"{Who(happened.Subject)} reached level {happened.Amount}",
+        ShopRaised => $"shop: {Who(happened.Subject)} {(happened.Detail != 0 ? "bought" : "sold")} {happened.Amount} {ItemName(happened.Item)} for {happened.Price}",
+        CommandRejectedRaised => $"REJECTED by server: {(CryBits.Contracts.Common.CommandRejectionReason)happened.Detail}",
         // A keyframe spawns everything again, so only the first sight of an item is news.
-        ClientEventKind.EntitySpawned when player.World.TryGet(happened.Subject, out ReplicaEntity? seen) && seen.GroundItem is not null
+        EntitySpawnedRaised when player.World.TryGet(happened.Subject, out ReplicaEntity? seen) && seen.GroundItem is not null
             && player.SeenDrops.Add(seen.Key) => $"item on the ground: {Label(seen)} at {Where(seen.Position)}",
         _ => null,
     };
