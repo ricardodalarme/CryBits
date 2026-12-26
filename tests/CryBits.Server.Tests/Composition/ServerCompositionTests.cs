@@ -48,7 +48,7 @@ public sealed class ServerCompositionTests
     {
         await using var provider = BuildProvider();
 
-        var host = provider.GetRequiredService<ServerTickHost>();
+        var host = provider.GetRequiredService<TickLoop>();
         var manager = provider.GetRequiredService<InterestManager>();
         var decoder = Assert.IsType<GameplayCommandMessageDecoder>(
             provider.GetRequiredService<ICommandMessageDecoder>());
@@ -73,7 +73,7 @@ public sealed class ServerCompositionTests
 
         await using var provider = services.BuildServiceProvider();
 
-        var host = provider.GetRequiredService<ServerTickHost>();
+        var host = provider.GetRequiredService<TickLoop>();
 
         // The runtime sums every ITickHealth it is handed, so a duplicate registration would report each
         // faulted tick twice. The Try* registration keeps composition idempotent.

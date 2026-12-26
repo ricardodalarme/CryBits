@@ -380,7 +380,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
                 descriptors,
                 content => ReplicationTestKit.NewZone(content, zoneId: id, copyOf: map)));
 
-        Host = new ServerTickHost(
+        Host = new TickLoop(
             Manager,
             World,
             Readiness,
@@ -512,7 +512,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
 
     public IServerZoneLayout Layout { get; }
 
-    public ServerTickHost Host { get; }
+    public TickLoop Host { get; }
 
     public FakeSessionChannel? Channel { get; private set; }
 

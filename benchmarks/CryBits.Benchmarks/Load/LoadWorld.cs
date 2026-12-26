@@ -61,7 +61,7 @@ internal sealed class LoadWorld : IAsyncDisposable
     }
 
     /// <summary>The composed tick host.</summary>
-    internal ServerTickHost Host { get; private set; } = null!;
+    internal TickLoop Host { get; private set; } = null!;
 
     /// <summary>The benchmark zone.</summary>
     internal ZoneState Zone { get; private set; } = null!;
@@ -128,7 +128,7 @@ internal sealed class LoadWorld : IAsyncDisposable
     /// <summary>Acknowledges the newest snapshot of every player so deltas follow.</summary>
     internal void Acknowledge()
     {
-        if (!Host.TryGetBuilder(BenchmarkContent.ZoneId, out SnapshotBuilder builder))
+        if (!Host.Replicator.TryGetBuilder(BenchmarkContent.ZoneId, out SnapshotBuilder builder))
         {
             return;
         }
@@ -225,7 +225,7 @@ internal sealed class LoadWorld : IAsyncDisposable
         var decoder = new GameplayCommandMessageDecoder(interest);
         var spawnRequests = new CharacterSpawnQueue(Math.Max(512, scenario.Players * 2));
         var spawner = new CharacterSpawner(parties);
-        Host = new ServerTickHost(
+        Host = new TickLoop(
             _sessions,
             world,
             readiness,

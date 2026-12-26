@@ -32,7 +32,7 @@ public sealed class MapCopyTests
 
         ZoneId copy = Travel(harness, actor, key, Door, Cave, Inside);
         Assert.NotEqual(TestData.Zone, copy);
-        Assert.Equal(1, harness.Host.MapCopyCount);
+        Assert.Equal(1, harness.Host.Copies.MapCopyCount);
 
         // Out and back in before the wait is over: the same copy, as it was left.
         Assert.Equal(TestData.Zone, Travel(harness, actor, key, Inside, TestData.Map, Outside));
@@ -41,7 +41,7 @@ public sealed class MapCopyTests
             harness.Tick();
         }
 
-        Assert.Equal(1, harness.Host.MapCopyCount);
+        Assert.Equal(1, harness.Host.Copies.MapCopyCount);
         Assert.Equal(copy, Travel(harness, actor, key, Door, Cave, Inside));
 
         _ = Travel(harness, actor, key, Inside, TestData.Map, Outside);
@@ -50,7 +50,7 @@ public sealed class MapCopyTests
             harness.Tick();
         }
 
-        Assert.Equal(0, harness.Host.MapCopyCount);
+        Assert.Equal(0, harness.Host.Copies.MapCopyCount);
         Assert.Null(harness.World.FindZone(copy));
         Assert.NotEqual(copy, Travel(harness, actor, key, Door, Cave, Inside));
     }
@@ -64,7 +64,7 @@ public sealed class MapCopyTests
         EntityKey key = harness.Zone.World.Entities.Key(actor.SpawnHandle);
 
         Assert.Equal(TestData.Zone, Travel(harness, actor, key, Door, Cave, Inside));
-        Assert.Equal(0, harness.Host.MapCopyCount);
+        Assert.Equal(0, harness.Host.Copies.MapCopyCount);
         Assert.Equal(TestData.Map, Read(harness.Zone, key).Map);
         Assert.False(harness.Zone.World.Read<ZoneTransfer>(Find(harness.Zone, key)).HasTarget);
     }

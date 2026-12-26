@@ -375,7 +375,7 @@ internal sealed class RuntimeHarness : IDisposable
             [.. definitions],
             (definition, _) => definition);
 
-        Host = new ServerTickHost(
+        Host = new TickLoop(
             Sessions,
             World,
             Readiness,
@@ -423,13 +423,13 @@ internal sealed class RuntimeHarness : IDisposable
                 return Zone;
             }
 
-            if (Host.ZoneCount == 0)
+            if (Host.Directory.Zones.Count == 0)
             {
                 throw new InvalidOperationException(
                     "The submitted layout has not built a zone yet; run one tick before spawning into LiveZone.");
             }
 
-            return Host.Zones[0].Zone;
+            return Host.Directory.Zones[0].Zone;
         }
     }
 
@@ -478,7 +478,7 @@ internal sealed class RuntimeHarness : IDisposable
     public MoveCommandProbeSystem Probe { get; }
 
     /// <summary>The composed tick host under test.</summary>
-    public ServerTickHost Host { get; }
+    public TickLoop Host { get; }
 
     /// <summary>The last tick the harness ran.</summary>
     public Tick CurrentTick => new(_tick);

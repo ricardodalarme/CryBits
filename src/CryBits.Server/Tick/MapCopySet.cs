@@ -1,35 +1,84 @@
+using CryBits.Content.Catalogs;
+using CryBits.Content.Localization;
+using CryBits.Content.Maps;
 using CryBits.Contracts.Characters;
 using CryBits.Contracts.Chat;
 using CryBits.Contracts.Maps;
 using CryBits.Contracts.Movement;
-using CryBits.Simulation.Party;
-using System.Buffers;
-using System.Buffers.Binary;
-using System.Security.Cryptography;
-using CryBits.Content.Catalogs;
-using CryBits.Content.Localization;
-using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Messages;
 using CryBits.Server.Characters;
+using CryBits.Server.Options;
+using CryBits.Server.Sessions;
+using CryBits.Server.World;
+using CryBits.Simulation.Party;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
+using System.Buffers;
+using System.Buffers.Binary;
+using System.Security.Cryptography;
 
 namespace CryBits.Server.Ticking;
 
-// Private copies of maps. A copy is a zone that runs one map for one party or player. The simulation only
-// asks to go to a map; this part of the host picks the copy, sends out who no longer belongs to it, and
-// closes it once nobody is left. Copies live in memory only: after a restart a character saved inside one
-// returns to its entrance. Everything here runs on the tick thread, between ticks.
-public sealed partial class ServerTickHost
+/// <summary>
+/// Private copies of maps. A copy is a zone that runs one map for one party or player. The simulation only
+/// asks to go to a map; this class picks the copy, sends out who no longer belongs to it, and closes it once
+/// nobody is left. Copies live in memory only: after a restart a character saved inside one returns to its
+/// entrance. Everything here runs on the tick thread, between ticks.
+/// </summary>
+public sealed class MapCopySet
 {
+    private readonly ISessionManager _sessions;
+    private readonly IWorldRuntime _world;
+    private readonly IContentReadiness _content;
+    private readonly IServerZoneLayout _layout;
+    private readonly ZoneDirectory _zones;
+    private readonly CharacterLocations _locations;
+    private readonly PartyRegistry? _parties;
+    private readonly ServerOptions _options;
+    private readonly OutboundSends _sends;
+    private readonly ILogger _logger;
+
+    internal MapCopySet(
+        ISessionManager sessions,
+        IWorldRuntime world,
+        IContentReadiness content,
+        IServerZoneLayout layout,
+        ZoneDirectory zones,
+        CharacterLocations locations,
+        PartyRegistry? parties,
+        ServerOptions options,
+        OutboundSends sends,
+        ILogger logger)
+    {
+        _sessions = sessions;
+        _world = world;
+        _content = content;
+        _layout = layout;
+        _zones = zones;
+        _locations = locations;
+        _parties = parties;
+        _options = options;
+        _sends = sends;
+        _logger = logger;
+    }
+
+    private Dictionary<SessionId, SpawnedCharacter> _spawned => _locations.Spawned;
+
+    private Dictionary<EntityKey, SpawnedCharacter> _lingering => _locations.Lingering;
+
     private readonly Dictionary<CopyKey, ZoneId> _copyZones = [];
+
     private readonly SortedDictionary<ZoneId, MapCopy> _copies = [];
+
     private readonly List<ZoneId> _closingCopies = [];
+
     private ulong _copySequence;
+
+    internal bool IsCopy(ZoneId zone) => _copies.ContainsKey(zone);
 
     /// <summary>The number of map copies that are open.</summary>
     public int MapCopyCount => _copies.Count;
@@ -44,7 +93,7 @@ public sealed partial class ServerTickHost
         _copyZones.TryGetValue(CopyOwner(map, character), out var id) ? _world.FindZone(id) : null;
 
     /// <summary>Finds the character's copy of a map or opens one; <see langword="null"/> when no more may open.</summary>
-    private ZoneState? FindOrOpenCopy(ContentSnapshot content, MapDefinition map, EntityKey character)
+    internal ZoneState? FindOrOpenCopy(ContentSnapshot content, MapDefinition map, EntityKey character)
     {
         if (FindCopy(map, character) is { } open)
         {
@@ -67,8 +116,7 @@ public sealed partial class ServerTickHost
             return null;
         }
 
-        var plan = BuildZone(definition, content);
-        _zones = new ZoneTickRegistry([.. _zones.Zones, plan]);
+        var plan = _zones.Add(definition, content);
 
         var key = CopyOwner(map, character);
         _copyZones[key] = id;
@@ -114,7 +162,7 @@ public sealed partial class ServerTickHost
     /// Moves a character that is entering the world into the copy it left, or out to the entrance when that
     /// copy no longer exists, such as after a restart.
     /// </summary>
-    private ZoneState PlaceInCopy(
+    internal ZoneState PlaceInCopy(
         ZoneState zone,
         ContentSnapshot content,
         ref CharacterSpawnRequest spawn)
@@ -145,7 +193,7 @@ public sealed partial class ServerTickHost
     }
 
     /// <summary>Sends out every character in a party's copy that is no longer in that party.</summary>
-    private void ExpelFromCopies()
+    internal void ExpelFromCopies()
     {
         if (_copies.Count == 0 || _parties is null || _content.Snapshot is not { } content)
         {
@@ -214,7 +262,7 @@ public sealed partial class ServerTickHost
     /// Closes every copy that has been empty for its map's wait, or whose party no longer exists. Items a
     /// player left on its ground return to that player at their next login.
     /// </summary>
-    private void CloseEmptyCopies(Tick tick)
+    internal void CloseEmptyCopies(Tick tick)
     {
         if (_copies.Count == 0)
         {
@@ -267,7 +315,7 @@ public sealed partial class ServerTickHost
         return false;
     }
 
-    private void CloseCopy(ZoneId id)
+    internal void CloseCopy(ZoneId id)
     {
         if (!_copies.Remove(id, out var copy))
         {
@@ -275,18 +323,12 @@ public sealed partial class ServerTickHost
         }
 
         _ = _copyZones.Remove(copy.Key);
-        _persistence.Ledger.ForgetZoneGround(id);
-        _ = _interest.UnregisterZone(id);
-        _world.DiscardZone(id);
-        _ = _builders.Remove(id);
-        _ = _faults.Remove(id);
-        _snapshots.Release(id);
-        _zones = new ZoneTickRegistry(_zones.Zones.Where(plan => plan.Zone.Id != id).ToList());
+        _zones.Close(id);
         _logger.LogInformation("Closed copy {ZoneId} of map {MapId}; {Count} open.", id, copy.Key.Map, _copies.Count);
     }
 
     /// <summary>Tells one player something, in the chat, in the game's language when the key is translated.</summary>
-    private void Notify(SessionId session, ContentSnapshot content, string key, string fallback)
+    internal void Notify(SessionId session, ContentSnapshot content, string key, string fallback)
     {
         if (!_sessions.TryGetFrames(session, out var frames))
         {
@@ -303,7 +345,7 @@ public sealed partial class ServerTickHost
         var send = frames.SendAsync(MessageIds.ChatMessage, MessageChannel.Control, payload.WrittenMemory);
         if (!send.IsCompletedSuccessfully)
         {
-            _ = ObserveAsync(send.AsTask(), session);
+            _ = _sends.ObserveAsync(send.AsTask(), session);
         }
     }
 

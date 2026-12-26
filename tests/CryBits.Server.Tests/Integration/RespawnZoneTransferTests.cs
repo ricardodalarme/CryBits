@@ -156,9 +156,9 @@ public sealed class RespawnZoneTransferTests
 
         Assert.Equal(1, harness.Host.ObserverCount);
         Assert.Equal(1, harness.Persistence.Roster.BoundCharacterCount);
-        Assert.True(harness.Host.TryGetEmitter(actor.Id, out _));
-        Assert.True(harness.Host.TryGetBuilder(TestData.Zone, out SnapshotBuilder villageBuilder));
-        Assert.True(harness.Host.TryGetBuilder(SecondZone, out SnapshotBuilder wildsBuilder));
+        Assert.True(harness.Host.Observers.TryGetEmitter(actor.Id, out _));
+        Assert.True(harness.Host.Replicator.TryGetBuilder(TestData.Zone, out SnapshotBuilder villageBuilder));
+        Assert.True(harness.Host.Replicator.TryGetBuilder(SecondZone, out SnapshotBuilder wildsBuilder));
         Assert.True(villageBuilder.TryGetLedger(actor.Id, out _));
         Assert.False(wildsBuilder.TryGetLedger(actor.Id, out _));
 

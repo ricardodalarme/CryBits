@@ -266,7 +266,7 @@ public sealed class MultiClientConvergenceTests
         Assert.Equal(2, harness.Interest.ObserverCount);
         Assert.Equal(2, harness.Persistence.Roster.BoundCharacterCount);
         Assert.True(
-            harness.Host.TryGetBuilder(TestData.Zone, out SnapshotBuilder builder));
+            harness.Host.Replicator.TryGetBuilder(TestData.Zone, out SnapshotBuilder builder));
         Assert.True(builder.TryGetLedger(firstSession.Id, out _));
 
         int snapshotsBefore = firstSession.Snapshots.Count;
@@ -281,7 +281,7 @@ public sealed class MultiClientConvergenceTests
         Assert.Equal(1, harness.Interest.ObserverCount);
         Assert.Equal(1, harness.Persistence.Roster.BoundCharacterCount);
         Assert.False(builder.TryGetLedger(firstSession.Id, out _));
-        Assert.False(harness.Host.TryGetEmitter(firstSession.Id, out _));
+        Assert.False(harness.Host.Observers.TryGetEmitter(firstSession.Id, out _));
         Assert.Equal(snapshotsBefore, firstSession.Snapshots.Count);
 
         // The remaining client still replicates.

@@ -23,7 +23,7 @@ namespace CryBits.Server.Tests.Integration;
 /// Covers the composed tick host's lifecycle contract: it is single-use, its release is idempotent, and a
 /// zone definition is validated when it is created instead of at the first tick.
 /// </summary>
-public sealed class ServerTickHostLifecycleTests
+public sealed class TickLoopLifecycleTests
 {
     [Fact]
     public async Task Restarting_a_stopped_host_is_refused()
@@ -138,13 +138,13 @@ public sealed class ServerTickHostLifecycleTests
     private static ServerZoneDefinition ValidDefinition(ZoneId zone) =>
         ServerZoneDefinition.Create(zone, 0, systems: null, _ => TickTestKit.NewZone(zone.Value));
 
-    private static ServerTickHost NewHost(
+    private static TickLoop NewHost(
         IServerZoneLayout layout, TickRecorder? recorder = null, UtcGameDay? gameDay = null)
     {
         var interest = new InterestManager();
         var worker = new LoopbackPersistenceWorker();
 
-        return new ServerTickHost(
+        return new TickLoop(
             new FakeSessionManager(),
             new RecordingWorldRuntime(),
             new ContentReadinessState(),

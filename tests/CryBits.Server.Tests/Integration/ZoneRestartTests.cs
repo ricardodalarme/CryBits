@@ -102,12 +102,12 @@ public sealed class ZoneRestartTests
         var system = new HalfWriteThenThrowSystem { Armed = true };
         using var harness = new RuntimeHarness(layout: Layout(system));
 
-        for (var fault = 0; fault < ServerTickHost.MaxZoneFaults; fault++)
+        for (var fault = 0; fault < ZoneDirectory.MaxZoneFaults; fault++)
         {
             Assert.Equal(1, harness.Tick().ZonesFaulted);
         }
 
-        Assert.Equal(0, harness.Host.ZoneCount);
+        Assert.Empty(harness.Host.Directory.Zones);
         Assert.Null(harness.World.FindZone(TestData.Zone));
         Assert.False(harness.World.CanEnter(TestData.Zone));
     }

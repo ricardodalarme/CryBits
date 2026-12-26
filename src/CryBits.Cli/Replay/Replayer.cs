@@ -162,7 +162,7 @@ public static class Replayer
         string folder,
         CancellationToken cancellationToken)
     {
-        private readonly ServerTickHost _host = provider.GetRequiredService<ServerTickHost>();
+        private readonly TickLoop _host = provider.GetRequiredService<TickLoop>();
         private readonly Dictionary<Guid, string> _players = [];
         private readonly Dictionary<Guid, string> _accounts = [];
         private readonly HashSet<Guid> _characters = [];
@@ -213,7 +213,7 @@ public static class Replayer
                 if (tick.OfType<RecordedHash>().LastOrDefault() is { } hash && _host.LastTick.Value == hash.Tick)
                 {
                     compared++;
-                    if (diverged is null && ZoneStateHash.Compute(_host.Zones) != hash.Value)
+                    if (diverged is null && ZoneStateHash.Compute(_host.Directory.Zones) != hash.Value)
                     {
                         diverged = hash.Tick;
                     }

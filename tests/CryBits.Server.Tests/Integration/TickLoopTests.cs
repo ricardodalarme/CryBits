@@ -21,7 +21,7 @@ namespace CryBits.Server.Tests.Integration;
 /// End-to-end coverage of the composed tick: framed command, decoder, world, snapshot, keyframe, and
 /// observer release.
 /// </summary>
-public sealed class ServerTickHostTests
+public sealed class TickLoopTests
 {
     [Fact]
     public async Task A_framed_command_changes_the_world_and_is_replicated()
@@ -194,8 +194,8 @@ public sealed class ServerTickHostTests
 
         harness.Tick();
 
-        Assert.True(harness.Host.TryGetBuilder(harness.ZoneId, out SnapshotBuilder first));
-        Assert.True(harness.Host.TryGetBuilder(harness.SecondZoneId, out SnapshotBuilder second));
+        Assert.True(harness.Host.Replicator.TryGetBuilder(harness.ZoneId, out SnapshotBuilder first));
+        Assert.True(harness.Host.Replicator.TryGetBuilder(harness.SecondZoneId, out SnapshotBuilder second));
         Assert.False(first.TryGetLedger(session.Id, out _));
         Assert.True(second.TryGetLedger(session.Id, out _));
 
@@ -212,7 +212,7 @@ public sealed class ServerTickHostTests
         Assert.Equal(0, harness.Persistence.Roster.BoundCharacterCount);
         Assert.False(first.TryGetLedger(session.Id, out _));
         Assert.False(second.TryGetLedger(session.Id, out _));
-        Assert.False(harness.Host.TryGetEmitter(session.Id, out _));
+        Assert.False(harness.Host.Observers.TryGetEmitter(session.Id, out _));
         Assert.Equal(snapshotsBefore, session.Snapshots.Count);
     }
 
@@ -339,7 +339,7 @@ public sealed class ServerTickHostTests
         JoinedSession session = await harness.JoinAsync();
         harness.Tick();
 
-        Assert.True(harness.Host.TryGetEmitter(session.Id, out GameplayEventEmitter emitter));
+        Assert.True(harness.Host.Observers.TryGetEmitter(session.Id, out GameplayEventEmitter emitter));
 
         var chat = new CryBits.Contracts.Chat.ChatMessageEvent(
             player,

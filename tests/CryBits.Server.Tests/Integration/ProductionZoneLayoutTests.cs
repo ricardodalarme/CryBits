@@ -589,7 +589,7 @@ public sealed class ProductionZoneLayoutTests
         ZoneState broken = harness.LiveZone;
         TradeRegistry tradesBefore = layout.Trades[0];
         MovementState before = broken.World.Read<MovementState>(player);
-        harness.Host.Zones[0].Boundary.Commands.Add(new MoveCommand(player, 1, 16, MovementMode.Walk));
+        harness.Host.Directory.Zones[0].Boundary.Commands.Add(new MoveCommand(player, 1, 16, MovementMode.Walk));
 
         TickResult result = harness.Tick();
 

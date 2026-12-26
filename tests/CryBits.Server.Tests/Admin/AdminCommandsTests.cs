@@ -621,7 +621,7 @@ public sealed class AdminCommandsTests
             ct);
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
 
-        harness.Host.ExecuteSpawnRequests(new Tick(100));
+        harness.Host.Placement.ExecuteSpawnRequests(new Tick(100));
 
         Assert.Equal(before, harness.Zone.World.Read<Position>(actor.SpawnHandle));
         Assert.Equal(1, harness.Zone.Spatial.Count);

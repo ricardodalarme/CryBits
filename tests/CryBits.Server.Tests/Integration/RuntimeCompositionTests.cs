@@ -25,9 +25,9 @@ public sealed class RuntimeCompositionTests
     {
         await using var provider = ServerCompositionTests.BuildProvider();
 
-        var host = provider.GetRequiredService<ServerTickHost>();
+        var host = provider.GetRequiredService<TickLoop>();
 
-        Assert.IsType<ServerTickHost>(provider.GetRequiredService<IServerTickHost>());
+        Assert.IsType<TickLoop>(provider.GetRequiredService<IServerTickHost>());
         Assert.IsType<GameplayCommandMessageDecoder>(provider.GetRequiredService<ICommandMessageDecoder>());
         Assert.NotNull(provider.GetRequiredService<InterestManager>());
         Assert.NotNull(provider.GetRequiredService<IServerZoneLayout>());
@@ -42,7 +42,7 @@ public sealed class RuntimeCompositionTests
 
         // Resolving the graph must not start a loop, create a zone, or bind a listener.
         Assert.False(host.IsRunning);
-        Assert.Equal(0, host.ZoneCount);
+        Assert.Empty(host.Directory.Zones);
         Assert.Equal(0, host.ObserverCount);
         Assert.False(provider.GetRequiredService<ServerRuntime>().Status.IsRunning);
     }

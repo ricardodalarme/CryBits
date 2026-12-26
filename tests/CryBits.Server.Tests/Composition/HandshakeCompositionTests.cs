@@ -92,7 +92,7 @@ public sealed class HandshakeCompositionTests
 
         var snapshots = provider.GetRequiredService<Snapshots.ISnapshotService>();
         snapshots.MarkBaseline(TestData.Zone);
-        var host = provider.GetRequiredService<ServerTickHost>();
+        var host = provider.GetRequiredService<TickLoop>();
         host.Execute(new Tick(1));
 
         var world = provider.GetRequiredService<IWorldRuntime>();

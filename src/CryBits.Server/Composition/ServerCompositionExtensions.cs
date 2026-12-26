@@ -304,7 +304,7 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<IContentReloadSource>(),
                 provider.GetRequiredService<ServerTelemetry>(),
                 provider.GetRequiredService<TimeProvider>(),
-                tickControl: provider.GetRequiredService<ServerTickHost>(),
+                tickControl: provider.GetRequiredService<TickLoop>(),
                 development: provider.GetRequiredService<IOptions<ServerOptions>>().Value.Development);
         });
 
@@ -398,7 +398,7 @@ public static class ServerCompositionExtensions
         {
             var loggerFactory = provider.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>();
             var server = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
-            return new ServerTickHost(
+            return new TickLoop(
                 provider.GetRequiredService<ISessionManager>(),
                 provider.GetRequiredService<IWorldRuntime>(),
                 provider.GetRequiredService<IContentReadiness>(),
@@ -425,13 +425,13 @@ public static class ServerCompositionExtensions
                 claims: provider.GetRequiredService<CharacterClaims>(),
                 variables: provider.GetRequiredService<VariableStore>());
         });
-        services.TryAddSingleton<IServerTickHost>(provider => provider.GetRequiredService<ServerTickHost>());
-        services.TryAddSingleton<ITickControl>(provider => provider.GetRequiredService<ServerTickHost>());
+        services.TryAddSingleton<IServerTickHost>(provider => provider.GetRequiredService<TickLoop>());
+        services.TryAddSingleton<ITickControl>(provider => provider.GetRequiredService<TickLoop>());
 
         // The health reader resolves the loop through the same instance the runtime owns. The registration is
         // a Try* one so composing the server twice does not append a second entry: the runtime sums the
         // collection, and a duplicate would report every faulted tick twice.
-        services.TryAddSingleton<ITickHealth>(provider => provider.GetRequiredService<ServerTickHost>());
+        services.TryAddSingleton<ITickHealth>(provider => provider.GetRequiredService<TickLoop>());
 
         services.TryAddSingleton(provider =>
             new CryBits.Server.Variables.WorldVariablePersistenceService(
