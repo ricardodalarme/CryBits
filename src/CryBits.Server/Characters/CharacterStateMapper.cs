@@ -1,11 +1,16 @@
-using CryBits.Content.Definitions;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Quests;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
 using CryBits.Persistence.Models;
-using CryBits.Contracts.Components;
-using InventoryState = CryBits.Contracts.Components.InventoryState;
-using Vitals = CryBits.Contracts.Components.Vitals;
+using InventoryState = CryBits.Contracts.Inventory.InventoryState;
+using VitalPools = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Server.Characters;
 
@@ -305,8 +310,8 @@ public static class CharacterStateMapper
         components = new PlayerSpawnComponents(
             new Position(state.Map, state.World, state.Facing),
             new PlayerProfile(name, state.ClassId, accessLevel),
-            new Movement(0, MovementMode.Walk, 0, false),
-            new Progression(
+            new MovementState(0, MovementMode.Walk, 0, false),
+            new ProgressionState(
                 state.Experience,
                 state.Level,
                 state.StatPoints,
@@ -315,7 +320,7 @@ public static class CharacterStateMapper
                 state.AllocatedStats.Intelligence,
                 state.AllocatedStats.Agility,
                 state.AllocatedStats.Will),
-            new Vitals(state.Vitals.Hp, state.Vitals.Mp, state.Vitals.MaxHp, state.Vitals.MaxMp),
+            new VitalPools(state.Vitals.Hp, state.Vitals.Mp, state.Vitals.MaxHp, state.Vitals.MaxMp),
             inventory,
             equipment,
             hotbar,

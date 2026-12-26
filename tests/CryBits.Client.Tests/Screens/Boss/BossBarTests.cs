@@ -1,10 +1,8 @@
-using CryBits.Client;
+using CryBits.Contracts.Chat;
 using CryBits.Client.Events;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
-using CryBits.Client.Screens.Shared;
 using CryBits.Client.Session;
-using CryBits.Contracts.Commands;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
@@ -13,7 +11,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
-using EntityKind = CryBits.Contracts.Events.EntityKind;
+using EntityKind = CryBits.Contracts.Common.EntityKind;
 
 namespace CryBits.Client.Tests.Screens.Boss;
 

@@ -19,10 +19,10 @@ public static class ComponentId
     /// <summary>Identifies <c>Position</c>: the authoritative placement of an entity.</summary>
     public const ushort Position = 1;
 
-    /// <summary>Identifies <c>Movement</c>: the in-flight movement of an entity.</summary>
+    /// <summary>Identifies <c>MovementState</c>: the in-flight movement of an entity.</summary>
     public const ushort Movement = 2;
 
-    /// <summary>Identifies <c>Vitals</c>: health and mana pools.</summary>
+    /// <summary>Identifies <c>VitalPools</c>: health and mana pools.</summary>
     public const ushort Vitals = 3;
 
     /// <summary>Identifies <c>Appearance</c>: the renderable avatar description.</summary>
@@ -40,10 +40,10 @@ public static class ComponentId
     /// <summary>Identifies <c>Aggro</c>: the server-side threat target.</summary>
     public const ushort Aggro = 8;
 
-    /// <summary>Identifies <c>Combat</c>: the server-side attack target and cooldown.</summary>
+    /// <summary>Identifies <c>AttackState</c>: the server-side attack target and cooldown.</summary>
     public const ushort Combat = 9;
 
-    /// <summary>Identifies <c>Progression</c>: experience, level, and allocated attributes.</summary>
+    /// <summary>Identifies <c>ProgressionState</c>: experience, level, and allocated attributes.</summary>
     public const ushort Progression = 10;
 
     /// <summary>Identifies <c>Spawn</c>: the respawn definition of a spawned non-player character.</summary>

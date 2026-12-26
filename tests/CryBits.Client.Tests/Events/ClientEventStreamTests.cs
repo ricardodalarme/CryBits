@@ -1,4 +1,7 @@
-using CryBits.Client;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Party;
 using CryBits.Client.Commands;
 using CryBits.Client.Diagnostics;
 using CryBits.Client.Events;
@@ -7,13 +10,9 @@ using CryBits.Client.Replication;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Rules;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Events;

@@ -1,15 +1,14 @@
+using CryBits.Client.Combat;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Vitals;
 using CryBits.Core.Ids;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
-using CryBits.Client.Screens.Shared;
 using CryBits.Content.Rules;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
 using Gum.Forms.Controls;
-using System.Globalization;
 using Keys = Microsoft.Xna.Framework.Input.Keys;
 
 namespace CryBits.Client.Screens.Hud;

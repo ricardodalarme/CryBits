@@ -1,11 +1,22 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Shops;
+using CryBits.Contracts.Spawning;
+using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Party;
+using CryBits.Simulation.Trade;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Contracts.Components;
-using CryBits.Simulation.Domain.Party;
-using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Ecs;
 using System.Collections.Immutable;
-using MovementComponent = CryBits.Contracts.Components.Movement;
+using MovementComponent = CryBits.Contracts.Movement.MovementState;
 
 namespace CryBits.Testing.Invariants;
 
@@ -109,9 +120,9 @@ public static class HarnessInvariants
 
         foreach (var handle in world.Entities.Alive())
         {
-            if (Has<Combat>(world, handle))
+            if (Has<AttackState>(world, handle))
             {
-                var combat = world.Read<Combat>(handle);
+                var combat = world.Read<AttackState>(handle);
                 if (combat.HasTarget && !world.Entities.IsAlive(combat.Target))
                 {
                     violations.Add(Violation(
@@ -216,13 +227,13 @@ public static class HarnessInvariants
                 var missing = new List<string>(4);
                 AddMissing<Position>(world, handle, missing, "Position");
                 AddMissing<MovementComponent>(world, handle, missing, "Movement");
-                AddMissing<Vitals>(world, handle, missing, "Vitals");
+                AddMissing<VitalPools>(world, handle, missing, "Vitals");
                 AddMissing<Appearance>(world, handle, missing, "Appearance");
-                AddMissing<Progression>(world, handle, missing, "Progression");
+                AddMissing<ProgressionState>(world, handle, missing, "Progression");
                 AddMissing<InventoryState>(world, handle, missing, "InventoryState");
                 AddMissing<EquipmentState>(world, handle, missing, "EquipmentState");
                 AddMissing<HotbarState>(world, handle, missing, "HotbarState");
-                AddMissing<Combat>(world, handle, missing, "Combat");
+                AddMissing<AttackState>(world, handle, missing, "Combat");
                 AddMissing<Aggro>(world, handle, missing, "Aggro");
                 AddMissing<PathFollow>(world, handle, missing, "PathFollow");
                 ReportMissing(violations, tick, handle, "player", missing);
@@ -232,8 +243,8 @@ public static class HarnessInvariants
                 var missing = new List<string>(4);
                 AddMissing<Position>(world, handle, missing, "Position");
                 AddMissing<MovementComponent>(world, handle, missing, "Movement");
-                AddMissing<Vitals>(world, handle, missing, "Vitals");
-                AddMissing<Combat>(world, handle, missing, "Combat");
+                AddMissing<VitalPools>(world, handle, missing, "Vitals");
+                AddMissing<AttackState>(world, handle, missing, "Combat");
                 AddMissing<Aggro>(world, handle, missing, "Aggro");
                 AddMissing<PathFollow>(world, handle, missing, "PathFollow");
                 AddMissing<Spawn>(world, handle, missing, "Spawn");

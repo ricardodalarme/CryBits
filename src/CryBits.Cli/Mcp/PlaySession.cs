@@ -1,20 +1,18 @@
+using CryBits.Client.Dialogues;
+using CryBits.Client.Quests;
+using CryBits.Client.Shops;
+using CryBits.Client.Trade;
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Spells;
 using System.Collections.Immutable;
-using CryBits.Client;
 using CryBits.Client.Events;
 using CryBits.Client.Screens;
-using CryBits.Client.Screens.Dialogue;
-using CryBits.Client.Screens.Quests;
-using CryBits.Client.Screens.Shop;
-using CryBits.Client.Screens.Trade;
 using CryBits.Client.Session;
-using CryBits.Contracts.Components;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
-using CryBits.Core.Math;
 using CryBits.Rendering.Views;
 using System.Diagnostics;
 using System.Globalization;
@@ -741,7 +739,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         ClientEventKind.EntityDied => $"{Who(happened.Subject)} died (killer: {Who(happened.Target)})",
         ClientEventKind.LevelUp => $"{Who(happened.Subject)} reached level {happened.Amount}",
         ClientEventKind.Shop => $"shop: {Who(happened.Subject)} {(happened.Detail != 0 ? "bought" : "sold")} {happened.Amount} {ItemName(happened.Item)} for {happened.Price}",
-        ClientEventKind.CommandRejected => $"REJECTED by server: {(CryBits.Contracts.Commands.CommandRejectionReason)happened.Detail}",
+        ClientEventKind.CommandRejected => $"REJECTED by server: {(CryBits.Contracts.Common.CommandRejectionReason)happened.Detail}",
         // A keyframe spawns everything again, so only the first sight of an item is news.
         ClientEventKind.EntitySpawned when player.World.TryGet(happened.Subject, out ReplicaEntity? seen) && seen.GroundItem is not null
             && player.SeenDrops.Add(seen.Key) => $"item on the ground: {Label(seen)} at {Where(seen.Position)}",

@@ -1,5 +1,8 @@
-using CryBits.Contracts.Events;
-using CryBits.Contracts.Components;
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
@@ -8,7 +11,6 @@ using CryBits.Networking.Errors;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
 using CryBits.Server.Interest;
-using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Zones;
 using System.Buffers;
 using System.Runtime.InteropServices;
@@ -670,7 +672,7 @@ public sealed class SnapshotBuilder
         var self = observer.LocalPlayerHandle;
         return !self.IsNone
             && _zone.World.Entities.IsAlive(self)
-            && _zone.World.Components.TryGet<Movement>(out var movements)
+            && _zone.World.Components.TryGet<MovementState>(out var movements)
             && movements.Has(self)
                 ? movements.Read(self).Sequence
                 : observer.LastAckedInput;
@@ -894,7 +896,7 @@ public sealed class SnapshotBuilder
             return targets;
         }
 
-        if (_zone.World.Components.TryGet<Combat>(out var combats) && combats.Has(local))
+        if (_zone.World.Components.TryGet<AttackState>(out var combats) && combats.Has(local))
         {
             targets.Combat = combats.Read(local).Target;
         }

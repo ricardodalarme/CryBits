@@ -1,10 +1,25 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Quests;
+using CryBits.Contracts.Shops;
+using CryBits.Contracts.Spawning;
+using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Party;
+using CryBits.Simulation.Trade;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Contracts.Components;
-using CryBits.Simulation.Domain.Party;
-using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Ecs;
-using MovementComponent = CryBits.Contracts.Components.Movement;
+using MovementComponent = CryBits.Contracts.Movement.MovementState;
 
 namespace CryBits.Testing.Hashing;
 
@@ -153,9 +168,9 @@ public static class CanonicalStateHasher
             return;
         }
 
-        if (type == typeof(Vitals))
+        if (type == typeof(VitalPools))
         {
-            AppendVitals(ref hasher, ((ComponentColumn<Vitals>)column).Read(handle));
+            AppendVitals(ref hasher, ((ComponentColumn<VitalPools>)column).Read(handle));
             return;
         }
 
@@ -189,15 +204,15 @@ public static class CanonicalStateHasher
             return;
         }
 
-        if (type == typeof(Combat))
+        if (type == typeof(AttackState))
         {
-            AppendCombat(ref hasher, ((ComponentColumn<Combat>)column).Read(handle));
+            AppendCombat(ref hasher, ((ComponentColumn<AttackState>)column).Read(handle));
             return;
         }
 
-        if (type == typeof(Progression))
+        if (type == typeof(ProgressionState))
         {
-            AppendProgression(ref hasher, ((ComponentColumn<Progression>)column).Read(handle));
+            AppendProgression(ref hasher, ((ComponentColumn<ProgressionState>)column).Read(handle));
             return;
         }
 
@@ -285,7 +300,7 @@ public static class CanonicalStateHasher
     }
 
     /// <summary>Appends the vital pool fields.</summary>
-    private static void AppendVitals(ref StateHasher hasher, in Vitals value)
+    private static void AppendVitals(ref StateHasher hasher, in VitalPools value)
     {
         hasher.Append(value.Hp);
         hasher.Append(value.Mp);
@@ -340,7 +355,7 @@ public static class CanonicalStateHasher
     }
 
     /// <summary>Appends the attack state fields.</summary>
-    private static void AppendCombat(ref StateHasher hasher, in Combat value)
+    private static void AppendCombat(ref StateHasher hasher, in AttackState value)
     {
         AppendHandle(ref hasher, value.Target);
         hasher.Append(value.LastAttackTick);
@@ -352,7 +367,7 @@ public static class CanonicalStateHasher
     }
 
     /// <summary>Appends the progression fields.</summary>
-    private static void AppendProgression(ref StateHasher hasher, in Progression value)
+    private static void AppendProgression(ref StateHasher hasher, in ProgressionState value)
     {
         hasher.Append(value.Experience);
         hasher.Append(value.Level);

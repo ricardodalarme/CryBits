@@ -1,7 +1,5 @@
 using CryBits.Client.Modules;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
-using CryBits.Content.Localization;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Hashing;
 using CryBits.Networking.Errors;
@@ -13,7 +11,6 @@ using CryBits.Server.Tests.Replication;
 using CryBits.Simulation.Modules;
 using Mining.Server;
 using Mining.Shared;
-using Xunit;
 
 namespace CryBits.Server.Tests.Modules;
 
@@ -60,7 +57,7 @@ public sealed class ServerModuleLoadingTests : IDisposable
         Assert.True(model.Commands.Contains(typeof(Mine)));
         Assert.True(model.Events.Contains(typeof(Mined)));
         Assert.True(model.Server().HasSystem<MiningSystem>());
-        Assert.True(model.Server().HasSystem<CryBits.Simulation.Systems.Movement.MovementSystem>());
+        Assert.True(model.Server().HasSystem<CryBits.Simulation.Movement.MovementSystem>());
         Assert.Equal(25, Assert.Single(definitions.Get<OreDefinition>().Items).Experience);
         Assert.Contains(
             model.Warnings,

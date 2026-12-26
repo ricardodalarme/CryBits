@@ -1,13 +1,17 @@
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Party;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Trade;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
-using CryBits.Simulation.Ecs;
 using System.Globalization;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Testing.Scenarios;
 

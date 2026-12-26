@@ -1,14 +1,13 @@
+using CryBits.Simulation.History;
 using CryBits.Content.Definitions;
 using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Persistence.EntityFrameworkCore;
-using CryBits.Persistence.Models;
 using CryBits.Server.Composition;
 using CryBits.Server.History;
 using CryBits.Server.Options;
 using CryBits.Server.Persistence;
-using CryBits.Simulation.Domain.History;
 
 namespace CryBits.Server.Tests.History;
 

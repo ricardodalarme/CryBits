@@ -1,11 +1,23 @@
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Death;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Party;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Shops;
+using CryBits.Contracts.Spawning;
+using CryBits.Contracts.Statuses;
+using CryBits.Contracts.Trade;
 using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using System.Collections.Immutable;
-using CryBits.Contracts;
-using CryBits.Contracts.Commands;
 using CryBits.Contracts.Events;
 
 namespace CryBits.Simulation.Tests.Events;
@@ -16,8 +28,6 @@ namespace CryBits.Simulation.Tests.Events;
 /// </summary>
 public sealed class EventContractTests
 {
-    private const string EventsNamespace = "CryBits.Contracts.Events";
-
     private static readonly Tick Tick = new(4321);
     private static readonly EntityHandle Entity = new(3, 1);
     private static readonly EntityHandle Other = new(4, 1);
@@ -121,7 +131,7 @@ public sealed class EventContractTests
         Assert.Equal(Tick, fact.Tick);
     }
 
-    /// <summary>Progression events carry the awarded amount and the new level.</summary>
+    /// <summary>ProgressionState events carry the awarded amount and the new level.</summary>
     [Fact]
     public void Progression_events_preserve_their_payload()
     {
@@ -250,7 +260,7 @@ public sealed class EventContractTests
     public void Every_event_type_is_covered_by_the_tick_sample()
     {
         var reflected = typeof(EntitySpawnedEvent).Assembly.GetTypes()
-            .Where(type => type.Namespace == EventsNamespace && type.IsValueType && !type.IsEnum)
+            .Where(type => type.IsPublic && type.Name.EndsWith("Event", StringComparison.Ordinal) && type.Namespace != "CryBits.Contracts.Spells" && type.IsValueType && !type.IsEnum)
             .Select(type => type.Name)
             .OrderBy(name => name, StringComparer.Ordinal);
 

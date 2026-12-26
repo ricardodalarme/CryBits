@@ -1,8 +1,9 @@
-using CryBits.Contracts.Spells;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Hotbar;
 using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Networking.Snapshots;

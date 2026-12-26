@@ -1,15 +1,18 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Death;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Spawning;
 using CryBits.Content.Rules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Death;
-using CombatComponent = CryBits.Contracts.Components.Combat;
-using MovementComponent = CryBits.Contracts.Components.Movement;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using CombatComponent = CryBits.Contracts.Combat.AttackState;
+using MovementComponent = CryBits.Contracts.Movement.MovementState;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Systems.Core;
 

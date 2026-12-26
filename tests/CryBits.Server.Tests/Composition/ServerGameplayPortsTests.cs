@@ -1,9 +1,9 @@
+using CryBits.Contracts.Inventory;
+using CryBits.Simulation.Party;
+using CryBits.Simulation.Trade;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Server.Composition;
-using CryBits.Contracts.Components;
-using CryBits.Simulation.Domain.Party;
-using CryBits.Simulation.Domain.Trade;
 
 namespace CryBits.Server.Tests.Composition;
 

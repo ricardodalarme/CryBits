@@ -1,9 +1,9 @@
-using CryBits.Contracts.Components;
+using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Party;
 using CryBits.Core.Ids;
 using CryBits.Server.Sessions;
-using CryBits.Simulation.Domain.Party;
 using CryBits.Core.Time;
-using CombatComponent = CryBits.Contracts.Components.Combat;
+using CombatComponent = CryBits.Contracts.Combat.AttackState;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -93,7 +93,7 @@ public sealed class CombatLingerTests
         CancellationToken ct = TestContext.Current.CancellationToken;
         var (handle, _) = await DisconnectInCombatAsync(harness, ct);
 
-        using (var write = harness.Zone.World.Write<Vitals>(handle))
+        using (var write = harness.Zone.World.Write<VitalPools>(handle))
         {
             write.Value = write.Value with { Hp = 7 };
         }
@@ -115,7 +115,7 @@ public sealed class CombatLingerTests
         CancellationToken ct = TestContext.Current.CancellationToken;
         var (handle, _) = await DisconnectInCombatAsync(harness, ct);
 
-        using (var write = harness.Zone.World.Write<Vitals>(handle))
+        using (var write = harness.Zone.World.Write<VitalPools>(handle))
         {
             write.Value = write.Value with { Hp = 9 };
         }
@@ -155,7 +155,7 @@ public sealed class CombatLingerTests
         await using var harness = new OnlineServerHarness();
         CancellationToken ct = TestContext.Current.CancellationToken;
         var (handle, _) = await DisconnectInCombatAsync(harness, ct);
-        using (var write = harness.Zone.World.Write<Vitals>(handle))
+        using (var write = harness.Zone.World.Write<VitalPools>(handle))
         {
             write.Value = write.Value with { Hp = 7 };
         }
@@ -173,7 +173,7 @@ public sealed class CombatLingerTests
 
         Assert.Equal(SessionState.Active, second.State);
         Assert.Equal(handle, second.SpawnHandle);
-        Assert.Equal(7, harness.Zone.World.Read<Vitals>(second.SpawnHandle).Hp);
+        Assert.Equal(7, harness.Zone.World.Read<VitalPools>(second.SpawnHandle).Hp);
     }
 
     [Fact]

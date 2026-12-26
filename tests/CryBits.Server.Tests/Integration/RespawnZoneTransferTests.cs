@@ -1,3 +1,10 @@
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Spawning;
+using CryBits.Simulation.Death;
+using CryBits.Simulation.Progression;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using System.Buffers;
@@ -13,13 +20,9 @@ using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Replication;
-using CryBits.Simulation.Systems.Death;
-using CryBits.Simulation.Systems.Progression;
 using CryBits.Simulation.Zones;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
 using Microsoft.Extensions.Logging;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -266,7 +269,7 @@ public sealed class RespawnZoneTransferTests
         EntityKey key = harness.Zone.World.Entities.Key(village);
         await EnterWildsAsync(harness, actor, village);
         EntityHandle wilds = FindByKey(harness.SecondZone!, key);
-        using (var write = harness.SecondZone!.World.Write<Combat>(wilds))
+        using (var write = harness.SecondZone!.World.Write<AttackState>(wilds))
         {
             write.Value = write.Value with { FightUntilTick = long.MaxValue };
         }

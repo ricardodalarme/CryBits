@@ -1,45 +1,53 @@
-using CryBits.Simulation.Systems.Common;
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Quests;
+using CryBits.Contracts.Shops;
+using CryBits.Contracts.Spawning;
+using CryBits.Simulation.Chat;
+using CryBits.Simulation.Combat;
+using CryBits.Simulation.Common;
+using CryBits.Simulation.Death;
+using CryBits.Simulation.Dialogues;
+using CryBits.Simulation.Equipment;
+using CryBits.Simulation.GroundItems;
+using CryBits.Simulation.Hotbar;
+using CryBits.Simulation.Inventory;
+using CryBits.Simulation.Movement;
+using CryBits.Simulation.Party;
+using CryBits.Simulation.Progression;
+using CryBits.Simulation.Quests;
+using CryBits.Simulation.Shops;
+using CryBits.Simulation.Spawning;
+using CryBits.Simulation.Vitals;
 using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Content.Maps;
 using CryBits.Content.Rules;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Chat;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Variables;
-using CryBits.Simulation.Systems.Combat;
-using CryBits.Simulation.Systems.Death;
-using CryBits.Simulation.Systems.Dialogues;
-using CryBits.Simulation.Systems.Equipment;
-using CryBits.Simulation.Systems.GroundItems;
-using CryBits.Simulation.Systems.Hotbar;
-using CryBits.Simulation.Systems.Inventory;
-using CryBits.Simulation.Systems.Movement;
-using CryBits.Simulation.Systems.Progression;
-using CryBits.Simulation.Systems.Quests;
-using CryBits.Simulation.Systems.Shops;
-using CryBits.Simulation.Systems.Spawning;
-using CryBits.Simulation.Systems.Vitals;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Zones;
-using CombatComponent = CryBits.Contracts.Components.Combat;
+using CombatComponent = CryBits.Contracts.Combat.AttackState;
 using ContentVitals = CryBits.Content.Definitions.Vitals;
-using MovementComponent = CryBits.Contracts.Components.Movement;
-using ProgressionComponent = CryBits.Contracts.Components.Progression;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using MovementComponent = CryBits.Contracts.Movement.MovementState;
+using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Systems.Dialogues;
 
@@ -508,7 +516,7 @@ internal sealed class DialogueQuestZone
         Random = new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone);
         Parties = new PartyRegistry(PartyRules.Default);
         Variables = new VariableStore();
-        var stage = new CryBits.Simulation.Systems.Common.EventStage();
+        var stage = new CryBits.Simulation.Common.EventStage();
 
         ISystem[] systems =
         [
@@ -516,7 +524,7 @@ internal sealed class DialogueQuestZone
             new CombatSystem(),
             new VitalsRegenSystem(),
             new CustomVitalsSystem(),
-            new CryBits.Simulation.Systems.Progression.LevelRewardSystem(),
+            new CryBits.Simulation.Progression.LevelRewardSystem(),
             new LevelingSystem(),
             new DeathSystem(Parties, Variables),
             new HotbarSystem(),
@@ -524,13 +532,13 @@ internal sealed class DialogueQuestZone
             new EquipmentSystem(reservations),
             new ShopSystem(reservations, stage: stage),
             new MapAreaSystem(Variables, Parties),
-            new CryBits.Simulation.Systems.Events.EventSystem(Variables, Parties, stage, day: day),
+            new CryBits.Simulation.Events.EventSystem(Variables, Parties, stage, day: day),
             new DialogueSystem(reservations, variables: Variables, parties: Parties),
             new EffectSystem(reservations, variables: Variables, parties: Parties, day: day),
-            new CryBits.Simulation.Systems.Events.EventTriggerSystem(Variables),
+            new CryBits.Simulation.Events.EventTriggerSystem(Variables),
             new QuestSystem(Parties, Variables, day),
-            new CryBits.Simulation.Domain.Trade.TradeSystem(new CryBits.Simulation.Domain.Trade.TradeRegistry(
-                CryBits.Simulation.Domain.Trade.TradeRules.Default,
+            new CryBits.Simulation.Trade.TradeSystem(new CryBits.Simulation.Trade.TradeRegistry(
+                CryBits.Simulation.Trade.TradeRules.Default,
                 CoreSystemTestKit.Zone,
                 new CryBits.Simulation.Tests.Domain.RecordingTradeJournal())),
             new ChatSystem(),

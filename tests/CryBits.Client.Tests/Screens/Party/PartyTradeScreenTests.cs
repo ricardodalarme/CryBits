@@ -1,20 +1,17 @@
-using CryBits.Client;
+using CryBits.Client.Inventory;
+using CryBits.Client.Party;
+using CryBits.Client.Trade;
 using CryBits.Client.Events;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens;
-using CryBits.Client.Screens.Inventory;
-using CryBits.Client.Screens.Party;
-using CryBits.Client.Screens.Trade;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Commands;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
-using System.Collections.Immutable;
-using PartyChange = CryBits.Contracts.Events.PartyChangeKind;
+using PartyChange = CryBits.Contracts.Party.PartyChangeKind;
 
 namespace CryBits.Client.Tests.Screens.Party;
 
@@ -102,7 +99,7 @@ public sealed class PartyTradeScreenTests
             () => !screens.Get<PartyWindow>().PartyWaiting && screens.Bindings.Values["party.status"]().Contains("Invite sent", StringComparison.Ordinal),
             "the held invite never completed");
 
-        fixture.EnqueueRejection(CryBits.Contracts.Commands.CommandRejectionReason.InvalidState);
+        fixture.EnqueueRejection(CryBits.Contracts.Common.CommandRejectionReason.InvalidState);
         await fixture.PumpUntilAsync(
             () => screens.Bindings.Values["party.status"]().Contains("cannot do that now", StringComparison.Ordinal),
             "the party refusal never reached the window");
@@ -127,7 +124,7 @@ public sealed class PartyTradeScreenTests
             "the optimistic join never appeared");
         Assert.Equal([SocialScreenFixture.Other, SocialScreenFixture.Local], screens.Get<PartyWindow>().PartyMembers);
 
-        fixture.EnqueueRejection(CryBits.Contracts.Commands.CommandRejectionReason.InvalidState);
+        fixture.EnqueueRejection(CryBits.Contracts.Common.CommandRejectionReason.InvalidState);
         await fixture.PumpUntilAsync(
             () => screens.Get<PartyWindow>().PartyMembers.Count == 0 && screens.Get<PartyWindow>().PartyLeader.IsEmpty
                 && screens.Bindings.Values["party.status"]().Contains("cannot do that now", StringComparison.Ordinal),
@@ -220,7 +217,7 @@ public sealed class PartyTradeScreenTests
             1,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Contracts.Events.TradeChangeKind.Invited,
+            CryBits.Contracts.Trade.TradeChangeKind.Invited,
             0,
             false,
             false,
@@ -299,7 +296,7 @@ public sealed class PartyTradeScreenTests
         Assert.True(screens.Get<TradeWindow>().OfferItem(0));
         await fixture.PumpUntilAsync(() => screens.Get<TradeWindow>().TradeOffers.Count == 1, "the offer never appeared");
 
-        fixture.EnqueueRejection(CryBits.Contracts.Commands.CommandRejectionReason.InvalidState);
+        fixture.EnqueueRejection(CryBits.Contracts.Common.CommandRejectionReason.InvalidState);
         await fixture.PumpUntilAsync(
             () => screens.Get<TradeWindow>().TradeOffers.Count == 0
                 && screens.Bindings.Values["trade.status"]().Contains("cannot do that now", StringComparison.Ordinal),
@@ -342,7 +339,7 @@ public sealed class PartyTradeScreenTests
             1,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Contracts.Events.TradeChangeKind.Invited,
+            CryBits.Contracts.Trade.TradeChangeKind.Invited,
             0,
             false,
             false,
@@ -352,7 +349,7 @@ public sealed class PartyTradeScreenTests
             2,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Contracts.Events.TradeChangeKind.Confirmed,
+            CryBits.Contracts.Trade.TradeChangeKind.Confirmed,
             1,
             true,
             true,
@@ -378,7 +375,7 @@ public sealed class PartyTradeScreenTests
             4,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Contracts.Events.TradeChangeKind.Confirmed,
+            CryBits.Contracts.Trade.TradeChangeKind.Confirmed,
             1,
             true,
             true,
@@ -424,7 +421,7 @@ public sealed class PartyTradeScreenTests
             1,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Contracts.Events.TradeChangeKind.Invited,
+            CryBits.Contracts.Trade.TradeChangeKind.Invited,
             0,
             false,
             false,
@@ -532,7 +529,7 @@ public sealed class PartyTradeScreenTests
             1,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Contracts.Events.TradeChangeKind.Invited,
+            CryBits.Contracts.Trade.TradeChangeKind.Invited,
             0,
             false,
             false,
@@ -547,7 +544,7 @@ public sealed class PartyTradeScreenTests
             2,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Contracts.Events.TradeChangeKind.OfferChanged,
+            CryBits.Contracts.Trade.TradeChangeKind.OfferChanged,
             1,
             false,
             false,
@@ -564,7 +561,7 @@ public sealed class PartyTradeScreenTests
             3,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Contracts.Events.TradeChangeKind.Confirmed,
+            CryBits.Contracts.Trade.TradeChangeKind.Confirmed,
             1,
             false,
             true,
@@ -577,7 +574,7 @@ public sealed class PartyTradeScreenTests
             4,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Contracts.Events.TradeChangeKind.Confirmed,
+            CryBits.Contracts.Trade.TradeChangeKind.Confirmed,
             1,
             true,
             true,
@@ -590,7 +587,7 @@ public sealed class PartyTradeScreenTests
             5,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Contracts.Events.TradeChangeKind.Cancelled,
+            CryBits.Contracts.Trade.TradeChangeKind.Cancelled,
             1,
             false,
             false,
@@ -615,7 +612,7 @@ public sealed class PartyTradeScreenTests
             MessageChannel.Control,
             new PartyChanged(
                 SocialScreenFixture.Local.Value,
-                CryBits.Contracts.Events.PartyChangeKind.Invited,
+                CryBits.Contracts.Party.PartyChangeKind.Invited,
                 SocialScreenFixture.Other.Value,
                 10));
         await fixture.PumpUntilAsync(
@@ -626,7 +623,7 @@ public sealed class PartyTradeScreenTests
         fixture.Connection.Enqueue(
             MessageIds.PartyRoster,
             MessageChannel.Control,
-            new PartyRoster(
+            new Networking.Messages.PartyRoster(
                 7,
                 SocialScreenFixture.Other.Value,
                 [
@@ -645,7 +642,7 @@ public sealed class PartyTradeScreenTests
             new TradeUpdated(
                 9,
                 SocialScreenFixture.Other.Value,
-                CryBits.Contracts.Events.TradeChangeKind.Invited,
+                CryBits.Contracts.Trade.TradeChangeKind.Invited,
                 0,
                 false,
                 false,
@@ -677,7 +674,7 @@ public sealed class PartyTradeScreenTests
             SnapshotFactory.Spawn(
                 1,
                 SocialScreenFixture.Local,
-                CryBits.Contracts.Events.EntityKind.Player,
+                CryBits.Contracts.Common.EntityKind.Player,
                 SnapshotFactory.Set(
                     (SnapshotComponentId.Position, SnapshotFactory.Position(4, 6, 4608, 6656, Direction.Down)),
                     (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
@@ -692,7 +689,7 @@ public sealed class PartyTradeScreenTests
             spawns.Add(SnapshotFactory.Spawn(
                 (uint)(10 + i),
                 others[i],
-                CryBits.Contracts.Events.EntityKind.Player,
+                CryBits.Contracts.Common.EntityKind.Player,
                 SnapshotFactory.Set(
                     (SnapshotComponentId.Position, SnapshotFactory.Position(5 + i, 6, ((5 + i) * 1024) + 512, 6656, Direction.Down)),
                     (SnapshotComponentId.Movement, SnapshotFactory.Movement()),

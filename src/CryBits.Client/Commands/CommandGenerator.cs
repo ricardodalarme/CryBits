@@ -1,6 +1,6 @@
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Movement.Free;
 using System.Collections.Immutable;
 
@@ -235,7 +235,7 @@ public sealed class CommandGenerator
     /// <returns>The sequence the caller must copy into the typed command and its frame.</returns>
     /// <exception cref="InvalidOperationException">The sequence wrapped.</exception>
     /// <remarks>
-    /// Movement, attack, hotbar, and item commands are sampled by <see cref="Generate"/>; chat, warp,
+    /// MovementState, attack, hotbar, and item commands are sampled by <see cref="Generate"/>; chat, warp,
     /// shop, party, and trade commands originate in the UI. They share the same session-wide sequence
     /// lane so one acknowledgement retires every command up to and including it. Unlike
     /// <see cref="Generate"/>, this method does not sample or read input; the caller builds the typed

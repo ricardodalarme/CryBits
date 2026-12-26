@@ -1,3 +1,5 @@
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Trade;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
 using CryBits.Client.Events;
@@ -5,10 +7,7 @@ using CryBits.Client.Modules;
 using CryBits.Client.Startup;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Events;
 using CryBits.Contracts.Modules;
-using CryBits.Contracts;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Networking.Errors;
@@ -63,7 +62,7 @@ public sealed class ClientControlReader
                 if (_decoder.TryRead<CommandRejected>(frame, out CommandRejected rejection))
                 {
                     _runtime.ApplyCommandRejection(
-                        new CryBits.Contracts.Events.CommandRejectedEvent(
+                        new CryBits.Contracts.Common.CommandRejectedEvent(
                             EntityHandle.None,
                             rejection.Sequence,
                             rejection.Reason,

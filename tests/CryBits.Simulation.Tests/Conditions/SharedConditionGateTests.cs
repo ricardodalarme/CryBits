@@ -1,20 +1,21 @@
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Quests;
+using CryBits.Contracts.Shops;
+using CryBits.Simulation.Movement;
+using CryBits.Simulation.Party;
+using CryBits.Simulation.Quests;
+using CryBits.Simulation.Shops;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Movement;
-using CryBits.Simulation.Systems.Quests;
-using CryBits.Simulation.Systems.Shops;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Variables;
-using Xunit;
 
 namespace CryBits.Simulation.Tests.Conditions;
 
@@ -107,8 +108,8 @@ public sealed class SharedConditionGateTests
             withSystems: true,
             additional:
             [
-                new CryBits.Simulation.Systems.Inventory.InventorySystem(),
-                new CryBits.Simulation.Systems.Equipment.EquipmentSystem(),
+                new CryBits.Simulation.Inventory.InventorySystem(),
+                new CryBits.Simulation.Equipment.EquipmentSystem(),
                 new ShopSystem(variables: variables, parties: parties),
             ]);
 

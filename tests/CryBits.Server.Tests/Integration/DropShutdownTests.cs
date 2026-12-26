@@ -1,10 +1,9 @@
-using CryBits.Contracts.Components;
+using CryBits.Contracts.Inventory;
+using CryBits.Simulation.GroundItems;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Persistence.Models;
 using CryBits.Server.Characters;
 using CryBits.Server.Persistence;
-using CryBits.Simulation.Systems.GroundItems;
 
 namespace CryBits.Server.Tests.Integration;
 

@@ -1,4 +1,4 @@
-using CryBits.Contracts.Events;
+using CryBits.Contracts.Common;
 using System.Diagnostics;
 using System.Globalization;
 using CryBits.Content.Catalogs;

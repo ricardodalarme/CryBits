@@ -1,7 +1,6 @@
 using System.Globalization;
 using System.Net;
 using System.Text;
-using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
@@ -987,7 +986,7 @@ public sealed class AdminService : IAdminService
         var payload = new System.Buffers.ArrayBufferWriter<byte>(128);
         if (!MessageRegistry.TryWrite(
                 MessageIds.ChatMessage,
-                new ChatMessage(0, CryBits.Contracts.Commands.ChatChannel.System, text, 0),
+                new ChatMessage(0, CryBits.Contracts.Chat.ChatChannel.System, text, 0),
                 payload))
         {
             return Result<AdminCommandResult>.Fail(

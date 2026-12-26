@@ -1,9 +1,11 @@
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Party;
+using CryBits.Contracts.Trade;
 using CryBits.Contracts.Spells;
 using CryBits.Content.Catalogs;
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Networking.Messages;
 using CryBits.Core.Math;

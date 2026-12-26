@@ -1,16 +1,22 @@
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Quests;
+using CryBits.Simulation.Party;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Contracts.Components;
-using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Inventory;
-using ProgressionComponent = CryBits.Contracts.Components.Progression;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Domain.Snapshots;
 

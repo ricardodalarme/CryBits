@@ -25,29 +25,29 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
 
     private static readonly (string MetadataName, string[] ExpectedMembers)[] ReplicatedComponents =
     [
-        ("CryBits.Contracts.Components.Emote", ["Name", "StartTick"]),
-        ("CryBits.Contracts.Components.NameStyle", ["Title", "Color"]),
-        ("CryBits.Contracts.Components.TextValues", ["Count"]),
-        ("CryBits.Contracts.Components.Position", ["Tile", "World", "Facing"]),
-        ("CryBits.Contracts.Components.Movement", ["Heading", "Mode", "Moving"]),
-        ("CryBits.Contracts.Components.Vitals", ["Hp", "Mp", "MaxHp", "MaxMp"]),
-        ("CryBits.Contracts.Components.Appearance", ["Sprite", "Palette", "Gender", "Hair", "Body", "Look"]),
-        ("CryBits.Contracts.Components.PlayerProfile", ["Class", "AccessLevel", "Name"]),
-        ("CryBits.Contracts.Components.NpcState", ["Definition", "RespawnTick"]),
-        ("CryBits.Contracts.Components.GroundItem", ["Item", "Amount", "DespawnTick"]),
-        ("CryBits.Contracts.Components.InventoryState", ["Capacity", "Slots"]),
-        ("CryBits.Contracts.Components.EquipmentState", ["Slots"]),
-        ("CryBits.Contracts.Components.HotbarState", ["Capacity", "Slots"]),
-        ("CryBits.Contracts.Components.QuestLog", ["Capacity"]),
-        ("CryBits.Contracts.Components.CustomVitals", ["Capacity", "Current", "Maximum"]),
-        ("CryBits.Contracts.Components.ActiveStatuses", ["Capacity", "ActiveCount", "Slots"]),
-        ("CryBits.Contracts.Components.EventViews", ["Capacity", "Map", "Count", "Prompt"]),
-        ("CryBits.Contracts.Components.Progression", ["Experience", "Level", "StatPoints", "Strength", "Endurance", "Intelligence", "Agility", "Will", "CustomStats"]),
-        ("CryBits.Contracts.Components.Combat", ["LastAttackTick", "CooldownTicks", "FightUntilTick", "LastHitTick"]),
-        ("CryBits.Contracts.Components.Aggro", ["Threat", "LastUpdatedTick"]),
-        ("CryBits.Contracts.Components.PathFollow", ["Waypoint", "Active"]),
-        ("CryBits.Contracts.Components.Spawn", ["Definition", "SpawnTile", "RespawnSeconds", "RespawnAtTick"]),
-        ("CryBits.Contracts.Components.ZoneTransfer", ["TargetZone", "TargetMap", "TargetPosition"]),
+        ("CryBits.Contracts.Chat.Emote", ["Name", "StartTick"]),
+        ("CryBits.Contracts.Characters.NameStyle", ["Title", "Color"]),
+        ("CryBits.Contracts.Characters.TextValues", ["Count"]),
+        ("CryBits.Contracts.Movement.Position", ["Tile", "World", "Facing"]),
+        ("CryBits.Contracts.Movement.MovementState", ["Heading", "Mode", "Moving"]),
+        ("CryBits.Contracts.Vitals.VitalPools", ["Hp", "Mp", "MaxHp", "MaxMp"]),
+        ("CryBits.Contracts.Characters.Appearance", ["Sprite", "Palette", "Gender", "Hair", "Body", "Look"]),
+        ("CryBits.Contracts.Characters.PlayerProfile", ["Class", "AccessLevel", "Name"]),
+        ("CryBits.Contracts.Ai.NpcState", ["Definition", "RespawnTick"]),
+        ("CryBits.Contracts.GroundItems.GroundItem", ["Item", "Amount", "DespawnTick"]),
+        ("CryBits.Contracts.Inventory.InventoryState", ["Capacity", "Slots"]),
+        ("CryBits.Contracts.Equipment.EquipmentState", ["Slots"]),
+        ("CryBits.Contracts.Hotbar.HotbarState", ["Capacity", "Slots"]),
+        ("CryBits.Contracts.Quests.QuestLog", ["Capacity"]),
+        ("CryBits.Contracts.Vitals.CustomVitals", ["Capacity", "Current", "Maximum"]),
+        ("CryBits.Contracts.Statuses.ActiveStatuses", ["Capacity", "ActiveCount", "Slots"]),
+        ("CryBits.Contracts.Events.EventViews", ["Capacity", "Map", "Count", "Prompt"]),
+        ("CryBits.Contracts.Progression.ProgressionState", ["Experience", "Level", "StatPoints", "Strength", "Endurance", "Intelligence", "Agility", "Will", "CustomStats"]),
+        ("CryBits.Contracts.Combat.AttackState", ["LastAttackTick", "CooldownTicks", "FightUntilTick", "LastHitTick"]),
+        ("CryBits.Contracts.Ai.Aggro", ["Threat", "LastUpdatedTick"]),
+        ("CryBits.Contracts.Ai.PathFollow", ["Waypoint", "Active"]),
+        ("CryBits.Contracts.Spawning.Spawn", ["Definition", "SpawnTile", "RespawnSeconds", "RespawnAtTick"]),
+        ("CryBits.Contracts.Maps.ZoneTransfer", ["TargetZone", "TargetMap", "TargetPosition"]),
     ];
 
     private sealed class GenerationModel(
@@ -144,7 +144,22 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
         #nullable enable
 
         using CryBits.Content.Definitions;
-        using CryBits.Contracts.Components;
+        using CryBits.Contracts.Ai;
+        using CryBits.Contracts.Characters;
+        using CryBits.Contracts.Chat;
+        using CryBits.Contracts.Combat;
+        using CryBits.Contracts.Equipment;
+        using CryBits.Contracts.Events;
+        using CryBits.Contracts.GroundItems;
+        using CryBits.Contracts.Hotbar;
+        using CryBits.Contracts.Inventory;
+        using CryBits.Contracts.Maps;
+        using CryBits.Contracts.Movement;
+        using CryBits.Contracts.Progression;
+        using CryBits.Contracts.Quests;
+        using CryBits.Contracts.Spawning;
+        using CryBits.Contracts.Statuses;
+        using CryBits.Contracts.Vitals;
         using CryBits.Core.Collections;
         using CryBits.Core.Ids;
         using CryBits.Networking.Snapshots;
@@ -153,7 +168,6 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
         using System.Buffers.Binary;
         using System.Globalization;
         using System.Text;
-        using Vitals = CryBits.Contracts.Components.Vitals;
 
         namespace CryBits.Server.Replication;
 
@@ -324,7 +338,7 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
             }
 
             /// <summary>Writes the body of a <c>Movement</c> component.</summary>
-            public static void WriteMovement(IBufferWriter<byte> writer, in Movement value)
+            public static void WriteMovement(IBufferWriter<byte> writer, in MovementState value)
             {
                 ArgumentNullException.ThrowIfNull(writer);
 
@@ -336,7 +350,7 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
             }
 
             /// <summary>Reads the body of a <c>Movement</c> component.</summary>
-            public static bool TryReadMovement(ReadOnlySpan<byte> body, out Movement value)
+            public static bool TryReadMovement(ReadOnlySpan<byte> body, out MovementState value)
             {
                 if (body.Length != MovementBodySize)
                 {
@@ -344,7 +358,7 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
                     return false;
                 }
 
-                value = new Movement(
+                value = new MovementState(
                     body[0],
                     body[1] == (byte)MovementMode.Run ? MovementMode.Run : MovementMode.Walk,
                     0,
@@ -353,7 +367,7 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
             }
 
             /// <summary>Writes the body of a <c>Vitals</c> component.</summary>
-            public static void WriteVitals(IBufferWriter<byte> writer, in Vitals value)
+            public static void WriteVitals(IBufferWriter<byte> writer, in VitalPools value)
             {
                 ArgumentNullException.ThrowIfNull(writer);
 
@@ -366,7 +380,7 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
             }
 
             /// <summary>Reads the body of a <c>Vitals</c> component.</summary>
-            public static bool TryReadVitals(ReadOnlySpan<byte> body, out Vitals value)
+            public static bool TryReadVitals(ReadOnlySpan<byte> body, out VitalPools value)
             {
                 if (body.Length != VitalsBodySize)
                 {
@@ -374,7 +388,7 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
                     return false;
                 }
 
-                value = new Vitals(
+                value = new VitalPools(
                     BinaryPrimitives.ReadInt32LittleEndian(body),
                     BinaryPrimitives.ReadInt32LittleEndian(body.Slice(sizeof(int))),
                     BinaryPrimitives.ReadInt32LittleEndian(body.Slice(2 * sizeof(int))),
@@ -1062,7 +1076,7 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
             }
 
             /// <summary>Writes the body of a <c>Progression</c> component.</summary>
-            public static void WriteProgression(IBufferWriter<byte> writer, in Progression value)
+            public static void WriteProgression(IBufferWriter<byte> writer, in ProgressionState value)
             {
                 ArgumentNullException.ThrowIfNull(writer);
 
@@ -1087,7 +1101,7 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
             }
 
             /// <summary>Reads the body of a <c>Progression</c> component.</summary>
-            public static bool TryReadProgression(ReadOnlySpan<byte> body, out Progression value)
+            public static bool TryReadProgression(ReadOnlySpan<byte> body, out ProgressionState value)
             {
                 if (body.Length != ProgressionBodySize)
                 {
@@ -1103,7 +1117,7 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
                         BinaryPrimitives.ReadInt32LittleEndian(body.Slice(sizeof(long) + ((7 + index) * sizeof(int)))));
                 }
 
-                value = new Progression(
+                value = new ProgressionState(
                     BinaryPrimitives.ReadInt64LittleEndian(body),
                     BinaryPrimitives.ReadInt32LittleEndian(body.Slice(sizeof(long))),
                     BinaryPrimitives.ReadInt32LittleEndian(body.Slice(sizeof(long) + sizeof(int))),
@@ -1117,7 +1131,7 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
             }
 
             /// <summary>Writes the body of a <c>Combat</c> component.</summary>
-            public static void WriteCombat(IBufferWriter<byte> writer, in Combat value)
+            public static void WriteCombat(IBufferWriter<byte> writer, in AttackState value)
             {
                 ArgumentNullException.ThrowIfNull(writer);
 
@@ -1132,7 +1146,7 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
             }
 
             /// <summary>Reads the body of a <c>Combat</c> component.</summary>
-            public static bool TryReadCombat(ReadOnlySpan<byte> body, out Combat value)
+            public static bool TryReadCombat(ReadOnlySpan<byte> body, out AttackState value)
             {
                 if (body.Length != CombatBodySize)
                 {
@@ -1140,7 +1154,7 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
                     return false;
                 }
 
-                value = new Combat(
+                value = new AttackState(
                     EntityHandle.None,
                     BinaryPrimitives.ReadInt64LittleEndian(body),
                     BinaryPrimitives.ReadInt32LittleEndian(body.Slice(sizeof(long))),

@@ -1,9 +1,9 @@
+using CryBits.Contracts.Common;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Contracts.Events;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using Gum.Wireframe;

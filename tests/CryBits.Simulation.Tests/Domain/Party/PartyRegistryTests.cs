@@ -1,6 +1,6 @@
+using CryBits.Contracts.Party;
+using CryBits.Simulation.Party;
 using CryBits.Core.Ids;
-using CryBits.Contracts.Events;
-using CryBits.Simulation.Domain.Party;
 
 namespace CryBits.Simulation.Tests.Domain.Party;
 

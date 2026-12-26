@@ -1,6 +1,5 @@
-using CryBits.Contracts.Events;
+using CryBits.Contracts.Common;
 using CryBits.Networking.Snapshots;
-using CryBits.Contracts.Components;
 
 namespace CryBits.Server.Replication;
 
@@ -14,7 +13,7 @@ namespace CryBits.Server.Replication;
 /// </para>
 /// <list type="bullet">
 /// <item><description>
-/// <b>Public</b> for every kind: <c>Position</c>, <c>Movement</c>, <c>Vitals</c>, and
+/// <b>Public</b> for every kind: <c>Position</c>, <c>MovementState</c>, <c>VitalPools</c>, and
 /// <c>Appearance</c>. An NPC and a ground item get their <c>Appearance</c> synthesized from content
 /// (ADR-050) because the simulation archetype does not carry one.
 /// </description></item>
@@ -24,11 +23,11 @@ namespace CryBits.Server.Replication;
 /// requires it), and <c>GroundItem</c> for a ground stack.
 /// </description></item>
 /// <item><description>
-/// <b>Owner only</b>: <c>Inventory</c>, <c>Hotbar</c>, <c>Progression</c>, and <c>QuestLog</c>. They
+/// <b>Owner only</b>: <c>Inventory</c>, <c>Hotbar</c>, <c>ProgressionState</c>, and <c>QuestLog</c>. They
 /// describe the private sheet of the player that owns them, so another observer never receives them.
 /// </description></item>
 /// <item><description>
-/// <b>Never</b>: <c>Combat</c>, <c>Aggro</c>, <c>PathFollow</c>, <c>Spawn</c>, <c>ShopSession</c>,
+/// <b>Never</b>: <c>AttackState</c>, <c>Aggro</c>, <c>PathFollow</c>, <c>Spawn</c>, <c>ShopSession</c>,
 /// <c>DialogueSession</c>, and <c>ZoneTransfer</c>. Each holds a process-local handle or server
 /// bookkeeping, and a client predicts movement or learns the outcome from a gameplay event instead.
 /// </description></item>
@@ -85,7 +84,7 @@ public record ReplicationComponentFilter
                 return kind == EntityKind.Player && isOwner;
 
             default:
-                // Combat, Aggro, PathFollow, Spawn, ShopSession, and ZoneTransfer are server-only; an
+                // AttackState, Aggro, PathFollow, Spawn, ShopSession, and ZoneTransfer are server-only; an
                 // id this build does not classify is never replicated either.
                 return false;
         }

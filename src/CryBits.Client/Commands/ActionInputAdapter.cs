@@ -1,6 +1,6 @@
+using CryBits.Contracts.Movement;
 using CryBits.Core.Math;
 using CryBits.Client.Input;
-using CryBits.Contracts.Components;
 
 namespace CryBits.Client.Commands;
 
@@ -19,7 +19,7 @@ namespace CryBits.Client.Commands;
 /// per frame; applying after a new sample is how a one-shot reaches the router.
 /// </para>
 /// <para>
-/// Movement is resolved from the held state with a fixed priority — up, down, left, right — because the
+/// MovementState is resolved from the held state with a fixed priority — up, down, left, right — because the
 /// router carries one cardinal direction. Diagonals are the movement kernel's concern, not a frame with
 /// two directions, so the choice is deterministic and does not depend on which key was pressed first.
 /// </para>

@@ -1,3 +1,13 @@
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Movement;
+using CryBits.Simulation.Chat;
+using CryBits.Simulation.Combat;
+using CryBits.Simulation.Equipment;
+using CryBits.Simulation.Inventory;
+using CryBits.Simulation.Movement;
+using CryBits.Simulation.Vitals;
 using CryBits.Contracts.Spells;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
@@ -7,22 +17,13 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Buffers;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Chat;
-using CryBits.Simulation.Systems.Combat;
-using CryBits.Simulation.Systems.Equipment;
-using CryBits.Simulation.Systems.Inventory;
-using CryBits.Simulation.Systems.Movement;
-using CryBits.Simulation.Systems.Vitals;
 using CryBits.Simulation.Tests.Systems.Ai;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Zones;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Systems.Chat;
 
@@ -241,7 +242,7 @@ public sealed class ChatSystemTests
             zone.Events<ChatMessageEvent>().ToArray().Select(said => said.Message.ToString()));
 
         // The commands are gone; a swing at the same tick ends it.
-        zone.World.Add(player, new CryBits.Contracts.Components.Combat(default, 1, 0));
+        zone.World.Add(player, new CryBits.Contracts.Combat.AttackState(default, 1, 0));
         zone.Run();
 
         Assert.True(zone.World.Read<Emote>(player).Name.IsEmpty);

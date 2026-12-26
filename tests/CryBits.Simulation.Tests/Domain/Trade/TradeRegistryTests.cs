@@ -1,7 +1,7 @@
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Trade;
+using CryBits.Simulation.Trade;
 using CryBits.Core.Ids;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
-using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Tests.Systems.Inventory;
 
 namespace CryBits.Simulation.Tests.Domain.Trade;

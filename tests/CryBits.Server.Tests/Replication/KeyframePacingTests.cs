@@ -1,3 +1,4 @@
+using CryBits.Contracts.Ai;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;
@@ -5,7 +6,6 @@ using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
-using CryBits.Contracts.Components;
 using System.Buffers;
 
 namespace CryBits.Server.Tests.Replication;

@@ -1,9 +1,9 @@
+using CryBits.Client.Chat;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens.Shared;
 using CryBits.Client.Session;
 using CryBits.Client.Settings;
 using CryBits.Content.Catalogs;
-using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Screens;

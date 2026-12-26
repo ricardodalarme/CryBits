@@ -1,16 +1,18 @@
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
 using CryBits.Contracts.Spells;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Rules;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
-using CombatComponent = CryBits.Contracts.Components.Combat;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using CombatComponent = CryBits.Contracts.Combat.AttackState;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Systems.Core;
 

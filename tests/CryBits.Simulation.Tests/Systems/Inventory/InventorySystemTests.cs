@@ -1,14 +1,14 @@
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Progression;
+using CryBits.Simulation.Equipment;
+using CryBits.Simulation.Hotbar;
+using CryBits.Simulation.Shops;
 using CryBits.Content.Definitions;
 using CryBits.Core.Math;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Equipment;
-using CryBits.Simulation.Systems.Hotbar;
-using CryBits.Simulation.Systems.Inventory;
-using CryBits.Simulation.Systems.Shops;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Systems.Inventory;
 
@@ -24,7 +24,7 @@ public sealed class InventorySystemTests
         var zone = Zone();
 
         var hotbar = IndexOf<HotbarSystem>(zone);
-        var inventory = IndexOf<global::CryBits.Simulation.Systems.Inventory.InventorySystem>(zone);
+        var inventory = IndexOf<CryBits.Simulation.Inventory.InventorySystem>(zone);
         var equipment = IndexOf<EquipmentSystem>(zone);
         var shops = IndexOf<ShopSystem>(zone);
 
@@ -101,8 +101,8 @@ public sealed class InventorySystemTests
         zone.RunPhase(SystemPhase.Simulation, 1);
         zone.RunPhase(SystemPhase.PostSimulation, 1);
 
-        Assert.Equal(25, zone.World.Read<Progression>(player).Experience);
-        Assert.Equal(1, zone.World.Read<Progression>(player).Level);
+        Assert.Equal(25, zone.World.Read<ProgressionState>(player).Experience);
+        Assert.Equal(1, zone.World.Read<ProgressionState>(player).Level);
     }
 
     /// <summary>Using an equipment item routes to the equipment system in the same tick.</summary>

@@ -23,7 +23,7 @@ namespace CryBits.Simulation.Scheduling;
 /// [System(
 ///     Phase = SystemPhase.Simulation,
 ///     Reads = [typeof(Position)],
-///     Writes = [typeof(Vitals)],
+///     Writes = [typeof(VitalPools)],
 ///     After = [typeof(MovementSystem)],
 ///     Cadence = 1)]
 /// public sealed class CombatSystem : ISystem

@@ -1,11 +1,9 @@
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Components;
 using CryBits.Core.Math;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Core;
-using Xunit;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Effects;
 
@@ -102,12 +100,12 @@ public sealed class DelayedRepeatingEffectTests
             withSystems: true,
             additional:
             [
-                new CryBits.Simulation.Systems.Inventory.InventorySystem(),
-                new CryBits.Simulation.Systems.Equipment.EquipmentSystem(),
-                new CryBits.Simulation.Systems.Shops.ShopSystem(),
-                new CryBits.Simulation.Systems.Dialogues.DialogueSystem(),
+                new CryBits.Simulation.Inventory.InventorySystem(),
+                new CryBits.Simulation.Equipment.EquipmentSystem(),
+                new CryBits.Simulation.Shops.ShopSystem(),
+                new CryBits.Simulation.Dialogues.DialogueSystem(),
                 new EffectSystem(),
-                new CryBits.Simulation.Systems.Chat.ChatSystem(),
+                new CryBits.Simulation.Chat.ChatSystem(),
             ]);
     }
 

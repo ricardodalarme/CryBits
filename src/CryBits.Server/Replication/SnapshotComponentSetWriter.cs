@@ -1,5 +1,20 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Events;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Quests;
+using CryBits.Contracts.Spawning;
+using CryBits.Contracts.Statuses;
+using CryBits.Contracts.Vitals;
 using CryBits.Networking.Snapshots;
-using CryBits.Contracts.Components;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Ecs;
 using System.Buffers;
@@ -69,17 +84,17 @@ public sealed class SnapshotComponentSetWriter
         SnapshotComponentBodyCodec.WritePosition(_buffer, value);
     }
 
-    /// <summary>Writes a <c>Movement</c> entry.</summary>
-    /// <param name="value">Movement to encode.</param>
-    public void WriteMovement(in Movement value)
+    /// <summary>Writes a <c>MovementState</c> entry.</summary>
+    /// <param name="value">MovementState to encode.</param>
+    public void WriteMovement(in MovementState value)
     {
         Begin(SnapshotComponentId.Movement, SnapshotComponentBodyCodec.MovementBodySize);
         SnapshotComponentBodyCodec.WriteMovement(_buffer, value);
     }
 
-    /// <summary>Writes a <c>Vitals</c> entry.</summary>
-    /// <param name="value">Vitals to encode.</param>
-    public void WriteVitals(in Vitals value)
+    /// <summary>Writes a <c>VitalPools</c> entry.</summary>
+    /// <param name="value">VitalPools to encode.</param>
+    public void WriteVitals(in VitalPools value)
     {
         Begin(SnapshotComponentId.Vitals, SnapshotComponentBodyCodec.VitalsBodySize);
         SnapshotComponentBodyCodec.WriteVitals(_buffer, value);
@@ -220,17 +235,17 @@ public sealed class SnapshotComponentSetWriter
         SnapshotComponentBodyCodec.WriteEventViews(_buffer, value);
     }
 
-    /// <summary>Writes a <c>Progression</c> entry.</summary>
-    /// <param name="value">Progression to encode.</param>
-    public void WriteProgression(in Progression value)
+    /// <summary>Writes a <c>ProgressionState</c> entry.</summary>
+    /// <param name="value">ProgressionState to encode.</param>
+    public void WriteProgression(in ProgressionState value)
     {
         Begin(SnapshotComponentId.Progression, SnapshotComponentBodyCodec.ProgressionBodySize);
         SnapshotComponentBodyCodec.WriteProgression(_buffer, value);
     }
 
-    /// <summary>Writes a <c>Combat</c> entry.</summary>
-    /// <param name="value">Combat state to encode.</param>
-    public void WriteCombat(in Combat value)
+    /// <summary>Writes a <c>AttackState</c> entry.</summary>
+    /// <param name="value">AttackState state to encode.</param>
+    public void WriteCombat(in AttackState value)
     {
         Begin(SnapshotComponentId.Combat, SnapshotComponentBodyCodec.CombatBodySize);
         SnapshotComponentBodyCodec.WriteCombat(_buffer, value);

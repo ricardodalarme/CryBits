@@ -1,8 +1,11 @@
-using CryBits.Core.Ids;
-using CryBits.Persistence.Models;
-using CryBits.Contracts.Components;
-using InventoryState = CryBits.Contracts.Components.InventoryState;
-using Vitals = CryBits.Contracts.Components.Vitals;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Quests;
+using InventoryState = CryBits.Contracts.Inventory.InventoryState;
+using VitalPools = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Server.Characters;
 
@@ -26,9 +29,9 @@ namespace CryBits.Server.Characters;
 public sealed record PlayerSpawnComponents(
     Position Position,
     PlayerProfile Profile,
-    Movement Movement,
-    Progression Progression,
-    Vitals Vitals,
+    MovementState Movement,
+    ProgressionState Progression,
+    VitalPools Vitals,
     InventoryState Inventory,
     EquipmentState Equipment,
     HotbarState Hotbar,

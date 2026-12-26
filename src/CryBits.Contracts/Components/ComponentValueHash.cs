@@ -1,5 +1,9 @@
+using CryBits.Contracts.Events;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Quests;
+using CryBits.Contracts.Statuses;
 using CryBits.Contracts.Spells;
-using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Hashing;
 using System.Buffers.Binary;

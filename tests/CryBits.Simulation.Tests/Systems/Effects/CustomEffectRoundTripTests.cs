@@ -1,12 +1,13 @@
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Inventory;
+using CryBits.Simulation.Inventory;
 using System.Text.Json.Nodes;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Tests.Compiler;
 using CryBits.Content.Reading;
 using CryBits.Content.Validation;
-using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -17,14 +18,12 @@ using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Inventory;
 using CryBits.Simulation.Zones;
 using Mining.Server;
 using Mining.Shared;
-using Xunit;
-using InventoryState = CryBits.Contracts.Components.InventoryState;
-using Position = CryBits.Contracts.Components.Position;
-using Vitals = CryBits.Contracts.Components.Vitals;
+using InventoryState = CryBits.Contracts.Inventory.InventoryState;
+using Position = CryBits.Contracts.Movement.Position;
+using VitalPools = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Systems.Effects;
 
@@ -97,12 +96,12 @@ public sealed class CustomEffectRoundTripTests
 
         var world = new World();
         world.Components.Register<Position>(ComponentId.Position);
-        world.Components.Register<Vitals>(ComponentId.Vitals);
+        world.Components.Register<VitalPools>(ComponentId.Vitals);
         world.Components.Register<InventoryState>(ComponentId.Inventory);
         var player = world.Create(new EntityKey(new Guid(1, 0, 0, new byte[8])));
         var map = new MapId(CompilerTestWorkspace.FirstMapId);
         world.Add(player, new Position(map, new TilePosition(1, 1).ToWorldCenter(), Direction.Right));
-        world.Add(player, new Vitals(100, 50, 100, 50));
+        world.Add(player, new VitalPools(100, 50, 100, 50));
         world.Add(player, InventoryState.Empty.WithSlot(0, new ItemStack(SampleItem, 1)));
 
         var commands = new CommandBuffer();

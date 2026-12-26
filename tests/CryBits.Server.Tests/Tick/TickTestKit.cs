@@ -1,6 +1,6 @@
+using CryBits.Contracts.Movement;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;

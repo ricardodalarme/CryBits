@@ -1,3 +1,9 @@
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Progression;
+using CryBits.Simulation.Inventory;
+using CryBits.Simulation.Party;
+using CryBits.Simulation.Progression;
+using CryBits.Simulation.Trade;
 using CryBits.Contracts.Modules;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
@@ -5,19 +11,14 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
-using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Buffers;
 using CryBits.Contracts.Components;
-using CryBits.Simulation.Domain.Party;
-using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Simulation.Snapshots;
-using CryBits.Simulation.Systems.Inventory;
 using CryBits.Simulation.Tests.Harness;
 using CryBits.Simulation.Tests.Motion;
 using CryBits.Simulation.Zones;
@@ -25,10 +26,8 @@ using CryBits.Testing;
 using CryBits.Testing.Fakes;
 using CryBits.Testing.Hashing;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Progression;
 using Mining.Server;
 using Mining.Shared;
-using Xunit;
 
 namespace CryBits.Simulation.Tests.Modules;
 
@@ -309,7 +308,7 @@ public sealed class ServerModuleTests
         Assert.NotEqual(one.ContractHash, new GameBuilder().Add<RpgShared>().Build().ContractHash);
     }
 
-    [System(Name = "mygame.bonus", Phase = SystemPhase.PostSimulation, RunsBefore = ["rpg.progression"], Writes = [typeof(Progression)])]
+    [System(Name = "mygame.bonus", Phase = SystemPhase.PostSimulation, RunsBefore = ["rpg.progression"], Writes = [typeof(ProgressionState)])]
     private sealed class BonusSystem : ISystem
     {
         public void Execute(in SystemContext context)

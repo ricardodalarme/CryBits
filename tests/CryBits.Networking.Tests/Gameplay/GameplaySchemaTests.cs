@@ -1,6 +1,7 @@
-using CryBits.Contracts.Events;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Commands;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Party;
 using CryBits.Content.Definitions;
 using CryBits.Networking.Commands;
 using CryBits.Networking.Messages;

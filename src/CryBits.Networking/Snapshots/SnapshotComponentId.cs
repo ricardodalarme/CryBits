@@ -34,7 +34,7 @@ public static class SnapshotComponentId
     /// <summary>Placement of an entity.</summary>
     public const ushort Position = 1;
 
-    /// <summary>Movement state of an entity.</summary>
+    /// <summary>MovementState state of an entity.</summary>
     public const ushort Movement = 2;
 
     /// <summary>Health and mana pools of an entity.</summary>
@@ -63,7 +63,7 @@ public static class SnapshotComponentId
     /// </summary>
     public const ushort Aggro = 8;
 
-    /// <summary>Combat state of an entity.</summary>
+    /// <summary>AttackState state of an entity.</summary>
     public const ushort Combat = 9;
 
     /// <summary>Experience and attributes of an entity.</summary>

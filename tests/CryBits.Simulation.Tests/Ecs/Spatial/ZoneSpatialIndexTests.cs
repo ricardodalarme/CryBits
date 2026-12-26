@@ -1,3 +1,4 @@
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Contracts.Components;

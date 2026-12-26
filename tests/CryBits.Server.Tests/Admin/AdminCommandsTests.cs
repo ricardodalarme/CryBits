@@ -1,19 +1,16 @@
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Movement;
+using CryBits.Simulation.Chat;
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
-using CryBits.Content.Localization;
 using CryBits.Content.Maps;
-using CryBits.Contracts.Modules;
-using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Results;
 using CryBits.Core.Time;
-using CryBits.Contracts.Components;
 using CryBits.Server.Characters;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Versioning;
-using CryBits.Networking.Handshake;
 using CryBits.Networking.Errors;
 using WireAdminResult = CryBits.Networking.Messages.AdminCommandResult;
 using CryBits.Persistence.Models;
@@ -25,10 +22,8 @@ using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Integration;
 using CryBits.Server.Tests.Replication;
 using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
-using CryBits.Simulation.Systems.Chat;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -396,7 +391,7 @@ public sealed class AdminCommandsTests
         Assert.Equal(MessageIds.ChatMessage, frame.MessageId);
         var chat = Assert.IsType<ChatMessage>(frame.Payload);
         Assert.Equal(0u, chat.Sender);
-        Assert.Equal(CryBits.Contracts.Commands.ChatChannel.System, chat.Channel);
+        Assert.Equal(CryBits.Contracts.Chat.ChatChannel.System, chat.Channel);
         Assert.Equal("Server restart soon", chat.Message);
     }
 
@@ -619,7 +614,7 @@ public sealed class AdminCommandsTests
         var admin = CreateAdmin(harness);
         SessionActor actor = await harness.CompleteHandshakeAsync(ct);
         Position before = harness.Zone.World.Read<Position>(actor.SpawnHandle);
-        Assert.True(harness.Zone.World.Remove<Combat>(actor.SpawnHandle));
+        Assert.True(harness.Zone.World.Remove<AttackState>(actor.SpawnHandle));
 
         var result = await admin.ExecuteAsync(
             new AdminCommand("teleport", ["Alice", TestData.Map.Value.ToString("D"), "10", "12"]),
@@ -832,10 +827,10 @@ public sealed class AdminCommandsTests
         EntityHandle player = ReplicationTestKit.NewPlayer(zone, 10, 10, "Alice", key);
         var boundary = new BuffersPhaseBoundary(zone.World);
         boundary.Commands.Add(
-            new CryBits.Contracts.Commands.ChatCommand(
+            new CryBits.Contracts.Chat.ChatCommand(
                 player,
                 1,
-                CryBits.Contracts.Commands.ChatChannel.Global,
+                CryBits.Contracts.Chat.ChatChannel.Global,
                 CryBits.Core.Collections.FixedString256.From("hello"),
                 default));
         zone.BeginTick(new CryBits.Core.Time.Tick(1), content);
@@ -856,8 +851,8 @@ public sealed class AdminCommandsTests
         boundary.Events.EndPhase();
         zone.EndTick();
         return (
-            boundary.Events.Read<CryBits.Contracts.Events.ChatMessageEvent>().Length,
-            boundary.Events.Read<CryBits.Contracts.Events.CommandRejectedEvent>().Length);
+            boundary.Events.Read<CryBits.Contracts.Chat.ChatMessageEvent>().Length,
+            boundary.Events.Read<CryBits.Contracts.Common.CommandRejectedEvent>().Length);
     }
 
     private static ContentSnapshot BuildTwoZoneContent(out Guid secondMapId)

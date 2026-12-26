@@ -1,10 +1,10 @@
+using CryBits.Contracts.Movement;
 using System.Runtime.InteropServices;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Snapshots;
 using CryBits.Server.Sessions;
-using CryBits.Contracts.Components;
 
 namespace CryBits.Server.Interest;
 

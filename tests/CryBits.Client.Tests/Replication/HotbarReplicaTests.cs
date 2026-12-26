@@ -1,10 +1,10 @@
-using CryBits.Contracts.Events;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Hotbar;
 using System.Buffers;
 using System.Buffers.Binary;
-using System.Collections.Immutable;
 using CryBits.Client.Replication;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Components;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Networking.Snapshots;

@@ -1,36 +1,38 @@
-using CryBits.Simulation.Systems.Common;
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Spawning;
+using CryBits.Simulation.Ai;
+using CryBits.Simulation.Chat;
+using CryBits.Simulation.Combat;
+using CryBits.Simulation.Common;
+using CryBits.Simulation.Death;
+using CryBits.Simulation.Equipment;
+using CryBits.Simulation.GroundItems;
+using CryBits.Simulation.Inventory;
+using CryBits.Simulation.Movement;
+using CryBits.Simulation.Progression;
+using CryBits.Simulation.Spawning;
+using CryBits.Simulation.Vitals;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using ProgressionComponent = CryBits.Contracts.Components.Progression;
+using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Buffers;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Ai;
-using CryBits.Simulation.Systems.Chat;
-using CryBits.Simulation.Systems.Combat;
-using CryBits.Simulation.Systems.Death;
-using CryBits.Simulation.Systems.Equipment;
-using CryBits.Simulation.Systems.GroundItems;
-using CryBits.Simulation.Systems.Inventory;
-using CryBits.Simulation.Systems.Movement;
-using CryBits.Simulation.Systems.Progression;
-using CryBits.Simulation.Systems.Spawning;
-using CryBits.Simulation.Systems.Vitals;
 using CryBits.Simulation.Tests.Systems.Ai;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Zones;
-using System.Collections.Immutable;
-using CombatComponent = CryBits.Contracts.Components.Combat;
-using SpawnComponent = CryBits.Contracts.Components.Spawn;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using CombatComponent = CryBits.Contracts.Combat.AttackState;
+using SpawnComponent = CryBits.Contracts.Spawning.Spawn;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Systems.Spawning;
 
@@ -209,17 +211,17 @@ public sealed class NpcSpawningTests
             content.Definitions.Tilesets));
         var zone = new SpawnZone(content);
         var player = AiTestKit.AddPlayer(zone.World, zone.Spatial, 9, new TilePosition(3, 2));
-        var before = zone.World.Read<CryBits.Contracts.Components.Vitals>(player).Hp;
+        var before = zone.World.Read<CryBits.Contracts.Vitals.VitalPools>(player).Hp;
 
         var lowest = before;
         for (var tick = 0; tick < 200; tick++)
         {
             zone.RunTick(tick);
-            lowest = Math.Min(lowest, zone.World.Read<CryBits.Contracts.Components.Vitals>(player).Hp);
+            lowest = Math.Min(lowest, zone.World.Read<CryBits.Contracts.Vitals.VitalPools>(player).Hp);
         }
 
         var prey = zone.Npcs().Single(npc => zone.World.Read<NpcState>(npc).Definition == AiTestKit.IdleNpc);
-        Assert.True(zone.World.Read<CryBits.Contracts.Components.Vitals>(prey).Hp < 9000);
+        Assert.True(zone.World.Read<CryBits.Contracts.Vitals.VitalPools>(prey).Hp < 9000);
         Assert.Equal(before, lowest);
     }
 

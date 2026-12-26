@@ -1,10 +1,10 @@
+using CryBits.Contracts.Vitals;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
-using CryBits.Contracts.Components;
 using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
-using Position = CryBits.Contracts.Components.Position;
-using ProgressionComponent = CryBits.Contracts.Components.Progression;
+using Position = CryBits.Contracts.Movement.Position;
+using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
 
 namespace CryBits.Simulation.Tests.Systems.Core;
 
@@ -44,7 +44,7 @@ public sealed class DeathCostTests
 
         zone.RunPhase(SystemPhase.PostSimulation, 10);
         zone.RunPhase(SystemPhase.PostSimulation, 99);
-        Assert.True(zone.World.Read<Vitals>(player).IsDead);
+        Assert.True(zone.World.Read<VitalPools>(player).IsDead);
 
         zone.RunPhase(SystemPhase.PostSimulation, 100);
 

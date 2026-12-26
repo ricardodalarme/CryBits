@@ -1,6 +1,7 @@
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Movement;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
-using CryBits.Contracts.Components;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Server.Sessions;

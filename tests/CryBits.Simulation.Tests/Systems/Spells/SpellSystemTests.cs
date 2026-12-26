@@ -1,24 +1,26 @@
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Statuses;
+using CryBits.Simulation.Spells;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Spells;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Content.Maps;
 using System.Collections.Immutable;
-using CombatComponent = CryBits.Contracts.Components.Combat;
+using CombatComponent = CryBits.Contracts.Combat.AttackState;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Rules;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Effects;
-using CryBits.Simulation.Systems.Spells;
 using CryBits.Simulation.Tests.Systems.Core;
-using Position = CryBits.Contracts.Components.Position;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using Position = CryBits.Contracts.Movement.Position;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Systems.Spells;
 
@@ -134,7 +136,7 @@ public sealed class SpellSystemTests
         {
             Zone.AddCommand(new MoveCommand(entity, (uint)tick, CryBits.Contracts.Movement.Free.Heading.Down.Value, MovementMode.Walk));
             Zone.Boundary.Events.BeginPhase();
-            new CryBits.Simulation.Systems.Movement.MovementSystem().Execute(Zone.Context(tick));
+            new CryBits.Simulation.Movement.MovementSystem().Execute(Zone.Context(tick));
             Zone.Boundary.Commands.Clear();
             Zone.Boundary.Events.EndPhase();
         }

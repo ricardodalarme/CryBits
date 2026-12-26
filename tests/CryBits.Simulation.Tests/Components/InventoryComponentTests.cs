@@ -1,6 +1,8 @@
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using CryBits.Contracts.Components;
 
 namespace CryBits.Simulation.Tests.Components;
 

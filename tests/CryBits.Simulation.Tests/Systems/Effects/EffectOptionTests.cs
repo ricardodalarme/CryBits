@@ -1,12 +1,11 @@
+using CryBits.Contracts.Common;
 using CryBits.Content.Definitions;
 using CryBits.Core.Math;
-using CryBits.Contracts.Events;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Inventory;
-using Xunit;
-using Vitals = CryBits.Contracts.Components.Vitals;
-using Progression = CryBits.Contracts.Components.Progression;
+using VitalPools = CryBits.Contracts.Vitals.VitalPools;
+using ProgressionState = CryBits.Contracts.Progression.ProgressionState;
 
 namespace CryBits.Simulation.Tests.Systems.Effects;
 
@@ -28,11 +27,11 @@ public sealed class EffectOptionTests
         zone.AddCommand(new EffectRequest(user, user, drain));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
-        Assert.Equal(20, zone.World.Read<Vitals>(near).Hp);
-        Assert.Equal(0, zone.World.Read<Vitals>(other).Hp);
-        Assert.Equal(30, zone.World.Read<Vitals>(far).Hp);
-        Assert.Equal(50, zone.World.Read<Vitals>(friend).Hp);
-        Assert.Equal(47, zone.World.Read<Vitals>(user).Hp);
+        Assert.Equal(20, zone.World.Read<VitalPools>(near).Hp);
+        Assert.Equal(0, zone.World.Read<VitalPools>(other).Hp);
+        Assert.Equal(30, zone.World.Read<VitalPools>(far).Hp);
+        Assert.Equal(50, zone.World.Read<VitalPools>(friend).Hp);
+        Assert.Equal(47, zone.World.Read<VitalPools>(user).Hp);
         Assert.Equal(2, zone.Events<EffectAppliedEvent>().Length);
     }
 
@@ -47,7 +46,7 @@ public sealed class EffectOptionTests
         zone.AddCommand(new EffectRequest(user, npc, new DamageEffect(0) { AmountFormula = "target.hp / 3" }));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
-        Assert.Equal(20, zone.World.Read<Vitals>(npc).Hp);
+        Assert.Equal(20, zone.World.Read<VitalPools>(npc).Hp);
     }
 
     /// <summary>Chance and conditions are checked for each recipient before the effect runs.</summary>
@@ -65,7 +64,7 @@ public sealed class EffectOptionTests
         zone.AddCommand(new EffectRequest(user, user, new HealEffect(3) { ChancePercent = 100 }));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
-        Assert.Equal(13, zone.World.Read<Vitals>(user).Hp);
+        Assert.Equal(13, zone.World.Read<VitalPools>(user).Hp);
     }
 
     /// <summary>Restore refills, revive reaches only the dead, and stat points are granted.</summary>
@@ -75,7 +74,7 @@ public sealed class EffectOptionTests
         var zone = InventoryTestKit.NewZone(InventoryTestKit.NewContent());
         var user = zone.AddPlayer(1, new TilePosition(1, 1), hp: 10, mp: 1);
         var fallen = zone.AddPlayer(2, new TilePosition(2, 1), hp: 0);
-        var points = zone.World.Read<Progression>(user).StatPoints;
+        var points = zone.World.Read<ProgressionState>(user).StatPoints;
 
         zone.AddCommand(new EffectRequest(user, fallen, new HealEffect(5)));
         zone.AddCommand(new EffectRequest(user, fallen, new ReviveEffect(25)));
@@ -84,9 +83,9 @@ public sealed class EffectOptionTests
         zone.AddCommand(new EffectRequest(user, user, new GiveStatPointsEffect(3)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
-        Assert.Equal(25, zone.World.Read<Vitals>(fallen).Hp);
-        var vitals = zone.World.Read<Vitals>(user);
+        Assert.Equal(25, zone.World.Read<VitalPools>(fallen).Hp);
+        var vitals = zone.World.Read<VitalPools>(user);
         Assert.Equal((vitals.MaxHp, vitals.MaxMp), (vitals.Hp, vitals.Mp));
-        Assert.Equal(points + 3, zone.World.Read<Progression>(user).StatPoints);
+        Assert.Equal(points + 3, zone.World.Read<ProgressionState>(user).StatPoints);
     }
 }

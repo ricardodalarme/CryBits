@@ -1,8 +1,8 @@
+using CryBits.Simulation.Maps;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Systems.Maps;
 using CryBits.Simulation.Variables;
 
 namespace CryBits.Simulation.Tests.Variables;

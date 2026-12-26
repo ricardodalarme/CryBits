@@ -1,6 +1,6 @@
+using CryBits.Contracts.Movement;
+using CryBits.Simulation.Movement;
 using System.Buffers;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -9,11 +9,10 @@ using CryBits.Networking.Messages;
 using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Integration;
 using CryBits.Server.Ticking;
-using CryBits.Simulation.Systems.Movement;
 
 namespace CryBits.Server.Tests.Ingress;
 
-/// <summary>Movement bundles on the fast channel: redundancy, dedupe and one input per tick.</summary>
+/// <summary>MovementState bundles on the fast channel: redundancy, dedupe and one input per tick.</summary>
 public sealed class MovementFastChannelTests
 {
     [Fact]

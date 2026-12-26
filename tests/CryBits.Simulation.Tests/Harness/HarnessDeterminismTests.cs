@@ -1,8 +1,10 @@
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Math;
-using CryBits.Contracts.Components;
 using CryBits.Testing;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Harness;
 

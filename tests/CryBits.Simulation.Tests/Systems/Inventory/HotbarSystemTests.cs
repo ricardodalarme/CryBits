@@ -1,11 +1,12 @@
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Simulation.Hotbar;
 using CryBits.Content.Definitions;
 using CryBits.Core.Math;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Hotbar;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Systems.Inventory;
 

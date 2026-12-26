@@ -85,7 +85,7 @@ public sealed class GameRulesTests
         Assert.True(rules.ExperienceToReachMaxLevel < long.MaxValue);
     }
 
-    /// <summary>Progression rejects a curve that overflows or an unsupported maximum level.</summary>
+    /// <summary>ProgressionState rejects a curve that overflows or an unsupported maximum level.</summary>
     [Fact]
     public void Progression_rejects_overflowing_curve_and_unsupported_level()
     {
@@ -106,7 +106,7 @@ public sealed class GameRulesTests
         Assert.True(rules.Movement.RunUnitsPerTick < 2 * 1024);
     }
 
-    /// <summary>Movement rules reject impossible speeds and cost ratios.</summary>
+    /// <summary>MovementState rules reject impossible speeds and cost ratios.</summary>
     [Fact]
     public void Movement_rules_reject_invalid_values()
     {
@@ -117,7 +117,7 @@ public sealed class GameRulesTests
         Assert.Throws<ArgumentOutOfRangeException>(() => _ = new MovementRules(32, 64, 3, 0));
     }
 
-    /// <summary>Movement rules accept equal walk and run speeds and a one-to-one diagonal cost.</summary>
+    /// <summary>MovementState rules accept equal walk and run speeds and a one-to-one diagonal cost.</summary>
     [Fact]
     public void Movement_rules_accept_boundary_values()
     {
@@ -128,7 +128,7 @@ public sealed class GameRulesTests
         Assert.Equal(1, rules.DiagonalCostDenominator);
     }
 
-    /// <summary>Combat rules reject impossible damage and critical values.</summary>
+    /// <summary>AttackState rules reject impossible damage and critical values.</summary>
     [Fact]
     public void Combat_rules_reject_invalid_values()
     {
@@ -141,7 +141,7 @@ public sealed class GameRulesTests
         Assert.Throws<ArgumentOutOfRangeException>(() => _ = new CombatRules(10, 1, 50, 1500, 10, 0));
     }
 
-    /// <summary>Combat rules accept the inclusive critical and range boundaries.</summary>
+    /// <summary>AttackState rules accept the inclusive critical and range boundaries.</summary>
     [Fact]
     public void Combat_rules_accept_boundary_values()
     {
@@ -165,7 +165,7 @@ public sealed class GameRulesTests
         Assert.Equal(0, disabled.RegenIntervalTicks);
     }
 
-    /// <summary>Progression rules reject impossible experience, level, and party values.</summary>
+    /// <summary>ProgressionState rules reject impossible experience, level, and party values.</summary>
     [Fact]
     public void Progression_rules_reject_invalid_values()
     {

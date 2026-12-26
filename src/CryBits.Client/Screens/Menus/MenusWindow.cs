@@ -1,5 +1,7 @@
+using CryBits.Client.Combat;
+using CryBits.Client.Maps;
+using CryBits.Client.Party;
 using CryBits.Client.Interface;
-using CryBits.Client.Screens.Shared;
 using CryBits.Client.Session;
 using CryBits.Networking.Errors;
 

@@ -1,29 +1,29 @@
-using CryBits.Simulation.Systems.Common;
+using CryBits.Simulation.Ai;
+using CryBits.Simulation.Chat;
+using CryBits.Simulation.Combat;
+using CryBits.Simulation.Common;
+using CryBits.Simulation.Death;
+using CryBits.Simulation.Dialogues;
+using CryBits.Simulation.Equipment;
+using CryBits.Simulation.Events;
+using CryBits.Simulation.GroundItems;
+using CryBits.Simulation.History;
+using CryBits.Simulation.Hotbar;
+using CryBits.Simulation.Inventory;
+using CryBits.Simulation.Maps;
+using CryBits.Simulation.Movement;
+using CryBits.Simulation.Party;
+using CryBits.Simulation.Progression;
+using CryBits.Simulation.Quests;
+using CryBits.Simulation.Shops;
+using CryBits.Simulation.Spawning;
+using CryBits.Simulation.Spells;
+using CryBits.Simulation.Statuses;
+using CryBits.Simulation.Trade;
+using CryBits.Simulation.Vitals;
 using CryBits.Contracts.Modules;
-using CryBits.Simulation.Domain.History;
-using CryBits.Simulation.Domain.Party;
-using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Snapshots;
-using CryBits.Simulation.Systems.Ai;
-using CryBits.Simulation.Systems.Chat;
-using CryBits.Simulation.Systems.Combat;
-using CryBits.Simulation.Systems.Death;
-using CryBits.Simulation.Systems.Dialogues;
-using CryBits.Simulation.Systems.Equipment;
-using CryBits.Simulation.Systems.Events;
-using CryBits.Simulation.Systems.GroundItems;
-using CryBits.Simulation.Systems.Hotbar;
-using CryBits.Simulation.Systems.Inventory;
-using CryBits.Simulation.Systems.Movement;
-using CryBits.Simulation.Systems.Progression;
-using CryBits.Simulation.Systems.Quests;
-using CryBits.Simulation.Systems.Shops;
-using CryBits.Simulation.Systems.Spawning;
-using CryBits.Simulation.Systems.Spells;
-using CryBits.Simulation.Systems.Statuses;
-using CryBits.Simulation.Systems.Vitals;
-using CryBits.Simulation.Systems.Maps;
 using CryBits.Simulation.Variables;
 using CryBits.Simulation.Zones;
 
@@ -302,7 +302,7 @@ public sealed class RpgServer : IServerModule
                 services => new ChatSystem(
                     Optional<IChatModerationQuery>(services),
                     Optional<IChatRoutingQuery>(services))),
-            static s => s.AddSystem<CryBits.Simulation.Systems.Chat.EmoteSystem>(name: SystemNames.Emotes),
+            static s => s.AddSystem<CryBits.Simulation.Chat.EmoteSystem>(name: SystemNames.Emotes),
             static s => s.AddSystem(
                 services => new GroundItemSystem(
                     Require<TradeRegistry>(services),

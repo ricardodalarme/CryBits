@@ -1,3 +1,5 @@
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Progression;
 using CryBits.Content.Definitions;
 using System.Buffers;
 using CryBits.Networking.Abstractions;
@@ -12,10 +14,8 @@ using CryBits.Server.Interest;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Server.Ticking;
-using CryBits.Contracts.Components;
-using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Snapshots;
-using Vitals = CryBits.Contracts.Components.Vitals;
+using VitalPools = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -53,12 +53,12 @@ public sealed class MultiClientConvergenceTests
         // The production combat system needs the attacker's combat state; the victim only needs vitals.
         _ = harness.LiveZone.World.Add(
             first,
-            new Combat(EntityHandle.None, 0, harness.Content.Rules.Combat.AttackCooldownTicks));
+            new AttackState(EntityHandle.None, 0, harness.Content.Rules.Combat.AttackCooldownTicks));
 
         JoinedSession firstSession = await harness.JoinAsync(record: FirstRecord(), key: FirstKey);
         JoinedSession secondSession = await harness.JoinAsync(record: SecondRecord(), key: SecondKey);
 
-        int firstBefore = harness.LiveZone.World.Read<Vitals>(second).Hp;
+        int firstBefore = harness.LiveZone.World.Read<VitalPools>(second).Hp;
 
         // Tick one registers both observers and sends the first snapshot of each.
         TickResult registration = harness.Tick();
@@ -97,7 +97,7 @@ public sealed class MultiClientConvergenceTests
         Assert.Equal(0, attack.ZonesFaulted);
         Assert.False(attack.FanOutFaulted);
         Assert.Equal(1, attack.EventsConsumed);
-        Assert.True(harness.LiveZone.World.Read<Vitals>(second).Hp < firstBefore);
+        Assert.True(harness.LiveZone.World.Read<VitalPools>(second).Hp < firstBefore);
 
         // The delta the attacker receives is built on the acknowledged baseline and carries the new vitals.
         SnapshotReadResult delta = Decode(firstSession);
@@ -142,8 +142,8 @@ public sealed class MultiClientConvergenceTests
         EntityHandle second = harness.SpawnPlayer(11, 10, SecondKey);
         _ = harness.LiveZone.World.Add(
             first,
-            new Combat(EntityHandle.None, 0, harness.Content.Rules.Combat.AttackCooldownTicks));
-        using (var vitals = harness.LiveZone.World.Write<Vitals>(second))
+            new AttackState(EntityHandle.None, 0, harness.Content.Rules.Combat.AttackCooldownTicks));
+        using (var vitals = harness.LiveZone.World.Write<VitalPools>(second))
         {
             vitals.Value = vitals.Value with { Hp = 1 };
         }
@@ -183,7 +183,7 @@ public sealed class MultiClientConvergenceTests
         harness.Tick();
         EntityHandle first = harness.SpawnPlayer(10, 10, FirstKey);
         _ = harness.SpawnPlayer(11, 10, SecondKey);
-        using (var progression = harness.LiveZone.World.Write<Progression>(first))
+        using (var progression = harness.LiveZone.World.Write<ProgressionState>(first))
         {
             progression.Value = progression.Value with { StatPoints = 0 };
         }

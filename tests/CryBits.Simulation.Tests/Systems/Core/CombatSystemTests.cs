@@ -1,18 +1,20 @@
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Death;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Content.Localization;
 using CryBits.Content.Rules;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
 using CryBits.Simulation.Scheduling;
-using CombatComponent = CryBits.Contracts.Components.Combat;
-using ProgressionComponent = CryBits.Contracts.Components.Progression;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using CombatComponent = CryBits.Contracts.Combat.AttackState;
+using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Systems.Core;
 
@@ -68,7 +70,7 @@ public sealed class CombatSystemTests
     [Fact]
     public void Damage_formula_reads_variables_and_party_size()
     {
-        var parties = new CryBits.Simulation.Domain.Party.PartyRegistry(CryBits.Simulation.Domain.Party.PartyRules.Default);
+        var parties = new CryBits.Simulation.Party.PartyRegistry(CryBits.Simulation.Party.PartyRules.Default);
         var variables = new CryBits.Simulation.Variables.VariableStore();
         var rules = CoreSystemTestKit.Rules(
             movement: new MovementRules(1024, 1024, 3, 2),
@@ -83,8 +85,8 @@ public sealed class CombatSystemTests
             withSystems: false,
             additional:
             [
-                new CryBits.Simulation.Systems.Movement.MovementSystem(),
-                new CryBits.Simulation.Systems.Combat.CombatSystem(parties, variables),
+                new CryBits.Simulation.Movement.MovementSystem(),
+                new CryBits.Simulation.Combat.CombatSystem(parties, variables),
             ]);
 
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
@@ -395,7 +397,7 @@ public sealed class CombatSystemTests
         Assert.Equal(20, zone.World.Read<VitalsComponent>(target).Hp);
     }
 
-    /// <summary>Two attackers in one tick consume consecutive Combat-stream draws.</summary>
+    /// <summary>Two attackers in one tick consume consecutive AttackState-stream draws.</summary>
     [Fact]
     public void Multiple_attackers_share_one_tick_generator()
     {

@@ -1,5 +1,5 @@
+using CryBits.Contracts.Movement;
 using CryBits.Core.Math;
-using CryBits.Contracts.Components;
 
 namespace CryBits.Client.Commands;
 

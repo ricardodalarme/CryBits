@@ -1,8 +1,9 @@
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Vitals;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Buffers;
-using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
@@ -202,7 +203,7 @@ public sealed class BuffersPhaseBoundaryTests
         var world = BufferTestKit.NewWorld();
         var boundary = new BuffersPhaseBoundary(world);
         var victim = world.Create(BufferTestKit.Key(1));
-        world.Add(victim, new Vitals(1, 2, 3, 4));
+        world.Add(victim, new VitalPools(1, 2, 3, 4));
 
         var graph = SystemGraph.Build(
             world.Components,
@@ -526,7 +527,7 @@ public sealed class BuffersPhaseBoundaryTests
     {
         /// <inheritdoc />
         public void Execute(in SystemContext context) =>
-            context.Structural!.AddComponent(new AddComponentCommand<Vitals>(handle, new Vitals(9, 9, 9, 9)));
+            context.Structural!.AddComponent(new AddComponentCommand<VitalPools>(handle, new VitalPools(9, 9, 9, 9)));
     }
 
     /// <summary>Stages a command for a later phase to consume.</summary>

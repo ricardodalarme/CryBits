@@ -1,13 +1,14 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Movement;
+using CryBits.Simulation.Spawning;
 using CryBits.Content.Maps;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Contracts.Components;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Spawning;
 using CryBits.Simulation.Tests.Systems.Ai;
 using CryBits.Simulation.Zones;
-using SpawnComponent = CryBits.Contracts.Components.Spawn;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using SpawnComponent = CryBits.Contracts.Spawning.Spawn;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Systems.Spawning;
 

@@ -1,7 +1,8 @@
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Vitals;
 using System.Buffers;
 using System.Text;
 using CryBits.Client.Replication;
-using CryBits.Contracts.Components;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -655,9 +656,9 @@ public sealed class DeltaConvergenceTests
             Position position = harness.Zone.World.Read<Position>(handle);
             Assert.Equal(position.Tile, entity.Position.Tile);
 
-            if (harness.Zone.World.Has<Vitals>(handle))
+            if (harness.Zone.World.Has<VitalPools>(handle))
             {
-                Vitals vitals = harness.Zone.World.Read<Vitals>(handle);
+                VitalPools vitals = harness.Zone.World.Read<VitalPools>(handle);
                 Assert.Equal(
                     new VitalsView(vitals.Hp, vitals.Mp, vitals.MaxHp, vitals.MaxMp),
                     entity.Vitals);

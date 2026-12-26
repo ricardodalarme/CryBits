@@ -1,3 +1,21 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Events;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Quests;
+using CryBits.Contracts.Shops;
+using CryBits.Contracts.Spawning;
+using CryBits.Contracts.Statuses;
+using CryBits.Contracts.Vitals;
 using CryBits.Contracts.Spells;
 using CryBits.Contracts.Components;
 
@@ -31,15 +49,15 @@ public sealed class RpgShared : IGameModule
     internal static void VisitSchemas(IComponentSchemaVisitor visitor)
     {
         visitor.Component<Position>("rpg.position", ComponentId.Position, 28, ComponentFlags.Replicated | ComponentFlags.Persistent);
-        visitor.Component<Components.Movement>("rpg.movement", ComponentId.Movement, 36, ComponentFlags.Replicated);
-        visitor.Component<Vitals>("rpg.vitals", ComponentId.Vitals, 16, ComponentFlags.Replicated | ComponentFlags.Persistent);
+        visitor.Component<CryBits.Contracts.Movement.MovementState>("rpg.movement", ComponentId.Movement, 36, ComponentFlags.Replicated);
+        visitor.Component<VitalPools>("rpg.vitals", ComponentId.Vitals, 16, ComponentFlags.Replicated | ComponentFlags.Persistent);
         visitor.Component<Appearance>("rpg.appearance", ComponentId.Appearance, 40, ComponentFlags.Replicated | ComponentFlags.Persistent);
         visitor.Component<PlayerProfile>("rpg.player_profile", ComponentId.PlayerProfile, 88, ComponentFlags.Replicated | ComponentFlags.Persistent);
         visitor.Component<NpcState>("rpg.npc", ComponentId.NpcState, 40, ComponentFlags.ServerOnly);
         visitor.Component<PathFollow>("rpg.path_follow", ComponentId.PathFollow, 12, ComponentFlags.ServerOnly);
         visitor.Component<Aggro>("rpg.aggro", ComponentId.Aggro, 24, ComponentFlags.ServerOnly);
-        visitor.Component<Combat>("rpg.combat", ComponentId.Combat, 56, ComponentFlags.ServerOnly);
-        visitor.Component<Progression>("rpg.progression", ComponentId.Progression, 168, ComponentFlags.Replicated | ComponentFlags.Persistent);
+        visitor.Component<AttackState>("rpg.combat", ComponentId.Combat, 56, ComponentFlags.ServerOnly);
+        visitor.Component<ProgressionState>("rpg.progression", ComponentId.Progression, 168, ComponentFlags.Replicated | ComponentFlags.Persistent);
         visitor.Component<Spawn>("rpg.spawn", ComponentId.Spawn, 56, ComponentFlags.ServerOnly);
         visitor.Component<ZoneTransfer>("rpg.zone_transfer", ComponentId.ZoneTransfer, 44, ComponentFlags.ServerOnly);
         visitor.Component<InventoryState>("rpg.inventory", ComponentId.Inventory, 600, ComponentFlags.Replicated | ComponentFlags.Persistent);

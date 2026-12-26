@@ -1,14 +1,13 @@
+using CryBits.Client.Maps;
+using CryBits.Contracts.Common;
 using CryBits.Client.Events;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
-using CryBits.Client.Screens.Minimap;
-using CryBits.Client.Screens.Shared;
 using CryBits.Client.Startup;
 using CryBits.Client.Session;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Rules;
-using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Networking.Messages;

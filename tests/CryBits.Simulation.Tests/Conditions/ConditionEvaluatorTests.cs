@@ -1,13 +1,12 @@
+using CryBits.Contracts.Inventory;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Components;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Conditions;
 using CryBits.Simulation.Tests.Systems.Inventory;
 using CryBits.Simulation.Variables;
-using Xunit;
-using InventoryState = CryBits.Contracts.Components.InventoryState;
+using InventoryState = CryBits.Contracts.Inventory.InventoryState;
 
 namespace CryBits.Simulation.Tests.Conditions;
 

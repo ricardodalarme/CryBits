@@ -1,22 +1,20 @@
-using CryBits.Client;
+using CryBits.Client.Dialogues;
+using CryBits.Contracts.Dialogues;
 using CryBits.Client.Content;
 using CryBits.Client.Events;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
-using CryBits.Client.Screens.Dialogue;
 using CryBits.Client.Session;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Commands;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
-using System.Buffers;
 
 namespace CryBits.Client.Tests.Screens.Dialogue;
 
@@ -317,7 +315,7 @@ public sealed class DialogueScreenTests
                 1,
                 keyframe: true,
                 serverTick: 100,
-                spawns: [SnapshotFactory.Spawn(7, Local, CryBits.Contracts.Events.EntityKind.Player, components)],
+                spawns: [SnapshotFactory.Spawn(7, Local, CryBits.Contracts.Common.EntityKind.Player, components)],
                 map: ClientContentFixture.Map));
             await fixture.WaitUntilAsync(
                 () => fixture.Screens.Player is not null,

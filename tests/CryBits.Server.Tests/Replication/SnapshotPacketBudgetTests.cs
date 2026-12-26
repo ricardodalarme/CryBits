@@ -1,5 +1,5 @@
+using CryBits.Contracts.Combat;
 using CryBits.Content.Catalogs;
-using CryBits.Contracts.Components;
 using CryBits.Core.Ids;
 using CryBits.Networking.Snapshots;
 using CryBits.Server.Interest;
@@ -80,7 +80,7 @@ public sealed class SnapshotPacketBudgetTests
         EntityHandle near = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
         EntityHandle far = ReplicationTestKit.NewNpc(harness.Zone, 70, 10);
         EntityHandle party = ReplicationTestKit.NewPlayer(harness.Zone, 40, 40, "Ally");
-        _ = harness.Zone.World.Add(harness.LocalPlayer, new Combat(target, 0, 1));
+        _ = harness.Zone.World.Add(harness.LocalPlayer, new AttackState(target, 0, 1));
         harness.Sync();
         harness.Interest.SetParty(harness.Session, [harness.Zone.World.Entities.Key(party)]);
         harness.Query();
@@ -90,7 +90,7 @@ public sealed class SnapshotPacketBudgetTests
         Assert.Equal(5, first.SpawnCount);
         harness.Ack(first.SnapshotSequence);
 
-        // One Vitals update costs 14 + (4 + 16) = 34 bytes; the 61-byte snapshot prefix is accounted
+        // One VitalPools update costs 14 + (4 + 16) = 34 bytes; the 61-byte snapshot prefix is accounted
         // separately, so 95 bytes leaves room for exactly one update record.
         harness.Interest.SetPolicy(
             harness.Session,
@@ -173,7 +173,7 @@ public sealed class SnapshotPacketBudgetTests
             harness.Session,
             new InterestPolicy(2, budget: new SnapshotBandwidthPolicy(95, 95)));
 
-        // Only one Vitals update fits. The near entity wins the first packet; both far entities wait.
+        // Only one VitalPools update fits. The near entity wins the first packet; both far entities wait.
         SnapshotBuildResult one = harness.Tick(zone =>
         {
             ReplicationTestKit.SetVitals(zone, near, 2);

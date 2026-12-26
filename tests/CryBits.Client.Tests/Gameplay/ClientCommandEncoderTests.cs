@@ -1,17 +1,27 @@
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Party;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Shops;
+using CryBits.Contracts.Trade;
 using System.Buffers;
 using CryBits.Client.Commands;
 using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
-using CryBits.Core.Math;
 using CryBits.Networking.Commands;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
-using CryBits.Contracts.Commands;
-using ContractChatChannel = CryBits.Contracts.Commands.ChatChannel;
+using ContractChatChannel = CryBits.Contracts.Chat.ChatChannel;
 using ContractDirection = CryBits.Core.Math.Direction;
 using ContractEquipmentSlot = CryBits.Content.Definitions.EquipmentSlot;
-using ContractMovementMode = CryBits.Contracts.Components.MovementMode;
+using ContractMovementMode = CryBits.Contracts.Movement.MovementMode;
 
 namespace CryBits.Client.Tests.Gameplay;
 
@@ -496,7 +506,7 @@ public sealed class ClientCommandEncoderTests
             PickupItem pickup => new PickupItemCommand(Actor, pickup.Sequence, FromWire(pickup.GroundItem)),
             ShopBuy buy => new ShopBuyCommand(Actor, buy.Sequence, new ContentId<ShopDefinition>(buy.Shop), new ContentId<ItemDefinition>(buy.Item), buy.Amount),
             ShopSell sell => new ShopSellCommand(Actor, sell.Sequence, new ContentId<ShopDefinition>(sell.Shop), new ContentId<ItemDefinition>(sell.Item), sell.Amount),
-            Chat chat => new ChatCommand(Actor, chat.Sequence, (ContractChatChannel)(byte)chat.Channel, FixedString256.From(chat.Message), FixedString64.From(chat.TargetName)),
+            Networking.Messages.Chat chat => new ChatCommand(Actor, chat.Sequence, (ContractChatChannel)(byte)chat.Channel, FixedString256.From(chat.Message), FixedString64.From(chat.TargetName)),
             PartyInvite invite => new PartyInviteCommand(Actor, invite.Sequence, FromWire(invite.Target)),
             PartyAccept accept => new PartyAcceptCommand(Actor, accept.Sequence, FromWire(accept.Leader)),
             PartyLeave leave => new PartyLeaveCommand(Actor, leave.Sequence),

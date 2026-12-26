@@ -1,3 +1,6 @@
+using CryBits.Client.Combat;
+using CryBits.Client.Inventory;
+using CryBits.Contracts.Common;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
@@ -7,7 +10,6 @@ using CryBits.Client.Session;
 using CryBits.Client.Settings;
 using CryBits.Client.Startup;
 using CryBits.Content.Catalogs;
-using CryBits.Contracts.Commands;
 using CryBits.Rendering.Views;
 using Microsoft.Xna.Framework.Input;
 

@@ -1,3 +1,20 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Quests;
+using CryBits.Contracts.Shops;
+using CryBits.Contracts.Spawning;
+using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Party;
+using CryBits.Simulation.Trade;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Collections;
 using CryBits.Core.Hashing;
@@ -5,9 +22,6 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Buffers;
-using CryBits.Contracts.Components;
-using CryBits.Simulation.Domain.Party;
-using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Modules;
@@ -21,7 +35,7 @@ using CryBits.Simulation.Zones;
 using System.Collections.Immutable;
 using System.Globalization;
 using ItemDefinition = CryBits.Content.Definitions.ItemDefinition;
-using MovementComponent = CryBits.Contracts.Components.Movement;
+using MovementComponent = CryBits.Contracts.Movement.MovementState;
 
 namespace CryBits.Testing;
 
@@ -409,17 +423,17 @@ public sealed class HarnessWorld
 
         World.Add(handle, position);
         World.Add(handle, IdleMovement(Content.Rules.Movement.WalkUnitsPerTick));
-        World.Add(handle, new Vitals(spawn.Hp, spawn.Mp, spawn.MaxHp, spawn.MaxMp));
+        World.Add(handle, new VitalPools(spawn.Hp, spawn.Mp, spawn.MaxHp, spawn.MaxMp));
         World.Add(handle, new Appearance(default, 0, 0, 0, 0));
         World.Add(handle, new PlayerProfile(FixedString64.From(spawn.Name), spawn.Class, 0));
-        World.Add(handle, new Progression(spawn.Experience, spawn.Level, 0, 0, 0, 0, 0, 0));
+        World.Add(handle, new ProgressionState(spawn.Experience, spawn.Level, 0, 0, 0, 0, 0, 0));
         World.Add(handle, spawn.Inventory);
         World.Add(handle, spawn.Equipment);
         World.Add(handle, spawn.Hotbar);
         World.Add(handle, default(ShopSession));
         World.Add(handle, default(DialogueSession));
         World.Add(handle, default(QuestLog));
-        World.Add(handle, new Combat(EntityHandle.None, 0, Content.Rules.Combat.AttackCooldownTicks));
+        World.Add(handle, new AttackState(EntityHandle.None, 0, Content.Rules.Combat.AttackCooldownTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         World.Add(handle, PathFollow.Empty);
         World.Add(handle, default(ZoneTransfer));
@@ -456,9 +470,9 @@ public sealed class HarnessWorld
 
         World.Add(handle, position);
         World.Add(handle, new MovementComponent(0, MovementMode.Walk, speed, Moving: false));
-        World.Add(handle, new Vitals(spawn.Hp, 0, spawn.MaxHp, 0));
+        World.Add(handle, new VitalPools(spawn.Hp, 0, spawn.MaxHp, 0));
         World.Add(handle, new NpcState(spawn.Definition, EntityHandle.None, -1, 0));
-        World.Add(handle, new Combat(EntityHandle.None, 0, Content.Rules.Combat.AttackCooldownTicks));
+        World.Add(handle, new AttackState(EntityHandle.None, 0, Content.Rules.Combat.AttackCooldownTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         World.Add(handle, PathFollow.Empty);
         World.Add(handle, new Spawn(spawn.Definition, tile, spawn.RespawnSeconds, 0, spawn.Map));

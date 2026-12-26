@@ -1,4 +1,4 @@
-using CryBits.Contracts.Events;
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Client.Input;
@@ -7,10 +7,8 @@ using CryBits.Client.Session;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Networking.Versioning;
-using CryBits.Rendering.Views;
 using Mining.Client;
 using Mining.Shared;
-using Xunit;
 
 namespace CryBits.Client.Tests.Modules;
 

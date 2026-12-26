@@ -1,13 +1,27 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Quests;
+using CryBits.Contracts.Spawning;
+using CryBits.Contracts.Statuses;
+using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Common;
 using EquipmentSlot = CryBits.Content.Definitions.EquipmentSlot;
 using CryBits.Contracts.Events;
 using StatBlock = CryBits.Content.Definitions.StatBlock;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Networking.Snapshots;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
-using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Zones;
 
 namespace CryBits.Server.Replication;
@@ -298,17 +312,17 @@ public sealed class SnapshotProjection
                 break;
 
             case SnapshotComponentId.Movement:
-                if (Has<Movement>(zone, handle))
+                if (Has<MovementState>(zone, handle))
                 {
-                    _writer.WriteMovement(zone.World.Read<Movement>(handle));
+                    _writer.WriteMovement(zone.World.Read<MovementState>(handle));
                 }
 
                 break;
 
             case SnapshotComponentId.Vitals:
-                if (Has<Vitals>(zone, handle))
+                if (Has<VitalPools>(zone, handle))
                 {
-                    _writer.WriteVitals(zone.World.Read<Vitals>(handle));
+                    _writer.WriteVitals(zone.World.Read<VitalPools>(handle));
                 }
 
                 break;
@@ -384,7 +398,7 @@ public sealed class SnapshotProjection
                 break;
 
             case SnapshotComponentId.Progression:
-                if (Has<Progression>(zone, handle))
+                if (Has<ProgressionState>(zone, handle))
                 {
                     _writer.WriteProgression(EffectiveProgression(zone, handle));
                 }
@@ -448,9 +462,9 @@ public sealed class SnapshotProjection
                 break;
 
             case SnapshotComponentId.Combat:
-                if (Has<Combat>(zone, handle))
+                if (Has<AttackState>(zone, handle))
                 {
-                    _writer.WriteCombat(zone.World.Read<Combat>(handle));
+                    _writer.WriteCombat(zone.World.Read<AttackState>(handle));
                 }
 
                 break;
@@ -515,9 +529,9 @@ public sealed class SnapshotProjection
     /// The progression a player sees: each attribute is the class base plus spent points plus equipment,
     /// which is what combat and the vital pools use.
     /// </summary>
-    private static Progression EffectiveProgression(ZoneState zone, EntityHandle handle)
+    private static ProgressionState EffectiveProgression(ZoneState zone, EntityHandle handle)
     {
-        Progression progression = zone.World.Read<Progression>(handle);
+        ProgressionState progression = zone.World.Read<ProgressionState>(handle);
         if (!Has<PlayerProfile>(zone, handle))
         {
             return progression;

@@ -1,8 +1,8 @@
-using CryBits.Contracts.Components;
-using CryBits.Simulation.Systems.Progression;
+using CryBits.Contracts.Movement;
+using CryBits.Simulation.Death;
+using CryBits.Simulation.Progression;
 using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Death;
 using CryBits.Simulation.Variables;
 
 namespace CryBits.Simulation.Tests.Systems.Core;

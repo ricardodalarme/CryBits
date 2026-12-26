@@ -1,5 +1,4 @@
-using CryBits.Content.Definitions;
-using CryBits.Contracts.Events;
+using CryBits.Contracts.Common;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.DrawLists;

@@ -1,3 +1,6 @@
+using CryBits.Contracts.Inventory;
+using CryBits.Simulation.Party;
+using CryBits.Simulation.Trade;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -7,10 +10,6 @@ using CryBits.Content.Rules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Contracts.Components;
-using CryBits.Simulation.Domain.Party;
-using CryBits.Simulation.Domain.Trade;
-using CryBits.Testing;
 using CryBits.Testing.Scenarios;
 using System.Collections.Immutable;
 using ContentVitals = CryBits.Content.Definitions.Vitals;

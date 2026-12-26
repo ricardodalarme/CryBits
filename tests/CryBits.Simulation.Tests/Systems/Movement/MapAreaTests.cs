@@ -1,13 +1,12 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Simulation.Movement;
 using System.Collections.Immutable;
-using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
-using CryBits.Contracts.Components;
-using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Movement;
 using CryBits.Simulation.Tests.Systems.Core;
-using Xunit;
 
 namespace CryBits.Simulation.Tests.Systems.MapAreas;
 

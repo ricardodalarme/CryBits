@@ -1,3 +1,4 @@
+using CryBits.Contracts.Maps;
 using CryBits.Client.Events;
 using CryBits.Client.Session;
 using CryBits.Content.Definitions;

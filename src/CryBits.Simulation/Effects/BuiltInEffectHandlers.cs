@@ -1,26 +1,26 @@
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Progression;
+using CryBits.Simulation.Common;
+using CryBits.Simulation.Death;
+using CryBits.Simulation.Progression;
+using CryBits.Simulation.Spells;
 using CryBits.Contracts.Spells;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Core.Ids;
 using CryBits.Core.Determinism;
 using CryBits.Core.Math;
-using CryBits.Simulation.Systems.Progression;
-using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Systems.Combat;
-using CryBits.Simulation.Systems.Common;
-using CryBits.Simulation.Systems.Death;
-using CryBits.Simulation.Systems.Inventory;
-using CryBits.Simulation.Systems.Spells;
-using CryBits.Simulation.Systems.Statuses;
-using Combat = CryBits.Contracts.Components.Combat;
-using InventoryState = CryBits.Contracts.Components.InventoryState;
-using Position = CryBits.Contracts.Components.Position;
-using Progression = CryBits.Contracts.Components.Progression;
-using Vitals = CryBits.Contracts.Components.Vitals;
+using Combat = CryBits.Contracts.Combat.AttackState;
+using InventoryState = CryBits.Contracts.Inventory.InventoryState;
+using Position = CryBits.Contracts.Movement.Position;
+using ProgressionState = CryBits.Contracts.Progression.ProgressionState;
+using VitalPools = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Effects;
 
@@ -52,12 +52,12 @@ internal sealed class DamageEffectHandler : IEffectHandler<DamageEffect>
     public bool Apply(EffectContext context, DamageEffect effect)
     {
         var world = context.World;
-        if (effect.Amount <= 0 || !world.Has<Vitals>(context.Target))
+        if (effect.Amount <= 0 || !world.Has<VitalPools>(context.Target))
         {
             return false;
         }
 
-        var vitals = world.Read<Vitals>(context.Target);
+        var vitals = world.Read<VitalPools>(context.Target);
         if (vitals.IsDead)
         {
             return false;
@@ -98,16 +98,16 @@ internal sealed class HealEffectHandler : IEffectHandler<HealEffect>
     public bool Apply(EffectContext context, HealEffect effect)
     {
         var world = context.World;
-        if (effect.Amount <= 0 || !world.Has<Vitals>(context.Target))
+        if (effect.Amount <= 0 || !world.Has<VitalPools>(context.Target))
         {
             return false;
         }
 
-        var vitals = world.Read<Vitals>(context.Target);
+        var vitals = world.Read<VitalPools>(context.Target);
         var raised = Math.Min(vitals.MaxHp, (long)vitals.Hp + effect.Amount);
         if (raised != vitals.Hp)
         {
-            using var write = world.Write<Vitals>(context.Target);
+            using var write = world.Write<VitalPools>(context.Target);
             write.Value = vitals with { Hp = (int)raised };
         }
 
@@ -124,7 +124,7 @@ internal sealed class ChangeVitalEffectHandler : IEffectHandler<ChangeVitalEffec
     /// <inheritdoc />
     public bool Apply(EffectContext context, ChangeVitalEffect effect)
     {
-        if (effect.Amount == 0 || !Enum.IsDefined(effect.Vital) || !context.World.Has<Vitals>(context.Target))
+        if (effect.Amount == 0 || !Enum.IsDefined(effect.Vital) || !context.World.Has<VitalPools>(context.Target))
         {
             return false;
         }
@@ -146,8 +146,8 @@ internal sealed class ChangeVitalEffectHandler : IEffectHandler<ChangeVitalEffec
             }
         }
 
-        var vitals = world.Read<Vitals>(context.Target);
-        Vitals next;
+        var vitals = world.Read<VitalPools>(context.Target);
+        VitalPools next;
         if (effect.Vital == VitalKind.Hp)
         {
             var value = Math.Clamp((long)vitals.Hp + effect.Amount, 0, vitals.MaxHp);
@@ -161,7 +161,7 @@ internal sealed class ChangeVitalEffectHandler : IEffectHandler<ChangeVitalEffec
 
         if (!next.Equals(vitals))
         {
-            using var write = world.Write<Vitals>(context.Target);
+            using var write = world.Write<VitalPools>(context.Target);
             write.Value = next;
         }
 
@@ -267,7 +267,7 @@ internal sealed class GiveExperienceEffectHandler : IEffectHandler<GiveExperienc
     {
         if (effect.Amount <= 0
             || context.Events is null
-            || !context.World.Has<Progression>(context.Target))
+            || !context.World.Has<ProgressionState>(context.Target))
         {
             return false;
         }
@@ -293,20 +293,20 @@ internal sealed class ResetStatsEffectHandler : IEffectHandler<ResetStatsEffect>
     {
         var world = context.World;
         if (!world.Has<PlayerProfile>(context.Target)
-            || !world.Has<Progression>(context.Target)
-            || !world.Has<Vitals>(context.Target))
+            || !world.Has<ProgressionState>(context.Target)
+            || !world.Has<VitalPools>(context.Target))
         {
             return false;
         }
 
-        var progression = world.Read<Progression>(context.Target);
+        var progression = world.Read<ProgressionState>(context.Target);
         var refunded = ClassChange.Refund(progression);
         if (refunded.StatPoints == progression.StatPoints)
         {
             return false;
         }
 
-        using (var write = world.Write<Progression>(context.Target))
+        using (var write = world.Write<ProgressionState>(context.Target))
         {
             write.Value = refunded;
         }
@@ -530,15 +530,15 @@ internal sealed class FullRestoreEffectHandler : IEffectHandler<FullRestoreEffec
     public bool Apply(EffectContext context, FullRestoreEffect effect)
     {
         var world = context.World;
-        if (!world.Has<Vitals>(context.Target))
+        if (!world.Has<VitalPools>(context.Target))
         {
             return false;
         }
 
-        var vitals = world.Read<Vitals>(context.Target);
+        var vitals = world.Read<VitalPools>(context.Target);
         if (vitals.Hp < vitals.MaxHp || vitals.Mp < vitals.MaxMp)
         {
-            using var write = world.Write<Vitals>(context.Target);
+            using var write = world.Write<VitalPools>(context.Target);
             write.Value = vitals with { Hp = vitals.MaxHp, Mp = vitals.MaxMp };
         }
 
@@ -554,27 +554,27 @@ internal sealed class DrainEffectHandler : IEffectHandler<DrainEffect>
     public bool Apply(EffectContext context, DrainEffect effect)
     {
         var world = context.World;
-        if (effect.Amount <= 0 || context.Source == context.Target || !world.Has<Vitals>(context.Target))
+        if (effect.Amount <= 0 || context.Source == context.Target || !world.Has<VitalPools>(context.Target))
         {
             return false;
         }
 
-        var before = world.Read<Vitals>(context.Target).Hp;
+        var before = world.Read<VitalPools>(context.Target).Hp;
         if (!new DamageEffectHandler().Apply(context, new DamageEffect(effect.Amount)))
         {
             return false;
         }
 
-        var dealt = before - world.Read<Vitals>(context.Target).Hp;
+        var dealt = before - world.Read<VitalPools>(context.Target).Hp;
         var healed = (long)dealt * effect.HealPercent / 100;
-        if (healed <= 0 || context.Source.IsNone || !world.Has<Vitals>(context.Source))
+        if (healed <= 0 || context.Source.IsNone || !world.Has<VitalPools>(context.Source))
         {
             return true;
         }
 
-        var user = world.Read<Vitals>(context.Source);
+        var user = world.Read<VitalPools>(context.Source);
         var restored = (int)Math.Min(user.MaxHp, user.Hp + healed);
-        using (var write = world.Write<Vitals>(context.Source))
+        using (var write = world.Write<VitalPools>(context.Source))
         {
             write.Value = user with { Hp = restored };
         }
@@ -591,19 +591,19 @@ internal sealed class ReviveEffectHandler : IEffectHandler<ReviveEffect>
     public bool Apply(EffectContext context, ReviveEffect effect)
     {
         var world = context.World;
-        if (!world.Has<Vitals>(context.Target))
+        if (!world.Has<VitalPools>(context.Target))
         {
             return false;
         }
 
-        var vitals = world.Read<Vitals>(context.Target);
+        var vitals = world.Read<VitalPools>(context.Target);
         if (!vitals.IsDead || vitals.MaxHp <= 0)
         {
             return false;
         }
 
         var hp = Math.Max(1, (long)vitals.MaxHp * effect.HpPercent / 100);
-        using var write = world.Write<Vitals>(context.Target);
+        using var write = world.Write<VitalPools>(context.Target);
         write.Value = vitals with { Hp = (int)Math.Min(vitals.MaxHp, hp) };
         return true;
     }
@@ -616,13 +616,13 @@ internal sealed class GiveStatPointsEffectHandler : IEffectHandler<GiveStatPoint
     public bool Apply(EffectContext context, GiveStatPointsEffect effect)
     {
         var world = context.World;
-        if (effect.Amount <= 0 || !world.Has<Progression>(context.Target))
+        if (effect.Amount <= 0 || !world.Has<ProgressionState>(context.Target))
         {
             return false;
         }
 
-        var progression = world.Read<Progression>(context.Target);
-        using var write = world.Write<Progression>(context.Target);
+        var progression = world.Read<ProgressionState>(context.Target);
+        using var write = world.Write<ProgressionState>(context.Target);
         write.Value = progression with
         {
             StatPoints = (int)Math.Min(int.MaxValue, (long)progression.StatPoints + effect.Amount),

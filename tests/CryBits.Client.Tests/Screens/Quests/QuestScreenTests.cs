@@ -1,13 +1,12 @@
-using CryBits.Client;
+using CryBits.Client.Quests;
+using CryBits.Contracts.Quests;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
-using CryBits.Client.Screens.Quests;
 using CryBits.Client.Session;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Components;
 using CryBits.Core.Ids;
 using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
@@ -259,7 +258,7 @@ public sealed class QuestScreenTests
             1,
             keyframe: true,
             serverTick: 100,
-            spawns: [SnapshotFactory.Spawn(7, Local, CryBits.Contracts.Events.EntityKind.Player, components)],
+            spawns: [SnapshotFactory.Spawn(7, Local, CryBits.Contracts.Common.EntityKind.Player, components)],
             map: ClientContentFixture.Map)));
         Assert.True(applied.Applied);
         return (screens, sync);

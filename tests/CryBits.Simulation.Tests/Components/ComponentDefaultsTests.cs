@@ -1,10 +1,20 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Shops;
+using CryBits.Contracts.Spawning;
 using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Contracts.Components;
-using MovementComponent = CryBits.Contracts.Components.Movement;
-using Vitals = CryBits.Contracts.Components.Vitals;
+using MovementComponent = CryBits.Contracts.Movement.MovementState;
+using VitalPools = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Components;
 
@@ -24,8 +34,8 @@ public sealed class ComponentDefaultsTests
         Assert.Equal(0, default(MovementComponent).SpeedUnitsPerTick);
         Assert.Equal(MovementMode.Walk, default(MovementComponent).Mode);
 
-        Assert.True(default(Vitals).IsDead);
-        Assert.Equal(0, default(Vitals).MaxHp);
+        Assert.True(default(VitalPools).IsDead);
+        Assert.Equal(0, default(VitalPools).MaxHp);
 
         Assert.True(default(Appearance).Sprite.IsEmpty);
 
@@ -40,11 +50,11 @@ public sealed class ComponentDefaultsTests
         Assert.False(default(EntityHandle).IsNone);
         Assert.Equal(EntityHandle.None, new NpcState(default, EntityHandle.None, -1, 0).Target);
         Assert.Equal(EntityHandle.None, new Aggro(EntityHandle.None, 0, 0).Target);
-        Assert.Equal(EntityHandle.None, new Combat(EntityHandle.None, 0, 0).Target);
+        Assert.Equal(EntityHandle.None, new AttackState(EntityHandle.None, 0, 0).Target);
 
-        Assert.Equal(0, default(Progression).Level);
-        Assert.Equal(0, default(Progression).Experience);
-        Assert.Equal(0, default(Progression).StatPoints);
+        Assert.Equal(0, default(ProgressionState).Level);
+        Assert.Equal(0, default(ProgressionState).Experience);
+        Assert.Equal(0, default(ProgressionState).StatPoints);
 
         Assert.True(default(Spawn).Definition.IsEmpty);
         Assert.Equal(0, default(Spawn).RespawnSeconds);

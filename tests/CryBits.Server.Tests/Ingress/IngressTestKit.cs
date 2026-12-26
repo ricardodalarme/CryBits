@@ -1,3 +1,4 @@
+using CryBits.Contracts.Common;
 using System.Buffers;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
@@ -11,8 +12,6 @@ using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Ticking;
 using CryBits.Server.Ticking;
 using CryBits.Simulation.Buffers;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Events;
 using CryBits.Simulation.Scheduling;
 using ZoneState = CryBits.Simulation.Zones.ZoneState;
 

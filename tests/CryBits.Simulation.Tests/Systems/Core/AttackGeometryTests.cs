@@ -1,6 +1,5 @@
+using CryBits.Simulation.Combat;
 using CryBits.Core.Math;
-using CryBits.Contracts.Components;
-using CryBits.Simulation.Systems.Combat;
 
 namespace CryBits.Simulation.Tests.Systems.Core;
 

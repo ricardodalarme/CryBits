@@ -1,13 +1,6 @@
+using CryBits.Contracts.Hotbar;
 using CryBits.Client.Game;
 using CryBits.Client.Interface;
-using CryBits.Client.Screens.Equipment;
-using CryBits.Client.Screens.Hotbar;
-using CryBits.Client.Screens.Inventory;
-using CryBits.Client.Screens.Party;
-using CryBits.Client.Screens.Settings;
-using CryBits.Client.Screens.Shop;
-using CryBits.Client.Screens.Trade;
-using CryBits.Contracts.Components;
 using Gum.Managers;
 using Gum.Wireframe;
 using RenderingLibrary.Graphics;

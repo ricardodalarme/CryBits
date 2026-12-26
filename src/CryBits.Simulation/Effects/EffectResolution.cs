@@ -1,12 +1,11 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Characters;
+using CryBits.Simulation.Party;
 using CryBits.Content.Definitions;
-using CryBits.Content.Formulas;
-using CryBits.Contracts.Components;
-using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
-using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
-using Position = CryBits.Contracts.Components.Position;
-using Vitals = CryBits.Contracts.Components.Vitals;
+using Position = CryBits.Contracts.Movement.Position;
+using VitalPools = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Effects;
 
@@ -81,7 +80,7 @@ internal static class EffectResolution
             return;
         }
 
-        foreach (var entity in world.Query<Position, Vitals>())
+        foreach (var entity in world.Query<Position, VitalPools>())
         {
             if (members[..count].Contains(world.Entities.Key(entity)))
             {
@@ -99,7 +98,7 @@ internal static class EffectResolution
 
         var center = world.Read<Position>(user);
         var userIsNpc = world.Has<NpcState>(user);
-        foreach (var entity in world.Query<Position, Vitals>())
+        foreach (var entity in world.Query<Position, VitalPools>())
         {
             var position = world.Read<Position>(entity);
             if (position.Map != center.Map

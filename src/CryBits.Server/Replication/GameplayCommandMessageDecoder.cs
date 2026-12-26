@@ -1,3 +1,18 @@
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Events;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Party;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Shops;
+using CryBits.Contracts.Statuses;
+using CryBits.Contracts.Trade;
 using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
@@ -6,9 +21,7 @@ using CryBits.Networking.Messages;
 using CryBits.Server.Ingress;
 using CryBits.Server.Interest;
 using CryBits.Simulation.Buffers;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
-using ChatChannel = CryBits.Contracts.Commands.ChatChannel;
+using ChatChannel = CryBits.Contracts.Chat.ChatChannel;
 
 namespace CryBits.Server.Replication;
 

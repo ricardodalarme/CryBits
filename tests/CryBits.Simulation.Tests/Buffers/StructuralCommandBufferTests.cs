@@ -1,3 +1,5 @@
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Vitals;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Buffers;
@@ -23,7 +25,7 @@ public sealed class StructuralCommandBufferTests
         var buffer = new StructuralCommandBuffer();
 
         buffer.Spawn(new SpawnEntityCommand(BufferTestKit.Key(2)));
-        buffer.AddComponent(new AddComponentCommand<Vitals>(existing, new Vitals(1, 2, 3, 4)));
+        buffer.AddComponent(new AddComponentCommand<VitalPools>(existing, new VitalPools(1, 2, 3, 4)));
         buffer.RemoveComponent(new RemoveComponentCommand(existing, ComponentId.Vitals));
         buffer.Destroy(new DestroyEntityCommand(existing));
         buffer.Spawn(new SpawnEntityCommand(BufferTestKit.Key(3)));
@@ -55,22 +57,22 @@ public sealed class StructuralCommandBufferTests
         var handle = world.Create(BufferTestKit.Key(1));
         world.Changes.Clear();
         var buffer = new StructuralCommandBuffer();
-        buffer.AddComponent(new AddComponentCommand<Vitals>(handle, new Vitals(5, 6, 7, 8)));
+        buffer.AddComponent(new AddComponentCommand<VitalPools>(handle, new VitalPools(5, 6, 7, 8)));
 
         buffer.Apply(world);
 
-        Assert.True(world.Has<Vitals>(handle));
+        Assert.True(world.Has<VitalPools>(handle));
         Assert.True(world.Entities.Signature(handle).Has(ComponentId.Vitals));
-        Assert.Equal(5, world.Read<Vitals>(handle).Hp);
+        Assert.Equal(5, world.Read<VitalPools>(handle).Hp);
         Assert.Equal(1, world.Changes.StructuralChanges.Length);
         Assert.Equal(ComponentId.Vitals, world.Changes.StructuralChanges[0].ComponentId);
 
-        using (var writer = world.Write<Vitals>(handle))
+        using (var writer = world.Write<VitalPools>(handle))
         {
-            writer.Value = new Vitals(9, 6, 7, 8);
+            writer.Value = new VitalPools(9, 6, 7, 8);
         }
 
-        Assert.Equal(9, world.Read<Vitals>(handle).Hp);
+        Assert.Equal(9, world.Read<VitalPools>(handle).Hp);
         Assert.Equal(1UL, world.Revision);
         Assert.Equal(1, world.Changes.DirtyCount);
         Assert.True(world.Changes.ComponentMask((int)handle.Index).Has(ComponentId.Vitals));
@@ -82,14 +84,14 @@ public sealed class StructuralCommandBufferTests
     {
         var world = BufferTestKit.NewWorld();
         var handle = world.Create(BufferTestKit.Key(1));
-        world.Add(handle, new Vitals(1, 1, 1, 1));
+        world.Add(handle, new VitalPools(1, 1, 1, 1));
         world.Changes.Clear();
 
         var buffer = new StructuralCommandBuffer();
         buffer.RemoveComponent(new RemoveComponentCommand(handle, ComponentId.Vitals));
         buffer.Apply(world);
 
-        Assert.False(world.Has<Vitals>(handle));
+        Assert.False(world.Has<VitalPools>(handle));
         Assert.False(world.Entities.Signature(handle).Has(ComponentId.Vitals));
         Assert.Equal(1, world.Changes.StructuralChanges.Length);
         Assert.Equal(StructuralChangeKind.ComponentRemoved, world.Changes.StructuralChanges[0].Kind);
@@ -105,7 +107,7 @@ public sealed class StructuralCommandBufferTests
         world.Destroy(handle);
 
         var buffer = new StructuralCommandBuffer();
-        buffer.AddComponent(new AddComponentCommand<Vitals>(handle, new Vitals(1, 2, 3, 4)));
+        buffer.AddComponent(new AddComponentCommand<VitalPools>(handle, new VitalPools(1, 2, 3, 4)));
         buffer.RemoveComponent(new RemoveComponentCommand(handle, ComponentId.Vitals));
         buffer.Destroy(new DestroyEntityCommand(handle));
 
@@ -128,17 +130,17 @@ public sealed class StructuralCommandBufferTests
     {
         var world = BufferTestKit.NewWorld();
         var handle = world.Create(BufferTestKit.Key(1));
-        world.Add(handle, new Vitals(1, 1, 1, 1));
+        world.Add(handle, new VitalPools(1, 1, 1, 1));
 
         var buffer = new StructuralCommandBuffer();
-        buffer.AddComponent(new AddComponentCommand<Vitals>(handle, new Vitals(9, 9, 9, 9)));
+        buffer.AddComponent(new AddComponentCommand<VitalPools>(handle, new VitalPools(9, 9, 9, 9)));
         buffer.Apply(world);
 
         var rejection = Assert.Single(buffer.Rejections.ToArray());
         Assert.Equal(StructuralCommandKind.AddComponent, rejection.Command);
         Assert.Equal(StructuralCommandRejectionReason.DuplicateComponent, rejection.Reason);
         Assert.Equal(ComponentId.Vitals, rejection.ComponentId);
-        Assert.Equal(1, world.Read<Vitals>(handle).Hp);
+        Assert.Equal(1, world.Read<VitalPools>(handle).Hp);
     }
 
     /// <summary>A component type the world never registered is recorded as unknown.</summary>
@@ -234,14 +236,14 @@ public sealed class StructuralCommandBufferTests
         var buffer = new StructuralCommandBuffer();
         buffer.Destroy(new DestroyEntityCommand(stale));
         buffer.Spawn(new SpawnEntityCommand(BufferTestKit.Key(2)));
-        buffer.AddComponent(new AddComponentCommand<Vitals>(stale, new Vitals(1, 1, 1, 1)));
+        buffer.AddComponent(new AddComponentCommand<VitalPools>(stale, new VitalPools(1, 1, 1, 1)));
         buffer.Apply(world);
 
         var replacement = FindByKey(world, BufferTestKit.Key(2));
         Assert.False(replacement.IsNone);
         Assert.Equal(BufferTestKit.Key(2), world.Entities.Key(replacement));
         Assert.NotEqual(stale, replacement);
-        Assert.False(world.Has<Vitals>(replacement));
+        Assert.False(world.Has<VitalPools>(replacement));
 
         var rejection = Assert.Single(buffer.Rejections.ToArray());
         Assert.Equal(StructuralCommandRejectionReason.DeadEntity, rejection.Reason);
@@ -292,14 +294,14 @@ public sealed class StructuralCommandBufferTests
     {
         var world = BufferTestKit.NewWorld();
         var handle = world.Create(BufferTestKit.Key(1));
-        world.Add(handle, new Vitals(1, 1, 1, 1));
+        world.Add(handle, new VitalPools(1, 1, 1, 1));
         var buffer = new StructuralCommandBuffer();
 
         buffer.Destroy(new DestroyEntityCommand(EntityHandle.None));
         buffer.Apply(world);
         Assert.Single(buffer.Rejections.ToArray());
 
-        buffer.AddComponent(new AddComponentCommand<Vitals>(handle, new Vitals(9, 9, 9, 9)));
+        buffer.AddComponent(new AddComponentCommand<VitalPools>(handle, new VitalPools(9, 9, 9, 9)));
         buffer.Apply(world);
 
         var rejections = buffer.Rejections;
@@ -487,7 +489,7 @@ public sealed class StructuralCommandBufferTests
 
         for (var i = 0; i < handles.Length; i++)
         {
-            buffer.AddComponent(new AddComponentCommand<Vitals>(handles[i], new Vitals(1, 2, 3, 4)));
+            buffer.AddComponent(new AddComponentCommand<VitalPools>(handles[i], new VitalPools(1, 2, 3, 4)));
         }
 
         buffer.Apply(world);

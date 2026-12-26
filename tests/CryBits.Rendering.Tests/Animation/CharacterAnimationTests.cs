@@ -1,4 +1,4 @@
-using CryBits.Contracts.Events;
+using CryBits.Contracts.Common;
 using CryBits.Content.Assets;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
@@ -62,7 +62,7 @@ public sealed class CharacterAnimationTests
             CharacterAnimationSelector.Select(walking, noHurt, new CharacterAnimationCue(CharacterAnimation.Hurt, 11), 11));
     }
 
-    /// <summary>Vitals below zero health select the death clip over movement.</summary>
+    /// <summary>VitalPools below zero health select the death clip over movement.</summary>
     [Fact]
     public void Select_prefers_death_when_health_is_gone()
     {

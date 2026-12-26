@@ -1,4 +1,7 @@
-using CryBits.Client;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
 using CryBits.Client.Content;
 using CryBits.Client.Events;
 using CryBits.Client.Session;
@@ -9,8 +12,6 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -21,9 +22,8 @@ using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
 using CryBits.Server.Replication;
 using System.Buffers;
-using System.Collections.Immutable;
 using ItemDefinition = CryBits.Content.Definitions.ItemDefinition;
-using ProtocolEntityKind = CryBits.Contracts.Events.EntityKind;
+using ProtocolEntityKind = CryBits.Contracts.Common.EntityKind;
 
 namespace CryBits.EndToEnd.Tests;
 
@@ -286,12 +286,12 @@ public sealed class EndToEndSessionFlowTests
 
         var player = new SnapshotComponentSetWriter();
         player.WritePosition(new Position(map, WorldPosition.FromTile(playerTile), Direction.Down));
-        player.WriteMovement(new Movement(
+        player.WriteMovement(new MovementState(
             0,
             MovementMode.Walk,
             32,
             Moving: false));
-        player.WriteVitals(new CryBits.Contracts.Components.Vitals(100, 50, 100, 50));
+        player.WriteVitals(new CryBits.Contracts.Vitals.VitalPools(100, 50, 100, 50));
         player.WriteAppearance(new Appearance(
             new AssetId(Guid.Parse("88888888-8888-8888-8888-888888888888")),
             2,

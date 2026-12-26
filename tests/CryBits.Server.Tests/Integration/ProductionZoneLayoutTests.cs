@@ -1,3 +1,30 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Quests;
+using CryBits.Contracts.Shops;
+using CryBits.Contracts.Trade;
+using CryBits.Simulation.Chat;
+using CryBits.Simulation.Combat;
+using CryBits.Simulation.Death;
+using CryBits.Simulation.Equipment;
+using CryBits.Simulation.GroundItems;
+using CryBits.Simulation.History;
+using CryBits.Simulation.Movement;
+using CryBits.Simulation.Party;
+using CryBits.Simulation.Progression;
+using CryBits.Simulation.Spawning;
+using CryBits.Simulation.Trade;
+using CryBits.Simulation.Vitals;
 using System.Collections.Immutable;
 using CryBits.Core.History;
 using CryBits.Persistence.EntityFrameworkCore;
@@ -6,12 +33,10 @@ using CryBits.Persistence.Models;
 using CryBits.Server.History;
 using CryBits.Server.Options;
 using CryBits.Server.Persistence;
-using CryBits.Simulation.Domain.History;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
-using CryBits.Content.Rules;
 using CryBits.Core.Collections;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
@@ -19,43 +44,24 @@ using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Server.Characters;
 using CryBits.Server.Composition;
-using CryBits.Server.Replication;
 using CryBits.Server.Tests.Composition;
 using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Replication;
 using CryBits.Server.Ticking;
 using CryBits.Simulation.Buffers;
-using CryBits.Contracts.Commands;
 using CryBits.Contracts.Modules;
 using CryBits.Simulation.Modules;
-using CryBits.Simulation.Domain.Party;
-using CryBits.Simulation.Domain.Trade;
 using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
-using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
-using CryBits.Simulation.Systems.Ai;
-using CryBits.Simulation.Systems.Chat;
-using CryBits.Simulation.Systems.Combat;
-using CryBits.Simulation.Systems.Death;
-using CryBits.Simulation.Systems.Equipment;
-using CryBits.Simulation.Systems.GroundItems;
-using CryBits.Simulation.Systems.Hotbar;
-using CryBits.Simulation.Systems.Inventory;
-using CryBits.Simulation.Systems.Movement;
-using CryBits.Simulation.Systems.Progression;
-using CryBits.Simulation.Systems.Shops;
-using CryBits.Simulation.Systems.Spawning;
-using CryBits.Simulation.Systems.Vitals;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using Movement = CryBits.Contracts.Components.Movement;
-using PartySystem = CryBits.Simulation.Domain.Party.PartySystem;
-using TradeSystem = CryBits.Simulation.Domain.Trade.TradeSystem;
-using Vitals = CryBits.Contracts.Components.Vitals;
+using MovementState = CryBits.Contracts.Movement.MovementState;
+using PartySystem = CryBits.Simulation.Party.PartySystem;
+using TradeSystem = CryBits.Simulation.Trade.TradeSystem;
+using VitalPools = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -163,7 +169,7 @@ public sealed class ProductionZoneLayoutTests
         var clock = new TestClock(content);
         clock.Run(plan, zone, 1);
 
-        Assert.True(zone.World.Read<Movement>(mover).Moving);
+        Assert.True(zone.World.Read<MovementState>(mover).Moving);
         Assert.Equal(new TilePosition(10, 10), zone.World.Read<Position>(mover).Tile);
 
         for (uint sequence = 2; sequence <= 21; sequence++)
@@ -175,21 +181,21 @@ public sealed class ProductionZoneLayoutTests
         Assert.Equal(new TilePosition(11, 10), zone.World.Read<Position>(mover).Tile);
 
         // The attack lands in one tick; both players are adjacent, so the range check accepts it.
-        int before = zone.World.Read<Vitals>(victim).Hp;
+        int before = zone.World.Read<VitalPools>(victim).Hp;
         plan.Boundary.Commands.Add(new AttackCommand(attacker, 2, victim));
         var damage = new List<int>();
         clock.Run(plan, zone, 1, plan.EventBatch!, damage);
 
-        int after = zone.World.Read<Vitals>(victim).Hp;
+        int after = zone.World.Read<VitalPools>(victim).Hp;
 
         Assert.True(after < before);
         Assert.Equal(before - after, Assert.Single(damage));
 
         // Regeneration is due on tick 30 (the default interval), so the wounded mover heals.
-        int wounded = zone.World.Read<Vitals>(mover).Hp;
+        int wounded = zone.World.Read<VitalPools>(mover).Hp;
         clock.Run(plan, zone, 40);
 
-        Assert.True(zone.World.Read<Vitals>(mover).Hp > wounded);
+        Assert.True(zone.World.Read<VitalPools>(mover).Hp > wounded);
 
         // The persistence phase extracted at least one character snapshot for the durable path.
         Assert.True(sink.Accepted > 0);
@@ -469,14 +475,14 @@ public sealed class ProductionZoneLayoutTests
         Assert.Single(ExecuteChat(zone, content, chat, new ChatCommand(
             leader,
             1,
-            CryBits.Contracts.Commands.ChatChannel.Party,
+            CryBits.Contracts.Chat.ChatChannel.Party,
             CryBits.Core.Collections.FixedString256.From("party up"),
             default)));
 
         Assert.Single(ExecuteChat(zone, content, chat, new ChatCommand(
             leader,
             2,
-            CryBits.Contracts.Commands.ChatChannel.Trade,
+            CryBits.Contracts.Chat.ChatChannel.Trade,
             CryBits.Core.Collections.FixedString256.From("deal?"),
             default)));
 
@@ -484,7 +490,7 @@ public sealed class ProductionZoneLayoutTests
         Assert.Empty(ExecuteChat(zone, content, chat, new ChatCommand(
             outsider,
             3,
-            CryBits.Contracts.Commands.ChatChannel.Party,
+            CryBits.Contracts.Chat.ChatChannel.Party,
             CryBits.Core.Collections.FixedString256.From("let me in"),
             default)));
 
@@ -582,7 +588,7 @@ public sealed class ProductionZoneLayoutTests
         EntityHandle player = harness.SpawnPlayer(10, 10, MoverKey);
         ZoneState broken = harness.LiveZone;
         TradeRegistry tradesBefore = layout.Trades[0];
-        Movement before = broken.World.Read<Movement>(player);
+        MovementState before = broken.World.Read<MovementState>(player);
         harness.Host.Zones[0].Boundary.Commands.Add(new MoveCommand(player, 1, 16, MovementMode.Walk));
 
         TickResult result = harness.Tick();
@@ -592,7 +598,7 @@ public sealed class ProductionZoneLayoutTests
         Assert.NotSame(tradesBefore, layout.Trades[0]);
 
         // The movement the failed tick applied stayed in the discarded world, never in the rebuilt one.
-        Assert.NotEqual(before, broken.World.Read<Movement>(player));
+        Assert.NotEqual(before, broken.World.Read<MovementState>(player));
         Assert.Equal(0, harness.LiveZone.World.Entities.AliveCount);
     }
 
@@ -1005,18 +1011,18 @@ public sealed class ProductionZoneLayoutTests
         _ = zone.World.Add(handle, position);
         _ = zone.World.Add(
             handle,
-            new Movement(0, MovementMode.Walk, content.Rules.Movement.WalkUnitsPerTick, false));
-        _ = zone.World.Add(handle, new Vitals(hp, 50, 100, 50));
+            new MovementState(0, MovementMode.Walk, content.Rules.Movement.WalkUnitsPerTick, false));
+        _ = zone.World.Add(handle, new VitalPools(hp, 50, 100, 50));
         _ = zone.World.Add(handle, new Appearance(default, 0, 0, 0, 0));
         _ = zone.World.Add(handle, new PlayerProfile(FixedString64.From("Hero"), default, 0));
-        _ = zone.World.Add(handle, new Progression(0, 1, 0, 0, 0, 0, 0, 0));
+        _ = zone.World.Add(handle, new ProgressionState(0, 1, 0, 0, 0, 0, 0, 0));
         _ = zone.World.Add(handle, InventoryState.Empty);
         _ = zone.World.Add(handle, EquipmentState.Empty);
         _ = zone.World.Add(handle, HotbarState.Empty);
         _ = zone.World.Add(handle, default(ShopSession));
         _ = zone.World.Add(handle, default(DialogueSession));
         _ = zone.World.Add(handle, default(QuestLog));
-        _ = zone.World.Add(handle, new Combat(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks));
+        _ = zone.World.Add(handle, new AttackState(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks));
         _ = zone.World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         _ = zone.World.Add(handle, PathFollow.Empty);
         _ = zone.World.Add(handle, default(ZoneTransfer));
@@ -1105,7 +1111,7 @@ public sealed class ProductionZoneLayoutTests
 
                 if (batch is not null && damage is not null)
                 {
-                    foreach (var fact in batch.Read<CryBits.Contracts.Events.DamageDealtEvent>())
+                    foreach (var fact in batch.Read<CryBits.Contracts.Combat.DamageDealtEvent>())
                     {
                         damage.Add(fact.Amount);
                     }
@@ -1117,15 +1123,15 @@ public sealed class ProductionZoneLayoutTests
     /// <summary>Records the item custody events the ground-item system reports.</summary>
     private sealed class RecordingCustody : IItemCustodyJournal
     {
-        public List<CryBits.Simulation.Systems.GroundItems.ItemDropCustody> Drops { get; } = [];
+        public List<CryBits.Simulation.GroundItems.ItemDropCustody> Drops { get; } = [];
 
-        public bool TryRecordDrop(in CryBits.Simulation.Systems.GroundItems.ItemDropCustody drop)
+        public bool TryRecordDrop(in CryBits.Simulation.GroundItems.ItemDropCustody drop)
         {
             Drops.Add(drop);
             return true;
         }
 
-        public bool TryRecordPickup(in CryBits.Simulation.Systems.GroundItems.ItemPickupCustody pickup) => true;
+        public bool TryRecordPickup(in CryBits.Simulation.GroundItems.ItemPickupCustody pickup) => true;
 
         public void DiscardGround(ZoneId zone, EntityKey groundItem)
         {

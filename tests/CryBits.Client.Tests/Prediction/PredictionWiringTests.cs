@@ -1,4 +1,4 @@
-using CryBits.Client;
+using CryBits.Contracts.Movement;
 using CryBits.Client.Commands;
 using CryBits.Client.Content;
 using CryBits.Client.Events;
@@ -8,16 +8,12 @@ using CryBits.Client.Session;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Messages;
-using CryBits.Networking.Snapshots;
-using CryBits.Networking.Versioning;
 using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Prediction;
@@ -47,7 +43,7 @@ public sealed class PredictionWiringTests
         Assert.Equal(new TilePosition(4, 6), prediction.AuthoritativePosition.Tile);
         Assert.Equal(new TilePosition(4, 6), prediction.Position.Tile);
 
-        prediction.Predict(PendingCommand.Move(1, Heading.Right, CryBits.Contracts.Components.MovementMode.Walk));
+        prediction.Predict(PendingCommand.Move(1, Heading.Right, CryBits.Contracts.Movement.MovementMode.Walk));
         Assert.Equal(new WorldPosition((4 * WorldUnits.PerTile) + 512 + 64, (6 * WorldUnits.PerTile) + 512), prediction.Position.World);
     }
 
@@ -143,7 +139,7 @@ public sealed class PredictionWiringTests
             Encode(new CommandRejected(
                 7,
                 2,
-                CryBits.Contracts.Commands.CommandRejectionReason.InvalidState,
+                CryBits.Contracts.Common.CommandRejectionReason.InvalidState,
                 102)));
         await fixture.WaitUntilAsync(
             () => fixture.Runtime.Prediction!.Unacked.Count == 0,
@@ -158,7 +154,7 @@ public sealed class PredictionWiringTests
         }
 
         Assert.Equal(ClientEventKind.CommandRejected, rejected.Kind);
-        Assert.Equal((int)CryBits.Contracts.Commands.CommandRejectionReason.InvalidState, rejected.Detail);
+        Assert.Equal((int)CryBits.Contracts.Common.CommandRejectionReason.InvalidState, rejected.Detail);
     }
 
     private static byte[] Encode<T>(T message)

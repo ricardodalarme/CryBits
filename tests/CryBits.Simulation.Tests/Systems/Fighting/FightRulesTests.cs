@@ -1,21 +1,20 @@
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Shops;
+using CryBits.Contracts.Trade;
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Core.Time;
-using CryBits.Simulation.Domain.Trade;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Equipment;
 using CryBits.Simulation.Tests.Domain;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Inventory;
-using Xunit;
-using CombatComponent = CryBits.Contracts.Components.Combat;
+using CombatComponent = CryBits.Contracts.Combat.AttackState;
 
 namespace CryBits.Simulation.Tests.Systems.Fighting;
 
@@ -169,7 +168,7 @@ public sealed class FightRulesTests
                 Fighting with { FairPlay = Fighting.FairPlay with { MaxLevelDifference = 5 } },
                 arrange: (zone, _, bruna) =>
                 {
-                    using var write = zone.World.Write<Progression>(bruna);
+                    using var write = zone.World.Write<ProgressionState>(bruna);
                     write.Value = write.Value with { Level = 20 };
                 }));
 
@@ -188,12 +187,12 @@ public sealed class FightRulesTests
         var zone = CoreSystemTestKit.NewZone(content);
         var alice = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(2, 2));
         var bruna = CoreSystemTestKit.AddPlayer(zone, 2, new TilePosition(2, 3));
-        var before = zone.World.Read<CryBits.Contracts.Components.Vitals>(bruna).Hp;
+        var before = zone.World.Read<CryBits.Contracts.Vitals.VitalPools>(bruna).Hp;
 
         zone.AddCommand(new AttackCommand(alice, 1, bruna));
         zone.RunPhase(SystemPhase.Simulation, 1000);
 
-        Assert.Equal(before, zone.World.Read<CryBits.Contracts.Components.Vitals>(bruna).Hp);
+        Assert.Equal(before, zone.World.Read<CryBits.Contracts.Vitals.VitalPools>(bruna).Hp);
     }
 
     [Fact]

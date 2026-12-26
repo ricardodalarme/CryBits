@@ -1,6 +1,6 @@
+using CryBits.Contracts.Progression;
 using CryBits.Content.Definitions;
 using CryBits.Core.Math;
-using CryBits.Contracts.Components;
 using CryBits.Testing.Scenarios;
 
 namespace CryBits.Simulation.Tests.Harness;
@@ -17,8 +17,8 @@ public sealed class KillExperienceTests
         var world = Scenario(withParty: false).CreateWorld();
         world.Run(400);
 
-        var alice = world.World.Read<Progression>(world.FindHandle(HarnessFixtures.Alice));
-        var bob = world.World.Read<Progression>(world.FindHandle(HarnessFixtures.Bob));
+        var alice = world.World.Read<ProgressionState>(world.FindHandle(HarnessFixtures.Alice));
+        var bob = world.World.Read<ProgressionState>(world.FindHandle(HarnessFixtures.Bob));
 
         Assert.True(alice.Experience >= DummyReward * 3);
         Assert.Equal(0, alice.Experience % DummyReward);
@@ -34,8 +34,8 @@ public sealed class KillExperienceTests
         world.Run(30);
 
         var pool = DummyReward * world.Content.Rules.Progression.PartySharePercent / 100;
-        var alice = world.World.Read<Progression>(world.FindHandle(HarnessFixtures.Alice));
-        var bob = world.World.Read<Progression>(world.FindHandle(HarnessFixtures.Bob));
+        var alice = world.World.Read<ProgressionState>(world.FindHandle(HarnessFixtures.Alice));
+        var bob = world.World.Read<ProgressionState>(world.FindHandle(HarnessFixtures.Bob));
 
         Assert.True(pool > 0);
         Assert.Equal(DummyReward - pool + (pool / 2), alice.Experience);
@@ -51,16 +51,16 @@ public sealed class KillExperienceTests
         world.Run(379);
 
         var alice = world.FindHandle(HarnessFixtures.Alice);
-        var before = world.World.Read<Progression>(alice);
-        var maxHp = world.World.Read<CryBits.Contracts.Components.Vitals>(alice).MaxHp;
+        var before = world.World.Read<ProgressionState>(alice);
+        var maxHp = world.World.Read<CryBits.Contracts.Vitals.VitalPools>(alice).MaxHp;
 
         world.Run(21);
 
-        var after = world.World.Read<Progression>(alice);
+        var after = world.World.Read<ProgressionState>(alice);
         Assert.Equal(before.StatPoints - 1, after.StatPoints);
         Assert.Equal(before.Endurance + 1, after.Endurance);
         // The recompute adds the class base endurance on top of the point.
-        Assert.True(world.World.Read<CryBits.Contracts.Components.Vitals>(alice).MaxHp > maxHp);
+        Assert.True(world.World.Read<CryBits.Contracts.Vitals.VitalPools>(alice).MaxHp > maxHp);
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class KillExperienceTests
         var world = builder.Build().CreateWorld();
         world.Run(4);
 
-        var bob = world.World.Read<Progression>(world.FindHandle(HarnessFixtures.Bob));
+        var bob = world.World.Read<ProgressionState>(world.FindHandle(HarnessFixtures.Bob));
         Assert.Equal(0, bob.Strength);
         Assert.Equal(0, bob.StatPoints);
     }

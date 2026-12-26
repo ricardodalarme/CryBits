@@ -1,14 +1,13 @@
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Movement;
+using CryBits.Simulation.Movement;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Movement;
-using MovementComponent = CryBits.Contracts.Components.Movement;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using MovementComponent = CryBits.Contracts.Movement.MovementState;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Systems.Core;
 

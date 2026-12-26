@@ -1,3 +1,11 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Progression;
 using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
@@ -14,14 +22,11 @@ using CryBits.Networking.Snapshots;
 using CryBits.Server.Interest;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
-using CryBits.Contracts.Components;
-using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
 using ContentVitals = CryBits.Content.Definitions.Vitals;
 using SimulationWorld = CryBits.Simulation.Ecs.World;
-using Vitals = CryBits.Contracts.Components.Vitals;
+using VitalPools = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Server.Tests.Replication;
 
@@ -175,11 +180,11 @@ internal static class ReplicationTestKit
     {
         EntityHandle handle = zone.World.Create(key ?? EntityKey.New());
         _ = zone.World.Add(handle, Place(x, y));
-        _ = zone.World.Add(handle, new Movement(0, MovementMode.Walk, 32, false));
-        _ = zone.World.Add(handle, new Vitals(100, 50, 100, 50));
+        _ = zone.World.Add(handle, new MovementState(0, MovementMode.Walk, 32, false));
+        _ = zone.World.Add(handle, new VitalPools(100, 50, 100, 50));
         _ = zone.World.Add(handle, new Appearance(new AssetId(Guid.Parse("88888888-8888-8888-8888-888888888888")), 2, 1, 2, 3));
         _ = zone.World.Add(handle, new PlayerProfile(FixedString64.From(name), default, 0));
-        _ = zone.World.Add(handle, new Progression(120, 3, 1, 2, 3, 4, 5, 6));
+        _ = zone.World.Add(handle, new ProgressionState(120, 3, 1, 2, 3, 4, 5, 6));
         _ = zone.World.Add(handle, InventoryState.Empty.WithSlot(0, new ItemStack(ItemId, 3)));
         _ = zone.World.Add(handle, EquipmentState.Empty);
         _ = zone.World.Add(handle, HotbarState.Empty);
@@ -207,8 +212,8 @@ internal static class ReplicationTestKit
     {
         EntityHandle handle = zone.World.Create(key ?? EntityKey.New());
         _ = zone.World.Add(handle, Place(x, y));
-        _ = zone.World.Add(handle, new Movement(0, MovementMode.Walk, 32, false));
-        _ = zone.World.Add(handle, new Vitals(10, 0, 10, 0));
+        _ = zone.World.Add(handle, new MovementState(0, MovementMode.Walk, 32, false));
+        _ = zone.World.Add(handle, new VitalPools(10, 0, 10, 0));
         _ = zone.World.Add(handle, new NpcState(definition ?? NpcId, EntityHandle.None, 0, 0));
         Index(zone, handle);
         return handle;
@@ -256,7 +261,7 @@ internal static class ReplicationTestKit
     /// <summary>Sets the current vitals of an entity.</summary>
     internal static void SetVitals(ZoneState zone, EntityHandle handle, int hp)
     {
-        using var writer = zone.World.Write<Vitals>(handle);
+        using var writer = zone.World.Write<VitalPools>(handle);
         writer.Value = writer.Value with { Hp = hp };
     }
 

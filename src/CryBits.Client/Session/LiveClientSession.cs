@@ -1,9 +1,9 @@
+using CryBits.Contracts.Movement;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
 using CryBits.Client.Login;
 using CryBits.Client.Modules;
 using CryBits.Client.Startup;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;

@@ -1,4 +1,4 @@
-using CryBits.Contracts.Commands;
+using CryBits.Contracts.Chat;
 using System.Buffers;
 using CryBits.Networking.Commands;
 using CryBits.Networking.Framing;

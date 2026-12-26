@@ -1,3 +1,15 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Quests;
+using CryBits.Contracts.Spawning;
 using CryBits.Client.Replication;
 using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
@@ -6,10 +18,9 @@ using CryBits.Core.Math;
 using CryBits.Rendering.Views;
 using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication;
-using CryBits.Contracts.Components;
 using System.Buffers;
 using System.Buffers.Binary;
-using Vitals = CryBits.Contracts.Components.Vitals;
+using VitalPools = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Server.Tests.Replication;
 
@@ -18,7 +29,7 @@ namespace CryBits.Server.Tests.Replication;
 /// </summary>
 /// <remarks>
 /// The golden vectors are the wire contract. One of them is byte-for-byte equal to the vector the client
-/// test suite pins for <c>Movement</c>, and the parity tests read the real
+/// test suite pins for <c>MovementState</c>, and the parity tests read the real
 /// <see cref="ReplicaComponentBodyReader"/> so a layout drift fails here instead of desynchronizing a
 /// connected client.
 /// </remarks>
@@ -44,7 +55,7 @@ public sealed class ComponentBodyCodecTests
     public void Movement_GoldenBytes_MatchTheClientVector()
     {
         // u8 heading, u8 pace, u8 moving, as the client reader expects.
-        var movement = new Movement(17, MovementMode.Run, 64, true);
+        var movement = new MovementState(17, MovementMode.Run, 64, true);
         byte[] body = Write(w => SnapshotComponentBodyCodec.WriteMovement(w, movement));
 
         byte[] expected = [17, 0x01, 0x01];
@@ -55,7 +66,7 @@ public sealed class ComponentBodyCodecTests
     [Fact]
     public void Vitals_GoldenBytes()
     {
-        byte[] body = Write(w => SnapshotComponentBodyCodec.WriteVitals(w, new Vitals(100, 50, 120, 60)));
+        byte[] body = Write(w => SnapshotComponentBodyCodec.WriteVitals(w, new VitalPools(100, 50, 120, 60)));
 
         Assert.Equal(16, body.Length);
         Assert.Equal(100, BinaryPrimitives.ReadInt32LittleEndian(body));
@@ -108,16 +119,16 @@ public sealed class ComponentBodyCodecTests
         Assert.True(SnapshotComponentBodyCodec.TryReadMovement(
             Write(w => SnapshotComponentBodyCodec.WriteMovement(
                 w,
-                new Movement(33, MovementMode.Run, 64, true))),
-            out Movement movement));
+                new MovementState(33, MovementMode.Run, 64, true))),
+            out MovementState movement));
         Assert.Equal(33, movement.Heading);
         Assert.Equal(MovementMode.Run, movement.Mode);
         Assert.True(movement.Moving);
 
         Assert.True(SnapshotComponentBodyCodec.TryReadVitals(
-            Write(w => SnapshotComponentBodyCodec.WriteVitals(w, new Vitals(1, 2, 3, 4))),
-            out Vitals vitals));
-        Assert.Equal(new Vitals(1, 2, 3, 4), vitals);
+            Write(w => SnapshotComponentBodyCodec.WriteVitals(w, new VitalPools(1, 2, 3, 4))),
+            out VitalPools vitals));
+        Assert.Equal(new VitalPools(1, 2, 3, 4), vitals);
 
         Assert.True(SnapshotComponentBodyCodec.TryReadAppearance(
             Write(w => SnapshotComponentBodyCodec.WriteAppearance(
@@ -196,16 +207,16 @@ public sealed class ComponentBodyCodecTests
             out QuestLog decodedQuestLog));
         Assert.Equal(questLog, decodedQuestLog);
 
-        var progression = new Progression(900, 7, 2, 1, 2, 3, 4, 5);
+        var progression = new ProgressionState(900, 7, 2, 1, 2, 3, 4, 5);
         Assert.True(SnapshotComponentBodyCodec.TryReadProgression(
             Write(w => SnapshotComponentBodyCodec.WriteProgression(w, progression)),
-            out Progression decodedProgression));
+            out ProgressionState decodedProgression));
         Assert.Equal(progression, decodedProgression);
 
-        var combat = new Combat(new EntityHandle(7, 1), 400, 12, 390);
+        var combat = new AttackState(new EntityHandle(7, 1), 400, 12, 390);
         Assert.True(SnapshotComponentBodyCodec.TryReadCombat(
             Write(w => SnapshotComponentBodyCodec.WriteCombat(w, combat)),
-            out Combat decodedCombat));
+            out AttackState decodedCombat));
         Assert.Equal(400, decodedCombat.LastAttackTick);
         Assert.Equal(12, decodedCombat.CooldownTicks);
         Assert.Equal(390, decodedCombat.LastHitTick);
@@ -312,7 +323,7 @@ public sealed class ComponentBodyCodecTests
     {
         var writer = new SnapshotComponentSetWriter();
         writer.WritePosition(ReplicationTestKit.Place(1, 1));
-        writer.WriteVitals(new Vitals(1, 2, 3, 4));
+        writer.WriteVitals(new VitalPools(1, 2, 3, 4));
 
         ulong expected =
             SnapshotComponentId.Mask(SnapshotComponentId.Position)
@@ -337,8 +348,8 @@ public sealed class ComponentBodyCodecTests
     {
         var writer = new SnapshotComponentSetWriter();
         writer.WritePosition(ReplicationTestKit.Place(6, 7));
-        writer.WriteMovement(new Movement(1, MovementMode.Walk, 32, true));
-        writer.WriteVitals(new Vitals(90, 40, 100, 50));
+        writer.WriteMovement(new MovementState(1, MovementMode.Walk, 32, true));
+        writer.WriteVitals(new VitalPools(90, 40, 100, 50));
         writer.WriteAppearance(new Appearance(Sprite, 3, 1, 2, 3));
         writer.WriteInventory(InventoryState.Empty.WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 5)));
 
@@ -382,7 +393,7 @@ public sealed class ComponentBodyCodecTests
         // that reader drops would silently erase the component on the replica.
         var writer = new SnapshotComponentSetWriter();
         writer.WritePosition(ReplicationTestKit.Place(0, 0));
-        writer.WriteMovement(new Movement(0, MovementMode.Walk, 0, false));
+        writer.WriteMovement(new MovementState(0, MovementMode.Walk, 0, false));
         writer.WriteVitals(default);
         writer.WriteAppearance(default);
         writer.WriteInventory(InventoryState.Empty);
@@ -560,8 +571,8 @@ public sealed class ComponentBodyCodecTests
         foreach (ushort id in ownerOnly)
         {
             Assert.True(SnapshotComponentBodyCodec.IsOwnerOnlyComponent(id));
-            Assert.True(ReplicationComponentFilter.Default.IsReplicated(CryBits.Contracts.Events.EntityKind.Player, id, isOwner: true));
-            Assert.False(ReplicationComponentFilter.Default.IsReplicated(CryBits.Contracts.Events.EntityKind.Player, id, isOwner: false));
+            Assert.True(ReplicationComponentFilter.Default.IsReplicated(CryBits.Contracts.Common.EntityKind.Player, id, isOwner: true));
+            Assert.False(ReplicationComponentFilter.Default.IsReplicated(CryBits.Contracts.Common.EntityKind.Player, id, isOwner: false));
         }
 
         Assert.False(SnapshotComponentBodyCodec.IsOwnerOnlyComponent(SnapshotComponentId.Position));
@@ -590,7 +601,7 @@ public sealed class ComponentBodyCodecTests
                 write.Value = InventoryState.Empty.WithSlot(0, new ItemStack(ReplicationTestKit.ItemId, 9));
             }
 
-            using (var write = zone.World.Write<Progression>(other))
+            using (var write = zone.World.Write<ProgressionState>(other))
             {
                 write.Value = write.Value with { Experience = 500, Level = 3, StatPoints = 2 };
             }

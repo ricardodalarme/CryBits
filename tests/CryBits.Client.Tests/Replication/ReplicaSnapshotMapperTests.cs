@@ -1,4 +1,4 @@
-using CryBits.Contracts.Events;
+using CryBits.Contracts.Common;
 using CryBits.Client.Replication;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -42,7 +42,7 @@ public sealed class ReplicaSnapshotMapperTests
                 SnapshotFactory.Spawn(
                     4,
                     SnapshotFactory.NewKey(0x22),
-                    CryBits.Contracts.Events.EntityKind.GroundItem,
+                    CryBits.Contracts.Common.EntityKind.GroundItem,
                     SnapshotFactory.Set(
                         (SnapshotComponentId.Position, SnapshotFactory.Position(1, 1, 1024, 1024, Direction.Up)),
                         (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(Guid.Empty, 1, 0, 0, 0)),
@@ -75,7 +75,7 @@ public sealed class ReplicaSnapshotMapperTests
                 SnapshotFactory.Spawn(
                     4,
                     SnapshotFactory.NewKey(0x33),
-                    CryBits.Contracts.Events.EntityKind.GroundItem,
+                    CryBits.Contracts.Common.EntityKind.GroundItem,
                     SnapshotFactory.Set(
                         (SnapshotComponentId.Position, SnapshotFactory.Position(1, 1, 1024, 1024, Direction.Up)),
                         (SnapshotComponentId.Appearance, [0x00, 0x01, 0x02]),
@@ -124,7 +124,7 @@ public sealed class ReplicaSnapshotMapperTests
                 SnapshotFactory.Spawn(
                     4,
                     SnapshotFactory.NewKey(0x55),
-                    CryBits.Contracts.Events.EntityKind.GroundItem,
+                    CryBits.Contracts.Common.EntityKind.GroundItem,
                     SnapshotFactory.Set(
                         (SnapshotComponentId.Position, SnapshotFactory.Position(1, 1, 1024, 1024, Direction.Up)),
                         (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(Guid.Empty, 0, 0, 0, 0)),

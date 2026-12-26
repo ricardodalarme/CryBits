@@ -1,8 +1,8 @@
+using CryBits.Contracts.Common;
 using System.Globalization;
 using CryBits.Client.Input;
 using CryBits.Client.Modules;
 using CryBits.Content.Localization;
-using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Scenes;

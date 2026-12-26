@@ -1,6 +1,5 @@
-using CryBits.Contracts.Events;
+using CryBits.Contracts.Common;
 using System.Buffers;
-using System.Buffers.Binary;
 using CryBits.Networking.Snapshots;
 using static CryBits.Networking.Tests.Snapshots.SnapshotTestData;
 

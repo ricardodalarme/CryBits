@@ -1,10 +1,9 @@
+using CryBits.Simulation.Party;
+using CryBits.Simulation.Trade;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Simulation.Domain.Party;
-using CryBits.Simulation.Domain.Trade;
-using CryBits.Testing;
 using CryBits.Testing.Replay;
 using CryBits.Testing.Scenarios;
 using System.Collections.Immutable;

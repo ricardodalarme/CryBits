@@ -1,23 +1,27 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Spawning;
+using CryBits.Contracts.Statuses;
+using CryBits.Simulation.Ai;
+using CryBits.Simulation.Combat;
+using CryBits.Simulation.Common;
+using CryBits.Simulation.Spawning;
+using CryBits.Simulation.Spells;
 using CryBits.Contracts.Spells;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Effects;
-using CryBits.Simulation.Systems.Ai;
-using CryBits.Simulation.Systems.Combat;
-using CryBits.Simulation.Systems.Common;
-using CryBits.Simulation.Systems.Spawning;
-using CryBits.Simulation.Systems.Spells;
-using SpawnComponent = CryBits.Contracts.Components.Spawn;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using SpawnComponent = CryBits.Contracts.Spawning.Spawn;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Systems.Ai;
 

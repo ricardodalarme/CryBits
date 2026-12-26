@@ -1,31 +1,28 @@
+using CryBits.Client.Equipment;
+using CryBits.Client.Hotbar;
+using CryBits.Client.Inventory;
+using CryBits.Client.Shops;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
 using CryBits.Core.Time;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Modules.Wire;
 using CryBits.Contracts.Spells;
-using CryBits.Client;
 using CryBits.Client.Content;
-using CryBits.Client.Events;
 using CryBits.Client.Interface;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
-using CryBits.Client.Screens.Equipment;
-using CryBits.Client.Screens.Hotbar;
-using CryBits.Client.Screens.Inventory;
-using CryBits.Client.Screens.Shared;
-using CryBits.Client.Screens.Shop;
 using CryBits.Client.Session;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
-using CryBits.Networking.Versioning;
 using CryBits.Rendering.Views;
 using System.Buffers;
 
@@ -330,7 +327,7 @@ public sealed class ItemGridScreenTests
 
         Assert.True(fixture.Screens.Get<HotbarWindow>().UseHotbar(2));
         Assert.True(fixture.Screens.Bindings.Flags["hotbar.waiting"]());
-        fixture.EnqueueRejection(CryBits.Contracts.Commands.CommandRejectionReason.InvalidState);
+        fixture.EnqueueRejection(CryBits.Contracts.Common.CommandRejectionReason.InvalidState);
         await fixture.WaitUntilAsync(
             () => !fixture.Screens.Bindings.Flags["hotbar.waiting"](),
             "the refused hotbar use never ended the waiting state");
@@ -428,7 +425,7 @@ public sealed class ItemGridScreenTests
             InventoryWindow.InventoryGrid, 0, InventoryWindow.InventoryGrid, 1, Split: false)));
         Assert.True(fixture.Screens.Bindings.Flags["inventory.waiting"]());
 
-        fixture.EnqueueRejection(CryBits.Contracts.Commands.CommandRejectionReason.ReservationConflict);
+        fixture.EnqueueRejection(CryBits.Contracts.Common.CommandRejectionReason.ReservationConflict);
         await fixture.WaitUntilAsync(
             () => !fixture.Screens.Bindings.Flags["inventory.waiting"](),
             "the refused move never ended the waiting state");
@@ -451,7 +448,7 @@ public sealed class ItemGridScreenTests
             InventoryWindow.InventoryGrid, 0, HotbarWindow.HotbarGrid, 2, Split: false)));
         Assert.NotEqual(string.Empty, fixture.Screens.Bindings.Lists[HotbarWindow.HotbarGrid]()[2].Text);
 
-        fixture.EnqueueRejection(CryBits.Contracts.Commands.CommandRejectionReason.InvalidState);
+        fixture.EnqueueRejection(CryBits.Contracts.Common.CommandRejectionReason.InvalidState);
         await fixture.WaitUntilAsync(
             () => !fixture.Screens.Bindings.Flags["hotbar.waiting"](),
             "the refused binding never ended the waiting state");
@@ -634,7 +631,7 @@ public sealed class ItemGridScreenTests
                 1,
                 keyframe: true,
                 serverTick: 100,
-                spawns: [SnapshotFactory.Spawn(7, Local, CryBits.Contracts.Events.EntityKind.Player, components)],
+                spawns: [SnapshotFactory.Spawn(7, Local, CryBits.Contracts.Common.EntityKind.Player, components)],
                 map: ClientContentFixture.Map));
             await fixture.WaitUntilAsync(
                 () => fixture.Screens.Player is not null,
@@ -712,7 +709,7 @@ public sealed class ItemGridScreenTests
                 1,
                 keyframe: true,
                 serverTick: 100,
-                spawns: [SnapshotFactory.Spawn(7, Local, CryBits.Contracts.Events.EntityKind.Player, components)],
+                spawns: [SnapshotFactory.Spawn(7, Local, CryBits.Contracts.Common.EntityKind.Player, components)],
                 map: ClientContentFixture.Map));
             await WaitUntilAsync(
                 () => Screens.Player?.Hotbar is not null,
@@ -720,7 +717,7 @@ public sealed class ItemGridScreenTests
             Screens.Update();
         }
 
-        public void EnqueueRejection(CryBits.Contracts.Commands.CommandRejectionReason reason)
+        public void EnqueueRejection(CryBits.Contracts.Common.CommandRejectionReason reason)
         {
             var payload = new ArrayBufferWriter<byte>(32);
             Assert.True(MessageRegistry.TryWrite(

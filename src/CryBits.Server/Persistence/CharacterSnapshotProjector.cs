@@ -1,10 +1,9 @@
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Persistence.Models;
-using System.Linq;
-using EquipmentState = CryBits.Contracts.Components.EquipmentState;
-using InventoryState = CryBits.Contracts.Components.InventoryState;
-using QuestLog = CryBits.Contracts.Components.QuestLog;
+using EquipmentState = CryBits.Contracts.Equipment.EquipmentState;
+using InventoryState = CryBits.Contracts.Inventory.InventoryState;
+using QuestLog = CryBits.Contracts.Quests.QuestLog;
 using SimulationSnapshot = CryBits.Simulation.Snapshots.CharacterSnapshot;
 
 namespace CryBits.Server.Persistence;
@@ -474,7 +473,7 @@ public static class CharacterSnapshotProjector
 
             if (!slot.IsEmpty)
             {
-                builder.Add(new HotbarSlotState(index, slot.Item, slot.Type == CryBits.Contracts.Components.SlotType.Spell));
+                builder.Add(new HotbarSlotState(index, slot.Item, slot.Type == CryBits.Contracts.Equipment.SlotType.Spell));
             }
         }
 

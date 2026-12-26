@@ -38,7 +38,7 @@ public sealed class HostileInputTests
     {
         var writer = new ArrayBufferWriter<byte>();
         Assert.True(MessageRegistry.TryWrite(
-            MessageIds.Move, new Move(1, 1, 0, CryBits.Contracts.Components.MovementMode.Run), writer));
+            MessageIds.Move, new Move(1, 1, 0, CryBits.Contracts.Movement.MovementMode.Run), writer));
         var bytes = writer.WrittenSpan.ToArray();
         bytes[^4] = 9;
 

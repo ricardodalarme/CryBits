@@ -1,3 +1,9 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Movement;
+using CryBits.Simulation.Ai;
+using CryBits.Simulation.Movement;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -10,19 +16,16 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Buffers;
-using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Ai;
-using CryBits.Simulation.Systems.Movement;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Zones;
 using System.Collections.Immutable;
 using ContentVitals = CryBits.Content.Definitions.Vitals;
-using MovementComponent = CryBits.Contracts.Components.Movement;
-using SpawnComponent = CryBits.Contracts.Components.Spawn;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using MovementComponent = CryBits.Contracts.Movement.MovementState;
+using SpawnComponent = CryBits.Contracts.Spawning.Spawn;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Systems.Ai;
 
@@ -285,7 +288,7 @@ internal static class AiTestKit
         world.Add(handle, IdleMovement(1024));
         world.Add(handle, new VitalsComponent(hp, 0, 100, 0));
         world.Add(handle, new PlayerProfile(FixedString64.From("Hero"), HeroClass, 0));
-        world.Add(handle, new Combat(EntityHandle.None, 0, 1));
+        world.Add(handle, new AttackState(EntityHandle.None, 0, 1));
         spatial.Add(handle, position, collidable: false);
         return handle;
     }
@@ -317,7 +320,7 @@ internal static class AiTestKit
         world.Add(handle, new VitalsComponent(hp, 0, 20, 0));
         world.Add(handle, new NpcState(definition, EntityHandle.None, 0, 0));
         world.Add(handle, new Aggro(EntityHandle.None, 0, 0));
-        world.Add(handle, new Combat(EntityHandle.None, 0, 1));
+        world.Add(handle, new AttackState(EntityHandle.None, 0, 1));
         world.Add(handle, PathFollow.Empty);
         world.Add(handle, new SpawnComponent(definition, tile, 2, 0, map ?? Map));
         spatial.Add(handle, position, collidable: false);

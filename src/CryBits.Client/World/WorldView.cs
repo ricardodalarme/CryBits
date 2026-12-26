@@ -2,7 +2,6 @@ using CryBits.Client.Modules;
 using CryBits.Content.Definitions;
 using CryBits.Client.Events;
 using CryBits.Client.Game;
-using CryBits.Client.Interface;
 using CryBits.Client.MonoGame;
 using CryBits.Client.Prediction;
 using CryBits.Content.Catalogs;
@@ -303,7 +302,7 @@ internal sealed partial class WorldView : IDisposable
     public Texture2D? RenderMinimap(
         MapContent map,
         EntityKey player,
-        Screens.Minimap.MinimapWindow window,
+        CryBits.Client.Maps.MinimapWindow window,
         int interfaceScale)
     {
         if (!window.IsVisibleOnHud || !_replica.TryGet(player, out ReplicaEntity? self))
@@ -332,7 +331,7 @@ internal sealed partial class WorldView : IDisposable
     public Texture2D? RenderWholeMap(
         MapContent map,
         EntityKey player,
-        Screens.Map.MapWindow window,
+        CryBits.Client.Maps.MapWindow window,
         int interfaceScale)
     {
         if (window.PictureSize(interfaceScale) is not { } size || !_replica.TryGet(player, out ReplicaEntity? self))

@@ -1,13 +1,13 @@
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Inventory;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
 using EquipmentSlot = CryBits.Content.Definitions.EquipmentSlot;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication;
-using CryBits.Simulation.Ecs;
 
 namespace CryBits.Server.Tests.Replication;
 

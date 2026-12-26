@@ -1,9 +1,8 @@
+using CryBits.Contracts.Movement;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
 
 namespace CryBits.Testing.Scenarios;
 

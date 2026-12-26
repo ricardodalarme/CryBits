@@ -1,18 +1,17 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Statuses;
+using CryBits.Simulation.Common;
+using CryBits.Simulation.Death;
+using CryBits.Simulation.Maps;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Components;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Messages;
 using CryBits.Server.Replication;
-using CryBits.Server.Sessions;
-using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Systems.Common;
-using CryBits.Simulation.Systems.Death;
-using CryBits.Simulation.Systems.Maps;
-using System.Collections.Immutable;
 
 namespace CryBits.Server.Ticking;
 
@@ -144,7 +143,7 @@ public sealed partial class ServerTickHost
             if (position.Map != map
                 || !content.Definitions.Npcs.TryGet(world.Read<NpcState>(handle).Definition, out var npc)
                 || !npc.IsLandmark
-                || (world.Has<Contracts.Components.Vitals>(handle) && world.Read<Contracts.Components.Vitals>(handle).IsDead)
+                || (world.Has<CryBits.Contracts.Vitals.VitalPools>(handle) && world.Read<CryBits.Contracts.Vitals.VitalPools>(handle).IsDead)
                 || NpcSight.Apart(world, entry.LocalPlayer, handle)
                 || IsUnderFog(entry.CharacterKey, map, position.Tile, content))
             {

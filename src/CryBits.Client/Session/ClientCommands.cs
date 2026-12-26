@@ -1,3 +1,17 @@
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Events;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Party;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Shops;
+using CryBits.Contracts.Statuses;
+using CryBits.Contracts.Trade;
 using CryBits.Contracts.Spells;
 using CryBits.Client.Commands;
 using CryBits.Client.Connection;
@@ -5,8 +19,6 @@ using CryBits.Client.Events;
 using CryBits.Client.Modules;
 using CryBits.Client.Startup;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
@@ -131,7 +143,7 @@ public sealed class ClientCommands : ICommandSink
             (actor, sequence) => new ChatCommand(
                 actor,
                 sequence,
-                CryBits.Contracts.Commands.ChatChannel.Local,
+                CryBits.Contracts.Chat.ChatChannel.Local,
                 FixedString256.From(message),
                 default),
             "chat message",

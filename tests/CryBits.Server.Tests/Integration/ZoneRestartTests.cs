@@ -1,4 +1,5 @@
-using CryBits.Contracts.Components;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Vitals;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Server.Sessions;
@@ -13,7 +14,7 @@ namespace CryBits.Server.Tests.Integration;
 public sealed class ZoneRestartTests
 {
     /// <summary>Damages every entity and then throws, while <see cref="Armed"/>.</summary>
-    [System(Phase = SystemPhase.Simulation, Writes = [typeof(Vitals)])]
+    [System(Phase = SystemPhase.Simulation, Writes = [typeof(VitalPools)])]
     private sealed class HalfWriteThenThrowSystem : ISystem
     {
         public bool Armed { get; set; }
@@ -27,7 +28,7 @@ public sealed class ZoneRestartTests
 
             foreach (var handle in context.World.Entities.Alive())
             {
-                using var write = context.World.Write<Vitals>(handle);
+                using var write = context.World.Write<VitalPools>(handle);
                 write.Value = write.Value with { Hp = 1 };
                 throw new InvalidOperationException("Fails after the first write.");
             }
@@ -73,7 +74,7 @@ public sealed class ZoneRestartTests
         var owner = TestData.Character();
         var item = owner.State.Inventory[0].Item;
         var groundKey = new EntityKey(Guid.CreateVersion7());
-        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+        var drop = new CryBits.Simulation.GroundItems.ItemDropCustody(
             TestData.Zone,
             groundKey,
             IngressTestKit.PlayerKey,

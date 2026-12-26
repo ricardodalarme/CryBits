@@ -1,16 +1,18 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Spawning;
+using CryBits.Simulation.Common;
+using CryBits.Simulation.Party;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
 using CryBits.Content.Formulas;
-using CryBits.Contracts.Components;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Systems.Common;
-using CryBits.Simulation.Systems.Quests;
-using ProgressionComponent = CryBits.Contracts.Components.Progression;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Formulas;
 

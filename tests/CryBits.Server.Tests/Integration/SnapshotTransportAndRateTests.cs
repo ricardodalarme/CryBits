@@ -1,6 +1,7 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Vitals;
 using System.Buffers;
 using CryBits.Client.Replication;
-using CryBits.Contracts.Components;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
@@ -11,7 +12,6 @@ using CryBits.Rendering.Views;
 using CryBits.Server.Interest;
 using CryBits.Server.Tests.Ingress;
 using CryBits.Server.Tests.Replication;
-using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Server.Tests.Integration;
@@ -345,7 +345,7 @@ public sealed class SnapshotTransportAndRateTests
 }
 
 /// <summary>Mutates every NPC's vitals once per tick so the packet budget has to share updates.</summary>
-[System(Phase = SystemPhase.Simulation, Reads = [typeof(NpcState)], Writes = [typeof(Vitals)])]
+[System(Phase = SystemPhase.Simulation, Reads = [typeof(NpcState)], Writes = [typeof(VitalPools)])]
 internal sealed class MutateNpcsProbeSystem : ISystem
 {
     /// <summary>Whether the probe mutates entities on this tick.</summary>
@@ -361,12 +361,12 @@ internal sealed class MutateNpcsProbeSystem : ISystem
 
         foreach (EntityHandle handle in context.World.Entities.Alive())
         {
-            if (!context.World.Has<NpcState>(handle) || !context.World.Has<Vitals>(handle))
+            if (!context.World.Has<NpcState>(handle) || !context.World.Has<VitalPools>(handle))
             {
                 continue;
             }
 
-            using var write = context.World.Write<Vitals>(handle);
+            using var write = context.World.Write<VitalPools>(handle);
             write.Value = write.Value with { Hp = write.Value.Hp == 3 ? 7 : 3 };
         }
     }

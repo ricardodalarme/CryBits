@@ -1,6 +1,8 @@
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Progression;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Contracts.Components;
 using CryBits.Testing;
 using CryBits.Testing.Replay;
 using CryBits.Testing.Scenarios;
@@ -26,12 +28,12 @@ public sealed class HarnessCorpusCoverageTests
 
         world.RunTick();
         var alice = world.FindHandle(HarnessFixtures.Alice);
-        Assert.Equal(1, world.World.Read<Progression>(alice).Level);
-        Assert.Equal(0, world.World.Read<Progression>(alice).Experience);
+        Assert.Equal(1, world.World.Read<ProgressionState>(alice).Level);
+        Assert.Equal(0, world.World.Read<ProgressionState>(alice).Experience);
 
         world.Run(60);
 
-        var progression = world.World.Read<Progression>(alice);
+        var progression = world.World.Read<ProgressionState>(alice);
 
         // Two dummy kills (40 each) happen before the potion.
         Assert.Equal(80 + HarnessFixtures.PotionExperience, progression.Experience);

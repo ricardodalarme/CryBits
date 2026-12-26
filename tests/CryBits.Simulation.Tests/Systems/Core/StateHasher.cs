@@ -1,12 +1,18 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Shops;
 using CryBits.Core.Hashing;
-using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using System.Buffers.Binary;
-using CombatComponent = CryBits.Contracts.Components.Combat;
-using MovementComponent = CryBits.Contracts.Components.Movement;
-using ProgressionComponent = CryBits.Contracts.Components.Progression;
-using SpawnComponent = CryBits.Contracts.Components.Spawn;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using CombatComponent = CryBits.Contracts.Combat.AttackState;
+using MovementComponent = CryBits.Contracts.Movement.MovementState;
+using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
+using SpawnComponent = CryBits.Contracts.Spawning.Spawn;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Systems.Core;
 

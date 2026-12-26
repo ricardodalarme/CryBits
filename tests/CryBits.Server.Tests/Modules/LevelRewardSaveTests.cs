@@ -1,6 +1,8 @@
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Progression;
+using CryBits.Simulation.Progression;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
@@ -12,17 +14,13 @@ using CryBits.Server.Tests.Integration;
 using CryBits.Server.Composition;
 using CryBits.Server.Ticking;
 using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Domain.Party;
-using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
-using CryBits.Simulation.Systems.Progression;
 using CryBits.Simulation.Zones;
-using Xunit;
-using Progression = CryBits.Contracts.Components.Progression;
+using ProgressionState = CryBits.Contracts.Progression.ProgressionState;
 using SimulationSnapshot = CryBits.Simulation.Snapshots.CharacterSnapshot;
 
 namespace CryBits.Server.Tests.Modules;
@@ -41,25 +39,25 @@ public sealed class LevelRewardSaveTests
 
         // First life: the character reached level 2 and its reward is still waiting.
         var (zone, player) = Spawn(model, content, record);
-        using (var write = zone.World.Write<Progression>(player))
+        using (var write = zone.World.Write<ProgressionState>(player))
         {
             write.Value = write.Value with { Level = 2 };
         }
 
         Assert.True(zone.World.Add(player, new PendingLevelReward(2)));
-        var points = zone.World.Read<Progression>(player).StatPoints;
+        var points = zone.World.Read<ProgressionState>(player).StatPoints;
         record = Save(zone, content, record);
 
         // Second life: it is still owed, and paid.
         (zone, player) = Spawn(model, content, record);
         Deliver(zone, content);
-        Assert.Equal(points + 4, zone.World.Read<Progression>(player).StatPoints);
+        Assert.Equal(points + 4, zone.World.Read<ProgressionState>(player).StatPoints);
         record = Save(zone, content, record);
 
         // Third life: nothing is paid again.
         (zone, player) = Spawn(model, content, record);
         Deliver(zone, content);
-        Assert.Equal(points + 4, zone.World.Read<Progression>(player).StatPoints);
+        Assert.Equal(points + 4, zone.World.Read<ProgressionState>(player).StatPoints);
     }
 
     [Fact]
@@ -72,7 +70,7 @@ public sealed class LevelRewardSaveTests
         var record = TestData.Character("Alice", characterId: Guid.Parse("d3000000-0000-4000-8000-0000000000b2"));
         var spawn = CharacterStateMapper.ToSpawn(record, new EntityKey(record.Id), accessLevel: 0);
         var player = new CharacterSpawner().Spawn(zone, content, spawn.Value).Value;
-        using (var write = zone.World.Write<Progression>(player))
+        using (var write = zone.World.Write<ProgressionState>(player))
         {
             write.Value = write.Value with { Level = 5, StatPoints = 12 };
         }
@@ -90,7 +88,7 @@ public sealed class LevelRewardSaveTests
         plan.Graph.ExecutePhase(SystemPhase.Simulation, in context);
 
         Assert.Equal(other, zone.World.Read<PlayerProfile>(player).Class);
-        Assert.Equal(0, zone.World.Read<Progression>(player).StatPoints);
+        Assert.Equal(0, zone.World.Read<ProgressionState>(player).StatPoints);
         Assert.Equal((ushort)5, zone.World.Read<PendingLevelReward>(player).Rewarded);
     }
 

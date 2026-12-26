@@ -1,16 +1,15 @@
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Dialogues;
-using CryBits.Simulation.Variables;
 using Kit = CryBits.Simulation.Tests.Systems.Dialogues.DialogueQuestTestKit;
 
 namespace CryBits.Simulation.Tests.Systems.Events;

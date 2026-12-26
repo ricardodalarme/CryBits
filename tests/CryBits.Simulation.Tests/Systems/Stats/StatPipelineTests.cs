@@ -1,12 +1,13 @@
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Progression;
+using CryBits.Simulation.Common;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Contracts.Components;
 using CryBits.Core.Ids;
-using CryBits.Core.Math;
-using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Tests.Systems.Inventory;
-using Xunit;
 
 namespace CryBits.Simulation.Tests.Systems.Stats;
 
@@ -57,7 +58,7 @@ public sealed class StatPipelineTests
             new DefinitionCatalog<ClassDefinition>([characterClass]),
             new DefinitionCatalog<ItemDefinition>(
                 [.. baseContent.Definitions.Items.Items.Select(value => value.Id == item.Id ? item : value)]));
-        var progression = new Progression(0, 3, 0, 0, 0, 0, 0, 0);
+        var progression = new ProgressionState(0, 3, 0, 0, 0, 0, 0, 0);
         var equipment = EquipmentState.Empty.With((int)EquipmentSlot.Weapon, new ItemStack(InventoryTestKit.Sword, 1));
 
         Assert.True(DerivedVitals.TryResolveAttributes(
@@ -109,7 +110,7 @@ public sealed class StatPipelineTests
             baseContent.Assets,
             baseContent.Rules,
             baseContent.Localization);
-        var progression = new Progression(0, 1, 0, 0, 0, 0, 0, 0);
+        var progression = new ProgressionState(0, 1, 0, 0, 0, 0, 0, 0);
         var extra = new[] { new StatChange(StatChangeSource.Status, "agility_bonus", 1000, Percent: true) };
 
         var values = DerivedVitals.ResolveCustomStats(

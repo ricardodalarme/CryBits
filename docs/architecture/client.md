@@ -90,9 +90,9 @@ instance, for example `HealthLabel.ValueName = player.health` or
 
 ## Windows
 
-Each window is a class deriving from `ClientWindow`, alone in `CryBits.Client/Screens/<Name>`. It holds
+Each window is a class deriving from `ClientWindow`, in the folder of its feature, `CryBits.Client/<Feature>`, or in `Screens/<Name>` when it belongs to no feature. It holds
 its state, declares the names its screen file binds and reads its own keys. What two windows need is a
-small class in `Screens/Shared`, reached through `ScreenContext.Shared<T>()`. `ScreenList` alone opens,
+small class in its feature folder or `Screens/Shared`, reached through `ScreenContext.Shared<T>()`. `ScreenList` alone opens,
 closes and feeds them.
 
 To add one, make the folder and add one `AddWindow` line: in `Screens/BuiltInWindows.cs` for the engine,

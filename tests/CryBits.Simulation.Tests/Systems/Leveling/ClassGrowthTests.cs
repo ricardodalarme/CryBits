@@ -1,21 +1,19 @@
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Progression;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Content.Rules;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Inventory;
 using ContentVitals = CryBits.Content.Definitions.Vitals;
-using Progression = CryBits.Contracts.Components.Progression;
-using Vitals = CryBits.Contracts.Components.Vitals;
+using ProgressionState = CryBits.Contracts.Progression.ProgressionState;
+using VitalPools = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Systems.Leveling;
 
@@ -35,8 +33,8 @@ public sealed class ClassGrowthTests
         Award(zone, 1, (hero, 60), (mage, 60));
 
         // The hero needs 50 for level 2; the mage's formula asks for 1000.
-        Assert.Equal(2, zone.World.Read<Progression>(hero).Level);
-        Assert.Equal(1, zone.World.Read<Progression>(mage).Level);
+        Assert.Equal(2, zone.World.Read<ProgressionState>(hero).Level);
+        Assert.Equal(1, zone.World.Read<ProgressionState>(mage).Level);
     }
 
     [Fact]
@@ -51,7 +49,7 @@ public sealed class ClassGrowthTests
 
         Assert.Equal(2, Count(zone, hero, InventoryTestKit.Rock));
         // Three for the level, four from the reward, five from its effect.
-        Assert.Equal(12, zone.World.Read<Progression>(hero).StatPoints);
+        Assert.Equal(12, zone.World.Read<ProgressionState>(hero).StatPoints);
         Assert.Equal(0, zone.World.Read<PendingLevelReward>(hero).Level);
     }
 
@@ -66,7 +64,7 @@ public sealed class ClassGrowthTests
 
         Assert.Equal(CommandRejectionReason.RewardWaiting, Assert.Single(zone.Events<CommandRejectedEvent>().ToArray()).Reason);
         Assert.Equal(0, Count(zone, hero, InventoryTestKit.Rock));
-        Assert.Equal(3, zone.World.Read<Progression>(hero).StatPoints);
+        Assert.Equal(3, zone.World.Read<ProgressionState>(hero).StatPoints);
         Assert.Equal(2, zone.World.Read<PendingLevelReward>(hero).Level);
 
         // Said once, not every tick.
@@ -82,7 +80,7 @@ public sealed class ClassGrowthTests
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         Assert.Equal(2, Count(zone, hero, InventoryTestKit.Rock));
-        Assert.Equal(12, zone.World.Read<Progression>(hero).StatPoints);
+        Assert.Equal(12, zone.World.Read<ProgressionState>(hero).StatPoints);
     }
 
     [Fact]
@@ -125,13 +123,13 @@ public sealed class ClassGrowthTests
 
         Run(zone, hero, new ChangeClassEffect(Paladin));
 
-        var progression = zone.World.Read<Progression>(hero);
+        var progression = zone.World.Read<ProgressionState>(hero);
         Assert.Equal(Paladin, zone.World.Read<PlayerProfile>(hero).Class);
         Assert.Equal(10, progression.Level);
         Assert.Equal(0, progression.Endurance);
         Assert.Equal(4, progression.StatPoints);
         // Base pool 300 plus the paladin's 10 endurance.
-        Assert.Equal(310, zone.World.Read<Vitals>(hero).MaxHp);
+        Assert.Equal(310, zone.World.Read<VitalPools>(hero).MaxHp);
     }
 
     [Fact]
@@ -144,7 +142,7 @@ public sealed class ClassGrowthTests
 
         Run(zone, hero, new ChangeClassEffect(InventoryTestKit.MageClass));
 
-        var reset = zone.World.Read<Progression>(hero);
+        var reset = zone.World.Read<ProgressionState>(hero);
         Assert.Equal((1, 0, 0), (reset.Level, reset.StatPoints, reset.Endurance));
 
         Run(zone, hero, new ChangeClassEffect(InventoryTestKit.HeroClass));
@@ -152,8 +150,8 @@ public sealed class ClassGrowthTests
         zone.RunPhase(SystemPhase.Simulation, 4);
 
         // Three for the level again; the class reward of level 2 was already received.
-        Assert.Equal(2, zone.World.Read<Progression>(hero).Level);
-        Assert.Equal(3, zone.World.Read<Progression>(hero).StatPoints);
+        Assert.Equal(2, zone.World.Read<ProgressionState>(hero).Level);
+        Assert.Equal(3, zone.World.Read<ProgressionState>(hero).StatPoints);
         Assert.Equal(2, Count(zone, hero, InventoryTestKit.Rock));
     }
 
@@ -170,7 +168,7 @@ public sealed class ClassGrowthTests
 
         Assert.Equal(30, Count(zone, fresh, InventoryTestKit.Gold));
         Assert.Equal(10, Count(zone, spent, InventoryTestKit.Gold));
-        Assert.Equal(2, zone.World.Read<Progression>(spent).StatPoints);
+        Assert.Equal(2, zone.World.Read<ProgressionState>(spent).StatPoints);
 
         static void Pay(InventoryZone zone, EntityHandle who)
         {

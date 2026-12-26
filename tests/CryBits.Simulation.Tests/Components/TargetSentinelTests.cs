@@ -1,6 +1,6 @@
-using CryBits.Content.Definitions;
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Combat;
 using CryBits.Core.Ids;
-using CryBits.Contracts.Components;
 
 namespace CryBits.Simulation.Tests.Components;
 
@@ -48,16 +48,16 @@ public sealed class TargetSentinelTests
         Assert.True(default(Aggro).HasTarget);
     }
 
-    /// <summary><see cref="Combat.HasTarget"/> recognizes only the explicit sentinel.</summary>
+    /// <summary><see cref="AttackState.HasTarget"/> recognizes only the explicit sentinel.</summary>
     [Fact]
     public void Combat_target_uses_the_explicit_sentinel()
     {
-        var noTarget = new Combat(EntityHandle.None, 0, 4);
-        var targeted = new Combat(new EntityHandle(0, 0), 1, 4);
+        var noTarget = new AttackState(EntityHandle.None, 0, 4);
+        var targeted = new AttackState(new EntityHandle(0, 0), 1, 4);
 
         Assert.False(noTarget.HasTarget);
         Assert.True(targeted.HasTarget);
-        Assert.True(default(Combat).HasTarget);
+        Assert.True(default(AttackState).HasTarget);
     }
 
     /// <summary>A real handle with a non-zero slot is a target.</summary>
@@ -68,6 +68,6 @@ public sealed class TargetSentinelTests
 
         Assert.True(new NpcState(default, handle, 0, 0).HasTarget);
         Assert.True(new Aggro(handle, 1, 1).HasTarget);
-        Assert.True(new Combat(handle, 1, 1).HasTarget);
+        Assert.True(new AttackState(handle, 1, 1).HasTarget);
     }
 }

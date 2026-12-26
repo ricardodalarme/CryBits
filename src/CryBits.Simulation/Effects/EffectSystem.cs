@@ -1,30 +1,36 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Shops;
+using CryBits.Contracts.Statuses;
+using CryBits.Simulation.Common;
+using CryBits.Simulation.Party;
+using CryBits.Simulation.Spells;
 using CryBits.Contracts.Spells;
-using CryBits.Simulation.Systems.Common;
-using CryBits.Simulation.Systems.Spells;
 using System.Text;
 using CryBits.Content.Definitions;
 using CryBits.Content.Formulas;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Core.Collections;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Conditions;
-using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Formulas;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Equipment;
-using CryBits.Simulation.Systems.Inventory;
-using CryBits.Simulation.Systems.Quests;
 using CryBits.Simulation.Variables;
-using InventoryState = CryBits.Contracts.Components.InventoryState;
-using Position = CryBits.Contracts.Components.Position;
-using Progression = CryBits.Contracts.Components.Progression;
-using Vitals = CryBits.Contracts.Components.Vitals;
-using ChatSystemType = CryBits.Simulation.Systems.Chat.ChatSystem;
-using DialogueSystemType = CryBits.Simulation.Systems.Dialogues.DialogueSystem;
+using InventoryState = CryBits.Contracts.Inventory.InventoryState;
+using Position = CryBits.Contracts.Movement.Position;
+using ProgressionState = CryBits.Contracts.Progression.ProgressionState;
+using VitalPools = CryBits.Contracts.Vitals.VitalPools;
+using ChatSystemType = CryBits.Simulation.Chat.ChatSystem;
+using DialogueSystemType = CryBits.Simulation.Dialogues.DialogueSystem;
 
 namespace CryBits.Simulation.Effects;
 
@@ -65,10 +71,10 @@ namespace CryBits.Simulation.Effects;
 /// an amount formula; the system resolves them before the handler runs, so module effects get them too.
 /// </para>
 /// <para>
-/// Built-in handlers only write <see cref="CryBits.Contracts.Components.Position"/>,
-/// <see cref="CryBits.Contracts.Components.Progression"/>,
-/// <see cref="CryBits.Contracts.Components.Vitals"/>, <see cref="CryBits.Contracts.Components.Combat"/>, and
-/// <see cref="CryBits.Contracts.Components.InventoryState"/>;
+/// Built-in handlers only write <see cref="CryBits.Contracts.Movement.Position"/>,
+/// <see cref="CryBits.Contracts.Progression.ProgressionState"/>,
+/// <see cref="CryBits.Contracts.Vitals.VitalPools"/>, <see cref="CryBits.Contracts.Combat.AttackState"/>, and
+/// <see cref="CryBits.Contracts.Inventory.InventoryState"/>;
 /// module components come from the handler registry declarations.
 /// </para>
 /// </remarks>
@@ -76,10 +82,10 @@ namespace CryBits.Simulation.Effects;
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(Position),
-        typeof(Vitals),
+        typeof(VitalPools),
         typeof(InventoryState),
-        typeof(Progression),
-        typeof(Combat),
+        typeof(ProgressionState),
+        typeof(AttackState),
         typeof(PlayerProfile),
         typeof(DialogueSession),
         typeof(ShopSession),
@@ -97,10 +103,10 @@ namespace CryBits.Simulation.Effects;
         typeof(PlayerProfile),
         typeof(Appearance),
         typeof(Position),
-        typeof(Vitals),
+        typeof(VitalPools),
         typeof(InventoryState),
-        typeof(Combat),
-        typeof(Progression),
+        typeof(AttackState),
+        typeof(ProgressionState),
         typeof(ActiveStatuses),
         typeof(StatusImmunity),
         typeof(PendingLevelReward),
@@ -456,16 +462,16 @@ public sealed class EffectSystem : ISystem
             var recipient = planned.Recipient;
             // A refused class change must keep the items the same action would take.
             if (planned.Effect is ChangeClassEffect change
-                && !Systems.Progression.ClassChange.Allows(world, context.Content, recipient, change.ClassId))
+                && !CryBits.Simulation.Progression.ClassChange.Allows(world, context.Content, recipient, change.ClassId))
             {
                 return CommandRejectionReason.RequirementNotMet;
             }
 
             // Nor may a paid reset take the price when there is nothing to give back.
             if (planned.Effect is ResetStatsEffect
-                && world.Has<Progression>(recipient)
-                && Systems.Progression.ClassChange.Refund(world.Read<Progression>(recipient)).StatPoints
-                    == world.Read<Progression>(recipient).StatPoints)
+                && world.Has<ProgressionState>(recipient)
+                && CryBits.Simulation.Progression.ClassChange.Refund(world.Read<ProgressionState>(recipient)).StatPoints
+                    == world.Read<ProgressionState>(recipient).StatPoints)
             {
                 return CommandRejectionReason.InvalidState;
             }
@@ -652,7 +658,7 @@ public sealed class EffectSystem : ISystem
     }
 
     private static bool IsDead(World world, EntityHandle entity) =>
-        world.Has<Vitals>(entity) && world.Read<Vitals>(entity).IsDead;
+        world.Has<VitalPools>(entity) && world.Read<VitalPools>(entity).IsDead;
 
     // Conditions describe who receives the effect; the user is the condition's target.
     private bool ConditionsHold(in SystemContext context, in EffectRequest request, EntityHandle recipient)

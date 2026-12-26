@@ -1,10 +1,20 @@
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Quests;
+using CryBits.Contracts.Statuses;
+using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Party;
 using CryBits.Content.Catalogs;
 using EquipmentSlotCatalog = CryBits.Content.Definitions.EquipmentSlotCatalog;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
-using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Variables;
@@ -209,8 +219,8 @@ public readonly struct CharacterSnapshot
         Position position,
         PlayerProfile profile,
         Appearance appearance,
-        Vitals vitals,
-        Progression progression,
+        VitalPools vitals,
+        ProgressionState progression,
         InventoryState inventory,
         EquipmentState equipment,
         HotbarState hotbar,
@@ -281,10 +291,10 @@ public readonly struct CharacterSnapshot
     public Appearance Appearance { get; }
 
     /// <summary>Gets the current vital pools.</summary>
-    public Vitals Vitals { get; }
+    public VitalPools Vitals { get; }
 
     /// <summary>Gets the experience, level, and allocated attributes.</summary>
-    public Progression Progression { get; }
+    public ProgressionState Progression { get; }
 
     /// <summary>Gets the inventory slots.</summary>
     public InventoryState Inventory { get; }
@@ -495,7 +505,7 @@ public readonly record struct CharacterSnapshotOptions
 /// </para>
 /// <para>
 /// A player entity must own <see cref="Position"/>, <see cref="PlayerProfile"/>, <see cref="Appearance"/>,
-/// <see cref="Vitals"/>, <see cref="Progression"/>, <see cref="InventoryState"/>,
+/// <see cref="VitalPools"/>, <see cref="ProgressionState"/>, <see cref="InventoryState"/>,
 /// <see cref="EquipmentState"/>, <see cref="HotbarState"/>, and <see cref="QuestLog"/>. A missing required
 /// component is an
 /// invariant violation, not a reason to skip a save: the system reports it through
@@ -537,8 +547,8 @@ public readonly record struct CharacterSnapshotOptions
         typeof(Position),
         typeof(PlayerProfile),
         typeof(Appearance),
-        typeof(Vitals),
-        typeof(Progression),
+        typeof(VitalPools),
+        typeof(ProgressionState),
         typeof(InventoryState),
         typeof(EquipmentState),
         typeof(HotbarState),
@@ -908,12 +918,12 @@ public sealed class CharacterSnapshotSystem : ISystem
             missing |= RequiredComponents.Appearance;
         }
 
-        if (!world.Has<Vitals>(handle))
+        if (!world.Has<VitalPools>(handle))
         {
             missing |= RequiredComponents.Vitals;
         }
 
-        if (!world.Has<Progression>(handle))
+        if (!world.Has<ProgressionState>(handle))
         {
             missing |= RequiredComponents.Progression;
         }
@@ -964,7 +974,7 @@ public sealed class CharacterSnapshotSystem : ISystem
                     ? kept
                     : [variableSection];
         }
-        var progression = world.Read<Progression>(handle);
+        var progression = world.Read<ProgressionState>(handle);
         var statValues = CaptureStats(context.Content, progression, previous.Stats);
         var equipment = world.Read<EquipmentState>(handle);
         var customEquipment = CaptureCustomEquipment(context.Content, equipment, previous.CustomEquipment);
@@ -991,7 +1001,7 @@ public sealed class CharacterSnapshotSystem : ISystem
             world.Read<Position>(handle),
             world.Read<PlayerProfile>(handle),
             world.Read<Appearance>(handle),
-            world.Read<Vitals>(handle),
+            world.Read<VitalPools>(handle),
             progression,
             world.Read<InventoryState>(handle),
             equipment,
@@ -1108,7 +1118,7 @@ public sealed class CharacterSnapshotSystem : ISystem
     /// <summary>Captures every content-defined stat allocation by its stable key.</summary>
     private ImmutableArray<StatSaveValue> CaptureStats(
         ContentSnapshot content,
-        in Progression progression,
+        in ProgressionState progression,
         ImmutableArray<StatSaveValue> previous)
     {
         var stats = content.Definitions.Stats;

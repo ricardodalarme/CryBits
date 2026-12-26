@@ -1,4 +1,3 @@
-using CryBits.Client;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
 using CryBits.Client.Screens.Hud;
@@ -41,7 +40,7 @@ public sealed class ScreenBindingTests
         SnapshotSyncResult result = sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
             1,
             keyframe: true,
-            spawns: [SnapshotFactory.Spawn(7, PlayerKey, CryBits.Contracts.Events.EntityKind.Player, components)],
+            spawns: [SnapshotFactory.Spawn(7, PlayerKey, CryBits.Contracts.Common.EntityKind.Player, components)],
             map: ClientContentFixture.Map)));
 
         Assert.True(result.Applied);

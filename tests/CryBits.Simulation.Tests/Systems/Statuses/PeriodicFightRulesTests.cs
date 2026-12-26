@@ -1,27 +1,18 @@
-using CombatComponent = CryBits.Contracts.Components.Combat;
-using Vitals = CryBits.Contracts.Components.Vitals;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Statuses;
+using CryBits.Simulation.Ai;
+using CryBits.Simulation.Statuses;
+using CombatComponent = CryBits.Contracts.Combat.AttackState;
+using VitalPools = CryBits.Contracts.Vitals.VitalPools;
 using CryBits.Content.Definitions;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Core.Time;
-using CryBits.Simulation.Domain.Trade;
-using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Systems.Ai;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Equipment;
-using CryBits.Simulation.Systems.Statuses;
-using CryBits.Simulation.Tests.Domain;
 using CryBits.Simulation.Tests.Systems.Core;
-using CryBits.Simulation.Tests.Systems.Inventory;
-using System.Collections.Immutable;
-using Xunit;
 
 namespace CryBits.Simulation.Tests.Systems.Statuses;
 
@@ -74,7 +65,7 @@ public sealed class PeriodicFightRulesTests
             zone.World.Add(bruna, statuses);
         }
 
-        using (var write = zone.World.Write<Vitals>(bruna))
+        using (var write = zone.World.Write<VitalPools>(bruna))
         {
             write.Value = write.Value with { Hp = hp };
         }
@@ -92,7 +83,7 @@ public sealed class PeriodicFightRulesTests
     public void Damage_over_time_hurts_and_starts_a_fight()
     {
         var (zone, target) = Pulse(Poison);
-        Assert.Equal(93, zone.World.Read<Vitals>(target).Hp);
+        Assert.Equal(93, zone.World.Read<VitalPools>(target).Hp);
         Assert.True(zone.World.Read<CombatComponent>(target).FightUntilTick > 1000);
     }
 
@@ -102,7 +93,7 @@ public sealed class PeriodicFightRulesTests
     public void Safe_places_and_protection_stop_damage_over_time(bool safe, long protectedUntil)
     {
         var (zone, target) = Pulse(Poison, safe, protectedUntil);
-        Assert.Equal(100, zone.World.Read<Vitals>(target).Hp);
+        Assert.Equal(100, zone.World.Read<VitalPools>(target).Hp);
         Assert.Empty(zone.Events<DamageDealtEvent>().ToArray());
     }
 
@@ -110,7 +101,7 @@ public sealed class PeriodicFightRulesTests
     public void Healing_over_time_reports_what_it_restored()
     {
         var (zone, target) = Pulse(Renew, hp: 96);
-        Assert.Equal(100, zone.World.Read<Vitals>(target).Hp);
+        Assert.Equal(100, zone.World.Read<VitalPools>(target).Hp);
         var heal = Assert.Single(zone.Events<DamageDealtEvent>().ToArray());
         Assert.Equal((HitOutcome.Heal, 4), (heal.Outcome, heal.Amount));
     }

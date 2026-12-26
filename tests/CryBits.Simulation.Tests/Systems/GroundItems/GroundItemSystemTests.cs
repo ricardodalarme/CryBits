@@ -1,21 +1,24 @@
-using CryBits.Simulation.Systems.Common;
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Death;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Shops;
+using CryBits.Simulation.Common;
+using CryBits.Simulation.GroundItems;
+using CryBits.Simulation.Party;
 using CryBits.Core.Determinism;
 using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
-using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Quests;
 using CryBits.Simulation.Variables;
-using CryBits.Simulation.Systems.GroundItems;
 using CryBits.Simulation.Tests.Systems.Inventory;
 using System.Collections.Immutable;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Systems.GroundItems;
 

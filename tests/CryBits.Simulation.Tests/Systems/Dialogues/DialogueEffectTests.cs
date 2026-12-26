@@ -1,16 +1,14 @@
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Inventory;
 using CryBits.Contracts.Spells;
-using CryBits.Content;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Tests.Systems.Inventory;
-using Xunit;
 
 namespace CryBits.Simulation.Tests.Systems.Dialogues;
 

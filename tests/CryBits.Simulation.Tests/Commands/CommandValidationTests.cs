@@ -1,9 +1,21 @@
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Events;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Party;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Shops;
+using CryBits.Contracts.Statuses;
+using CryBits.Contracts.Trade;
 using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
-using CryBits.Core.Math;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
 
 namespace CryBits.Simulation.Tests.Commands;
 
@@ -14,8 +26,6 @@ namespace CryBits.Simulation.Tests.Commands;
 /// </summary>
 public sealed class CommandValidationTests
 {
-    private const string CommandsNamespace = "CryBits.Contracts.Commands";
-
     private static readonly EntityHandle Actor = new(3, 1);
     private static readonly EntityHandle Target = new(4, 1);
     private static readonly EntityHandle GroundItem = new(5, 1);
@@ -100,7 +110,7 @@ public sealed class CommandValidationTests
     public void Every_command_type_is_covered_by_the_factories()
     {
         var reflected = typeof(MoveCommand).Assembly.GetTypes()
-            .Where(type => type.Namespace == CommandsNamespace && type.IsValueType && !type.IsEnum)
+            .Where(type => type.IsPublic && type.Name.EndsWith("Command", StringComparison.Ordinal) && type.IsValueType && !type.IsEnum)
             .Select(type => type.Name)
             .OrderBy(name => name, StringComparer.Ordinal);
 

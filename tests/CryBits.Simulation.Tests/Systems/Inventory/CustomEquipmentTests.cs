@@ -1,18 +1,15 @@
-using CryBits.Content.Assets;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Progression;
+using CryBits.Simulation.Common;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Content.Rules;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Common;
-using CryBits.Simulation.Systems.Inventory;
 using CryBits.Simulation.Tests.Systems.Core;
-using Xunit;
 
 namespace CryBits.Simulation.Tests.Systems.Inventory;
 
@@ -179,7 +176,7 @@ public sealed class CustomEquipmentTests
     public void A_ring_stat_modifier_raises_the_effective_stat()
     {
         var content = Content();
-        var progression = new Progression(0, 1, 0, 0, 0, 0, 0, 0);
+        var progression = new ProgressionState(0, 1, 0, 0, 0, 0, 0, 0);
         var equipment = EquipmentState.Empty.With(6, new ItemStack(Ring, 1));
 
         var stats = DerivedVitals.ResolveCustomStats(content, progression, equipment);
@@ -227,7 +224,7 @@ public sealed class CustomEquipmentTests
             2,
             new TilePosition(2, 2),
             inventory: InventoryTestKit.Inventory((Ring, 1)));
-        using (var write = zone.World.Write<Progression>(ready))
+        using (var write = zone.World.Write<ProgressionState>(ready))
         {
             write.Value = write.Value with { StatPoints = 1 };
         }
@@ -293,7 +290,7 @@ public sealed class CustomEquipmentTests
     {
         var zone = InventoryTestKit.NewZone(Content());
         var player = zone.AddPlayer(1, new TilePosition(1, 1));
-        using (var write = zone.World.Write<Progression>(player))
+        using (var write = zone.World.Write<ProgressionState>(player))
         {
             write.Value = write.Value with { StatPoints = 1 };
         }
@@ -301,7 +298,7 @@ public sealed class CustomEquipmentTests
         zone.AddCommand(new AllocateStatCommand(player, 1, "luck"));
         zone.RunPhase(SystemPhase.PostSimulation, 1);
 
-        var progression = zone.World.Read<Progression>(player);
+        var progression = zone.World.Read<ProgressionState>(player);
         Assert.Equal(0, progression.StatPoints);
         Assert.Equal(1, progression.CustomStats.Get(0));
     }
@@ -369,12 +366,12 @@ public sealed class CustomEquipmentTests
             2,
             new TilePosition(2, 2),
             inventory: InventoryTestKit.Inventory((SecondRing, 1)));
-        using (var write = zone.World.Write<Progression>(first))
+        using (var write = zone.World.Write<ProgressionState>(first))
         {
             write.Value = write.Value with { StatPoints = 2 };
         }
 
-        using (var write = zone.World.Write<Progression>(second))
+        using (var write = zone.World.Write<ProgressionState>(second))
         {
             write.Value = write.Value with { StatPoints = 1 };
         }
@@ -388,10 +385,10 @@ public sealed class CustomEquipmentTests
 
         Assert.Equal(new ItemStack(Ring, 1), zone.World.Read<EquipmentState>(first).Get(6));
         Assert.Equal(new ItemStack(SecondRing, 1), zone.World.Read<EquipmentState>(second).Get(6));
-        Assert.Equal(1, zone.World.Read<Progression>(first).StatPoints);
-        Assert.Equal(1, zone.World.Read<Progression>(first).CustomStats.Get(0));
-        Assert.Equal(0, zone.World.Read<Progression>(second).StatPoints);
-        Assert.Equal(1, zone.World.Read<Progression>(second).CustomStats.Get(0));
+        Assert.Equal(1, zone.World.Read<ProgressionState>(first).StatPoints);
+        Assert.Equal(1, zone.World.Read<ProgressionState>(first).CustomStats.Get(0));
+        Assert.Equal(0, zone.World.Read<ProgressionState>(second).StatPoints);
+        Assert.Equal(1, zone.World.Read<ProgressionState>(second).CustomStats.Get(0));
     }
 
     [Fact]
@@ -404,7 +401,7 @@ public sealed class CustomEquipmentTests
                 1,
                 new TilePosition(1, 1),
                 inventory: InventoryTestKit.Inventory((Ring, 1), (SecondRing, 1)));
-            using (var write = zone.World.Write<Progression>(player))
+            using (var write = zone.World.Write<ProgressionState>(player))
             {
                 write.Value = write.Value with { StatPoints = 2 };
             }

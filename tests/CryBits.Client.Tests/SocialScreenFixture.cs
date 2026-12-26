@@ -1,25 +1,17 @@
-using CryBits.Client;
-using CryBits.Client.Commands;
+using CryBits.Contracts.Inventory;
 using CryBits.Client.Content;
-using CryBits.Client.Events;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
 using CryBits.Client.Session;
 using CryBits.Client.Settings;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
-using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
-using CryBits.Content.Maps;
-using CryBits.Content.Reading;
-using CryBits.Contracts.Components;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
-using CryBits.Networking.Versioning;
 using CryBits.Rendering.Views;
 using System.Buffers;
 
@@ -177,7 +169,7 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
             (SnapshotComponentId.Inventory, SnapshotFactory.Inventory(inventory)));
         var spawns = new List<EntitySpawnSnapshot>
         {
-            SnapshotFactory.Spawn(LocalAlias, Local, CryBits.Contracts.Events.EntityKind.Player, localComponents),
+            SnapshotFactory.Spawn(LocalAlias, Local, CryBits.Contracts.Common.EntityKind.Player, localComponents),
         };
         if (secondPlayer)
         {
@@ -197,7 +189,7 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
             spawns.Add(SnapshotFactory.Spawn(
                 OtherAlias,
                 Other,
-                CryBits.Contracts.Events.EntityKind.Player,
+                CryBits.Contracts.Common.EntityKind.Player,
                 otherComponents));
         }
 
@@ -242,7 +234,7 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
         throw new TimeoutException(detail);
     }
 
-    public void EnqueueRejection(CryBits.Contracts.Commands.CommandRejectionReason reason)
+    public void EnqueueRejection(CryBits.Contracts.Common.CommandRejectionReason reason)
     {
         var payload = new ArrayBufferWriter<byte>(32);
         Assert.True(MessageRegistry.TryWrite(

@@ -1,9 +1,9 @@
-using CryBits.Client;
+using CryBits.Client.Combat;
+using CryBits.Client.Party;
 using CryBits.Client.Events;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
 using CryBits.Client.Screens.Menus;
-using CryBits.Client.Screens.Shared;
 using CryBits.Client.Session;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
@@ -14,7 +14,7 @@ using CryBits.Core.Math;
 using CryBits.Networking.Snapshots;
 using CryBits.Rendering.Views;
 using System.Text.Json;
-using EntityKind = CryBits.Contracts.Events.EntityKind;
+using EntityKind = CryBits.Contracts.Common.EntityKind;
 
 namespace CryBits.Client.Tests.Screens.Target;
 

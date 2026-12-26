@@ -1,8 +1,18 @@
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Death;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Party;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Shops;
+using CryBits.Contracts.Spawning;
+using CryBits.Contracts.Trade;
 using System.Collections.Immutable;
-using CryBits.Contracts;
-using CryBits.Contracts.Commands;
 using CryBits.Content.Definitions;
-using CryBits.Content.Maps;
 using CryBits.Core.Math;
 using CryBits.Core.Ids;
 using CryBits.Networking.Commands;
@@ -11,8 +21,8 @@ using CryBits.Networking.Messages;
 using CryBits.Server.Interest;
 using CryBits.Server.Sessions;
 using CryBits.Contracts.Events;
-using ChatChannel = CryBits.Contracts.Commands.ChatChannel;
-using PartyChange = CryBits.Contracts.Events.PartyChangeKind;
+using ChatChannel = CryBits.Contracts.Chat.ChatChannel;
+using PartyChange = CryBits.Contracts.Party.PartyChangeKind;
 
 namespace CryBits.Server.Replication;
 
@@ -683,7 +693,7 @@ public sealed class GameplayEventEmitter
     /// <param name="offers">The inline offers.</param>
     /// <param name="count">The number of valid offers.</param>
     /// <returns>The wire-ready offers.</returns>
-    private static ImmutableArray<CryBits.Contracts.TradeOfferSnapshot> ToOffers(TradeOfferList offers, int count)
+    private static ImmutableArray<CryBits.Contracts.Trade.TradeOfferSnapshot> ToOffers(TradeOfferList offers, int count)
     {
         var length = Math.Clamp(count, 0, TradeUpdatedEvent.MaxOffersPerSide);
 
@@ -692,7 +702,7 @@ public sealed class GameplayEventEmitter
             return [];
         }
 
-        var builder = ImmutableArray.CreateBuilder<CryBits.Contracts.TradeOfferSnapshot>(length);
+        var builder = ImmutableArray.CreateBuilder<CryBits.Contracts.Trade.TradeOfferSnapshot>(length);
         for (var index = 0; index < length; index++)
         {
             builder.Add(offers[index]);

@@ -14,6 +14,7 @@ public sealed partial class FeatureLayerTests
         ["Chat"] = 1,
         ["Maps"] = 1,
         ["Vitals"] = 1,
+
         ["Combat"] = 2,
         ["Equipment"] = 2,
         ["GroundItems"] = 2,
@@ -31,6 +32,10 @@ public sealed partial class FeatureLayerTests
         ["Quests"] = 4,
         ["Shops"] = 4,
     };
+
+    // The engine's machinery under the features, and what every feature builds on.
+    private static readonly HashSet<string> Shared =
+        ["Buffers", "Conditions", "Ecs", "Effects", "Formulas", "History", "Modules", "Party", "Scheduling", "Snapshots", "Trade", "Variables", "Zones", "bin", "obj"];
 
     [Fact]
     public void Features_use_only_their_own_layer_and_below_and_never_in_a_circle()
@@ -88,12 +93,14 @@ public sealed partial class FeatureLayerTests
             directory = directory.Parent;
         }
 
-        var systems = Path.Combine(directory!.FullName, "src", "CryBits.Simulation", "Systems");
-        var files = Directory.GetFiles(systems, "*.cs", SearchOption.AllDirectories)
+        var simulation = Path.Combine(directory!.FullName, "src", "CryBits.Simulation");
+        var files = Directory.GetDirectories(simulation)
+            .Where(folder => !Shared.Contains(Path.GetFileName(folder)))
+            .SelectMany(folder => Directory.GetFiles(folder, "*.cs", SearchOption.AllDirectories))
             // Its constants are spelled like types and refer to none.
             .Where(file => Path.GetFileName(file) != "SystemNames.cs")
             .Select(file => (
-                Feature: Path.GetRelativePath(systems, file).Split(Path.DirectorySeparatorChar)[0],
+                Feature: Path.GetRelativePath(simulation, file).Split(Path.DirectorySeparatorChar)[0],
                 Name: Path.GetFileName(file),
                 Code: Qualifier().Replace(CommentsAndStrings().Replace(File.ReadAllText(file), string.Empty), string.Empty)))
             .ToArray();
@@ -124,7 +131,7 @@ public sealed partial class FeatureLayerTests
     }
 
     // "Movement.MovementSystem" and its full name are the type itself, not a member of something.
-    [GeneratedRegex(@"(?:CryBits\.Simulation\.Systems\.|(?<![\w.]))(?:Ai|Chat|Combat|Common|Death|Dialogues|Equipment|Events|GroundItems|Hotbar|Inventory|Maps|Movement|Progression|Quests|Shops|Spawning|Spells|Statuses|Vitals)\.(?=[A-Z])")]
+    [GeneratedRegex(@"(?:CryBits\.Simulation\.|(?<![\w.]))(?:Ai|Chat|Combat|Common|Death|Dialogues|Equipment|Events|GroundItems|History|Hotbar|Inventory|Maps|Movement|Party|Progression|Quests|Shops|Spawning|Spells|Statuses|Trade|Vitals)\.(?=[A-Z])")]
     private static partial Regex Qualifier();
 
     [GeneratedRegex("""//[^\n]*|"(\\.|[^"\\\n])*" """, RegexOptions.IgnorePatternWhitespace)]

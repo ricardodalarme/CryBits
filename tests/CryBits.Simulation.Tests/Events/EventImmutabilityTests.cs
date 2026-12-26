@@ -1,11 +1,12 @@
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Death;
+using CryBits.Contracts.Spawning;
 using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Events;
 
 namespace CryBits.Simulation.Tests.Events;
 
@@ -15,8 +16,6 @@ namespace CryBits.Simulation.Tests.Events;
 /// </summary>
 public sealed class EventImmutabilityTests
 {
-    private const string EventsNamespace = "CryBits.Contracts.Events";
-
     /// <summary>Every public event type is a readonly value type with only immutable state.</summary>
     [Fact]
     public void Every_event_is_immutable_value_data()
@@ -122,7 +121,7 @@ public sealed class EventImmutabilityTests
 
     private static Type[] EventTypes() =>
         typeof(EntitySpawnedEvent).Assembly.GetTypes()
-            .Where(type => type.Namespace == EventsNamespace && type.IsValueType && !type.IsEnum)
+            .Where(type => type.IsPublic && type.Name.EndsWith("Event", StringComparison.Ordinal) && type.Namespace != "CryBits.Contracts.Spells" && type.IsValueType && !type.IsEnum)
             .ToArray();
 
     private static bool ContainsReferences(Type type) =>

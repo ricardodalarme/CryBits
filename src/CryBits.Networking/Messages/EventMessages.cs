@@ -1,8 +1,9 @@
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Party;
+using CryBits.Contracts.Trade;
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
-using CryBits.Contracts;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Events;
 using CryBits.Contracts.Modules;
 
 namespace CryBits.Networking.Messages;

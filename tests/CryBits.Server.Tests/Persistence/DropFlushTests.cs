@@ -1,5 +1,6 @@
+using CryBits.Contracts.Inventory;
+using CryBits.Simulation.GroundItems;
 using System.Collections.Immutable;
-using CryBits.Contracts.Components;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Persistence.EntityFrameworkCore;
@@ -8,7 +9,6 @@ using CryBits.Server.Characters;
 using CryBits.Server.Composition;
 using CryBits.Server.Options;
 using CryBits.Server.Persistence;
-using CryBits.Simulation.Systems.GroundItems;
 
 namespace CryBits.Server.Tests.Durability;
 

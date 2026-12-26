@@ -1,4 +1,4 @@
-using CryBits.Contracts.Events;
+using CryBits.Contracts.Common;
 using CryBits.Core.Ids;
 
 namespace CryBits.Rendering.Views;

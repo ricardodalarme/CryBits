@@ -1,17 +1,15 @@
+using CryBits.Contracts.Movement;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Persistence.EntityFrameworkCore.Json;
-using CryBits.Persistence.Models;
 using CryBits.Server.Characters;
 using CryBits.Server.Persistence;
 using CryBits.Server.Tests.Integration;
 using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
@@ -19,7 +17,6 @@ using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
 using Mining.Server;
 using Mining.Shared;
-using Xunit;
 using SimulationSnapshot = CryBits.Simulation.Snapshots.CharacterSnapshot;
 
 namespace CryBits.Server.Tests.Modules;

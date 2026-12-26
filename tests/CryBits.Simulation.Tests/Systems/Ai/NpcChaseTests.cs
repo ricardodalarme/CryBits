@@ -1,12 +1,10 @@
-using CryBits.Content.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Simulation.Ai;
 using CryBits.Content.Rules;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Systems.Ai;
 using CryBits.Simulation.Tests.Systems.Core;
 
 namespace CryBits.Simulation.Tests.Systems.Ai;

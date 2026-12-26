@@ -1,5 +1,4 @@
-using CryBits.Client.Screens.Shared;
-using CryBits.Content.Definitions;
+using CryBits.Client.Progression;
 
 namespace CryBits.Client.Tests;
 

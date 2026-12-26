@@ -1,6 +1,6 @@
+using CryBits.Contracts.Combat;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Contracts.Components;
 using CryBits.Testing;
 using CryBits.Testing.Fakes;
 using CryBits.Testing.Invariants;
@@ -64,9 +64,9 @@ public sealed class HarnessInvariantTests
         world.Run(2);
 
         var alice = world.FindHandle(HarnessFixtures.Alice);
-        using (var write = world.World.Write<Combat>(alice))
+        using (var write = world.World.Write<AttackState>(alice))
         {
-            write.Value = new Combat(new EntityHandle(999, 1), 0, 0);
+            write.Value = new AttackState(new EntityHandle(999, 1), 0, 0);
         }
 
         var result = world.RunTick();

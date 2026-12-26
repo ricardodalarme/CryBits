@@ -1,6 +1,6 @@
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Movement;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
 
 namespace CryBits.Networking.Messages;

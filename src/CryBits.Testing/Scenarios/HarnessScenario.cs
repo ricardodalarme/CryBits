@@ -1,8 +1,8 @@
+using CryBits.Simulation.Party;
+using CryBits.Simulation.Trade;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Simulation.Domain.Party;
-using CryBits.Simulation.Domain.Trade;
 using System.Collections.Immutable;
 using System.Globalization;
 

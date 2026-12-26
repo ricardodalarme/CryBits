@@ -1,13 +1,19 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Quests;
 using CryBits.Contracts.Spells;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication;
 using CryBits.Contracts.Components;
 using System.Buffers.Binary;
-using Vitals = CryBits.Contracts.Components.Vitals;
+using VitalPools = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Server.Tests.Replication;
 
@@ -328,7 +334,7 @@ public sealed class SnapshotBuilderTests
 
         Assert.True(SnapshotComponentBodyCodec.TryReadVitals(
             FindEntry(update.Components.Span, SnapshotComponentId.Vitals),
-            out Vitals vitals));
+            out VitalPools vitals));
         Assert.Equal(5, vitals.Hp);
     }
 

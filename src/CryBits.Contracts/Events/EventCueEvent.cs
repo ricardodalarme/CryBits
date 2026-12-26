@@ -1,5 +1,5 @@
+using CryBits.Contracts.Characters;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Components;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 

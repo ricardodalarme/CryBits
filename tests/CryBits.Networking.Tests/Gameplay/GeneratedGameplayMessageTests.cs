@@ -1,9 +1,7 @@
-using CryBits.Contracts.Components;
-using CryBits.Contracts;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Events;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Trade;
 using System.Buffers;
-using CryBits.Networking.Commands;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
 using KeyframeRequest = CryBits.Networking.Snapshots.KeyframeRequest;

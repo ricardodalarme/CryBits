@@ -1,5 +1,4 @@
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Events;
+using CryBits.Contracts.Chat;
 using CryBits.Core.Collections;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;

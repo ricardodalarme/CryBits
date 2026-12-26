@@ -1,16 +1,16 @@
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Common;
 using CryBits.Content.Catalogs;
-using CryBits.Simulation.Systems.Death;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Contracts.Components;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Tests.Systems.Inventory;
-using Xunit;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
-using MovementComponent = CryBits.Contracts.Components.Movement;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
+using MovementComponent = CryBits.Contracts.Movement.MovementState;
 
 namespace CryBits.Simulation.Tests.Systems.Pools;
 
@@ -68,7 +68,7 @@ public sealed class CustomVitalsSystemTests
     private static EntityHandle AddPlayer(InventoryZone zone, int key, int current = 50, int maximum = 100)
     {
         var player = zone.AddPlayer(key, new TilePosition(key, 1));
-        zone.World.Add(player, new CryBits.Contracts.Components.CustomVitals().With(0, current, maximum));
+        zone.World.Add(player, new CryBits.Contracts.Vitals.CustomVitals().With(0, current, maximum));
         return player;
     }
 
@@ -84,9 +84,9 @@ public sealed class CustomVitalsSystemTests
 
         zone.RunPhase(SystemPhase.Simulation, 10);
 
-        Assert.Equal(45, zone.World.Read<CryBits.Contracts.Components.CustomVitals>(player).Current(0));
+        Assert.Equal(45, zone.World.Read<CryBits.Contracts.Vitals.CustomVitals>(player).Current(0));
         zone.RunPhase(SystemPhase.Simulation, 11);
-        Assert.Equal(45, zone.World.Read<CryBits.Contracts.Components.CustomVitals>(player).Current(0));
+        Assert.Equal(45, zone.World.Read<CryBits.Contracts.Vitals.CustomVitals>(player).Current(0));
     }
 
     [Fact]
@@ -98,10 +98,10 @@ public sealed class CustomVitalsSystemTests
             moving: new VitalRegenRules(1, 0, 10),
             combat: rules));
         var mover = AddPlayer(zone, 1, current: 10);
-        zone.AddCommand(new CryBits.Contracts.Commands.MoveCommand(mover, 1, 16, MovementMode.Run));
+        zone.AddCommand(new CryBits.Contracts.Movement.MoveCommand(mover, 1, 16, MovementMode.Run));
 
         var fighter = AddPlayer(zone, 2, current: 10);
-        using (var write = zone.World.Write<Combat>(fighter))
+        using (var write = zone.World.Write<AttackState>(fighter))
         {
             write.Value = write.Value with { LastHitTick = 9 };
         }
@@ -137,8 +137,8 @@ public sealed class CustomVitalsSystemTests
         var attacker = AddPlayer(zone, 1, current: 10);
         var target = zone.AddPlayer(2, new TilePosition(1, 2));
         zone.World.Add(target, new CustomVitals().With(0, 10, 100));
-        var linger = CryBits.Simulation.Systems.Vitals.CustomVitalsSystem.CombatLingerSeconds * 30L;
-        zone.AddCommand(new CryBits.Contracts.Commands.AttackCommand(attacker, 1, target));
+        var linger = CryBits.Simulation.Vitals.CustomVitalsSystem.CombatLingerSeconds * 30L;
+        zone.AddCommand(new CryBits.Contracts.Combat.AttackCommand(attacker, 1, target));
 
         zone.RunPhase(SystemPhase.Simulation, 100);
 
@@ -162,7 +162,7 @@ public sealed class CustomVitalsSystemTests
 
         zone.RunPhase(SystemPhase.Simulation, 5);
 
-        Assert.Equal(0, zone.World.Read<CryBits.Contracts.Components.CustomVitals>(player).Current(0));
+        Assert.Equal(0, zone.World.Read<CryBits.Contracts.Vitals.CustomVitals>(player).Current(0));
         Assert.Equal(0, zone.World.Read<VitalsComponent>(player).Hp);
     }
 
@@ -174,7 +174,7 @@ public sealed class CustomVitalsSystemTests
 
         zone.RunPhase(SystemPhase.Simulation, 5);
 
-        var zero = Assert.Single(zone.Events<CryBits.Simulation.Systems.Vitals.VitalZeroEvent>().ToArray());
+        var zero = Assert.Single(zone.Events<CryBits.Simulation.Vitals.VitalZeroEvent>().ToArray());
         Assert.Equal(player, zero.Entity);
         Assert.Equal("stamina", zero.Vital.ToString());
     }
@@ -182,7 +182,7 @@ public sealed class CustomVitalsSystemTests
     [Fact]
     public void A_smaller_maximum_clamps_current_and_a_larger_maximum_does_not_heal()
     {
-        var pools = new CryBits.Contracts.Components.CustomVitals().With(0, 80, 100);
+        var pools = new CryBits.Contracts.Vitals.CustomVitals().With(0, 80, 100);
 
         var shrunk = CustomVitalsRules.ClampToContent(Content(maximum: 50), pools);
         var grown = CustomVitalsRules.ClampToContent(Content(maximum: 200), pools);

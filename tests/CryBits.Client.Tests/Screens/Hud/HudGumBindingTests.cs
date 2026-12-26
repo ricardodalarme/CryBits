@@ -1,10 +1,9 @@
-using CryBits.Client;
+using CryBits.Client.Party;
+using CryBits.Client.Trade;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
 using CryBits.Client.Screens.KeyBindings;
-using CryBits.Client.Screens.Party;
 using CryBits.Client.Screens.Settings;
-using CryBits.Client.Screens.Trade;
 using CryBits.Client.Session;
 using CryBits.Client.Settings;
 using CryBits.Client.Startup;

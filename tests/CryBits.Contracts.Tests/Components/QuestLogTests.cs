@@ -1,5 +1,5 @@
+using CryBits.Contracts.Quests;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Components;
 using CryBits.Core.Ids;
 
 namespace CryBits.Contracts.Tests.Components;

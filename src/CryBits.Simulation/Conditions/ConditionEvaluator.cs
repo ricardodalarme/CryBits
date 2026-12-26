@@ -1,22 +1,24 @@
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
+using CryBits.Simulation.Common;
+using CryBits.Simulation.Party;
+using CryBits.Simulation.Quests;
 using System.Runtime.CompilerServices;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Formulas;
-using CryBits.Contracts.Components;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Simulation.Domain.Party;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Formulas;
-using CryBits.Simulation.Systems.Common;
-using CryBits.Simulation.Systems.Quests;
-using CryBits.Simulation.Systems.Statuses;
 using CryBits.Simulation.Variables;
-using ProgressionComponent = CryBits.Contracts.Components.Progression;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Conditions;
 

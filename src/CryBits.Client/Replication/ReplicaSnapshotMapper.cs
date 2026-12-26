@@ -1,4 +1,4 @@
-using CryBits.Contracts.Events;
+using CryBits.Contracts.Common;
 using CryBits.Rendering.Views;
 using CryBits.Networking.Snapshots;
 

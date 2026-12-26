@@ -1,8 +1,7 @@
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Commands;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Networking.Commands;
-using CryBits.Networking.Errors;
 using CryBits.Networking.Messages;
 
 namespace CryBits.Networking.Tests.Gameplay;

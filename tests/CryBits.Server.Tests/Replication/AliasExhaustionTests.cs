@@ -1,9 +1,9 @@
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Networking.Messages;
 using CryBits.Server.Interest;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
-using CryBits.Contracts.Components;
 using CryBits.Simulation.Zones;
 
 namespace CryBits.Server.Tests.Replication;
@@ -117,11 +117,11 @@ public sealed class AliasExhaustionTests
 
         // The command cannot name an actor alias the session holds, so ingress turns this into an
         // Unauthorized rejection instead of silently accepting a command from a hidden player.
-        var exception = Assert.Throws<CryBits.Contracts.Commands.CommandValidationException>(() =>
+        var exception = Assert.Throws<CryBits.Contracts.Common.CommandValidationException>(() =>
             decoder.Decode(frame, new CryBits.Simulation.Buffers.CommandBuffer()));
 
         Assert.Equal(
-            CryBits.Contracts.Commands.CommandRejectionReason.Unauthorized,
+            CryBits.Contracts.Common.CommandRejectionReason.Unauthorized,
             exception.Reason);
     }
 

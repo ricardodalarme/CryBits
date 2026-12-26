@@ -1,7 +1,7 @@
+using CryBits.Contracts.Movement;
 using CryBits.Client.Commands;
 using CryBits.Client.Prediction;
 using CryBits.Content.Rules;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;

@@ -1,7 +1,23 @@
-using CryBits.Simulation.Systems.Events;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Events;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Shops;
+using CryBits.Contracts.Spawning;
+using CryBits.Contracts.Statuses;
+using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Common;
+using CryBits.Simulation.Death;
+using CryBits.Simulation.Events;
+using CryBits.Simulation.Party;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Collections;
@@ -10,11 +26,6 @@ using CryBits.Core.Math;
 using CryBits.Core.Results;
 using CryBits.Core.Time;
 using CryBits.Persistence.Models;
-using CryBits.Simulation.Domain.Party;
-using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Simulation.Systems.Common;
-using CryBits.Simulation.Systems.Death;
-using CryBits.Simulation.Systems.Statuses;
 using CryBits.Simulation.Variables;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
@@ -148,7 +159,7 @@ public sealed class CharacterSpawner : ICharacterSpawner
         PlayerSpawnComponents components = spawn.Components;
         var progression = RestoreProgression(components.Progression, spawn, content);
         var equipment = RestoreEquipment(components.Equipment, spawn, content);
-        var movement = new Movement(0, components.Movement.Mode, 0, Moving: false);
+        var movement = new MovementState(0, components.Movement.Mode, 0, Moving: false);
         var appearance = new Appearance(
             classDefinition.Sprite,
             Palette: 0,
@@ -180,7 +191,7 @@ public sealed class CharacterSpawner : ICharacterSpawner
                 & zone.World.Add(handle, default(ZoneTransfer))
                 & zone.World.Add(handle, default(DialogueSession))
                 & zone.World.Add(handle, components.QuestLog)
-                & zone.World.Add(handle, new Combat(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks))
+                & zone.World.Add(handle, new AttackState(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks))
                 & zone.World.Add(handle, BuildCustomVitals(content, spawn))
                 & zone.World.Add(handle, new MapAreaContact(0))
                 & zone.World.Add(handle, BuildActiveStatuses(content, spawn, tick))
@@ -348,8 +359,8 @@ public sealed class CharacterSpawner : ICharacterSpawner
         return result;
     }
 
-    private Progression RestoreProgression(
-        Progression progression,
+    private ProgressionState RestoreProgression(
+        ProgressionState progression,
         CharacterSpawnRequest spawn,
         ContentSnapshot content)
     {
@@ -364,7 +375,7 @@ public sealed class CharacterSpawner : ICharacterSpawner
         foreach (var stat in spawn.State.Stats)
         {
             var index = -1;
-            for (var candidate = 0; candidate < all.Length && candidate < CryBits.Contracts.Components.StatValues.Capacity; candidate++)
+            for (var candidate = 0; candidate < all.Length && candidate < CryBits.Contracts.Characters.StatValues.Capacity; candidate++)
             {
                 if (string.Equals(all[candidate].Key, stat.Key, StringComparison.Ordinal))
                 {

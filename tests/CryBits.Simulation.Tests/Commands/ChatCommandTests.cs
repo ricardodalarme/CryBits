@@ -1,6 +1,7 @@
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Common;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
-using CryBits.Contracts.Commands;
 
 namespace CryBits.Simulation.Tests.Commands;
 

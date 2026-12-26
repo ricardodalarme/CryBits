@@ -1,3 +1,4 @@
+using CryBits.Client.Progression;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens.Shared;
 using CryBits.Content.Definitions;

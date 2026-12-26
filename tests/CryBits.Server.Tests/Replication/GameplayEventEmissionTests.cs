@@ -1,19 +1,28 @@
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Death;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Party;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Shops;
+using CryBits.Contracts.Spawning;
+using CryBits.Contracts.Trade;
 using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Networking.Abstractions;
-using CryBits.Networking.Commands;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
 using System.Buffers;
-using ChatMessageFact = CryBits.Contracts.Events.ChatMessageEvent;
+using ChatMessageFact = CryBits.Contracts.Chat.ChatMessageEvent;
 
 #pragma warning disable xUnit1051 // Every send in these tests is synchronous and in-memory; there is no cancellation to observe.
 
@@ -61,7 +70,7 @@ public sealed class GameplayEventEmissionTests
 
         var fact = new ChatMessageFact(
             harness.LocalPlayer,
-            CryBits.Contracts.Commands.ChatChannel.Local,
+            CryBits.Contracts.Chat.ChatChannel.Local,
             FixedString256.From("hello"),
             new Tick(12));
 
@@ -90,7 +99,7 @@ public sealed class GameplayEventEmissionTests
         Tick tick = new(5);
         var whisper = new ChatMessageFact(
             npc,
-            CryBits.Contracts.Commands.ChatChannel.Private,
+            CryBits.Contracts.Chat.ChatChannel.Private,
             FixedString256.From("for you only"),
             tick,
             recipientKey);
@@ -123,7 +132,7 @@ public sealed class GameplayEventEmissionTests
 
         var whisper = new ChatMessageFact(
             npc,
-            CryBits.Contracts.Commands.ChatChannel.Private,
+            CryBits.Contracts.Chat.ChatChannel.Private,
             FixedString256.From("for you only"),
             new Tick(5),
             recipientKey);
@@ -147,7 +156,7 @@ public sealed class GameplayEventEmissionTests
 
         var malformed = new ChatMessageFact(
             npc,
-            CryBits.Contracts.Commands.ChatChannel.Private,
+            CryBits.Contracts.Chat.ChatChannel.Private,
             FixedString256.From("who?"),
             new Tick(5));
 
@@ -176,7 +185,7 @@ public sealed class GameplayEventEmissionTests
 
         var whisper = new ChatMessageFact(
             npc,
-            CryBits.Contracts.Commands.ChatChannel.Private,
+            CryBits.Contracts.Chat.ChatChannel.Private,
             FixedString256.From("for you only"),
             new Tick(5),
             new EntityKey(Guid.CreateVersion7()));
@@ -201,7 +210,7 @@ public sealed class GameplayEventEmissionTests
         // character key and let the line through a keyless emitter.
         var malformed = new ChatMessageFact(
             npc,
-            CryBits.Contracts.Commands.ChatChannel.Private,
+            CryBits.Contracts.Chat.ChatChannel.Private,
             FixedString256.From("who?"),
             new Tick(5));
 
@@ -257,15 +266,15 @@ public sealed class GameplayEventEmissionTests
             localKey,
             otherKey,
             tick)));
-        var rosterMembers = default(CryBits.Contracts.PartyMemberList);
-        rosterMembers[0] = new CryBits.Contracts.PartyMemberState(
+        var rosterMembers = default(CryBits.Contracts.Party.PartyMemberList);
+        rosterMembers[0] = new CryBits.Contracts.Party.PartyMemberState(
             localKey,
             CryBits.Core.Collections.FixedString64.From("Hero"),
             100,
             100);
         Assert.True(await emitter.EmitAsync(new PartyRosterEvent(7, localKey, rosterMembers, 1, tick)));
-        var tradeOffers = default(CryBits.Contracts.TradeOfferList);
-        tradeOffers[0] = new CryBits.Contracts.TradeOfferSnapshot(0, ReplicationTestKit.ItemId.Value, 2);
+        var tradeOffers = default(CryBits.Contracts.Trade.TradeOfferList);
+        tradeOffers[0] = new CryBits.Contracts.Trade.TradeOfferSnapshot(0, ReplicationTestKit.ItemId.Value, 2);
         Assert.True(await emitter.EmitAsync(new TradeUpdatedEvent(
             9,
             localKey,
@@ -382,8 +391,8 @@ public sealed class GameplayEventEmissionTests
         var harness = new ReplicationHarness(localPlayerKey: bystanderKey);
         harness.Sync();
 
-        var rosterMembers = default(CryBits.Contracts.PartyMemberList);
-        rosterMembers[0] = new CryBits.Contracts.PartyMemberState(
+        var rosterMembers = default(CryBits.Contracts.Party.PartyMemberList);
+        rosterMembers[0] = new CryBits.Contracts.Party.PartyMemberState(
             memberKey,
             CryBits.Core.Collections.FixedString64.From("Member"),
             100,
@@ -532,7 +541,7 @@ public sealed class GameplayEventEmissionTests
         // and the payload carries no display name, so the emitter drops the line and meters the skip.
         var fact = new ChatMessageFact(
             new EntityHandle(4242, 3),
-            CryBits.Contracts.Commands.ChatChannel.Global,
+            CryBits.Contracts.Chat.ChatChannel.Global,
             FixedString256.From("hello world"),
             new Tick(4));
 
@@ -545,7 +554,7 @@ public sealed class GameplayEventEmissionTests
     public void WireEnumsMirrorTheSimulationContracts()
     {
         AssertNumericParity<CommandRejectionReason, CommandRejectionReason>();
-        AssertNumericParity<CryBits.Contracts.Commands.ChatChannel, ChatChannel>();
+        AssertNumericParity<CryBits.Contracts.Chat.ChatChannel, ChatChannel>();
         AssertNumericParity<PartyChangeKind, PartyChangeKind>();
         AssertNumericParity<EquipmentSlot, EquipmentSlot>();
     }

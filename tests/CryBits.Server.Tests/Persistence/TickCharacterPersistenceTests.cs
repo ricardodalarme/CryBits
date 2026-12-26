@@ -1,6 +1,6 @@
+using CryBits.Contracts.Inventory;
+using CryBits.Simulation.GroundItems;
 using CryBits.Core.Math;
-using CryBits.Simulation.Systems.GroundItems;
-using CryBits.Contracts.Components;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Persistence.EntityFrameworkCore.Workers;
@@ -404,18 +404,18 @@ public sealed class TickCharacterPersistenceTests
         var older = PersistenceTestKit.Snapshot(hp: 17);
         Assert.True(persistence.TryEnqueue(in older));
 
-        var item = new CryBits.Contracts.Components.ItemStack(
+        var item = new CryBits.Contracts.Inventory.ItemStack(
             new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.ItemDefinition>(Guid.CreateVersion7()), 3);
-        var entry = new CryBits.Simulation.Domain.Trade.TradeJournalEntry(
+        var entry = new CryBits.Simulation.Trade.TradeJournalEntry(
             default,
             new Tick(10),
             PersistenceTestKit.Key,
             secondKey,
-            CryBits.Contracts.Components.InventoryState.Empty,
-            CryBits.Contracts.Components.InventoryState.Empty.WithSlot(0, item))
+            CryBits.Contracts.Inventory.InventoryState.Empty,
+            CryBits.Contracts.Inventory.InventoryState.Empty.WithSlot(0, item))
         {
             // Unequipped everything earlier in the same tick.
-            EquipmentA = default(CryBits.Contracts.Components.EquipmentState),
+            EquipmentA = default(CryBits.Contracts.Equipment.EquipmentState),
         };
 
         Assert.True(persistence.TryRecord(in entry));
@@ -437,7 +437,7 @@ public sealed class TickCharacterPersistenceTests
         var worker = new FakeWorker();
         var persistence = NewPersistence(worker, metrics: null);
         persistence.BindCharacter(PersistenceTestKit.Key, PersistenceTestKit.Record());
-        var entry = new CryBits.Simulation.Domain.Trade.TradeJournalEntry(
+        var entry = new CryBits.Simulation.Trade.TradeJournalEntry(
             default, new Tick(1), PersistenceTestKit.Key, new EntityKey(Guid.CreateVersion7()), default, default);
 
         Assert.False(persistence.TryRecord(in entry));
@@ -530,14 +530,14 @@ public sealed class TickCharacterPersistenceTests
         persistence.BindCharacter(secondKey, second);
         persistence.BeginTick(new Tick(10));
 
-        var trade = new CryBits.Simulation.Domain.Trade.TradeId(7);
-        var entry = new CryBits.Simulation.Domain.Trade.TradeJournalEntry(
+        var trade = new CryBits.Simulation.Trade.TradeId(7);
+        var entry = new CryBits.Simulation.Trade.TradeJournalEntry(
             trade,
             new Tick(10),
             PersistenceTestKit.Key,
             secondKey,
-            CryBits.Contracts.Components.InventoryState.Empty,
-            CryBits.Contracts.Components.InventoryState.Empty);
+            CryBits.Contracts.Inventory.InventoryState.Empty,
+            CryBits.Contracts.Inventory.InventoryState.Empty);
 
         Assert.True(persistence.TryRecord(in entry));
         Assert.False(persistence.IsStored(trade));
@@ -551,14 +551,14 @@ public sealed class TickCharacterPersistenceTests
         Assert.True(persistence.IsStored(trade));
 
         // A second trade starts pending again and is released only when its own pair is stored.
-        var later = new CryBits.Simulation.Domain.Trade.TradeId(8);
-        var laterEntry = new CryBits.Simulation.Domain.Trade.TradeJournalEntry(
+        var later = new CryBits.Simulation.Trade.TradeId(8);
+        var laterEntry = new CryBits.Simulation.Trade.TradeJournalEntry(
             later,
             new Tick(13),
             PersistenceTestKit.Key,
             secondKey,
-            CryBits.Contracts.Components.InventoryState.Empty,
-            CryBits.Contracts.Components.InventoryState.Empty);
+            CryBits.Contracts.Inventory.InventoryState.Empty,
+            CryBits.Contracts.Inventory.InventoryState.Empty);
         Assert.True(persistence.TryRecord(in laterEntry));
         Assert.False(persistence.IsStored(later));
         persistence.Pump(new Tick(14));
@@ -580,14 +580,14 @@ public sealed class TickCharacterPersistenceTests
         persistence.BindCharacter(secondKey, second);
         persistence.BeginTick(new Tick(10));
 
-        var trade = new CryBits.Simulation.Domain.Trade.TradeId(7);
-        var entry = new CryBits.Simulation.Domain.Trade.TradeJournalEntry(
+        var trade = new CryBits.Simulation.Trade.TradeId(7);
+        var entry = new CryBits.Simulation.Trade.TradeJournalEntry(
             trade,
             new Tick(10),
             PersistenceTestKit.Key,
             secondKey,
-            CryBits.Contracts.Components.InventoryState.Empty,
-            CryBits.Contracts.Components.InventoryState.Empty);
+            CryBits.Contracts.Inventory.InventoryState.Empty,
+            CryBits.Contracts.Inventory.InventoryState.Empty);
         Assert.True(persistence.TryRecord(in entry));
 
         // Both traders left: the claim must wait until the pair is stored, not load the old inventory.
@@ -629,14 +629,14 @@ public sealed class TickCharacterPersistenceTests
         persistence.BindCharacter(secondKey, second);
         persistence.BeginTick(new Tick(10));
 
-        var trade = new CryBits.Simulation.Domain.Trade.TradeId(7);
-        var entry = new CryBits.Simulation.Domain.Trade.TradeJournalEntry(
+        var trade = new CryBits.Simulation.Trade.TradeId(7);
+        var entry = new CryBits.Simulation.Trade.TradeJournalEntry(
             trade,
             new Tick(10),
             PersistenceTestKit.Key,
             secondKey,
-            CryBits.Contracts.Components.InventoryState.Empty,
-            CryBits.Contracts.Components.InventoryState.Empty);
+            CryBits.Contracts.Inventory.InventoryState.Empty,
+            CryBits.Contracts.Inventory.InventoryState.Empty);
         Assert.True(persistence.TryRecord(in entry));
 
         persistence.Pump(new Tick(14));
@@ -752,7 +752,7 @@ public sealed class TickCharacterPersistenceTests
         var afterDrop = snapshot.Inventory.WithAmount(3, 1);
         var groundKey = new EntityKey(Guid.CreateVersion7());
         var zone = owner.State.Zone;
-        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+        var drop = new CryBits.Simulation.GroundItems.ItemDropCustody(
             zone,
             groundKey,
             ownerKey,
@@ -771,8 +771,8 @@ public sealed class TickCharacterPersistenceTests
         Assert.Equal(1, storedOwner.State.Inventory[0].Amount);
 
         // The other player picks it up: one pair save moves owner minus one and picker plus one.
-        var pickedInventory = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(0, new CryBits.Contracts.Components.ItemStack(item, 1));
-        var pickup = new CryBits.Simulation.Systems.GroundItems.ItemPickupCustody(
+        var pickedInventory = CryBits.Contracts.Inventory.InventoryState.Empty.WithSlot(0, new CryBits.Contracts.Inventory.ItemStack(item, 1));
+        var pickup = new CryBits.Simulation.GroundItems.ItemPickupCustody(
             zone,
             groundKey,
             pickerKey,
@@ -807,7 +807,7 @@ public sealed class TickCharacterPersistenceTests
         var afterDrop = snapshot.Inventory.WithAmount(3, 1);
         var zone = owner.State.Zone;
         var groundKey = new EntityKey(Guid.CreateVersion7());
-        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+        var drop = new CryBits.Simulation.GroundItems.ItemDropCustody(
             zone,
             groundKey,
             PersistenceTestKit.Key,
@@ -882,7 +882,7 @@ public sealed class TickCharacterPersistenceTests
         var afterDrop = snapshot.Inventory.WithAmount(3, 1);
         var zone = owner.State.Zone;
         var groundKey = new EntityKey(Guid.CreateVersion7());
-        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+        var drop = new CryBits.Simulation.GroundItems.ItemDropCustody(
             zone,
             groundKey,
             ownerKey,
@@ -891,8 +891,8 @@ public sealed class TickCharacterPersistenceTests
             1,
             new Tick(10),
             afterDrop);
-        var pickedInventory = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(0, new CryBits.Contracts.Components.ItemStack(item, 1));
-        var pickup = new CryBits.Simulation.Systems.GroundItems.ItemPickupCustody(
+        var pickedInventory = CryBits.Contracts.Inventory.InventoryState.Empty.WithSlot(0, new CryBits.Contracts.Inventory.ItemStack(item, 1));
+        var pickup = new CryBits.Simulation.GroundItems.ItemPickupCustody(
             zone,
             groundKey,
             pickerKey,
@@ -943,7 +943,7 @@ public sealed class TickCharacterPersistenceTests
         var item = snapshot.Inventory.GetSlot(3).Item;
         var afterDrop = snapshot.Inventory.WithAmount(3, 1);
         var groundKey = new EntityKey(Guid.CreateVersion7());
-        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+        var drop = new CryBits.Simulation.GroundItems.ItemDropCustody(
             owner.State.Zone,
             groundKey,
             ownerKey,
@@ -960,10 +960,10 @@ public sealed class TickCharacterPersistenceTests
         Assert.True(persistence.RequestSave(SessionSnapshot(owner, ownerKey), CharacterSavePriority.Disconnect));
         Assert.Equal(1, persistence.Pump(new Tick(45)).Enqueued);
 
-        var pickedInventory = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+        var pickedInventory = CryBits.Contracts.Inventory.InventoryState.Empty.WithSlot(
             0,
-            new CryBits.Contracts.Components.ItemStack(item, 1));
-        var pickup = new CryBits.Simulation.Systems.GroundItems.ItemPickupCustody(
+            new CryBits.Contracts.Inventory.ItemStack(item, 1));
+        var pickup = new CryBits.Simulation.GroundItems.ItemPickupCustody(
             owner.State.Zone,
             groundKey,
             pickerKey,
@@ -995,7 +995,7 @@ public sealed class TickCharacterPersistenceTests
         var item = snapshot.Inventory.GetSlot(3).Item;
         var afterDrop = snapshot.Inventory.WithAmount(3, 1);
         var groundKey = new EntityKey(Guid.CreateVersion7());
-        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+        var drop = new CryBits.Simulation.GroundItems.ItemDropCustody(
             owner.State.Zone,
             groundKey,
             ownerKey,
@@ -1014,10 +1014,10 @@ public sealed class TickCharacterPersistenceTests
         var drain = worker.Enqueued[1].Record;
         Assert.Equal(owner.State.PlayedTicks + 40, drain.State.PlayedTicks);
 
-        var pickedInventory = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+        var pickedInventory = CryBits.Contracts.Inventory.InventoryState.Empty.WithSlot(
             0,
-            new CryBits.Contracts.Components.ItemStack(item, 1));
-        var pickup = new CryBits.Simulation.Systems.GroundItems.ItemPickupCustody(
+            new CryBits.Contracts.Inventory.ItemStack(item, 1));
+        var pickup = new CryBits.Simulation.GroundItems.ItemPickupCustody(
             owner.State.Zone,
             groundKey,
             pickerKey,
@@ -1040,11 +1040,11 @@ public sealed class TickCharacterPersistenceTests
         persistence.BeginTick(new Tick(10));
 
         var item = owner.State.Inventory[0].Item;
-        var afterDrop = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+        var afterDrop = CryBits.Contracts.Inventory.InventoryState.Empty.WithSlot(
             0,
-            new CryBits.Contracts.Components.ItemStack(item, 2));
+            new CryBits.Contracts.Inventory.ItemStack(item, 2));
         var groundKey = new EntityKey(Guid.CreateVersion7());
-        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+        var drop = new CryBits.Simulation.GroundItems.ItemDropCustody(
             owner.State.Zone,
             groundKey,
             ownerKey,
@@ -1084,7 +1084,7 @@ public sealed class TickCharacterPersistenceTests
         var item = snapshot.Inventory.GetSlot(3).Item;
         var afterDrop = snapshot.Inventory.WithAmount(3, 1);
         var groundKey = new EntityKey(Guid.CreateVersion7());
-        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+        var drop = new CryBits.Simulation.GroundItems.ItemDropCustody(
             zone,
             groundKey,
             ownerKey,
@@ -1146,24 +1146,24 @@ public sealed class TickCharacterPersistenceTests
         persistence.BindCharacter(secondKey, second);
         persistence.BeginTick(new Tick(10));
 
-        var firstTrade = new CryBits.Simulation.Domain.Trade.TradeId(7);
-        var firstEntry = new CryBits.Simulation.Domain.Trade.TradeJournalEntry(
+        var firstTrade = new CryBits.Simulation.Trade.TradeId(7);
+        var firstEntry = new CryBits.Simulation.Trade.TradeJournalEntry(
             firstTrade,
             new Tick(10),
             PersistenceTestKit.Key,
             secondKey,
-            CryBits.Contracts.Components.InventoryState.Empty,
-            CryBits.Contracts.Components.InventoryState.Empty);
+            CryBits.Contracts.Inventory.InventoryState.Empty,
+            CryBits.Contracts.Inventory.InventoryState.Empty);
         Assert.True(persistence.TryRecord(in firstEntry));
 
-        var secondTrade = new CryBits.Simulation.Domain.Trade.TradeId(8);
-        var secondEntry = new CryBits.Simulation.Domain.Trade.TradeJournalEntry(
+        var secondTrade = new CryBits.Simulation.Trade.TradeId(8);
+        var secondEntry = new CryBits.Simulation.Trade.TradeJournalEntry(
             secondTrade,
             new Tick(11),
             PersistenceTestKit.Key,
             secondKey,
-            CryBits.Contracts.Components.InventoryState.Empty,
-            CryBits.Contracts.Components.InventoryState.Empty);
+            CryBits.Contracts.Inventory.InventoryState.Empty,
+            CryBits.Contracts.Inventory.InventoryState.Empty);
         Assert.True(persistence.TryRecord(in secondEntry));
 
         Assert.Equal(2, worker.Trades.Count);
@@ -1531,7 +1531,7 @@ public sealed class TickCharacterPersistenceTests
         var originalTotal = TotalItems(snapshot.Inventory);
         var afterDrop = snapshot.Inventory.WithAmount(3, 1);
         var groundKey = new EntityKey(Guid.CreateVersion7());
-        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+        var drop = new CryBits.Simulation.GroundItems.ItemDropCustody(
             owner.State.Zone,
             groundKey,
             ownerKey,
@@ -1570,16 +1570,16 @@ public sealed class TickCharacterPersistenceTests
         persistence.BeginTick(new Tick(10));
 
         var item = owner.State.Inventory[0].Item;
-        var preDrop = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+        var preDrop = CryBits.Contracts.Inventory.InventoryState.Empty.WithSlot(
             0,
-            new CryBits.Contracts.Components.ItemStack(item, 3));
-        var afterDrop = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+            new CryBits.Contracts.Inventory.ItemStack(item, 3));
+        var afterDrop = CryBits.Contracts.Inventory.InventoryState.Empty.WithSlot(
             0,
-            new CryBits.Contracts.Components.ItemStack(item, 2));
+            new CryBits.Contracts.Inventory.ItemStack(item, 2));
         Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(tick: 10, inventoryOverride: preDrop)));
 
         var groundKey = new EntityKey(Guid.CreateVersion7());
-        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+        var drop = new CryBits.Simulation.GroundItems.ItemDropCustody(
             owner.State.Zone,
             groundKey,
             ownerKey,
@@ -1590,10 +1590,10 @@ public sealed class TickCharacterPersistenceTests
             afterDrop);
         Assert.True(persistence.TryRecordDrop(in drop));
 
-        var pickedInventory = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+        var pickedInventory = CryBits.Contracts.Inventory.InventoryState.Empty.WithSlot(
             0,
-            new CryBits.Contracts.Components.ItemStack(item, 1));
-        var pickup = new CryBits.Simulation.Systems.GroundItems.ItemPickupCustody(
+            new CryBits.Contracts.Inventory.ItemStack(item, 1));
+        var pickup = new CryBits.Simulation.GroundItems.ItemPickupCustody(
             owner.State.Zone,
             groundKey,
             pickerKey,
@@ -1624,7 +1624,7 @@ public sealed class TickCharacterPersistenceTests
         var item = snapshot.Inventory.GetSlot(3).Item;
         var afterDrop = snapshot.Inventory.WithAmount(3, 1);
         var groundKey = new EntityKey(Guid.CreateVersion7());
-        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+        var drop = new CryBits.Simulation.GroundItems.ItemDropCustody(
             owner.State.Zone,
             groundKey,
             ownerKey,
@@ -1635,14 +1635,14 @@ public sealed class TickCharacterPersistenceTests
             afterDrop);
         Assert.True(persistence.TryRecordDrop(in drop));
 
-        var trade = new CryBits.Simulation.Domain.Trade.TradeId(21);
-        var entry = new CryBits.Simulation.Domain.Trade.TradeJournalEntry(
+        var trade = new CryBits.Simulation.Trade.TradeId(21);
+        var entry = new CryBits.Simulation.Trade.TradeJournalEntry(
             trade,
             new Tick(10),
             ownerKey,
             secondKey,
             afterDrop,
-            CryBits.Contracts.Components.InventoryState.Empty);
+            CryBits.Contracts.Inventory.InventoryState.Empty);
 
         worker.Accept = false;
         Assert.False(persistence.TryRecord(in entry));
@@ -1672,7 +1672,7 @@ public sealed class TickCharacterPersistenceTests
         var item = snapshot.Inventory.GetSlot(3).Item;
         var afterDrop = snapshot.Inventory.WithAmount(3, 1);
         var groundKey = new EntityKey(Guid.CreateVersion7());
-        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+        var drop = new CryBits.Simulation.GroundItems.ItemDropCustody(
             owner.State.Zone,
             groundKey,
             ownerKey,
@@ -1683,10 +1683,10 @@ public sealed class TickCharacterPersistenceTests
             afterDrop);
         Assert.True(persistence.TryRecordDrop(in drop));
 
-        var pickedInventory = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+        var pickedInventory = CryBits.Contracts.Inventory.InventoryState.Empty.WithSlot(
             0,
-            new CryBits.Contracts.Components.ItemStack(item, 1));
-        var pickup = new CryBits.Simulation.Systems.GroundItems.ItemPickupCustody(
+            new CryBits.Contracts.Inventory.ItemStack(item, 1));
+        var pickup = new CryBits.Simulation.GroundItems.ItemPickupCustody(
             owner.State.Zone,
             groundKey,
             pickerKey,
@@ -1721,7 +1721,7 @@ public sealed class TickCharacterPersistenceTests
         var item = snapshot.Inventory.GetSlot(3).Item;
         var afterDrop = snapshot.Inventory.WithAmount(3, 1);
         var groundKey = new EntityKey(Guid.CreateVersion7());
-        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+        var drop = new CryBits.Simulation.GroundItems.ItemDropCustody(
             owner.State.Zone,
             groundKey,
             ownerKey,
@@ -1737,10 +1737,10 @@ public sealed class TickCharacterPersistenceTests
         Assert.Equal(1, durable.State.Inventory.Sum(slot => slot.Amount));
 
         persistence.BeginTick(new Tick(50));
-        var pickedInventory = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+        var pickedInventory = CryBits.Contracts.Inventory.InventoryState.Empty.WithSlot(
             0,
-            new CryBits.Contracts.Components.ItemStack(item, 1));
-        var pickup = new CryBits.Simulation.Systems.GroundItems.ItemPickupCustody(
+            new CryBits.Contracts.Inventory.ItemStack(item, 1));
+        var pickup = new CryBits.Simulation.GroundItems.ItemPickupCustody(
             owner.State.Zone,
             groundKey,
             pickerKey,
@@ -1788,20 +1788,20 @@ public sealed class TickCharacterPersistenceTests
         persistence.BeginTick(new Tick(10));
         var zone = TestData.Zone;
 
-        var trade = new CryBits.Simulation.Domain.Trade.TradeId(31);
-        var tradeEntry = new CryBits.Simulation.Domain.Trade.TradeJournalEntry(
+        var trade = new CryBits.Simulation.Trade.TradeId(31);
+        var tradeEntry = new CryBits.Simulation.Trade.TradeJournalEntry(
             trade,
             new Tick(10),
             tradeAKey,
             tradeBKey,
-            CryBits.Contracts.Components.InventoryState.Empty,
-            CryBits.Contracts.Components.InventoryState.Empty);
+            CryBits.Contracts.Inventory.InventoryState.Empty,
+            CryBits.Contracts.Inventory.InventoryState.Empty);
         var item = new ContentId<CryBits.Content.Definitions.ItemDefinition>(Guid.CreateVersion7());
-        var afterDrop = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+        var afterDrop = CryBits.Contracts.Inventory.InventoryState.Empty.WithSlot(
             1,
-            new CryBits.Contracts.Components.ItemStack(item, 1));
+            new CryBits.Contracts.Inventory.ItemStack(item, 1));
         var groundKey = new EntityKey(Guid.CreateVersion7());
-        var drop = new CryBits.Simulation.Systems.GroundItems.ItemDropCustody(
+        var drop = new CryBits.Simulation.GroundItems.ItemDropCustody(
             zone,
             groundKey,
             ownerKey,
@@ -1810,10 +1810,10 @@ public sealed class TickCharacterPersistenceTests
             1,
             new Tick(10),
             afterDrop);
-        var pickedInventory = CryBits.Contracts.Components.InventoryState.Empty.WithSlot(
+        var pickedInventory = CryBits.Contracts.Inventory.InventoryState.Empty.WithSlot(
             0,
-            new CryBits.Contracts.Components.ItemStack(item, 1));
-        var pickup = new CryBits.Simulation.Systems.GroundItems.ItemPickupCustody(
+            new CryBits.Contracts.Inventory.ItemStack(item, 1));
+        var pickup = new CryBits.Simulation.GroundItems.ItemPickupCustody(
             zone,
             groundKey,
             pickerKey,

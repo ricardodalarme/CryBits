@@ -1,9 +1,11 @@
-using CryBits.Simulation.Systems.Common;
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
+using CryBits.Simulation.Common;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Core.Ids;
@@ -12,9 +14,8 @@ using CryBits.Core.Time;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Spawning;
 using Mining.Shared;
-using Vitals = CryBits.Contracts.Components.Vitals;
+using VitalPools = CryBits.Contracts.Vitals.VitalPools;
 
 namespace Mining.Server;
 
@@ -31,7 +32,7 @@ public sealed record MiningOptions(int ExperiencePerLevel = 100, int ReachInTile
     Name = "mygame.ore_spawn",
     Phase = SystemPhase.PreSimulation,
     Reads = [],
-    Writes = [typeof(Position), typeof(Movement), typeof(Vitals), typeof(NpcState), typeof(OreNode)])]
+    Writes = [typeof(Position), typeof(MovementState), typeof(VitalPools), typeof(NpcState), typeof(OreNode)])]
 public sealed class OreNodeSpawnSystem : ISystem
 {
     private const int FirstSpawnIndex = 100_000;
@@ -95,8 +96,8 @@ public sealed class OreNodeSpawnSystem : ISystem
                     var position = new Position(map.Definition.Id, tile.ToWorldCenter(), Direction.Down);
                     var handle = world.Create(key);
                     world.Add(handle, position);
-                    world.Add(handle, new Movement(0, MovementMode.Walk, 0, Moving: false));
-                    world.Add(handle, new Vitals(1000, 0, 1000, 0));
+                    world.Add(handle, new MovementState(0, MovementMode.Walk, 0, Moving: false));
+                    world.Add(handle, new VitalPools(1000, 0, 1000, 0));
                     world.Add(handle, new NpcState(MiningContent.NodeDefinition, EntityHandle.None, index, 0));
                     world.Add(handle, new OreNode(ore.Id));
                     context.Spatial.Add(handle, position, collidable: false);
@@ -184,7 +185,7 @@ public sealed class StarterHammerSystem : ISystem
 /// <summary>The mining rules of the sample module: starts players at level 1 and answers mine commands.</summary>
 [System(
     Name = "mygame.mining",
-    Reads = [typeof(MiningSkill), typeof(OreNode), typeof(Position), typeof(PlayerProfile), typeof(Vitals)],
+    Reads = [typeof(MiningSkill), typeof(OreNode), typeof(Position), typeof(PlayerProfile), typeof(VitalPools)],
     Writes = [typeof(MiningSkill)])]
 [Handles(typeof(Mine))]
 public sealed class MiningSystem(MiningOptions options) : ISystem
@@ -230,7 +231,7 @@ public sealed class MiningSystem(MiningOptions options) : ISystem
             if (!world.Entities.IsAlive(sent.Actor)
                 || !world.Has<MiningSkill>(sent.Actor)
                 || !world.Has<Position>(sent.Actor)
-                || (world.Has<Vitals>(sent.Actor) && world.Read<Vitals>(sent.Actor).Hp <= 0))
+                || (world.Has<VitalPools>(sent.Actor) && world.Read<VitalPools>(sent.Actor).Hp <= 0))
             {
                 ModuleCommands.Reject(context, sent, CommandRejectionReason.InvalidState);
                 continue;

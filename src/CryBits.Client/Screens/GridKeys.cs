@@ -1,6 +1,5 @@
-using CryBits.Client.Input;
+using CryBits.Client.Inventory;
 using CryBits.Client.Interface;
-using CryBits.Client.Screens.Shared;
 using Microsoft.Xna.Framework.Input;
 using Keys = Microsoft.Xna.Framework.Input.Keys;
 

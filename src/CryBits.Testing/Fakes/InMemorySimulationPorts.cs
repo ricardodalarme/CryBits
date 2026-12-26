@@ -1,5 +1,5 @@
-using CryBits.Simulation.Domain.Party;
-using CryBits.Simulation.Domain.Trade;
+using CryBits.Simulation.Party;
+using CryBits.Simulation.Trade;
 using CryBits.Simulation.Snapshots;
 
 namespace CryBits.Testing.Fakes;

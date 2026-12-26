@@ -1,4 +1,17 @@
-using CryBits.Contracts.Components;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Events;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Party;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Shops;
+using CryBits.Contracts.Statuses;
+using CryBits.Contracts.Trade;
 using CryBits.Content.Definitions;
 using System.Buffers;
 using CryBits.Core.Ids;
@@ -6,7 +19,6 @@ using CryBits.Networking.Commands;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
-using CryBits.Contracts.Commands;
 
 namespace CryBits.Client.Commands;
 
@@ -377,7 +389,7 @@ public sealed class ClientCommandEncoder
 
         return Frame(
             GameplayCommandKind.Chat,
-            new Chat(
+            new Networking.Messages.Chat(
                 _wireActor.Value,
                 command.Sequence,
                 command.Channel,

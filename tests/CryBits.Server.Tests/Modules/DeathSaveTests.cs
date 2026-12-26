@@ -1,6 +1,6 @@
+using CryBits.Contracts.Vitals;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Rules;
-using CryBits.Contracts.Components;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Persistence.EntityFrameworkCore.Json;
@@ -10,12 +10,10 @@ using CryBits.Server.Composition;
 using CryBits.Server.Persistence;
 using CryBits.Server.Tests.Integration;
 using CryBits.Server.Ticking;
-using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
-using Xunit;
-using Progression = CryBits.Contracts.Components.Progression;
+using ProgressionState = CryBits.Contracts.Progression.ProgressionState;
 using SimulationSnapshot = CryBits.Simulation.Snapshots.CharacterSnapshot;
 
 namespace CryBits.Server.Tests.Modules;
@@ -41,10 +39,10 @@ public sealed class DeathSaveTests
         var record = TestData.Character("Alice", characterId: Guid.Parse("d3000000-0000-4000-8000-0000000000d1"));
 
         var first = new Server(content, record);
-        first.Write<Progression>(value => value with { Level = 1, Experience = 80 });
-        first.Write<Vitals>(value => value with { Hp = 0 });
+        first.Write<ProgressionState>(value => value with { Level = 1, Experience = 80 });
+        first.Write<VitalPools>(value => value with { Hp = 0 });
         first.PostSimulation(1);
-        var charged = first.Read<Progression>().Experience;
+        var charged = first.Read<ProgressionState>().Experience;
         Assert.Equal(75, charged);
         record = first.Save(record);
 
@@ -53,18 +51,18 @@ public sealed class DeathSaveTests
         {
             var next = new Server(content, record);
             next.PostSimulation(1);
-            Assert.Equal(charged, next.Read<Progression>().Experience);
+            Assert.Equal(charged, next.Read<ProgressionState>().Experience);
             record = next.Save(record);
         }
 
         var last = new Server(content, record);
         last.PostSimulation(1);
         last.PostSimulation(Wait);
-        Assert.True(last.Read<Vitals>().IsDead);
+        Assert.True(last.Read<VitalPools>().IsDead);
 
         last.PostSimulation(Wait + 1);
-        Assert.False(last.Read<Vitals>().IsDead);
-        Assert.Equal(charged, last.Read<Progression>().Experience);
+        Assert.False(last.Read<VitalPools>().IsDead);
+        Assert.Equal(charged, last.Read<ProgressionState>().Experience);
     }
 
     // One start of the production zone with the character spawned from its saved record.

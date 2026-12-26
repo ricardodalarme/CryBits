@@ -1,10 +1,10 @@
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Spells;
 using CryBits.Client.Tests.Replication;
 using CryBits.Client.World;
 using CryBits.Contracts.Components;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Events;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;

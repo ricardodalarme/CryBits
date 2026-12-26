@@ -1,3 +1,12 @@
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Progression;
+using CryBits.Simulation.Party;
 using CryBits.Networking.Versioning;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -10,20 +19,14 @@ using CryBits.Core.Time;
 using CryBits.Networking.Abstractions;
 using CryBits.Persistence.Models;
 using CryBits.Networking.Errors;
-using CryBits.Networking.Handshake;
 using CryBits.Networking.Messages;
 using CryBits.Server.Characters;
 using CryBits.Server.Options;
 using CryBits.Server.Sessions;
 using CryBits.Server.Ticking;
-using CryBits.Server.Tests;
 using CryBits.Server.Tests.Replication;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
-using CryBits.Simulation.Domain.Party;
-using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Zones;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 using WireProtocolError = CryBits.Networking.Messages.ProtocolError;
 
 namespace CryBits.Server.Tests.Integration;
@@ -60,8 +63,8 @@ public sealed class OnlineHandshakeTests
         Assert.Equal(TestData.ClassId, harness.Zone.World.Read<PlayerProfile>(handle).Class);
         Assert.Equal(80, harness.Zone.World.Read<VitalsComponent>(handle).Hp);
         Assert.Equal(100, harness.Zone.World.Read<VitalsComponent>(handle).MaxHp);
-        Assert.Equal(7, harness.Zone.World.Read<Progression>(handle).Level);
-        Assert.Equal(1234, harness.Zone.World.Read<Progression>(handle).Experience);
+        Assert.Equal(7, harness.Zone.World.Read<ProgressionState>(handle).Level);
+        Assert.Equal(1234, harness.Zone.World.Read<ProgressionState>(handle).Experience);
         Assert.Equal(1, harness.Zone.World.Read<InventoryState>(handle).UsedSlotCount);
         Assert.Equal(1, harness.Zone.World.Read<EquipmentState>(handle).UsedSlotCount);
         Assert.Equal(1, harness.Zone.World.Read<HotbarState>(handle).UsedSlotCount);
@@ -235,7 +238,7 @@ public sealed class OnlineHandshakeTests
         ulong secondRevisionBefore = harness.SecondZone!.World.Revision;
         _ = harness.Tick();
 
-        // The copy succeeded, then preparing the copied player failed because it has no Combat component:
+        // The copy succeeded, then preparing the copied player failed because it has no AttackState component:
         // the target copy is removed again and the source character stays in its zone.
         Assert.True(harness.Zone.World.Entities.IsAlive(handle));
         Assert.Equal(TestData.Zone, actor.Observer.Zone);
@@ -1416,7 +1419,7 @@ public sealed class OnlineHandshakeTests
 
             if (result.IsSuccess)
             {
-                _ = zone.World.Remove<Combat>(result.Value);
+                _ = zone.World.Remove<AttackState>(result.Value);
             }
 
             return result;

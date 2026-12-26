@@ -1,10 +1,12 @@
-using CryBits.Simulation.Systems.Common;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Statuses;
+using CryBits.Simulation.Common;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
 using CryBits.Core.Collections;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
@@ -16,11 +18,10 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Statuses;
 using CryBits.Simulation.Zones;
 using CryBits.Simulation.Tests.Harness;
 using CryBits.Testing.Replay;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Systems.Statuses;
 
@@ -103,7 +104,7 @@ public sealed class StatusSystemTests
         world.Components.Register<StatusImmunity>(ComponentId.StatusImmunity);
         world.Components.Register<PlayerProfile>(ComponentId.PlayerProfile);
         world.Components.Register<Position>(ComponentId.Position);
-        world.Components.Register<CryBits.Contracts.Components.Combat>(ComponentId.Combat);
+        world.Components.Register<CryBits.Contracts.Combat.AttackState>(ComponentId.Combat);
         return world;
     }
 
@@ -225,7 +226,7 @@ public sealed class StatusSystemTests
             world.Add(p, new PlayerProfile(FixedString64.From("Player"), classId, 0));
             world.Add(p, new Position(mapId, WorldPosition.Zero, Direction.Down));
             world.Add(p, new VitalsComponent(100, 100, 50, 50));
-            world.Add(p, default(CryBits.Contracts.Components.Combat));
+            world.Add(p, default(CryBits.Contracts.Combat.AttackState));
         }
 
         var random = DeterministicRandom.Create(123);

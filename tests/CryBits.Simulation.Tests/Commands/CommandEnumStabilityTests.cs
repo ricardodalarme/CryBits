@@ -1,4 +1,5 @@
-using CryBits.Contracts.Commands;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Common;
 
 namespace CryBits.Simulation.Tests.Commands;
 

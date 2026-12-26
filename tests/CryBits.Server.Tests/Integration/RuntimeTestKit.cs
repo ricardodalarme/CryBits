@@ -1,3 +1,11 @@
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Death;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Spawning;
+using CryBits.Simulation.Party;
 using System.Buffers;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -21,17 +29,11 @@ using CryBits.Server.Ticking;
 using CryBits.Server.Tests.Ingress;
 using CryBits.Server.Tests.Replication;
 using CryBits.Server.World;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
-using CryBits.Simulation.Domain.Party;
-using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using SimulationWorld = CryBits.Simulation.Ecs.World;
-using Microsoft.Extensions.Options;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -490,7 +492,7 @@ internal sealed class RuntimeHarness : IDisposable
     public EntityHandle SpawnPlayer(int x = 10, int y = 10, EntityKey? key = null, string name = "Hero")
     {
         var handle = ReplicationTestKit.NewPlayer(LiveZone, x, y, name, key ?? IngressTestKit.PlayerKey);
-        _ = LiveZone.World.Add(handle, default(CryBits.Contracts.Components.QuestLog));
+        _ = LiveZone.World.Add(handle, default(CryBits.Contracts.Quests.QuestLog));
         return handle;
     }
 

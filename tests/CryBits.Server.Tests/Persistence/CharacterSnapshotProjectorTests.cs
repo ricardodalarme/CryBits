@@ -1,10 +1,10 @@
+using CryBits.Contracts.Quests;
 using System.Text.Json;
 using CryBits.Core.Collections;
 using CryBits.Core.Math;
 using CryBits.Core.Ids;
 using CryBits.Content.Definitions;
 using CryBits.Server.Persistence;
-using CryBits.Contracts.Components;
 using CryBits.Persistence.Models;
 
 namespace CryBits.Server.Tests.Durability;

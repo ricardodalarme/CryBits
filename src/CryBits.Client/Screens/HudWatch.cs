@@ -1,4 +1,4 @@
-using CryBits.Client.Screens.Shared;
+using CryBits.Client.Combat;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
@@ -40,7 +40,7 @@ internal sealed class HudWatch(ScreenContext context, PlayerTarget target)
         {
             foreach (ReplicaEntity entity in context.World.Entities)
             {
-                if (entity.Kind == CryBits.Contracts.Events.EntityKind.Player && entity.Key != context.Player.Key)
+                if (entity.Kind == CryBits.Contracts.Common.EntityKind.Player && entity.Key != context.Player.Key)
                 {
                     nearbyHash = HashCode.Combine(nearbyHash, entity.Key, entity.Profile, entity.Vitals);
                 }

@@ -31,8 +31,8 @@ namespace CryBits.Client.Replication;
 /// </para>
 /// <list type="bullet">
 /// <item><description><c>Position</c> (17): <c>i32 tileX, i32 tileY, i32 worldX, i32 worldY, u8 facing</c>.</description></item>
-/// <item><description><c>Movement</c> (3): <c>u8 heading, u8 pace, u8 moving</c>.</description></item>
-/// <item><description><c>Vitals</c> (16): <c>i32 hp, i32 mp, i32 maxHp, i32 maxMp</c>.</description></item>
+/// <item><description><c>MovementState</c> (3): <c>u8 heading, u8 pace, u8 moving</c>.</description></item>
+/// <item><description><c>VitalPools</c> (16): <c>i32 hp, i32 mp, i32 maxHp, i32 maxMp</c>.</description></item>
 /// <item><description>
 /// <c>Appearance</c> (39): <c>16-byte asset id, i32 palette, u8 gender, u8 hair, u8 body, 16-byte look id</c>.
 /// </description></item>
@@ -52,7 +52,7 @@ namespace CryBits.Client.Replication;
 /// </list>
 /// <para>
 /// The canonical body layout is not owned here. Per ADR-034, W7-F owns the replication and
-/// component-body codec (including the <c>Movement</c> body, protocol id 2) and W4-H owns the inventory
+/// component-body codec (including the <c>MovementState</c> body, protocol id 2) and W4-H owns the inventory
 /// changed-field mask and slot layout; this reader is the client's provisional projection of those
 /// layouts until the canonical codec supersedes it behind <see cref="IReplicaComponentReader"/>. A
 /// mismatch must degrade, not crash: a body whose length or internal shape does not match is dropped
@@ -529,7 +529,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
     }
 
     private static bool TryReadInventoryDeltaView(ReadOnlySpan<byte> body, out InventoryDeltaView delta) =>
-        TryReadInventoryDeltaView(body, CryBits.Contracts.Components.InventoryState.Capacity, out delta);
+        TryReadInventoryDeltaView(body, CryBits.Contracts.Inventory.InventoryState.Capacity, out delta);
 
     private static bool TryReadInventoryDeltaView(
         ReadOnlySpan<byte> body,

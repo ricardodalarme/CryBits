@@ -1,7 +1,7 @@
+using CryBits.Contracts.Movement;
 using CryBits.Client.Commands;
 using CryBits.Core.Math;
 using CryBits.Client.Input;
-using CryBits.Contracts.Components;
 
 namespace CryBits.Client.Tests.Input;
 

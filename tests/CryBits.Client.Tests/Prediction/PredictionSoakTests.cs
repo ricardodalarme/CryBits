@@ -1,3 +1,6 @@
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Movement;
+using CryBits.Simulation.Movement;
 using System.Collections.Immutable;
 using CryBits.Client.Commands;
 using CryBits.Client.Prediction;
@@ -7,8 +10,6 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Determinism;
@@ -17,12 +18,10 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Movement;
 using SimWorld = CryBits.Simulation.Ecs.World;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 using CryBits.Simulation.Zones;
 
 namespace CryBits.Client.Tests.Prediction;
@@ -85,7 +84,7 @@ public sealed class PredictionSoakTests
         MovementRules rules = content.Rules.Movement;
         WorldPosition startWorld = Start.ToWorldCenter();
         world.Add(player, new Position(Map, startWorld, Direction.Down));
-        world.Add(player, new Movement(0, MovementMode.Run, rules.RunUnitsPerTick, Moving: false));
+        world.Add(player, new MovementState(0, MovementMode.Run, rules.RunUnitsPerTick, Moving: false));
         world.Add(player, new VitalsComponent(100, 0, 100, 0));
         world.Add(player, new PlayerProfile(default, ClassId, 0));
 
@@ -192,7 +191,7 @@ public sealed class PredictionSoakTests
             boundary.Commands.Clear();
 
             Position authoritative = world.Read<Position>(player);
-            uint ack = world.Read<Movement>(player).Sequence;
+            uint ack = world.Read<MovementState>(player).Sequence;
             snapshots.Send(tick, new ServerSnapshot(authoritative, ack));
 
             if (authoritative.World != startCheck)
@@ -214,7 +213,7 @@ public sealed class PredictionSoakTests
         Assert.True(snapshots.Lost > 0, "The snapshot lane must actually lose some datagrams.");
         Assert.True(visible == 0, string.Create(
             System.Globalization.CultureInfo.InvariantCulture,
-            $"Visible corrections: {visible} of {corrections} (first tick {firstCorrectionTick}, worst delta squared {worstDeltaSquared}, smoothed starts {correctionStarted}, unacked peak {unackedPeak}, cmd sent/lost {commands.Sent}/{commands.Lost}, snap sent/lost {snapshots.Sent}/{snapshots.Lost}, final predicted {prediction.Position.World}, server {world.Read<Position>(player).World}, ack {prediction.LastAckedSequence}/{world.Read<Movement>(player).Sequence})."));
+            $"Visible corrections: {visible} of {corrections} (first tick {firstCorrectionTick}, worst delta squared {worstDeltaSquared}, smoothed starts {correctionStarted}, unacked peak {unackedPeak}, cmd sent/lost {commands.Sent}/{commands.Lost}, snap sent/lost {snapshots.Sent}/{snapshots.Lost}, final predicted {prediction.Position.World}, server {world.Read<Position>(player).World}, ack {prediction.LastAckedSequence}/{world.Read<MovementState>(player).Sequence})."));
     }
 
     [Fact]
@@ -236,7 +235,7 @@ public sealed class PredictionSoakTests
         MovementRules rules = content.Rules.Movement;
         WorldPosition startWorld = Start.ToWorldCenter();
         world.Add(player, new Position(Map, startWorld, Direction.Down));
-        world.Add(player, new Movement(0, MovementMode.Run, rules.RunUnitsPerTick, Moving: false));
+        world.Add(player, new MovementState(0, MovementMode.Run, rules.RunUnitsPerTick, Moving: false));
         world.Add(player, new VitalsComponent(100, 0, 100, 0));
         world.Add(player, new PlayerProfile(default, ClassId, 0));
 
@@ -357,7 +356,7 @@ public sealed class PredictionSoakTests
             boundary.Commands.Clear();
 
             Position authoritative = world.Read<Position>(player);
-            uint ack = world.Read<Movement>(player).Sequence;
+            uint ack = world.Read<MovementState>(player).Sequence;
             snapshots.Send(tick, new ServerSnapshot(authoritative, ack));
 
             if (authoritative.World != startCheck)
@@ -376,7 +375,7 @@ public sealed class PredictionSoakTests
         Assert.True(snapshots.Lost > 0, "The snapshot lane must lose packets.");
         Assert.True(visible == 0, string.Create(
             System.Globalization.CultureInfo.InvariantCulture,
-            $"Visible corrections {visible} of {corrections} (worst delta squared {worstDelta}), packets sent/lost {packets.Sent}/{packets.Lost}, snapshots {snapshots.Sent}/{snapshots.Lost}, final predicted {prediction.Position.World}, server {world.Read<Position>(player).World}, ack {prediction.LastAckedSequence}/{world.Read<Movement>(player).Sequence}."));
+            $"Visible corrections {visible} of {corrections} (worst delta squared {worstDelta}), packets sent/lost {packets.Sent}/{packets.Lost}, snapshots {snapshots.Sent}/{snapshots.Lost}, final predicted {prediction.Position.World}, server {world.Read<Position>(player).World}, ack {prediction.LastAckedSequence}/{world.Read<MovementState>(player).Sequence}."));
     }
 
     private sealed class ServerSnapshot(Position position, uint ackInputSequence)

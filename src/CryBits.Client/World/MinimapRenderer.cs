@@ -1,6 +1,5 @@
+using CryBits.Client.Maps;
 using CryBits.Client.MonoGame;
-using CryBits.Client.Screens.Minimap;
-using CryBits.Client.Screens.Shared;
 using CryBits.Content.Maps;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;

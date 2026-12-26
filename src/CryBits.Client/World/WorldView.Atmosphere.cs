@@ -1,6 +1,6 @@
+using CryBits.Contracts.Common;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
-using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Atmosphere;

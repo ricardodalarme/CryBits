@@ -1,4 +1,4 @@
-using CryBits.Simulation.Systems.Common;
+using CryBits.Simulation.Common;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.Text;
@@ -519,7 +519,7 @@ public sealed class VariableStore
         }
 
         // Explored ground changes as characters walk, and is nothing quests or events react to.
-        if (key.StartsWith(Systems.Maps.Explored.KeyPrefix, StringComparison.Ordinal))
+        if (key.StartsWith(CryBits.Simulation.Maps.Explored.KeyPrefix, StringComparison.Ordinal))
         {
             return true;
         }
@@ -532,8 +532,8 @@ public sealed class VariableStore
     }
 
     private static bool IsAboutMaps(string key) =>
-        key.StartsWith(Systems.Maps.Explored.KeyPrefix, StringComparison.Ordinal)
-        || key.StartsWith(Systems.Maps.MapNotes.KeyPrefix, StringComparison.Ordinal);
+        key.StartsWith(CryBits.Simulation.Maps.Explored.KeyPrefix, StringComparison.Ordinal)
+        || key.StartsWith(CryBits.Simulation.Maps.MapNotes.KeyPrefix, StringComparison.Ordinal);
 
     // Only a new key asks, and only a store near its limit has to count.
     private static bool IsFull(Dictionary<string, VariableValue> map, bool aboutMaps)

@@ -1,4 +1,7 @@
-using CryBits.Contracts.Commands;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Combat;
+using CryBits.Simulation.Combat;
+using CryBits.Simulation.Movement;
 using CryBits.Content.Definitions;
 using System.Buffers;
 using System.Buffers.Binary;
@@ -14,11 +17,7 @@ using CryBits.Server.Replication;
 using CryBits.Server.Tests.Ingress;
 using CryBits.Server.Tests.Replication;
 using CryBits.Server.Ticking;
-using CryBits.Contracts.Components;
-using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Systems.Combat;
-using CryBits.Simulation.Systems.Movement;
-using Vitals = CryBits.Contracts.Components.Vitals;
+using VitalPools = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -457,14 +456,14 @@ public sealed class EventFanOutTests
         EntityHandle victim = harness.SpawnPlayer(11, 10, FarKey);
 
         // The attacker needs a combat state; the victim only needs position and vitals.
-        _ = harness.Zone.World.Add(attacker, new Combat(EntityHandle.None, 0, 10));
+        _ = harness.Zone.World.Add(attacker, new AttackState(EntityHandle.None, 0, 10));
 
         JoinedSession attackerSession = await harness.JoinAsync();
         JoinedSession victimSession = await harness.JoinAsync(key: FarKey);
 
         harness.Tick();
 
-        int before = harness.Zone.World.Read<Vitals>(victim).Hp;
+        int before = harness.Zone.World.Read<VitalPools>(victim).Hp;
         WireEntityId victimAlias = AliasOf(harness, attackerSession, victim);
         uint sequence = 1;
 
@@ -480,7 +479,7 @@ public sealed class EventFanOutTests
         TickResult result = harness.Tick();
 
         var damage = Assert.Single(DamageEvents(attackerSession));
-        int after = harness.Zone.World.Read<Vitals>(victim).Hp;
+        int after = harness.Zone.World.Read<VitalPools>(victim).Hp;
 
         Assert.Equal(before - after, damage.Amount);
         Assert.True(damage.Amount > 0);
@@ -632,7 +631,7 @@ public sealed class EventFanOutTests
 
             if (id == SnapshotComponentId.Vitals)
             {
-                if (!SnapshotComponentBodyCodec.TryReadVitals(set.Slice(offset + 4, length), out Vitals vitals))
+                if (!SnapshotComponentBodyCodec.TryReadVitals(set.Slice(offset + 4, length), out VitalPools vitals))
                 {
                     return false;
                 }

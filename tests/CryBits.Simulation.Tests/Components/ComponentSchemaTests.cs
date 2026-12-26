@@ -1,8 +1,26 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Events;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Quests;
+using CryBits.Contracts.Shops;
+using CryBits.Contracts.Spawning;
+using CryBits.Contracts.Statuses;
+using CryBits.Contracts.Vitals;
 using CryBits.Contracts.Spells;
 using CryBits.Contracts.Components;
 using System.Runtime.CompilerServices;
-using MovementComponent = CryBits.Contracts.Components.Movement;
-using Vitals = CryBits.Contracts.Components.Vitals;
+using MovementComponent = CryBits.Contracts.Movement.MovementState;
+using VitalPools = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Components;
 
@@ -15,14 +33,14 @@ public sealed class ComponentSchemaTests
     {
         AssertUnmanaged<Position>();
         AssertUnmanaged<MovementComponent>();
-        AssertUnmanaged<Vitals>();
+        AssertUnmanaged<VitalPools>();
         AssertUnmanaged<Appearance>();
         AssertUnmanaged<PlayerProfile>();
         AssertUnmanaged<NpcState>();
         AssertUnmanaged<PathFollow>();
         AssertUnmanaged<Aggro>();
-        AssertUnmanaged<Combat>();
-        AssertUnmanaged<Progression>();
+        AssertUnmanaged<AttackState>();
+        AssertUnmanaged<ProgressionState>();
         AssertUnmanaged<Spawn>();
         AssertUnmanaged<ZoneTransfer>();
         AssertUnmanaged<InventoryState>();
@@ -50,7 +68,7 @@ public sealed class ComponentSchemaTests
             ComponentId.Position,
             ComponentFlags.Replicated | ComponentFlags.Persistent);
         AssertSchema<MovementComponent>(ComponentId.Movement, ComponentFlags.Replicated);
-        AssertSchema<Vitals>(
+        AssertSchema<VitalPools>(
             ComponentId.Vitals,
             ComponentFlags.Replicated | ComponentFlags.Persistent);
         AssertSchema<Appearance>(
@@ -62,8 +80,8 @@ public sealed class ComponentSchemaTests
         AssertSchema<NpcState>(ComponentId.NpcState, ComponentFlags.ServerOnly);
         AssertSchema<PathFollow>(ComponentId.PathFollow, ComponentFlags.ServerOnly);
         AssertSchema<Aggro>(ComponentId.Aggro, ComponentFlags.ServerOnly);
-        AssertSchema<Combat>(ComponentId.Combat, ComponentFlags.ServerOnly);
-        AssertSchema<Progression>(
+        AssertSchema<AttackState>(ComponentId.Combat, ComponentFlags.ServerOnly);
+        AssertSchema<ProgressionState>(
             ComponentId.Progression,
             ComponentFlags.Replicated | ComponentFlags.Persistent);
         AssertSchema<Spawn>(ComponentId.Spawn, ComponentFlags.ServerOnly);
@@ -122,15 +140,15 @@ public sealed class ComponentSchemaTests
         (ushort Id, string Name, int Size)[] expected =
         [
             (ComponentId.Position, nameof(Position), 28),
-            (ComponentId.Movement, "Movement", 36),
-            (ComponentId.Vitals, nameof(Vitals), 16),
+            (ComponentId.Movement, "MovementState", 36),
+            (ComponentId.Vitals, nameof(VitalPools), 16),
             (ComponentId.Appearance, nameof(Appearance), 40),
             (ComponentId.PlayerProfile, nameof(PlayerProfile), 88),
             (ComponentId.NpcState, nameof(NpcState), 40),
             (ComponentId.PathFollow, nameof(PathFollow), 12),
             (ComponentId.Aggro, nameof(Aggro), 24),
-            (ComponentId.Combat, nameof(Combat), 56),
-            (ComponentId.Progression, nameof(Progression), 168),
+            (ComponentId.Combat, nameof(AttackState), 56),
+            (ComponentId.Progression, nameof(ProgressionState), 168),
             (ComponentId.Spawn, nameof(Spawn), 56),
             (ComponentId.ZoneTransfer, nameof(ZoneTransfer), 44),
             (ComponentId.Inventory, nameof(InventoryState), 600),
@@ -205,7 +223,7 @@ public sealed class ComponentSchemaTests
     {
         Assert.True(ComponentSchemaCatalog.TryGet(ComponentId.Vitals, out var schema));
         Assert.Equal(ComponentId.Vitals, schema.Id);
-        Assert.Equal(nameof(Vitals), schema.Name);
+        Assert.Equal(nameof(VitalPools), schema.Name);
         Assert.Equal(ComponentSchemaCatalog.Get(ComponentId.Vitals), schema);
     }
 

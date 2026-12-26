@@ -214,7 +214,7 @@ public sealed class SnapshotBandwidthTests
         Assert.Equal(SnapshotComponentId.Mask(SnapshotComponentId.Vitals), update.ComponentMask);
         Assert.True(SnapshotComponentBodyCodec.TryReadVitals(
             update.Components.Span[4..],
-            out CryBits.Contracts.Components.Vitals vitals));
+            out CryBits.Contracts.Vitals.VitalPools vitals));
         Assert.Equal(3, vitals.Hp);
     }
 

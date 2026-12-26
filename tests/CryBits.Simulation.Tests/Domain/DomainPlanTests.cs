@@ -1,10 +1,18 @@
-using CryBits.Contracts.Components;
-using CryBits.Simulation.Domain.Party;
-using CryBits.Simulation.Domain.Trade;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Quests;
+using CryBits.Contracts.Vitals;
+using CryBits.Simulation.GroundItems;
+using CryBits.Simulation.Party;
+using CryBits.Simulation.Spawning;
+using CryBits.Simulation.Trade;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Snapshots;
-using CryBits.Simulation.Systems.GroundItems;
-using CryBits.Simulation.Systems.Spawning;
 
 namespace CryBits.Simulation.Tests.Domain;
 
@@ -63,8 +71,8 @@ public sealed class DomainPlanTests
         Assert.Contains(typeof(Position), snapshots.Reads);
         Assert.Contains(typeof(PlayerProfile), snapshots.Reads);
         Assert.Contains(typeof(Appearance), snapshots.Reads);
-        Assert.Contains(typeof(Vitals), snapshots.Reads);
-        Assert.Contains(typeof(Progression), snapshots.Reads);
+        Assert.Contains(typeof(VitalPools), snapshots.Reads);
+        Assert.Contains(typeof(ProgressionState), snapshots.Reads);
         Assert.Contains(typeof(InventoryState), snapshots.Reads);
         Assert.Contains(typeof(EquipmentState), snapshots.Reads);
         Assert.Contains(typeof(HotbarState), snapshots.Reads);

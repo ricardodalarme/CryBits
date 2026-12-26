@@ -1,6 +1,7 @@
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Vitals;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
-using CryBits.Simulation.Buffers;
 using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 
@@ -38,7 +39,7 @@ internal static class BufferTestKit
     {
         var world = new World();
         world.Components.Register<Position>(ComponentId.Position);
-        world.Components.Register<Vitals>(ComponentId.Vitals);
+        world.Components.Register<VitalPools>(ComponentId.Vitals);
         world.Components.Register<BufferPing>(200);
         world.Components.Register<BufferPong>(201);
         return world;

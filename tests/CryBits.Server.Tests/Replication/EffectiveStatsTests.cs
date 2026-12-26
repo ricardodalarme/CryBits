@@ -1,11 +1,12 @@
-using CryBits.Contracts.Events;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Progression;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication;
 using CryBits.Server.Tests.Integration;
-using CryBits.Contracts.Components;
-using CryBits.Simulation.Ecs;
 
 namespace CryBits.Server.Tests.Replication;
 
@@ -29,7 +30,7 @@ public sealed class EffectiveStatsTests
         // New equipment resends progression too: 2 strength spent on a base of 2.
         Assert.NotEqual(0ul, result.Mask & SnapshotComponentId.Mask(SnapshotComponentId.Progression));
         var writer = new SnapshotComponentSetWriter();
-        writer.WriteProgression(new Progression(120, 3, 1, 4, 6, 8, 10, 12));
+        writer.WriteProgression(new ProgressionState(120, 3, 1, 4, 6, 8, 10, 12));
         writer.WriteEquipment(zone.World.Read<EquipmentState>(player));
         Assert.Equal(writer.ToMemory().ToArray(), result.Components.ToArray());
     }

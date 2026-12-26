@@ -1,5 +1,4 @@
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Events;
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Simulation.Scheduling;
 

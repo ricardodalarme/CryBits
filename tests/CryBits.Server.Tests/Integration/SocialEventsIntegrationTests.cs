@@ -1,27 +1,22 @@
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Party;
+using CryBits.Contracts.Trade;
+using CryBits.Simulation.Party;
 using System.Buffers;
-using CryBits.Content.Definitions;
-using CryBits.Contracts;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
-using CryBits.Networking.Abstractions;
-using CryBits.Networking.Commands;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Server.Composition;
 using CryBits.Server.Interest;
 using CryBits.Server.Sessions;
-using CryBits.Server.World;
 using CryBits.Server.Ticking;
 using CryBits.Server.Tests.Replication;
 using CryBits.Core.Collections;
 using CryBits.Core.Math;
-using CryBits.Simulation.Domain.Party;
-using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
-using CryBits.Contracts.Components;
-using Vitals = CryBits.Contracts.Components.Vitals;
+using VitalPools = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -448,7 +443,7 @@ public sealed class SocialEventsIntegrationTests
         bobSession.Actor.Observer.EnterZone(secondZone);
         harness.Tick();
 
-        using (var write = targetZone.World.Write<Vitals>(bobSecond))
+        using (var write = targetZone.World.Write<VitalPools>(bobSecond))
         {
             write.Value = write.Value with { Hp = 37, MaxHp = 90 };
         }

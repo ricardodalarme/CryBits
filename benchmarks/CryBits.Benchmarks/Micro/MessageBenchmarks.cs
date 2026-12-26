@@ -1,8 +1,8 @@
 using System.Buffers;
 using System.Collections.Immutable;
 using BenchmarkDotNet.Attributes;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Movement;
 using CryBits.Contracts.Modules.Wire;
 using CryBits.Networking.Messages;
 using NewMove = CryBits.Networking.Messages.Move;

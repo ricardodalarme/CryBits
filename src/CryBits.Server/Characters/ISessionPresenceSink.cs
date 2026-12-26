@@ -1,6 +1,6 @@
+using CryBits.Simulation.Party;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Simulation.Domain.Party;
 
 namespace CryBits.Server.Characters;
 

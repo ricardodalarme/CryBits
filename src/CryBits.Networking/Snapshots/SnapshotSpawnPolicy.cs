@@ -1,4 +1,4 @@
-using CryBits.Contracts.Events;
+using CryBits.Contracts.Common;
 namespace CryBits.Networking.Snapshots;
 
 /// <summary>
@@ -16,7 +16,7 @@ namespace CryBits.Networking.Snapshots;
 /// </para>
 /// <para>
 /// The projection obligation is explicit. An NPC spawn carries the simulation-owned
-/// core components (<c>Position</c>, <c>Movement</c>, <c>Vitals</c>, <c>NpcState</c>)
+/// core components (<c>Position</c>, <c>MovementState</c>, <c>VitalPools</c>, <c>NpcState</c>)
 /// but not <c>Appearance</c>: the W7-D/W7-F projection synthesizes the renderable
 /// avatar from <c>NpcDefinition.Sprite</c> before encoding the spawn, so requiring
 /// <c>Appearance</c> here would reject every authoritative NPC spawn. A ground-item

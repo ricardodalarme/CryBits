@@ -1,24 +1,26 @@
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Commands;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Death;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Shops;
+using CryBits.Simulation.Trade;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
-using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Inventory;
-using CryBits.Simulation.Domain.Trade;
-using CryBits.Simulation.Systems.Inventory;
 using CryBits.Testing.Fakes;
-using Xunit;
-using InventoryState = CryBits.Contracts.Components.InventoryState;
-using Position = CryBits.Contracts.Components.Position;
-using Progression = CryBits.Contracts.Components.Progression;
-using Vitals = CryBits.Contracts.Components.Vitals;
+using InventoryState = CryBits.Contracts.Inventory.InventoryState;
+using Position = CryBits.Contracts.Movement.Position;
+using ProgressionState = CryBits.Contracts.Progression.ProgressionState;
+using VitalPools = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Systems.Effects;
 
@@ -41,8 +43,8 @@ public sealed class EffectSystemTests
         zone.AddCommand(new EffectRequest(player, npc, new DamageEffect(20)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
-        Assert.Equal(0, zone.World.Read<Vitals>(npc).Hp);
-        Assert.Equal(1, zone.World.Read<CryBits.Contracts.Components.Combat>(npc).LastHitTick);
+        Assert.Equal(0, zone.World.Read<VitalPools>(npc).Hp);
+        Assert.Equal(1, zone.World.Read<CryBits.Contracts.Combat.AttackState>(npc).LastHitTick);
         var damage = Assert.Single(zone.Events<DamageDealtEvent>().ToArray());
         Assert.Equal(player, damage.Attacker);
         Assert.Equal(npc, damage.Victim);
@@ -92,7 +94,7 @@ public sealed class EffectSystemTests
         zone.AddCommand(new EffectRequest(player, player, new ChangeVitalEffect(VitalKind.Mp, 100)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
-        Assert.Equal(new Vitals(70, 50, 100, 50), zone.World.Read<Vitals>(player));
+        Assert.Equal(new VitalPools(70, 50, 100, 50), zone.World.Read<VitalPools>(player));
         var applied = zone.Events<EffectAppliedEvent>().ToArray();
         Assert.Equal(3, applied.Length);
         Assert.Equal(EffectTypes.Heal, applied[0].Type.ToString());
@@ -110,18 +112,18 @@ public sealed class EffectSystemTests
         var zone = InventoryTestKit.NewZone(InventoryTestKit.NewContent(rules: GameRules.Default));
         var alice = zone.AddPlayer(PlayerKey, new TilePosition(1, 1));
         var bruna = zone.AddPlayer(2, new TilePosition(2, 1));
-        using (var write = zone.World.Write<Vitals>(bruna))
+        using (var write = zone.World.Write<VitalPools>(bruna))
         {
             write.Value = write.Value with { Mp = 5, MaxMp = 5 };
         }
 
-        var before = zone.World.Read<Vitals>(bruna);
+        var before = zone.World.Read<VitalPools>(bruna);
         Effect effect = vital is { } pool ? new ChangeVitalEffect(pool, -3) : new DrainEffect(3, 100);
 
         zone.AddCommand(new EffectRequest(alice, bruna, effect));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
-        Assert.Equal(before, zone.World.Read<Vitals>(bruna));
+        Assert.Equal(before, zone.World.Read<VitalPools>(bruna));
     }
 
     [Fact]
@@ -160,7 +162,7 @@ public sealed class EffectSystemTests
         Assert.Equal(25, applied.Amount);
         zone.RunPhase(SystemPhase.PostSimulation, 1);
 
-        Assert.Equal(25, zone.World.Read<Progression>(player).Experience);
+        Assert.Equal(25, zone.World.Read<ProgressionState>(player).Experience);
     }
 
     /// <summary>Warp moves the target to the destination map tile and emits the warp fact.</summary>
@@ -380,7 +382,7 @@ public sealed class EffectSystemTests
         zone.AddCommand(new EffectRequest(player, player, new OversizedEffect()));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
-        Assert.Equal(50, zone.World.Read<Vitals>(player).Hp);
+        Assert.Equal(50, zone.World.Read<VitalPools>(player).Hp);
         Assert.Empty(zone.Events<EffectAppliedEvent>().ToArray());
     }
 
@@ -400,8 +402,8 @@ public sealed class EffectSystemTests
         reverse.AddCommand(new EffectRequest(reversePlayer, reversePlayer, new HealEffect(100)));
         reverse.RunPhase(SystemPhase.Simulation, 1);
 
-        Assert.Equal(80, forward.World.Read<Vitals>(forwardPlayer).Hp);
-        Assert.Equal(100, reverse.World.Read<Vitals>(reversePlayer).Hp);
+        Assert.Equal(80, forward.World.Read<VitalPools>(forwardPlayer).Hp);
+        Assert.Equal(100, reverse.World.Read<VitalPools>(reversePlayer).Hp);
     }
 
     /// <summary>A dead source or target applies nothing.</summary>
@@ -417,8 +419,8 @@ public sealed class EffectSystemTests
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.Empty(zone.Events<EffectAppliedEvent>().ToArray());
-        Assert.Equal(50, zone.World.Read<Vitals>(livePlayer).Hp);
-        Assert.Equal(0, zone.World.Read<Vitals>(deadPlayer).Hp);
+        Assert.Equal(50, zone.World.Read<VitalPools>(livePlayer).Hp);
+        Assert.Equal(0, zone.World.Read<VitalPools>(deadPlayer).Hp);
     }
 
     /// <summary>A self-enqueuing chain stops at the configured depth and reports each applied depth once.</summary>
@@ -474,7 +476,7 @@ public sealed class EffectSystemTests
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.Empty(zone.Events<EffectAppliedEvent>().ToArray());
-        Assert.Equal(50, zone.World.Read<Vitals>(player).Hp);
+        Assert.Equal(50, zone.World.Read<VitalPools>(player).Hp);
     }
 
     private sealed record LoopEffect : Effect
@@ -523,8 +525,8 @@ public sealed class EffectSystemTests
     {
         public bool Apply(EffectContext context, OversizedEffect effect)
         {
-            var vitals = context.World.Read<Vitals>(context.Target);
-            using var write = context.World.Write<Vitals>(context.Target);
+            var vitals = context.World.Read<VitalPools>(context.Target);
+            using var write = context.World.Write<VitalPools>(context.Target);
             write.Value = vitals with { Hp = Math.Max(0, vitals.Hp - 10) };
             return true;
         }

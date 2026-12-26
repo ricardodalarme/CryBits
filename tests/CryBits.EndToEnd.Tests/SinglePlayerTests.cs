@@ -1,15 +1,13 @@
-using CryBits.Client;
+using CryBits.Contracts.Common;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
 using CryBits.Client.Session;
 using CryBits.Client.SinglePlayer;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests;
-using CryBits.Content.Bundles;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline;
 using CryBits.Content.Reading;
-using CryBits.Contracts.Events;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;

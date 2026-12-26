@@ -1,11 +1,10 @@
-using CryBits.Core.Collections;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Snapshots;
 using CryBits.Server.Interest;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
-using CryBits.Contracts.Components;
 
 namespace CryBits.Server.Tests.Replication;
 

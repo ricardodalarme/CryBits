@@ -1,11 +1,11 @@
-using CryBits.Contracts.Components;
+using CryBits.Contracts.Inventory;
+using CryBits.Simulation.GroundItems;
+using CryBits.Simulation.Trade;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Persistence.Models;
 using CryBits.Server.Characters;
 using CryBits.Server.Persistence;
-using CryBits.Simulation.Domain.Trade;
-using CryBits.Simulation.Systems.GroundItems;
 using static CryBits.Server.Tests.Durability.PendingReturnKit;
 
 namespace CryBits.Server.Tests.Durability;

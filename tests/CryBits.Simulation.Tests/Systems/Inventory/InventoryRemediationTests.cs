@@ -1,3 +1,12 @@
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Shops;
+using CryBits.Simulation.Hotbar;
+using CryBits.Simulation.Shops;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
@@ -6,15 +15,10 @@ using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Hotbar;
-using CryBits.Simulation.Systems.Shops;
 using CryBits.Simulation.Tests.Systems.Core;
 using SimStateHasher = CryBits.Simulation.Tests.Systems.Core.StateHasher;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Systems.Inventory;
 
@@ -50,10 +54,10 @@ public sealed class InventoryRemediationTests
         Assert.Equal(53, vitals.MaxMp);
         Assert.Equal(107, vitals.Hp);
         Assert.Equal(53, vitals.Mp);
-        Assert.True(zone.World.Read<Progression>(player).Level > 1);
+        Assert.True(zone.World.Read<ProgressionState>(player).Level > 1);
     }
 
-    /// <summary>Combat strength uses class base plus equipment strength.</summary>
+    /// <summary>AttackState strength uses class base plus equipment strength.</summary>
     [Fact]
     public void Combat_strength_includes_class_and_equipment()
     {
@@ -82,7 +86,7 @@ public sealed class InventoryRemediationTests
         Assert.Equal(14, equipped.Events<DamageDealtEvent>()[0].Amount);
     }
 
-    /// <summary>Combat endurance uses class base plus equipment endurance for mitigation.</summary>
+    /// <summary>AttackState endurance uses class base plus equipment endurance for mitigation.</summary>
     [Fact]
     public void Combat_endurance_includes_class_and_equipment()
     {

@@ -1,3 +1,4 @@
+using CryBits.Contracts.Movement;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;

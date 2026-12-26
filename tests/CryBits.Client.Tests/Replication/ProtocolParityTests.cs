@@ -1,9 +1,7 @@
-using CryBits.Contracts.Events;
-using CryBits.Client.Events;
 using CryBits.Client.Replication;
 using CryBits.Rendering.Views;
 using CryBits.Networking.Snapshots;
-using SimulationMode = CryBits.Contracts.Components.MovementMode;
+using SimulationMode = CryBits.Contracts.Movement.MovementMode;
 
 namespace CryBits.Client.Tests.Replication;
 
@@ -38,7 +36,7 @@ public sealed class ProtocolParityTests
     [Fact]
     public void PresentationHotbarSlotType_MirrorsTheContractEnum()
     {
-        AssertNumericParity<CryBits.Contracts.Components.SlotType, HotbarSlotType>();
+        AssertNumericParity<CryBits.Contracts.Equipment.SlotType, HotbarSlotType>();
     }
 
     [Fact]

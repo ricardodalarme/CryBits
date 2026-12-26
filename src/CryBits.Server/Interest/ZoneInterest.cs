@@ -1,6 +1,6 @@
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Zones;
 using SimulationWorld = CryBits.Simulation.Ecs.World;

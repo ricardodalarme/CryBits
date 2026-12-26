@@ -1,5 +1,5 @@
-using CryBits.Simulation.Domain.Party;
-using CryBits.Simulation.Domain.Trade;
+using CryBits.Simulation.Party;
+using CryBits.Simulation.Trade;
 
 namespace CryBits.Server.Composition;
 

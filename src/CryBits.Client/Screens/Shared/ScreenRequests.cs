@@ -1,3 +1,4 @@
+using CryBits.Client.Chat;
 using CryBits.Client.Session;
 using System.Collections.Concurrent;
 

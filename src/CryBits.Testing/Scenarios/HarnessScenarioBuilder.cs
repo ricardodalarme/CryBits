@@ -1,12 +1,14 @@
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Simulation.GroundItems;
+using CryBits.Simulation.Party;
+using CryBits.Simulation.Trade;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Contracts.Components;
-using CryBits.Simulation.Domain.Party;
-using CryBits.Simulation.Domain.Trade;
-using CryBits.Simulation.Systems.GroundItems;
 using System.Collections.Immutable;
 using System.Globalization;
 

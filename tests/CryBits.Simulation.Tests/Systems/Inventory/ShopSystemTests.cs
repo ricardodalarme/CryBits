@@ -1,11 +1,14 @@
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Shops;
+using CryBits.Simulation.Shops;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Shops;
 using CryBits.Simulation.Tests.Systems.Core;
 
 namespace CryBits.Simulation.Tests.Systems.Inventory;

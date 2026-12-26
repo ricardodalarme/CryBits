@@ -1,17 +1,18 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Simulation.Combat;
+using CryBits.Simulation.Death;
+using CryBits.Simulation.Movement;
+using CryBits.Simulation.Progression;
+using CryBits.Simulation.Vitals;
 using CryBits.Content.Rules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Events;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Systems.Combat;
-using CryBits.Simulation.Systems.Death;
-using CryBits.Simulation.Systems.Movement;
-using CryBits.Simulation.Systems.Progression;
-using CryBits.Simulation.Systems.Vitals;
-using ProgressionComponent = CryBits.Contracts.Components.Progression;
+using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
 
 namespace CryBits.Simulation.Tests.Systems.Core;
 

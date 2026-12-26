@@ -1,11 +1,13 @@
-using CryBits.Contracts.Events;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Vitals;
 using System.Buffers;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication;
-using CryBits.Contracts.Components;
 
 namespace CryBits.EndToEnd.Tests;
 
@@ -40,8 +42,8 @@ internal static class SnapshotTestKit
 
         components.WritePosition(position);
         components.WriteMovement(
-            new Movement(0, MovementMode.Walk, 32, false));
-        components.WriteVitals(new Vitals(100, 50, 100, 50));
+            new MovementState(0, MovementMode.Walk, 32, false));
+        components.WriteVitals(new VitalPools(100, 50, 100, 50));
         components.WriteAppearance(
             new Appearance(new AssetId(Guid.Parse("88888888-8888-8888-8888-888888888888")), 2, 1, 2, 3));
         components.WritePlayerProfile(new PlayerProfile(FixedString64.From("Hero"), default, 0));

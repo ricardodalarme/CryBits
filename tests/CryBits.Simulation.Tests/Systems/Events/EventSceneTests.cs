@@ -1,21 +1,22 @@
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Quests;
+using CryBits.Contracts.Shops;
+using CryBits.Simulation.Common;
+using CryBits.Simulation.Events;
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Systems.Common;
-using CryBits.Simulation.Systems.Events;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Tests.Systems.Dialogues;
-using CryBits.Simulation.Variables;
 using Kit = CryBits.Simulation.Tests.Systems.Dialogues.DialogueQuestTestKit;
 
 namespace CryBits.Simulation.Tests.Systems.Events;
@@ -58,7 +59,7 @@ public sealed class EventSceneTests
         Assert.Equal(from.X + (3 * WorldUnits.PerTile), game.Position(player).X);
         Assert.Equal(from.Y, game.Position(player).Y);
         Assert.False(game.Prompt(player).IsOpen);
-        Assert.False(game.World.World.Read<CryBits.Contracts.Components.Movement>(player).Moving);
+        Assert.False(game.World.World.Read<CryBits.Contracts.Movement.MovementState>(player).Moving);
     }
 
     [Fact]

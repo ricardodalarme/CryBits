@@ -2,7 +2,7 @@ namespace CryBits.Client.Input;
 
 /// <summary>Turns frame time into fixed input ticks.</summary>
 /// <remarks>
-/// Movement is sampled once per server tick, not once per drawn frame. A hitch drops the missed ticks
+/// MovementState is sampled once per server tick, not once per drawn frame. A hitch drops the missed ticks
 /// instead of sending a burst, because the server applies at most one input per tick and a burst would
 /// make prediction replay moves the server never made. Time is supplied by the caller, so a test can
 /// drive it without sleeping.

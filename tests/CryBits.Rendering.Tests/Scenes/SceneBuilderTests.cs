@@ -1,4 +1,4 @@
-using CryBits.Contracts.Events;
+using CryBits.Contracts.Common;
 using CryBits.Content.Assets;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;

@@ -1,5 +1,5 @@
+using CryBits.Contracts.Common;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Events;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;

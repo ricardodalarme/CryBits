@@ -1,6 +1,4 @@
 using CryBits.Contracts.Spells;
-using CryBits.Client.Game;
-using CryBits.Contracts.Components;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Movement.Free;

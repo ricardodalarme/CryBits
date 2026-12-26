@@ -1,7 +1,7 @@
+using CryBits.Contracts.Movement;
 using System.Collections;
 using System.Reflection;
 using System.Runtime.CompilerServices;
-using CryBits.Contracts.Commands;
 
 namespace CryBits.Simulation.Tests.Commands;
 
@@ -11,8 +11,6 @@ namespace CryBits.Simulation.Tests.Commands;
 /// </summary>
 public sealed class CommandImmutabilityTests
 {
-    private const string CommandsNamespace = "CryBits.Contracts.Commands";
-
     /// <summary>Every public command type is a readonly value type with only immutable state.</summary>
     [Fact]
     public void Every_command_is_immutable_value_data()
@@ -91,7 +89,7 @@ public sealed class CommandImmutabilityTests
 
     private static Type[] CommandTypes() =>
         typeof(MoveCommand).Assembly.GetTypes()
-            .Where(type => type.Namespace == CommandsNamespace && type.IsValueType && !type.IsEnum)
+            .Where(type => type.IsPublic && type.Name.EndsWith("Command", StringComparison.Ordinal) && type.IsValueType && !type.IsEnum)
             .ToArray();
 
     private static bool ContainsReferences(Type type) =>

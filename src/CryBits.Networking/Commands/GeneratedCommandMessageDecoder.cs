@@ -1,4 +1,7 @@
-using CryBits.Contracts.Commands;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Trade;
 using CryBits.Core.Ids;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Messages;
@@ -323,7 +326,7 @@ public sealed class GeneratedCommandMessageDecoder
         }
 
         if (unequip.SlotIndex < UnequipCommand.NoSlotIndex
-            || unequip.SlotIndex >= CryBits.Contracts.Components.EquipmentState.Capacity)
+            || unequip.SlotIndex >= CryBits.Contracts.Equipment.EquipmentState.Capacity)
         {
             return Fail(
                 GameplayCommandDecodeErrorCode.OutOfRange,

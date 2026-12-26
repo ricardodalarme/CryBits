@@ -1,5 +1,6 @@
-using System.Collections.Immutable;
-using CryBits.Contracts.Components;
+using CryBits.Contracts.Inventory;
+using CryBits.Simulation.History;
+using CryBits.Simulation.Trade;
 using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
@@ -12,8 +13,6 @@ using CryBits.Server.Composition;
 using CryBits.Server.History;
 using CryBits.Server.Options;
 using CryBits.Server.Persistence;
-using CryBits.Simulation.Domain.History;
-using CryBits.Simulation.Domain.Trade;
 
 namespace CryBits.Server.Tests.Durability;
 

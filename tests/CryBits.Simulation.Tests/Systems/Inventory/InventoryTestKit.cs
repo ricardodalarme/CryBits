@@ -1,4 +1,24 @@
-using CryBits.Simulation.Systems.Common;
+using CryBits.Contracts.Ai;
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Quests;
+using CryBits.Contracts.Shops;
+using CryBits.Simulation.Chat;
+using CryBits.Simulation.Combat;
+using CryBits.Simulation.Common;
+using CryBits.Simulation.Death;
+using CryBits.Simulation.Dialogues;
+using CryBits.Simulation.Equipment;
+using CryBits.Simulation.Hotbar;
+using CryBits.Simulation.Inventory;
+using CryBits.Simulation.Movement;
+using CryBits.Simulation.Progression;
+using CryBits.Simulation.Shops;
+using CryBits.Simulation.Vitals;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -9,30 +29,18 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Simulation.Buffers;
-using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Effects;
-using CryBits.Simulation.Systems.Chat;
-using CryBits.Simulation.Systems.Combat;
-using CryBits.Simulation.Systems.Death;
-using CryBits.Simulation.Systems.Dialogues;
-using CryBits.Simulation.Systems.Equipment;
-using CryBits.Simulation.Systems.Hotbar;
-using CryBits.Simulation.Systems.Inventory;
-using CryBits.Simulation.Systems.Movement;
-using CryBits.Simulation.Systems.Progression;
-using CryBits.Simulation.Systems.Shops;
-using CryBits.Simulation.Systems.Vitals;
 using CryBits.Simulation.Tests.Systems.Core;
 using CryBits.Simulation.Zones;
-using CombatComponent = CryBits.Contracts.Components.Combat;
+using CombatComponent = CryBits.Contracts.Combat.AttackState;
 using ContentVitals = CryBits.Content.Definitions.Vitals;
-using MovementComponent = CryBits.Contracts.Components.Movement;
-using ProgressionComponent = CryBits.Contracts.Components.Progression;
-using SpawnComponent = CryBits.Contracts.Components.Spawn;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using MovementComponent = CryBits.Contracts.Movement.MovementState;
+using ProgressionComponent = CryBits.Contracts.Progression.ProgressionState;
+using SpawnComponent = CryBits.Contracts.Spawning.Spawn;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Simulation.Tests.Systems.Inventory;
 
@@ -404,7 +412,7 @@ internal static class InventoryTestKit
         EffectHandlerRegistry? handlers = null,
         int maxChainDepth = EffectSystem.DefaultMaxChainDepth,
         int maxApplicationsPerTick = EffectSystem.DefaultMaxApplicationsPerTick,
-        CryBits.Simulation.Domain.History.IItemHistoryJournal? history = null) =>
+        CryBits.Simulation.History.IItemHistoryJournal? history = null) =>
         new(content, reservations, handlers, maxChainDepth, maxApplicationsPerTick, history);
 }
 
@@ -424,7 +432,7 @@ internal sealed class InventoryZone
         EffectHandlerRegistry? handlers = null,
         int maxChainDepth = EffectSystem.DefaultMaxChainDepth,
         int maxApplicationsPerTick = EffectSystem.DefaultMaxApplicationsPerTick,
-        CryBits.Simulation.Domain.History.IItemHistoryJournal? history = null)
+        CryBits.Simulation.History.IItemHistoryJournal? history = null)
     {
         Content = content;
         World = NewWorld();

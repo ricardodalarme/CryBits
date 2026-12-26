@@ -1,4 +1,18 @@
-using CryBits.Contracts.Spells;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Events;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Party;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Shops;
+using CryBits.Contracts.Statuses;
+using CryBits.Contracts.Trade;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Networking.Commands;
@@ -6,9 +20,7 @@ using CryBits.Networking.Messages;
 using CryBits.Server.Ingress;
 using CryBits.Server.Replication;
 using CryBits.Simulation.Buffers;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Components;
-using ChatCommand = CryBits.Contracts.Commands.ChatCommand;
+using ChatCommand = CryBits.Contracts.Chat.ChatCommand;
 
 namespace CryBits.Server.Tests.Replication;
 
@@ -75,7 +87,7 @@ public sealed class GameplayDecodeTests
             buffer));
         Assert.Single(buffer.Get<ChatCommand>().ToArray());
         Assert.Equal("hello", buffer.Get<ChatCommand>()[0].Message.ToString());
-        Assert.Equal(CryBits.Contracts.Commands.ChatChannel.Party, buffer.Get<ChatCommand>()[0].Channel);
+        Assert.Equal(CryBits.Contracts.Chat.ChatChannel.Party, buffer.Get<ChatCommand>()[0].Channel);
 
         Assert.Equal(CommandDecodeStatus.Decoded, decoder.Decode(
             Frame(harness, harness.LocalPlayer, 5, MessageIds.PartyLeave, Encode(MessageIds.PartyLeave, new PartyLeave(actor, 5))),

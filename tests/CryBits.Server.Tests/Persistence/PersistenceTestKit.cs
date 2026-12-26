@@ -1,3 +1,11 @@
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Quests;
+using CryBits.Simulation.Party;
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -6,12 +14,8 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Persistence.Models;
-using CryBits.Server.Persistence;
-using CryBits.Contracts.Components;
-using CryBits.Simulation.Domain.Party;
-using CryBits.Simulation.Snapshots;
 using SimulationSnapshot = CryBits.Simulation.Snapshots.CharacterSnapshot;
-using Vitals = CryBits.Contracts.Components.Vitals;
+using VitalPools = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Server.Tests.Durability;
 
@@ -60,8 +64,8 @@ internal static class PersistenceTestKit
             new Position(record.State.Map, at ?? new WorldPosition((7 * 1024) + 700, (9 * 1024) + 900), Direction.Left),
             new PlayerProfile(FixedString64.From(record.State.DisplayName), classId ?? record.State.ClassId, 0),
             new Appearance(AssetId.Empty, 0, 0, 0, 0),
-            new Vitals(hp, 10, 100, 30),
-            new Progression(experience, level, 2, 1, 2, 3, 4, 5),
+            new VitalPools(hp, 10, 100, 30),
+            new ProgressionState(experience, level, 2, 1, 2, 3, 4, 5),
             inventory,
             equipment,
             hotbar,

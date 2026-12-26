@@ -1,11 +1,27 @@
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Chat;
+using CryBits.Contracts.Combat;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Death;
+using CryBits.Contracts.Dialogues;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.GroundItems;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Maps;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Party;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Shops;
+using CryBits.Contracts.Spawning;
+using CryBits.Contracts.Trade;
+using CryBits.Contracts.Vitals;
+using CryBits.Simulation.Party;
 using VisualEffectMoment = CryBits.Content.Definitions.VisualEffectMoment;
 using CryBits.Simulation.Variables;
 using CryBits.Server.Composition;
-using System.Collections.Immutable;
 using CryBits.Content.Rules;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
-using CryBits.Contracts;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
@@ -14,8 +30,6 @@ using CryBits.Core.Results;
 using CryBits.Core.Time;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Errors;
-using CryBits.Networking.Messages;
-using CryBits.Networking.Snapshots;
 using CryBits.Server.Admin;
 using CryBits.Server.Characters;
 using CryBits.Server.Ingress;
@@ -29,10 +43,7 @@ using CryBits.Server.Sessions;
 using CryBits.Server.Snapshots;
 using CryBits.Server.World;
 using CryBits.Simulation.Buffers;
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
-using CryBits.Simulation.Domain.Party;
-using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
@@ -655,8 +666,8 @@ public sealed partial class ServerTickHost :
                     continue;
                 }
 
-                if (!source.World.Has<Movement>(spawned.Handle)
-                    || !source.World.Has<Combat>(spawned.Handle))
+                if (!source.World.Has<MovementState>(spawned.Handle)
+                    || !source.World.Has<AttackState>(spawned.Handle))
                 {
                     _logger.LogWarning(
                         "Admin teleport of character {CharacterId} skipped at tick {Tick}: the character is missing movement or combat state.",
@@ -665,8 +676,8 @@ public sealed partial class ServerTickHost :
                     continue;
                 }
 
-                var originalMovement = source.World.Read<Movement>(spawned.Handle);
-                var originalCombat = source.World.Read<Combat>(spawned.Handle);
+                var originalMovement = source.World.Read<MovementState>(spawned.Handle);
+                var originalCombat = source.World.Read<AttackState>(spawned.Handle);
                 var spatialRemoved = false;
                 var spatialAdded = false;
                 try
@@ -679,14 +690,14 @@ public sealed partial class ServerTickHost :
                         position.Value = destination;
                     }
 
-                    using (var movement = source.World.Write<Movement>(spawned.Handle))
+                    using (var movement = source.World.Write<MovementState>(spawned.Handle))
                     {
-                        movement.Value = new Movement(0, movement.Value.Mode, 0, Moving: false);
+                        movement.Value = new MovementState(0, movement.Value.Mode, 0, Moving: false);
                     }
 
-                    using (var combat = source.World.Write<Combat>(spawned.Handle))
+                    using (var combat = source.World.Write<AttackState>(spawned.Handle))
                     {
-                        combat.Value = new Combat(
+                        combat.Value = new AttackState(
                             EntityHandle.None,
                             0,
                             content.Rules.Combat.AttackCooldownTicks);
@@ -733,8 +744,8 @@ public sealed partial class ServerTickHost :
         CryBits.Simulation.Zones.ZoneState zone,
         EntityHandle handle,
         Position originalPosition,
-        Movement originalMovement,
-        Combat originalCombat,
+        MovementState originalMovement,
+        AttackState originalCombat,
         bool spatialRemoved,
         bool spatialAdded,
         Exception source,
@@ -750,12 +761,12 @@ public sealed partial class ServerTickHost :
                     position.Value = originalPosition;
                 }
 
-                using (var movement = zone.World.Write<Movement>(handle))
+                using (var movement = zone.World.Write<MovementState>(handle))
                 {
                     movement.Value = originalMovement;
                 }
 
-                using (var combat = zone.World.Write<Combat>(handle))
+                using (var combat = zone.World.Write<AttackState>(handle))
                 {
                     combat.Value = originalCombat;
                 }
@@ -905,8 +916,8 @@ public sealed partial class ServerTickHost :
     private static bool IsPlayerRespawnPending(CryBits.Simulation.Ecs.World world, EntityHandle handle, Tick tick)
     {
         if (!world.Has<PlayerProfile>(handle)
-            || !world.Has<Vitals>(handle)
-            || !world.Read<Vitals>(handle).IsDead
+            || !world.Has<VitalPools>(handle)
+            || !world.Read<VitalPools>(handle).IsDead
             || !world.Has<Spawn>(handle))
         {
             return false;
@@ -1123,16 +1134,16 @@ public sealed partial class ServerTickHost :
             }
 
             // These name entities and places of the zone that was left.
-            using (var write = target.World.Write<Movement>(handle))
+            using (var write = target.World.Write<MovementState>(handle))
             {
-                write.Value = new Movement(0, write.Value.Mode, 0, Moving: false);
+                write.Value = new MovementState(0, write.Value.Mode, 0, Moving: false);
             }
 
-            using (var write = target.World.Write<Combat>(handle))
+            using (var write = target.World.Write<AttackState>(handle))
             {
                 // A door does not end a fight, and the new place gives a moment of protection.
                 var left = write.Value;
-                write.Value = new Combat(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks)
+                write.Value = new AttackState(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks)
                 {
                     FightUntilTick = left.FightUntilTick,
                     AggressionTick = left.AggressionTick,
@@ -1818,7 +1829,7 @@ public sealed partial class ServerTickHost :
     /// because a rejection names the actor that must learn about it.
     /// </para>
     /// </remarks>
-    public void Reject(in CryBits.Contracts.Events.CommandRejectedEvent rejection)
+    public void Reject(in CryBits.Contracts.Common.CommandRejectedEvent rejection)
     {
         if (!TryFindSession(rejection.Actor, out var session)
             || !_observers.TryGetValue(session, out var entry))
@@ -2527,12 +2538,12 @@ public sealed partial class ServerTickHost :
     /// <summary>Gives a character that just entered the world a moment that players cannot hit.</summary>
     private void Protect(ZoneState zone, EntityHandle handle, ContentSnapshot content, Tick tick)
     {
-        if (!zone.World.Has<Combat>(handle))
+        if (!zone.World.Has<AttackState>(handle))
         {
             return;
         }
 
-        using var write = zone.World.Write<Combat>(handle);
+        using var write = zone.World.Write<AttackState>(handle);
         write.Value = write.Value with
         {
             ProtectedUntilTick = tick.Value + ((long)content.Rules.FairPlay.ProtectionSeconds * _options.TickRate),
@@ -2648,14 +2659,14 @@ public sealed partial class ServerTickHost :
         }
 
         // Wait one tick for DeathSystem to respawn a corpse that died while lingering, then despawn it cleanly.
-        if (zone.World.Has<Vitals>(handle) && zone.World.Read<Vitals>(handle).IsDead)
+        if (zone.World.Has<VitalPools>(handle) && zone.World.Read<VitalPools>(handle).IsDead)
         {
             return true;
         }
 
         return zone.Content.Rules.FairPlay.LingerInCombat
-            && zone.World.Has<Combat>(handle)
-            && zone.World.Read<Combat>(handle).FightUntilTick > tick.Value;
+            && zone.World.Has<AttackState>(handle)
+            && zone.World.Read<AttackState>(handle).FightUntilTick > tick.Value;
     }
 
     private void ReleaseAllSpawns()
@@ -2886,10 +2897,10 @@ public sealed partial class ServerTickHost :
                 && _world.FindZone(memberEntry.Zone) is { } zone
                 && zone.World.Entities.IsAlive(memberEntry.LocalPlayer)
                 && zone.World.Has<PlayerProfile>(memberEntry.LocalPlayer)
-                && zone.World.Has<CryBits.Contracts.Components.Vitals>(memberEntry.LocalPlayer))
+                && zone.World.Has<CryBits.Contracts.Vitals.VitalPools>(memberEntry.LocalPlayer))
             {
                 name = zone.World.Read<PlayerProfile>(memberEntry.LocalPlayer).Name;
-                var vitals = zone.World.Read<CryBits.Contracts.Components.Vitals>(memberEntry.LocalPlayer);
+                var vitals = zone.World.Read<CryBits.Contracts.Vitals.VitalPools>(memberEntry.LocalPlayer);
                 hp = vitals.Hp;
                 maxHp = vitals.MaxHp;
             }

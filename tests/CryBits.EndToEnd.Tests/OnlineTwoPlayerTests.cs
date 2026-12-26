@@ -1,11 +1,11 @@
-using CryBits.Client;
+using CryBits.Client.Trade;
+using CryBits.Contracts.Common;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
 using CryBits.Client.Events;
 using CryBits.Client.Login;
 using CryBits.Client.Screens;
 using CryBits.Client.Screens.Menus;
-using CryBits.Client.Screens.Trade;
 using CryBits.Client.Session;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests;
@@ -13,8 +13,6 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline;
 using CryBits.Content.Reading;
-using CryBits.Contracts.Commands;
-using CryBits.Contracts.Events;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Hashing;
@@ -22,7 +20,6 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Messages;
-using CryBits.Networking.Security;
 using CryBits.Networking.Udp;
 using CryBits.Networking.Versioning;
 using CryBits.Rendering.Views;
@@ -853,7 +850,7 @@ public sealed partial class OnlineTwoPlayerTests
     private static double Distance(ReplicaEntity from, ReplicaEntity to) =>
         Math.Sqrt(from.Position.World.DistanceSquared(to.Position.World));
 
-    private static ReplicaEntity? Nearest(LiveClientSession client, CryBits.Contracts.Events.EntityKind kind)
+    private static ReplicaEntity? Nearest(LiveClientSession client, CryBits.Contracts.Common.EntityKind kind)
     {
         ReplicaEntity self = Self(client);
         return client.Runtime.Synchronizer.World.Entities

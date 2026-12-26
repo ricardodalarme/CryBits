@@ -1,3 +1,11 @@
+using CryBits.Contracts.Characters;
+using CryBits.Contracts.Equipment;
+using CryBits.Contracts.Hotbar;
+using CryBits.Contracts.Inventory;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Progression;
+using CryBits.Contracts.Quests;
+using CryBits.Simulation.Party;
 using CryBits.Contracts.Spells;
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
@@ -10,17 +18,14 @@ using CryBits.Persistence.Models;
 using CryBits.Server.Characters;
 using CryBits.Server.Tests.Replication;
 using CryBits.Contracts.Components;
-using CryBits.Simulation.Domain.Party;
-using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Simulation.Snapshots;
 using CryBits.Simulation.Zones;
 using CryBits.Contracts.Modules;
 using CryBits.Simulation.Modules;
 using Microsoft.Extensions.Logging;
 using Mining.Server;
 using Mining.Shared;
-using VitalsComponent = CryBits.Contracts.Components.Vitals;
+using VitalsComponent = CryBits.Contracts.Vitals.VitalPools;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -423,11 +428,11 @@ public sealed class CharacterSpawnerTests
         Assert.Equal(new TilePosition(4, 5), zone.World.Read<Position>(handle).Tile);
         Assert.Equal(TestData.Map, zone.World.Read<Position>(handle).Map);
         Assert.Equal(Direction.Down, zone.World.Read<Position>(handle).Facing);
-        Assert.Equal(0, zone.World.Read<Movement>(handle).Heading);
+        Assert.Equal(0, zone.World.Read<MovementState>(handle).Heading);
         Assert.True(zone.World.Has<Appearance>(handle));
         Assert.True(zone.World.Has<PlayerProfile>(handle));
         Assert.True(zone.World.Has<VitalsComponent>(handle));
-        Assert.True(zone.World.Has<Progression>(handle));
+        Assert.True(zone.World.Has<ProgressionState>(handle));
         Assert.True(zone.World.Has<InventoryState>(handle));
         Assert.True(zone.World.Has<EquipmentState>(handle));
         Assert.True(zone.World.Has<HotbarState>(handle));

@@ -1,3 +1,4 @@
+using CryBits.Contracts.Movement;
 using System.Linq;
 using CryBits.CodeGen.Snapshots;
 using CryBits.Contracts.Components;
