@@ -3,7 +3,6 @@ using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Party;
 using CryBits.Client.Commands;
-using CryBits.Client.Diagnostics;
 using CryBits.Client.Events;
 using CryBits.Client.Prediction;
 using CryBits.Client.Replication;
@@ -160,8 +159,7 @@ public sealed class ClientEventStreamTests
     {
         var world = new ReplicaWorld();
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
-        var diagnostics = new ClientDiagnostics();
-        var runtime = new ClientRuntime(sync, prediction: null, diagnostics: diagnostics);
+        var runtime = new ClientRuntime(sync, prediction: null);
         ClientEventReader reader = runtime.Events.Subscribe();
 
         runtime.ApplySnapshot(SnapshotFactory.Decode(SnapshotFactory.Encode(
@@ -197,7 +195,6 @@ public sealed class ClientEventStreamTests
             events.Select(static item => item.Kind));
         Assert.Equal(new ulong[] { 100, 110, 130 }, events.Select(static item => item.ServerTick));
         Assert.All(events, item => Assert.Equal(Local, item.Subject));
-        Assert.Equal(4, diagnostics.Capture(0, 0).SnapshotsApplied);
     }
 
     [Fact]

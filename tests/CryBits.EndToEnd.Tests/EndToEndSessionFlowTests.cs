@@ -194,7 +194,7 @@ public sealed class EndToEndSessionFlowTests
         Assert.Equal(CryBits.Client.Connection.ClientSessionState.Disconnected, session.Session.State);
         Assert.False(connection.IsConnected);
 
-        // 7. Reconnect starts a fresh lifetime: reset state, new handshake, new world, new entity.
+        // 7. Signing in again starts a fresh lifetime: reset state, new handshake, new world, new entity.
         FakeClientConnection second = factory.Enqueue();
         second.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHelloValue());
         second.Enqueue(MessageIds.AuthResult, MessageChannel.Control, AuthResultValue());
@@ -203,9 +203,7 @@ public sealed class EndToEndSessionFlowTests
             MessageChannel.Control,
             new ContentManifest(Revision.Value, 1, ContentHash.FromUtf8("manifest"), HostTestKit.Zone));
 
-        ClientCommandResult reconnected = await session.ReconnectAsync(ct);
-        Assert.True(reconnected.Succeeded, reconnected.Error);
-        Assert.Equal(CryBits.Client.Connection.ClientSessionState.Authenticating, session.Session.State);
+        session.Reset();
         Assert.Equal(0, session.Runtime.Synchronizer.World.Count);
         Assert.Equal(ContentRevision.Empty, session.Characters.ContentRevision);
 

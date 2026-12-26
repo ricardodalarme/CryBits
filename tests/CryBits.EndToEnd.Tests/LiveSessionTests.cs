@@ -142,7 +142,7 @@ public sealed class LiveSessionTests
     }
 
     [Fact]
-    public async Task Disconnect_then_login_and_reconnect_use_a_fresh_lifetime()
+    public async Task Disconnect_then_login_uses_a_fresh_lifetime()
     {
         ClientCompositionOptions options = HostTestKit.OnlineOptions();
         var factory = new ScriptedConnectionFactory();
@@ -166,15 +166,6 @@ public sealed class LiveSessionTests
             TestContext.Current.CancellationToken);
         Assert.True(loggedInAgain.Succeeded, loggedInAgain.Error);
         Assert.Equal(CryBits.Client.Connection.ClientSessionState.CharacterSelect, session.Session.State);
-
-        Assert.True((await session.DisconnectAsync(TestContext.Current.CancellationToken)).Succeeded);
-
-        FakeClientConnection third = factory.Enqueue();
-        third.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHelloValue());
-
-        ClientCommandResult reconnected = await session.ReconnectAsync(TestContext.Current.CancellationToken);
-        Assert.True(reconnected.Succeeded, reconnected.Error);
-        Assert.Equal(CryBits.Client.Connection.ClientSessionState.Authenticating, session.Session.State);
     }
 
     [Fact]

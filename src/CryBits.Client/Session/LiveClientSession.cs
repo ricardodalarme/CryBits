@@ -136,34 +136,6 @@ public sealed class LiveClientSession : IAsyncDisposable
     /// <summary>The frames that could not be decoded.</summary>
     public ClientFrameDecoder Decoder { get; }
 
-    /// <summary>Drops the connection and connects again.</summary>
-    public async Task<ClientCommandResult> ReconnectAsync(CancellationToken cancellationToken = default)
-    {
-        await DisconnectAsync(cancellationToken).ConfigureAwait(false);
-
-        _session.Reset();
-        Link.Handshake = null;
-        _runtime.Reset(new Position(default, default, Direction.Down));
-        _runtime.Synchronizer.Reset();
-        Characters.Forget();
-        Replication.ForgetZone();
-
-        if (Accounts.UsesLoginEndpoint)
-        {
-            return await Accounts.SignInAgainAsync(cancellationToken).ConfigureAwait(false);
-        }
-
-        try
-        {
-            await Link.ConnectAsync(cancellationToken).ConfigureAwait(false);
-            return ClientCommandResult.Ok();
-        }
-        catch (ClientProtocolException exception)
-        {
-            return ClientCommandResult.Fail(exception.Message);
-        }
-    }
-
     /// <summary>Signs out and drops the connection.</summary>
     public async Task<ClientCommandResult> DisconnectAsync(CancellationToken cancellationToken = default)
     {

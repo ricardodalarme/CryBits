@@ -1,6 +1,5 @@
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement;
-using CryBits.Client.Diagnostics;
 using CryBits.Client.Events;
 using CryBits.Client.Prediction;
 using CryBits.Client.Replication;
@@ -41,7 +40,6 @@ namespace CryBits.Client.Startup;
 /// </remarks>
 public sealed class ClientRuntime : IReplicaChangeSink
 {
-    private readonly ClientDiagnostics? _diagnostics;
     private readonly Func<ContentSnapshot>? _content;
 
     private PredictionQueue? _prediction;
@@ -55,7 +53,6 @@ public sealed class ClientRuntime : IReplicaChangeSink
     /// <param name="synchronizer">The replica pipeline to drive.</param>
     /// <param name="prediction">The local prediction, or <see langword="null"/> for a spectating session.</param>
     /// <param name="events">The event stream, or <see langword="null"/> for a private one.</param>
-    /// <param name="diagnostics">The counters to update, or <see langword="null"/> for none.</param>
     /// <param name="content">
     /// The active content provider, or <see langword="null"/> when the host supplies its own prediction.
     /// When set, the runtime creates the local prediction on the first snapshot that carries the local
@@ -66,14 +63,12 @@ public sealed class ClientRuntime : IReplicaChangeSink
         ReplicaSynchronizer synchronizer,
         PredictionQueue? prediction = null,
         ClientEventStream? events = null,
-        ClientDiagnostics? diagnostics = null,
         Func<ContentSnapshot>? content = null)
     {
         ArgumentNullException.ThrowIfNull(synchronizer);
 
         Synchronizer = synchronizer;
         _prediction = prediction;
-        _diagnostics = diagnostics;
         _content = content;
         Events = events ?? new ClientEventStream();
     }
@@ -127,15 +122,12 @@ public sealed class ClientRuntime : IReplicaChangeSink
         if (result.Applied)
         {
             _serverTick = result.ServerTick;
-            _diagnostics?.RecordSnapshotApplied(result.Spawned, result.Updated, result.Despawned);
         }
         else if (result.Superseded)
         {
-            _diagnostics?.RecordSnapshotSuperseded();
         }
         else if (result.RequiresKeyframe)
         {
-            _diagnostics?.RecordKeyframeRequested();
         }
 
         if (result.Applied && result.LocalPlayer is { } local)
@@ -160,7 +152,6 @@ public sealed class ClientRuntime : IReplicaChangeSink
 
                 if (reconcile.CorrectionStarted)
                 {
-                    _diagnostics?.RecordCorrection();
                 }
             }
         }
@@ -195,7 +186,6 @@ public sealed class ClientRuntime : IReplicaChangeSink
     {
         bool removed = _prediction?.ApplyRejection(rejected) ?? false;
 
-        _diagnostics?.RecordCommandRejected();
 
         // The event carries the shared contract enum directly; there is no mirror to map.
         Publish(ClientEvent.CommandRejected(
@@ -224,7 +214,6 @@ public sealed class ClientRuntime : IReplicaChangeSink
         Synchronizer.Reset();
         _prediction?.Reset(localStart);
         Events.Clear();
-        _diagnostics?.Reset();
         _tick = 0;
     }
 

@@ -23,7 +23,6 @@ public sealed class ClientAccounts
     private readonly ClientCharacters _characters;
     private readonly Func<CancellationToken, Task<ClientCommandResult>> _disconnect;
     private string? _rememberedUsername;
-    private string? _rememberedPassword;
 
     internal ClientAccounts(
         ClientLink link,
@@ -46,9 +45,6 @@ public sealed class ClientAccounts
         _characters = characters;
         _disconnect = disconnect;
     }
-
-    /// <summary>Whether a sign-in goes through the login endpoint, which needs the password again.</summary>
-    internal bool UsesLoginEndpoint => _login is not null;
 
     /// <summary>Connects and authenticates.</summary>
     public async Task<ClientCommandResult> LoginAsync(
@@ -561,7 +557,6 @@ public sealed class ClientAccounts
 
             _characters.Read(auth.Characters);
             _rememberedUsername = username;
-            _rememberedPassword = password;
             return ClientCommandResult.Ok();
         }
         catch (LoginEndpointException exception)
@@ -600,7 +595,6 @@ public sealed class ClientAccounts
             }
 
             await _disconnect(cancellationToken).ConfigureAwait(false);
-            _rememberedPassword = null;
             return ClientCommandResult.Ok();
         }
         catch (LoginEndpointException exception)
@@ -609,21 +603,8 @@ public sealed class ClientAccounts
         }
     }
 
-    /// <summary>Signs in again with the remembered account, after the connection was dropped.</summary>
-    internal async Task<ClientCommandResult> SignInAgainAsync(CancellationToken cancellationToken)
-    {
-        if (_rememberedUsername is null || _rememberedPassword is null)
-        {
-            return ClientCommandResult.Fail("Enter the account and password to sign in again.");
-        }
-
-        return await SecureLoginAsync(_rememberedUsername, _rememberedPassword, cancellationToken)
-            .ConfigureAwait(false);
-    }
-
     internal void Forget()
     {
-        _rememberedPassword = null;
         _rememberedUsername = null;
     }
 }
