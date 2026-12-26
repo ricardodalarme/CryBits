@@ -61,6 +61,8 @@ A session enters with a verified connect token from the TLS login endpoint; pass
 reach the game connection. Account security changes end every session for the account. See
 [Security](security.md).
 
+Health is degraded while a save is failing and being retried, also before shutdown.
+
 ## Entities and systems
 
 - An entity is a handle. Components are immutable unmanaged structs.

@@ -100,10 +100,13 @@ sequenceDiagram
         S-->>E: problems, old content keeps running
     else valid
         S->>S: swap at a tick boundary
-        S-->>C: new revision
-        C->>S: fetch changed files
+        S-->>C: disconnect
+        C->>S: join again
     end
 ```
+
+The server changes its content only between ticks, so one tick reads one revision. Clients learn
+content when they join, so the change ends every session and players log in again.
 
 Production uses the same swap, but only when an operator asks for it. A revision that
 removes something players still own is refused with a list of what uses it.
