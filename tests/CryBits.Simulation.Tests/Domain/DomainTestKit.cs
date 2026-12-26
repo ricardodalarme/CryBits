@@ -1,3 +1,4 @@
+using CryBits.Simulation.Registration;
 using CryBits.Contracts.Characters;
 using CryBits.Contracts.Equipment;
 using CryBits.Contracts.Hotbar;
@@ -94,7 +95,7 @@ internal static class DomainTestKit
     internal static World NewWorld(ContentSnapshot content)
     {
         _ = content;
-        return World.CreateEngine();
+        return RpgWorld.Create();
     }
 
     /// <summary>Builds a tick context for one fixture tick.</summary>

@@ -335,6 +335,7 @@ public sealed class RpgServer : IServerModule
         server.Game.AddServer<ChatServer>();
         server.Game.AddServer<CombatServer>();
         server.Game.AddServer<CommonServer>();
+        server.Game.AddServer<EffectsServer>();
         server.Game.AddServer<DeathServer>();
         server.Game.AddServer<DialoguesServer>();
         server.Game.AddServer<EquipmentServer>();

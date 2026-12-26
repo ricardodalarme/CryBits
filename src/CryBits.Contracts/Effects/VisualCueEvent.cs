@@ -4,7 +4,7 @@ using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Contracts.Modules;
 
-namespace CryBits.Contracts.Common;
+namespace CryBits.Contracts.Effects;
 
 /// <summary>A visual effect should be shown. It is only for show.</summary>
 /// <param name="Entity">The character it is on, or none for a place.</param>

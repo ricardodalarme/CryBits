@@ -499,7 +499,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
     public static void RegisterComponents(Simulation.Ecs.World world)
     {
         ArgumentNullException.ThrowIfNull(world);
-        world.Components.RegisterEngineComponents();
+        world.Components.RegisterBuiltInComponents();
     }
 
     /// <summary>Creates the zone factory of one definition.</summary>

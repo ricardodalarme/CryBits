@@ -1,9 +1,9 @@
-using CryBits.Contracts.Events;
+using CryBits.Contracts.Movement.Free;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 using CryBits.Core.Math;
 
-namespace CryBits.Contracts.Movement.Free;
+namespace CryBits.Contracts.Events;
 
 /// <summary>
 /// The walls one player moves between: those of the map and the events that player sees as solid. The

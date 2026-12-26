@@ -1,3 +1,4 @@
+using CryBits.Contracts.Effects;
 using System.Reflection;
 using CryBits.Contracts.Chat;
 using CryBits.Contracts.Combat;

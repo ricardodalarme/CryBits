@@ -576,7 +576,7 @@ public sealed class ServerModuleTests
     [Fact]
     public void Adding_a_test_component_needs_one_type_and_one_registration_without_changing_engine_hashes()
     {
-        World baseline = World.CreateEngine();
+        World baseline = RpgWorld.Create();
         EntityHandle baseEntity = baseline.Create(new EntityKey(new Guid(1, 0, 0, new byte[8])));
         baseline.Add(baseEntity, At(0));
         ulong baselineHash = CanonicalStateHasher.Hash(baseline);

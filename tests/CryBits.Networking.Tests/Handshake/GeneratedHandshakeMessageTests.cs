@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Networking.Versioning;
 using System.Buffers;
 using CryBits.Core.Hashing;
@@ -263,7 +264,7 @@ public sealed class GeneratedHandshakeMessageTests
         // same commit, never to make an accidental drift pass.
         Assert.Equal(
             "89182ac66ec1849a592d5eb4738ec6754fa6c3856fef2586187f4861f251c541",
-            NetworkContract.Hash.ToHex());
+            NetworkContract.HashFor(RpgShared.Model).ToHex());
     }
 
     [Fact]
@@ -317,9 +318,9 @@ public sealed class GeneratedHandshakeMessageTests
     [Fact]
     public void ProtocolSchema_HashIsARealSha256Identity()
     {
-        Assert.NotEqual(ContentHash.Empty, NetworkContract.Hash);
-        Assert.Equal(NetworkContract.Hash, ContentHash.Parse(NetworkContract.Hash.ToHex()));
-        Assert.Equal(64, NetworkContract.Hash.ToHex().Length);
+        Assert.NotEqual(ContentHash.Empty, NetworkContract.HashFor(RpgShared.Model));
+        Assert.Equal(NetworkContract.HashFor(RpgShared.Model), ContentHash.Parse(NetworkContract.HashFor(RpgShared.Model).ToHex()));
+        Assert.Equal(64, NetworkContract.HashFor(RpgShared.Model).ToHex().Length);
     }
 
     [Fact]

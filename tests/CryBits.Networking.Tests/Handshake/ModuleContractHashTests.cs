@@ -27,8 +27,8 @@ public sealed class ModuleContractHashTests
     {
         GameModel model = EngineModel();
 
-        Assert.Equal(NetworkContract.Hash, NetworkContract.HashFor(model));
-        Assert.Equal(NetworkContract.Summary, NetworkContract.SummaryFor(model));
+        Assert.Equal(NetworkContract.HashFor(RpgShared.Model), NetworkContract.HashFor(model));
+        Assert.Equal(NetworkContract.SummaryFor(RpgShared.Model), NetworkContract.SummaryFor(model));
     }
 
     [Fact]
@@ -36,7 +36,7 @@ public sealed class ModuleContractHashTests
     {
         GameModel model = ModuleModel();
 
-        Assert.NotEqual(NetworkContract.Hash, NetworkContract.HashFor(model));
+        Assert.NotEqual(NetworkContract.HashFor(RpgShared.Model), NetworkContract.HashFor(model));
         Assert.Contains(
             NetworkContract.SummaryFor(model),
             line => line.StartsWith("component test.extra ", StringComparison.Ordinal));
@@ -53,7 +53,7 @@ public sealed class ModuleContractHashTests
         });
 
         HandshakeStep step = server.AcceptClientHello(
-            HandshakeTestData.Hello(schemaHash: NetworkContract.Hash),
+            HandshakeTestData.Hello(schemaHash: NetworkContract.HashFor(RpgShared.Model)),
             0,
             100);
 

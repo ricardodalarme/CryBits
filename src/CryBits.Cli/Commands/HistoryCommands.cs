@@ -530,7 +530,7 @@ internal static class HistoryCli
         try
         {
             var folder = File.Exists(game) ? Path.GetDirectoryName(Path.GetFullPath(game))! : game;
-            var content = GameContent.Load(game, ModuleFolder.LoadEffects(folder));
+            var content = GameContent.Load(game, ModuleFolder.LoadEffects(folder, new RpgShared()));
             if (!content.Definitions.Items.TryGet(new ContentId<ItemDefinition>(itemId), out var item))
             {
                 error = $"The game has no item {itemId:D}.";

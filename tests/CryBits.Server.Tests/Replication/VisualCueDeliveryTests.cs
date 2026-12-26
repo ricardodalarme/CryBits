@@ -1,3 +1,5 @@
+using CryBits.Simulation.Effects;
+using CryBits.Contracts.Effects;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules.Wire;
@@ -64,10 +66,10 @@ public sealed class VisualCueDeliveryTests
         var cue = new VisualCueEvent(
             EntityHandle.None, Visual, harness.Observer.Position.Map, new TilePosition(11, 10).ToWorldCenter(), new Tick(3));
 
-        var sent = Deliver(harness, [.. Enumerable.Repeat(cue, CommonServer.MaxCuesPerTick + 8)]);
+        var sent = Deliver(harness, [.. Enumerable.Repeat(cue, EffectsServer.MaxCuesPerTick + 8)]);
 
-        Assert.Equal(32, CommonServer.MaxCuesPerTick);
-        Assert.Equal(CommonServer.MaxCuesPerTick, sent.Count);
+        Assert.Equal(32, EffectsServer.MaxCuesPerTick);
+        Assert.Equal(EffectsServer.MaxCuesPerTick, sent.Count);
     }
 
     private static List<VisualCueEvent> Deliver(ReplicationHarness harness, params VisualCueEvent[] facts)

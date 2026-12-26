@@ -3,7 +3,7 @@ using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 
-namespace CryBits.Contracts.Common;
+namespace CryBits.Contracts.Effects;
 
 /// <summary>
 /// A fact: one content effect was applied to a target on behalf of a source.

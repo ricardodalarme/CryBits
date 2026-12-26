@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Client.Connection;
 using CryBits.Client.Login;
 using CryBits.Client.Modules;
@@ -526,9 +527,7 @@ public sealed class ClientAccounts
                     Guid.Empty,
                     Capabilities: (ulong)ProtocolCapabilities.Snapshots,
                     RequiredCapabilities: (ulong)ProtocolCapabilities.Snapshots,
-                    Contract: _modules is { } summary
-                        ? NetworkContract.SummaryFor(summary.Model)
-                        : NetworkContract.DevelopmentSummary,
+                    Contract: NetworkContract.DevelopmentSummaryFor(_modules?.Model ?? RpgShared.Model),
                     AuthenticatedByToken: true));
 
             HandshakeStep begin = _link.Handshake.Begin();

@@ -1,3 +1,4 @@
+using CryBits.Simulation.Registration;
 using CryBits.Contracts.Ai;
 using CryBits.Contracts.Characters;
 using CryBits.Contracts.Movement;
@@ -261,7 +262,7 @@ internal static class CoreSystemTestKit
     /// <returns>The world.</returns>
     internal static World NewWorld()
     {
-        return World.CreateEngine();
+        return RpgWorld.Create();
     }
 
     /// <summary>Creates a deterministic, non-empty entity key.</summary>

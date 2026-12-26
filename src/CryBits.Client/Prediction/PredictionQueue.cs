@@ -1,3 +1,4 @@
+using CryBits.Contracts.Events;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement;
 using CryBits.Client.Commands;

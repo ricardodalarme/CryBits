@@ -233,7 +233,7 @@ public sealed class ContentBuildService
 
         try
         {
-            var model = ModuleFolder.LoadSharedFrom(modulesDirectory);
+            var model = ModuleFolder.LoadSharedFrom(modulesDirectory, new RpgShared());
             effects = model?.Effects ?? EffectRegistry.BuiltIn;
             definitionTypes = model?.Definitions.Types ?? [];
             return true;

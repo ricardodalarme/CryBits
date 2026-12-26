@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using System.Diagnostics;
 using CryBits.Client.Trade;
 using CryBits.Contracts.Common;
@@ -667,7 +668,7 @@ public sealed partial class OnlineTwoPlayerTests
             TrustMode = LoginTrustMode.Pinned,
             Pin = server.LoginFingerprint,
         };
-        var login = new TlsLoginClient(clientOptions, new LoginTrustStore(), NetworkContract.Hash, "test-client");
+        var login = new TlsLoginClient(clientOptions, new LoginTrustStore(), NetworkContract.HashFor(RpgShared.Model), "test-client");
         Guid nonce = Guid.Parse("a1a1a1a1-1111-4111-8111-111111111111");
         RegisterResult registered = await login.RegisterAsync("token_race", "password-1", string.Empty, ct);
         Assert.Equal((ushort)AccountError.None, registered.ErrorCode);
@@ -689,7 +690,7 @@ public sealed partial class OnlineTwoPlayerTests
         await using var connection = new TransportClientConnection(channel);
         var hello = new ClientHello(
             new ProtocolVersion(1, 0),
-            NetworkContract.Hash,
+            NetworkContract.HashFor(RpgShared.Model),
             "test-client",
             Guid.Empty,
             (ulong)ProtocolCapabilities.Snapshots);

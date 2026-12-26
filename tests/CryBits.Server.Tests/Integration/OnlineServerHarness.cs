@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Combat;
 using CryBits.Simulation.Party;
 using CryBits.Networking.Versioning;
@@ -692,7 +693,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             MessageIds.ClientHello,
             new ClientHello(
                 version ?? new ProtocolVersion(1, 0),
-                schemaHash ?? NetworkContract.Hash,
+                schemaHash ?? NetworkContract.HashFor(RpgShared.Model),
                 "crybits-test-client",
                 revision,
                 (ulong)ProtocolCapabilities.Snapshots),

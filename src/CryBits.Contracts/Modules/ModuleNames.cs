@@ -8,4 +8,12 @@ public static class ModuleNames
     /// </summary>
     /// <exception cref="ModuleException">The name is not allowed.</exception>
     public static void Check(string kind, string name, Type? module) => Registry.CheckName(kind, name, module);
+
+    /// <summary>Whether a name uses a prefix that only CryBits' own modules may register.</summary>
+    /// <param name="name">A registered name, such as <c>mygame.thing</c>.</param>
+    public static bool IsReserved(string name)
+    {
+        ArgumentNullException.ThrowIfNull(name);
+        return name.StartsWith("rpg.", StringComparison.Ordinal) || name.StartsWith("crybits.", StringComparison.Ordinal);
+    }
 }

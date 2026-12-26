@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Core.Results;
 using CryBits.Networking.Versioning;
 using CryBits.Networking.Messages;
@@ -280,7 +281,7 @@ public sealed class RecoveryHandshakeTests
             MessageIds.ClientHello,
             new ClientHello(
                 new ProtocolVersion(1, 0),
-                NetworkContract.Hash,
+                NetworkContract.HashFor(RpgShared.Model),
                 "crybits-test-client",
                 harness.Content.Revision.Value,
                 (ulong)ProtocolCapabilities.Snapshots),

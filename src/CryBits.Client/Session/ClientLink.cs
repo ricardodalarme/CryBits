@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Client.Connection;
 using CryBits.Client.Modules;
 using CryBits.Client.Startup;
@@ -84,14 +85,12 @@ public sealed class ClientLink
         Handshake = new ClientHandshake(
             new ClientHandshakeOptions(
                 new ProtocolVersion(1, 0),
-                _modules is { } modules ? NetworkContract.HashFor(modules.Model) : NetworkContract.Hash,
+                NetworkContract.HashFor(_modules?.Model ?? RpgShared.Model),
                 _options.Connection.ClientVersion,
                 Guid.Empty,
                 Capabilities: (ulong)ProtocolCapabilities.Snapshots,
                 RequiredCapabilities: (ulong)ProtocolCapabilities.Snapshots,
-                Contract: _modules is { } summary
-                    ? NetworkContract.SummaryFor(summary.Model)
-                    : NetworkContract.DevelopmentSummary));
+                Contract: NetworkContract.DevelopmentSummaryFor(_modules?.Model ?? RpgShared.Model)));
 
         HandshakeStep begin = Handshake.Begin();
         EnsureAccepted(begin, "the handshake could not start");

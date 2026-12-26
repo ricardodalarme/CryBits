@@ -10,7 +10,6 @@ public sealed class CommonModule : IGameModule
     {
         ArgumentNullException.ThrowIfNull(game);
         game
-            .AddEvent<CommandRejectedEvent>()
-            .AddEvent<VisualCueEvent>();
+            .AddEvent<CommandRejectedEvent>();
     }
 }

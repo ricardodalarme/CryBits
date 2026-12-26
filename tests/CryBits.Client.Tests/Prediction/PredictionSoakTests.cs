@@ -1,3 +1,4 @@
+using CryBits.Simulation.Registration;
 using CryBits.Contracts.Characters;
 using CryBits.Contracts.Movement;
 using CryBits.Simulation.Movement;
@@ -471,7 +472,7 @@ public sealed class PredictionSoakTests
     }
 
     private static void RegisterComponents(Simulation.Ecs.World world) =>
-        world.Components.RegisterEngineComponents();
+        world.Components.RegisterBuiltInComponents();
 
     private static ContentSnapshot BuildContent()
     {

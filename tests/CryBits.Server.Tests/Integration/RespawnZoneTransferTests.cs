@@ -1,3 +1,4 @@
+using CryBits.Contracts.Effects;
 using CryBits.Testing;
 using CryBits.Contracts.Combat;
 using CryBits.Contracts.Common;

@@ -122,42 +122,47 @@ public static class ModuleFolder
     /// and client parts are left alone, so tools that run neither can read the game's content.
     /// </summary>
     /// <param name="gameFolder">The folder that holds <c>modules</c>.</param>
+    /// <param name="builtIn">The shared part of the built-in gameplay, which game modules build on.</param>
     /// <exception cref="ModuleException">A module file or registration is wrong.</exception>
-    public static EffectRegistry LoadEffects(string gameFolder)
+    public static EffectRegistry LoadEffects(string gameFolder, IGameModule builtIn)
     {
         ArgumentException.ThrowIfNullOrEmpty(gameFolder);
-        return LoadEffectsFrom(Path.Combine(gameFolder, Name));
+        return LoadEffectsFrom(Path.Combine(gameFolder, Name), builtIn);
     }
 
     /// <summary>
     /// <see cref="LoadEffects"/> for a folder that holds the module assemblies itself, under any name.
     /// </summary>
     /// <param name="modulesFolder">The folder of module DLLs.</param>
+    /// <param name="builtIn">The shared part of the built-in gameplay, which game modules build on.</param>
     /// <exception cref="ModuleException">A module file or registration is wrong.</exception>
-    public static EffectRegistry LoadEffectsFrom(string modulesFolder) =>
-        LoadSharedFrom(modulesFolder)?.Effects ?? EffectRegistry.BuiltIn;
+    public static EffectRegistry LoadEffectsFrom(string modulesFolder, IGameModule builtIn) =>
+        LoadSharedFrom(modulesFolder, builtIn)?.Effects ?? EffectRegistry.BuiltIn;
 
     /// <summary>
     /// The content definition types the game's modules register, in number order.
     /// </summary>
     /// <param name="gameFolder">The folder that holds <c>modules</c>.</param>
+    /// <param name="builtIn">The shared part of the built-in gameplay, which game modules build on.</param>
     /// <returns>The definition types; empty when the game has no modules.</returns>
     /// <exception cref="ModuleException">A module file or registration is wrong.</exception>
-    public static IReadOnlyList<Type> LoadDefinitionTypes(string gameFolder)
+    public static IReadOnlyList<Type> LoadDefinitionTypes(string gameFolder, IGameModule builtIn)
     {
         ArgumentException.ThrowIfNullOrEmpty(gameFolder);
-        return LoadSharedFrom(Path.Combine(gameFolder, Name))?.Definitions.Types ?? [];
+        return LoadSharedFrom(Path.Combine(gameFolder, Name), builtIn)?.Definitions.Types ?? [];
     }
 
     /// <summary>
     /// The game the shared module parts in a folder add up to, for tools that run neither server nor client.
     /// </summary>
     /// <param name="modulesFolder">The folder of module DLLs.</param>
+    /// <param name="builtIn">The shared part of the built-in gameplay, which game modules build on.</param>
     /// <returns>The game, or <see langword="null"/> when the folder has no module assemblies.</returns>
     /// <exception cref="ModuleException">A module file or registration is wrong.</exception>
-    public static GameModel? LoadSharedFrom(string modulesFolder)
+    public static GameModel? LoadSharedFrom(string modulesFolder, IGameModule builtIn)
     {
         ArgumentException.ThrowIfNullOrEmpty(modulesFolder);
+        ArgumentNullException.ThrowIfNull(builtIn);
         var assemblies = LoadFolder(
             Path.GetFullPath(modulesFolder),
             null,
@@ -171,7 +176,7 @@ public static class ModuleFolder
             return null;
         }
 
-        var builder = new GameBuilder().Add<RpgShared>();
+        var builder = new GameBuilder().Add(builtIn);
         foreach (var module in Create<IGameModule>(assemblies))
         {
             builder.Add(module);

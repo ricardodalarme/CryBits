@@ -133,7 +133,7 @@ public sealed class ContentSession
 
         try
         {
-            return ModuleFolder.LoadEffects(root);
+            return ModuleFolder.LoadEffects(root, new RpgShared());
         }
         catch (ModuleException exception)
         {

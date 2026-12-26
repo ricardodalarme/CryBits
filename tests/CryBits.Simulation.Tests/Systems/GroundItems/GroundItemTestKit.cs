@@ -1,3 +1,4 @@
+using CryBits.Simulation.Registration;
 using CryBits.Contracts.Ai;
 using CryBits.Contracts.Characters;
 using CryBits.Contracts.Equipment;
@@ -201,7 +202,7 @@ internal static class GroundItemTestKit
     /// <summary>Creates a world with every component the ground-item graph declares.</summary>
     internal static World NewWorld()
     {
-        return World.CreateEngine();
+        return RpgWorld.Create();
     }
 }
 

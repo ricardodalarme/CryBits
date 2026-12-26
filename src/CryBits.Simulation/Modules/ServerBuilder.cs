@@ -147,7 +147,7 @@ public sealed class ServerBuilder : GamePartBuilder
                 {
                     throw new ModuleException(
                         $"{system.Module}: {system.Type.Name} uses {component.Name}, which no module registers with AddComponent. "
-                        + "Engine components come from RpgShared.");
+                        + "Built-in components come with the shared part of the built-in gameplay.");
                 }
             }
 
@@ -227,8 +227,8 @@ public sealed class ServerBuilder : GamePartBuilder
             _ = server.CreateSystems(server.CreateWorld());
         }
 
-        // The engine's own commands are handled by RpgServer, which a test world may leave out.
-        foreach (var command in model.Commands.Names.Where(n => !n.StartsWith("rpg.", StringComparison.Ordinal)))
+        // The built-in commands are handled by the built-in gameplay, which a test world may leave out.
+        foreach (var command in model.Commands.Names.Where(n => !ModuleNames.IsReserved(n)))
         {
             if (!handled.Any(type => model.Commands.NameOf(type) == command)
                 && !_receivers.Keys.Any(type => model.Commands.NameOf(type) == command))

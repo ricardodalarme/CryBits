@@ -1,3 +1,4 @@
+using CryBits.Simulation.Registration;
 using CryBits.Contracts.Ai;
 using CryBits.Contracts.Characters;
 using CryBits.Contracts.Dialogues;
@@ -642,7 +643,7 @@ internal sealed class InventoryZone
     /// <summary>Creates a world with every component the graph declares registered.</summary>
     private static World NewWorld()
     {
-        return World.CreateEngine();
+        return RpgWorld.Create();
     }
 }
 

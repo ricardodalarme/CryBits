@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Characters;
 using CryBits.Simulation.Party;
 using CryBits.Networking.Versioning;
@@ -118,7 +119,7 @@ public sealed class HandshakeCompositionTests
                 MessageIds.ClientHello,
                 new ClientHello(
                     new ProtocolVersion(1, 0),
-                    NetworkContract.Hash,
+                    NetworkContract.HashFor(RpgShared.Model),
                     "crybits-test-client",
                     content.Revision.Value,
                     (ulong)ProtocolCapabilities.Snapshots));

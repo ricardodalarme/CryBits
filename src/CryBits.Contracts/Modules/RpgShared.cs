@@ -70,6 +70,7 @@ public sealed class RpgShared : IGameModule
         game.Add<Common.CommonModule>();
         game.Add<Death.DeathModule>();
         game.Add<Dialogues.DialoguesModule>();
+        game.Add<Effects.EffectsModule>();
         game.Add<Equipment.EquipmentModule>();
         game.Add<Events.EventsModule>();
         game.Add<GroundItems.GroundItemsModule>();

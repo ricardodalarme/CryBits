@@ -30,7 +30,7 @@ public sealed class ModuleBuildTests
                 modules);
 
             Assert.True(outcome.Success, string.Join('\n', outcome.Diagnostics.Select(d => d.Message)));
-            var effects = ModuleFolder.LoadEffects(game);
+            var effects = ModuleFolder.LoadEffects(game, new RpgShared());
             var read = ContentBundleSnapshotReader.Read(
                 File.ReadAllBytes(outcome.BundlePath!),
                 ContentSchemaIdentity.Compute(ContentSchemaVersion.Current),

@@ -272,8 +272,10 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         _remoteAddress = remoteAddress;
         _secureClaims = secureClaims;
         _stores = stores;
-        _contractHash = game is null ? NetworkContract.Hash : NetworkContract.HashFor(game);
-        _contractSummary = game is null ? NetworkContract.DevelopmentSummary : NetworkContract.SummaryFor(game);
+        _contractHash = NetworkContract.HashFor(game ?? RpgShared.Model);
+        _contractSummary = game is null
+            ? NetworkContract.DevelopmentSummaryFor(RpgShared.Model)
+            : NetworkContract.SummaryFor(game);
 
         _initialDeadline = NextDeadline(_clock.NowMilliseconds, ServerHandshakeState.AwaitingClientHello);
         _handshakeContent = _content.Snapshot;

@@ -165,7 +165,7 @@ public sealed class ClientModuleTests
             ClientModuleHost host = ClientModuleHost.Load(folder.FullName);
 
             Assert.Empty(host.Client.Bindings);
-            Assert.Equal(NetworkContract.Hash, NetworkContract.HashFor(host.Model));
+            Assert.Equal(NetworkContract.HashFor(RpgShared.Model), NetworkContract.HashFor(host.Model));
         }
         finally
         {

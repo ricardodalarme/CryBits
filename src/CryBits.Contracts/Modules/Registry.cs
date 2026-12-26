@@ -41,7 +41,7 @@ internal sealed partial class Registry(string kind)
             throw new ModuleException($"{owner}: {kind} name '{name}' must look like 'mygame.thing', lowercase.");
         }
 
-        if (!IsEngine(module) && (name.StartsWith("rpg.", StringComparison.Ordinal) || name.StartsWith("crybits.", StringComparison.Ordinal)))
+        if (!IsEngine(module) && ModuleNames.IsReserved(name))
         {
             throw new ModuleException(
                 $"{owner}: {kind} name '{name}' uses a prefix reserved for the engine. Use your game's name instead.");

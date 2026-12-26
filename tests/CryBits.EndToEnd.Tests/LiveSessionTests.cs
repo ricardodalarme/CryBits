@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Core.Time;
 using CryBits.Contracts.Dialogues;
 using CryBits.Contracts.Combat;
@@ -46,7 +47,7 @@ public sealed class LiveSessionTests
             frame => frame.MessageId == MessageIds.ClientHello);
         Assert.True(MessageRegistry.TryRead(MessageIds.ClientHello, hello.Payload, out object? decoded));
         var value = Assert.IsType<ClientHello>(decoded);
-        Assert.Equal(NetworkContract.Hash, value.ContractHash);
+        Assert.Equal(NetworkContract.HashFor(RpgShared.Model), value.ContractHash);
     }
 
     [Fact]

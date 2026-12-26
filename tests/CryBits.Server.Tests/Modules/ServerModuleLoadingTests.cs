@@ -73,7 +73,7 @@ public sealed class ServerModuleLoadingTests : IDisposable
             out _);
 
         Assert.False(model.Components.Contains(typeof(MiningSkill)));
-        Assert.Equal(NetworkContract.Hash, NetworkContract.HashFor(model));
+        Assert.Equal(NetworkContract.HashFor(RpgShared.Model), NetworkContract.HashFor(model));
         Assert.Empty(model.Warnings);
     }
 
@@ -87,7 +87,7 @@ public sealed class ServerModuleLoadingTests : IDisposable
         ClientModuleHost client = ClientModuleHost.Load(_folder.FullName);
 
         Assert.Equal(NetworkContract.HashFor(server), NetworkContract.HashFor(client.Model));
-        Assert.NotEqual(NetworkContract.Hash, NetworkContract.HashFor(server));
+        Assert.NotEqual(NetworkContract.HashFor(RpgShared.Model), NetworkContract.HashFor(server));
         Assert.Contains(
             client.Warnings,
             warning => warning.Contains("Mining.Server.dll", StringComparison.Ordinal));
@@ -106,7 +106,7 @@ public sealed class ServerModuleLoadingTests : IDisposable
             Contract: NetworkContract.SummaryFor(server)));
 
         HandshakeStep refused = handshake.AcceptClientHello(
-            new ClientHello(new ProtocolVersion(1, 0), NetworkContract.Hash, "test", content.Revision.Value, 0),
+            new ClientHello(new ProtocolVersion(1, 0), NetworkContract.HashFor(RpgShared.Model), "test", content.Revision.Value, 0),
             0,
             100);
         Assert.True(refused.IsRejected);

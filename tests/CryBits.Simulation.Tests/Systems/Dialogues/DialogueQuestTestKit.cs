@@ -1,3 +1,4 @@
+using CryBits.Simulation.Registration;
 using CryBits.Contracts.Ai;
 using CryBits.Contracts.Characters;
 using CryBits.Contracts.Dialogues;
@@ -746,6 +747,6 @@ internal sealed class DialogueQuestZone
 
     private static World NewWorld()
     {
-        return World.CreateEngine();
+        return RpgWorld.Create();
     }
 }

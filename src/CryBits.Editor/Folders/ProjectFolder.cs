@@ -52,8 +52,8 @@ public sealed class ProjectFolder
         IReadOnlyList<Type> moduleDefinitionTypes;
         try
         {
-            registry = effects ?? ModuleFolder.LoadEffects(fullPath);
-            moduleDefinitionTypes = ModuleFolder.LoadDefinitionTypes(fullPath);
+            registry = effects ?? ModuleFolder.LoadEffects(fullPath, new RpgShared());
+            moduleDefinitionTypes = ModuleFolder.LoadDefinitionTypes(fullPath, new RpgShared());
         }
         catch (ModuleException exception)
         {

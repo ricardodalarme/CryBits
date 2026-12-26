@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Client;
 using CryBits.Client.Login;
 using CryBits.Client.Startup;
@@ -122,7 +123,7 @@ public sealed class LoginEndpointTests
             new(
                 options ?? ClientOptions(Endpoint.Fingerprint!),
                 new LoginTrustStore(options?.PinStorePath),
-                contract ?? NetworkContract.Hash,
+                contract ?? NetworkContract.HashFor(RpgShared.Model),
                 "test-client");
 
         public async ValueTask DisposeAsync()
@@ -495,7 +496,7 @@ public sealed class LoginEndpointTests
 
         await using var raw = await RawLoginConnection.OpenAsync(host.Endpoint.LocalAddress!.Value);
         await raw.WriteAsync(MessageIds.LoginHello, new LoginHello(
-            new ProtocolVersion(1, 0), NetworkContract.Hash, "raw-client", LoginPurpose.SignIn));
+            new ProtocolVersion(1, 0), NetworkContract.HashFor(RpgShared.Model), "raw-client", LoginPurpose.SignIn));
         await raw.WriteAsync(MessageIds.Register, new Register("alice", "secret"));
         (ushort MessageId, object Payload)? reply = await raw.ReadAsync();
         Assert.NotNull(reply);
@@ -506,7 +507,7 @@ public sealed class LoginEndpointTests
 
         await using var versionRaw = await RawLoginConnection.OpenAsync(host.Endpoint.LocalAddress!.Value);
         await versionRaw.WriteAsync(MessageIds.LoginHello, new LoginHello(
-            new ProtocolVersion(2, 0), NetworkContract.Hash, "raw-client", LoginPurpose.SignIn));
+            new ProtocolVersion(2, 0), NetworkContract.HashFor(RpgShared.Model), "raw-client", LoginPurpose.SignIn));
         (ushort MessageId, object Payload)? versionReply = await versionRaw.ReadAsync();
         Assert.Equal(MessageIds.ProtocolError, versionReply!.Value.MessageId);
         Assert.Equal(
@@ -628,7 +629,7 @@ public sealed class LoginEndpointTests
         var login = new TlsLoginClient(
             new ClientConnectionOptions { LoginPort = ((IPEndPoint)listener.LocalEndpoint).Port },
             new LoginTrustStore(),
-            NetworkContract.Hash,
+            NetworkContract.HashFor(RpgShared.Model),
             "test-client");
 
         // The server hangs up without an answer; what matters is that the request crossed the handshake.

@@ -1,3 +1,4 @@
+using CryBits.Contracts.Effects;
 using CryBits.Contracts.Ai;
 using CryBits.Contracts.Characters;
 using CryBits.Contracts.Common;

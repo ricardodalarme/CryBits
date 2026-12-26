@@ -1,3 +1,4 @@
+using CryBits.Contracts.Effects;
 using CryBits.Client.Combat;
 using CryBits.Client.Dialogues;
 using CryBits.Client.Equipment;

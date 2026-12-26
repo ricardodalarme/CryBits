@@ -1,3 +1,4 @@
+using CryBits.Simulation.Registration;
 using CryBits.Contracts.Ai;
 using CryBits.Contracts.Characters;
 using CryBits.Contracts.Equipment;
@@ -168,7 +169,7 @@ internal static class ReplicationTestKit
     /// <summary>Registers every component the projection can read.</summary>
     /// <param name="world">The world to configure.</param>
     internal static void RegisterComponents(Simulation.Ecs.World world) =>
-        world.Components.RegisterEngineComponents();
+        world.Components.RegisterBuiltInComponents();
 
     /// <summary>Builds an authoritative placement on a tile.</summary>
     internal static Position Place(int x, int y) =>

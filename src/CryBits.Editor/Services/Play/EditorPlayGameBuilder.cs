@@ -80,8 +80,8 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
         IReadOnlyList<Type> definitionTypes;
         try
         {
-            effects = ModuleFolder.LoadEffects(request.ProjectFolder);
-            definitionTypes = ModuleFolder.LoadDefinitionTypes(request.ProjectFolder);
+            effects = ModuleFolder.LoadEffects(request.ProjectFolder, new RpgShared());
+            definitionTypes = ModuleFolder.LoadDefinitionTypes(request.ProjectFolder, new RpgShared());
         }
         catch (ModuleException exception)
         {
@@ -116,7 +116,7 @@ public sealed class EditorPlayGameBuilder : IPlayGameBuilder
         try
         {
             CopyDirectory(request.ProjectFolder, preparedRoot);
-            ProjectFolder folder = ProjectFolder.Open(preparedRoot, ModuleFolder.LoadEffects(request.ProjectFolder));
+            ProjectFolder folder = ProjectFolder.Open(preparedRoot, ModuleFolder.LoadEffects(request.ProjectFolder, new RpgShared()));
             if (!folder.Snapshot.Maps.TryGet(startMap, out MapContent? map))
             {
                 string missing = FormattableString.Invariant(
