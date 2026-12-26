@@ -390,7 +390,7 @@ public sealed class SessionActor : IAsyncDisposable
         {
             // Never wait for the read gate while holding the process gate: a concurrent ProcessNextAsync
             // may be parked in a blocking read, and a drain must still be able to take the process gate.
-            if (!_readGate.Wait(0))
+            if (!_readGate.Wait(0, CancellationToken.None))
             {
                 break;
             }

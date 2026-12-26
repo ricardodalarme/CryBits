@@ -312,7 +312,7 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
                 continue;
             }
 
-            if (!_connectionBudget.Wait(0))
+            if (!_connectionBudget.Wait(0, CancellationToken.None))
             {
                 ExitAddress(addressKey);
                 client.Dispose();

@@ -271,7 +271,7 @@ public sealed class AgentMissionRunner(Repository repository)
 
             steps.Add("Open project and check initial validation");
             var project = ContentProject.Open(copy);
-            var initialCheck = project.Validate();
+            var initialCheck = project.Validate(cancellationToken);
             if (initialCheck.HasErrors)
             {
                 string summary = string.Join("; ", initialCheck.Diagnostics.Select(static d => d.Message));

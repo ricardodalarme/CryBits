@@ -100,7 +100,7 @@ public sealed class ServerConsole : BackgroundService
 
             AdminCommand command = AdminConsoleParser.Parse(line);
             Result<AdminCommandResult> result = await _admin.ExecuteAsync(command, stoppingToken).ConfigureAwait(false);
-            await _output.WriteLineAsync(Format(result)).ConfigureAwait(false);
+            await _output.WriteLineAsync(Format(result).AsMemory(), stoppingToken).ConfigureAwait(false);
         }
     }
 

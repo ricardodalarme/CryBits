@@ -106,3 +106,9 @@ dotnet_naming_style.begins_with_i.required_prefix = I
 dotnet_naming_style.begins_with_i.required_suffix = 
 dotnet_naming_style.begins_with_i.word_separator = 
 dotnet_naming_style.begins_with_i.capitalization = pascal_case
+# Rules that found real mistakes in product code. Tests hand objects around too freely for them.
+[src/**.cs]
+# A ValueTask must be awaited or turned into a Task.
+dotnet_diagnostic.CA2012.severity = error
+# Pass the cancellation token on, or say CancellationToken.None.
+dotnet_diagnostic.CA2016.severity = error

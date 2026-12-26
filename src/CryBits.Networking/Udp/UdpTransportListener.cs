@@ -180,7 +180,7 @@ public sealed class UdpTransportListener : ITransportListener
     {
         if (Volatile.Read(ref _disposed) != 0)
         {
-            _ = session.CloseAsync(TransportCloseReason.ServerShutdown);
+            _ = session.CloseAsync(TransportCloseReason.ServerShutdown).AsTask();
             return;
         }
 
@@ -195,7 +195,7 @@ public sealed class UdpTransportListener : ITransportListener
             || !CanonicalClientAddress.TryParse(session.RemoteAddress, out var sourceAddress)
             || !TryEnterPending(sourceAddress.ToKey()))
         {
-            _ = session.CloseAsync(TransportCloseReason.TokenRejected);
+            _ = session.CloseAsync(TransportCloseReason.TokenRejected).AsTask();
             return;
         }
 

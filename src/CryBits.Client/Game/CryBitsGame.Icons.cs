@@ -33,6 +33,7 @@ internal sealed partial class CryBitsGame
         }
 
         _sound.Dispose();
+        _world.Dispose();
         base.UnloadContent();
     }
 }
