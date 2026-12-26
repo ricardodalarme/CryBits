@@ -60,9 +60,9 @@ public static class SpatialIndexSync
     /// <remarks>
     /// A change that keeps the map and tile -- a sub-tile step or a facing change -- leaves the index
     /// untouched. Otherwise an already indexed entity is moved, and an entity that the index does not
-    /// know yet is added at its new position. Players and NPCs carry a
-    /// <see cref="CryBits.Contracts.Movement.MovementState"/> component and therefore block
-    /// their tile; every other positioned entity is indexed as non-collidable.
+    /// know yet is added at its new position. The entity is always indexed as non-collidable: an actor that
+    /// blocks its tile is added or moved with <see cref="ZoneSpatialIndex.Add"/> or
+    /// <see cref="ZoneSpatialIndex.Move"/> and <c>collidable: true</c>.
     /// </remarks>
     public static void Reconcile(
         World world,
