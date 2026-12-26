@@ -41,7 +41,8 @@ public sealed class LiveSessionTests
         connection.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHelloValue());
 
         LiveClientSession session = HostTestKit.Session(options, factory);
-        await session.Link.ConnectAsync(TestContext.Current.CancellationToken);
+        connection.Enqueue(MessageIds.AuthResult, MessageChannel.Control, AuthResultValue());
+        await session.Accounts.LoginAsync("hero", "secret", TestContext.Current.CancellationToken);
 
         FakeClientConnection.SentFrame hello = Assert.Single(
             connection.Sends,

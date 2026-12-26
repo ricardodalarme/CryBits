@@ -2,7 +2,6 @@ using CryBits.Client.Login;
 using CryBits.Client.Startup;
 using CryBits.Core.Hashing;
 using CryBits.Networking.Abstractions;
-using CryBits.Networking.Loopback;
 using CryBits.Networking.Udp;
 
 namespace CryBits.Client.Connection;
@@ -13,9 +12,9 @@ namespace CryBits.Client.Connection;
 /// <remarks>
 /// A new <see cref="UdpTransportClient"/> is created per connection attempt so a failed attempt never
 /// leaves a half-open channel behind. A session presents a connect token over the encrypted token
-/// handshake; only a single-player client uses the unauthenticated loopback path.
+/// handshake.
 /// </remarks>
-public sealed class UdpClientConnectionFactory : IClientConnectionFactory, IClientLoginFactory
+public sealed class UdpClientConnectionFactory : IClientConnectionFactory
 {
     private readonly ClientConnectionOptions _options;
     private readonly LoginTrustStore _trustStore;
@@ -33,38 +32,9 @@ public sealed class UdpClientConnectionFactory : IClientConnectionFactory, IClie
     /// <summary>The endpoint the factory dials.</summary>
     public TransportAddress Address { get; }
 
-    /// <summary>Whether this configuration selects the explicit local loopback trusted path.</summary>
-    public bool UsesTrustedLoopback =>
-        _options.TrustedLoopback && UdpTransportListener.IsLoopbackHost(_options.Host);
-
     /// <inheritdoc />
     public IClientLogin CreateLogin(ContentHash contractHash, string clientVersion) =>
         new TlsLoginClient(_options, _trustStore, contractHash, clientVersion);
-
-    /// <inheritdoc />
-    public async ValueTask<IClientConnection> ConnectAsync(CancellationToken ct)
-    {
-        if (!UsesTrustedLoopback)
-        {
-            throw new TransportException(new TransportError(
-                TransportErrorCode.Unsupported,
-                "An online connection requires a connect token from the TLS login endpoint."));
-        }
-
-        var client = new UdpTransportClient(TrustedOptions());
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(TimeSpan.FromSeconds(_options.HandshakeTimeoutSeconds));
-        try
-        {
-            ISessionChannel channel = await client.ConnectAsync(Address, deadline.Token).ConfigureAwait(false);
-            return new OwnedTransportClientConnection(channel, client);
-        }
-        catch
-        {
-            await client.DisposeAsync().ConfigureAwait(false);
-            throw;
-        }
-    }
 
     /// <inheritdoc />
     public async ValueTask<IClientConnection> ConnectAsync(ConnectTokenCredential credential, CancellationToken ct)
@@ -85,8 +55,6 @@ public sealed class UdpClientConnectionFactory : IClientConnectionFactory, IClie
             throw;
         }
     }
-
-    private UdpTransportOptions TrustedOptions() => new() { AllowLoopbackTrusted = true };
 
     private sealed class OwnedTransportClientConnection : IClientConnection
     {

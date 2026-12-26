@@ -405,7 +405,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         try
         {
             _listener = await _transportFactory.CreateAsync(cancellationToken).ConfigureAwait(false);
-            if (_loginEndpoint is { Enabled: true })
+            if (_loginEndpoint is not null)
             {
                 await _loginEndpoint
                     .StartAsync(ResolvePublicGameEndpoint(_listener.LocalAddress), cancellationToken)
@@ -471,7 +471,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         using var stopActivity = _telemetry?.StartRuntimeActivity("stop");
         var timeout = TimeSpan.FromSeconds(_options.ShutdownTimeoutSeconds);
 
-        if (_loginEndpoint is { Enabled: true })
+        if (_loginEndpoint is not null)
         {
             await RunStepAsync("stop login", () => _loginEndpoint.StopAsync(cancellationToken), cancellationToken)
                 .ConfigureAwait(false);

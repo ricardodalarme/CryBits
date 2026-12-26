@@ -1,3 +1,6 @@
+using CryBits.Client.Login;
+using CryBits.Core.Hashing;
+using CryBits.Networking.Abstractions;
 using CryBits.Client;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
@@ -63,7 +66,9 @@ internal static class HostTestKit
 
     internal sealed class ThrowingConnectionFactory : IClientConnectionFactory
     {
-        public ValueTask<IClientConnection> ConnectAsync(CancellationToken ct) =>
+        public IClientLogin CreateLogin(ContentHash contractHash, string clientVersion) => new ScriptedLogin();
+
+        public ValueTask<IClientConnection> ConnectAsync(ConnectTokenCredential credential, CancellationToken ct) =>
             throw new InvalidOperationException("This test must not open a transport.");
     }
 

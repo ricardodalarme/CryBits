@@ -56,60 +56,6 @@ public sealed class ClientLink
     /// <summary>The server's ticks per second.</summary>
     public int TickRate { get; private set; } = 30;
 
-    /// <summary>Connects the transport and completes the opening handshake.</summary>
-    /// <param name="ct">Cancels the connect.</param>
-    /// <returns>A task that completes when the server hello was accepted.</returns>
-    /// <exception cref="ClientProtocolException">The transport or handshake failed.</exception>
-    public async Task ConnectAsync(CancellationToken ct)
-    {
-        if (_session.State != ClientSessionState.Disconnected)
-        {
-            return;
-        }
-
-        CancellationToken lifetime = EnsureLifetime().Token;
-        _session.Fire(ClientSessionEvent.Connect, _clock());
-
-        try
-        {
-            Connection = await _connections.ConnectAsync(ct).ConfigureAwait(false);
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            _session.Fire(ClientSessionEvent.ConnectionLost, _clock());
-            throw new ClientProtocolException("The server is unreachable: " + exception.Message, exception);
-        }
-
-        _session.Fire(ClientSessionEvent.Connected, _clock());
-
-        Handshake = new ClientHandshake(
-            new ClientHandshakeOptions(
-                ProtocolVersion.Current,
-                NetworkContract.HashFor(_modules?.Model ?? RpgShared.Model),
-                _options.Connection.ClientVersion,
-                Guid.Empty,
-                Capabilities: (ulong)ProtocolCapabilities.Snapshots,
-                RequiredCapabilities: (ulong)ProtocolCapabilities.Snapshots,
-                Contract: NetworkContract.DevelopmentSummaryFor(_modules?.Model ?? RpgShared.Model)));
-
-        HandshakeStep begin = Handshake.Begin();
-        EnsureAccepted(begin, "the handshake could not start");
-
-        using var deadline = CreateDeadline(ct);
-        await SendAsync(MessageIds.ClientHello, Handshake.CreateHello(), deadline.Token).ConfigureAwait(false);
-
-        ServerHello hello = await ReadAsync<ServerHello>(MessageIds.ServerHello, deadline.Token)
-            .ConfigureAwait(false);
-        HandshakeStep accepted = Handshake.AcceptServerHello(
-            hello,
-            _clock(),
-            HandshakeDeadline);
-        EnsureAccepted(accepted, "the server hello was refused");
-        KeepClock(hello);
-
-        _session.Fire(ClientSessionEvent.HandshakeSucceeded, _clock());
-    }
-
     internal void KeepClock(in ServerHello hello)
     {
         ClockOffset = hello.ClockOffset;

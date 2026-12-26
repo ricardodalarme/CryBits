@@ -89,9 +89,7 @@ public sealed class LiveClientSession : IAsyncDisposable
         clock ??= () => stopwatch.ElapsedMilliseconds;
         _session = new ClientSession();
         ContentHash contractHash = NetworkContract.HashFor(modules.Model);
-        IClientLogin? login = connections is IClientLoginFactory loginFactory && !options.Connection.TrustedLoopback
-            ? loginFactory.CreateLogin(contractHash, options.Connection.ClientVersion)
-            : null;
+        IClientLogin login = connections.CreateLogin(contractHash, options.Connection.ClientVersion);
 
         Decoder = new ClientFrameDecoder();
         Link = new ClientLink(connections, options, modules, contractHash, _session, Decoder, clock);

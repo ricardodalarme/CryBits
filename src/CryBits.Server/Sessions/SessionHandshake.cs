@@ -101,17 +101,6 @@ public abstract record SessionHandshakeOutcome
         bool CloseAfterSend,
         SessionCloseReason CloseReason) : SessionHandshakeOutcome;
 
-    /// <summary>The credentials were accepted and the character list is ready to send.</summary>
-    /// <param name="AccountId">The authenticated account.</param>
-    /// <param name="CredentialVersion">The account version the credentials were checked against.</param>
-    /// <param name="Result">The successful <c>AuthResult</c> to send.</param>
-    /// <param name="AccessLevel">The account access level copied for administrative authorization.</param>
-    public sealed record Authenticated(
-        Guid AccountId,
-        long CredentialVersion,
-        AuthResult Result,
-        byte AccessLevel = 0) : SessionHandshakeOutcome;
-
     /// <summary>
     /// The session was authenticated by a verified connect token. Send <c>ServerHello</c>, then publish
     /// the identity and send <c>AuthResult</c> (or close after a refusal).
@@ -173,16 +162,11 @@ public abstract record SessionHandshakeOutcome
 public sealed class SessionHandshakePipeline : ISessionHandshake
 {
     private const int CharacterSlotCount = CharacterService.MaxPerAccount;
-    private const int MaxRegistrationsPerSession = 5;
-    private const int MaxRecoveryActionsPerSession = 10;
 
     private readonly SessionId _sessionId;
     private readonly IServerClock _clock;
     private readonly SessionTimeoutOptions _timeouts;
     private readonly ServerOptions _options;
-    private readonly IAuthenticationService _authentication;
-    private readonly IRegistrationService? _registration;
-    private readonly IAccountRecoveryService? _recovery;
     private readonly IBanService? _bans;
     private readonly CharacterClaims? _claims;
     private readonly string? _remoteAddress;
@@ -203,30 +187,25 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     private Guid _accountId;
     private byte _accessLevel;
     private CharacterSpawnRequest? _selected;
-    private int _registrations;
-    private int _recoveryActions;
 
     /// <summary>Creates a pipeline for one accepted session.</summary>
     /// <param name="sessionId">The transport session identity; its value is the handshake session token.</param>
     /// <param name="clock">The monotonic server clock.</param>
     /// <param name="timeouts">The lifecycle timeouts used to stamp the handshake deadline.</param>
     /// <param name="options">The server options supplying the announced rates.</param>
-    /// <param name="authentication">The off-tick authentication service.</param>
     /// <param name="characters">The off-tick character lifecycle service.</param>
     /// <param name="world">The zone runtime the selected character enters.</param>
     /// <param name="entryGate">The content and baseline entry gate.</param>
     /// <param name="content">The live content readiness source.</param>
     /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
-    /// <param name="registration">The account creation service, or <see langword="null"/> to refuse sign-up.</param>
     /// <param name="claims">The registry that keeps a character to one session, or <see langword="null"/>.</param>
     /// <param name="remoteAddress">The peer's address for attempt limits, or <see langword="null"/>.</param>
     /// <param name="game">
     /// The frozen game model whose module contract is part of the handshake identity, or <see langword="null"/>
     /// for the engine contract alone.
     /// </param>
-    /// <param name="recovery">The account recovery service, or <see langword="null"/> to refuse recovery.</param>
     /// <param name="bans">The persistent ban checker, or <see langword="null"/> when bans are not enforced.</param>
-    /// <param name="secureClaims">The verified connect-token claims, or <see langword="null"/> on the loopback trusted path.</param>
+    /// <param name="secureClaims">The verified connect-token claims; a connection without them is refused.</param>
     /// <param name="stores">The persistence seam used to validate token claims, or <see langword="null"/> in tests.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public SessionHandshakePipeline(
@@ -234,17 +213,14 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         IServerClock clock,
         SessionTimeoutOptions timeouts,
         ServerOptions options,
-        IAuthenticationService authentication,
         ICharacterService characters,
         IWorldRuntime world,
         IWorldEntryGate entryGate,
         IContentReadiness content,
         ILogger<SessionHandshakePipeline>? logger = null,
-        IRegistrationService? registration = null,
         CharacterClaims? claims = null,
         string? remoteAddress = null,
         GameModel? game = null,
-        IAccountRecoveryService? recovery = null,
         IBanService? bans = null,
         SecureSessionClaims? secureClaims = null,
         IPersistenceStoreFactory? stores = null)
@@ -258,14 +234,11 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _timeouts = timeouts ?? throw new ArgumentNullException(nameof(timeouts));
         _options = options ?? throw new ArgumentNullException(nameof(options));
-        _authentication = authentication ?? throw new ArgumentNullException(nameof(authentication));
         _characters = characters ?? throw new ArgumentNullException(nameof(characters));
         _world = world ?? throw new ArgumentNullException(nameof(world));
         _entryGate = entryGate ?? throw new ArgumentNullException(nameof(entryGate));
         _content = content ?? throw new ArgumentNullException(nameof(content));
         _logger = logger ?? NullLogger<SessionHandshakePipeline>.Instance;
-        _registration = registration;
-        _recovery = recovery;
         _bans = bans;
         _claims = claims;
         _remoteAddress = remoteAddress;
@@ -327,46 +300,14 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
                 new ProtocolRejection(code, decodeError.Detail ?? "The handshake payload could not be decoded."));
         }
 
-        if (_secureClaims is not null
-            && encoded.Header.MessageId is MessageIds.Authenticate
-                or MessageIds.Register
-                or MessageIds.RequestPasswordReset
-                or MessageIds.ResetPassword
-                or MessageIds.ChangePassword
-                or MessageIds.DeleteAccount
-                or MessageIds.DeleteAccountWithToken
-                or MessageIds.AccountActionAuthenticate
-                or MessageIds.AccountActionAuthenticated
-                or MessageIds.LoginHello
-                or MessageIds.LoginResult)
-        {
-            return Reject(
-                ProtocolErrorCode.InvalidState,
-                "Credentials and account actions use the TLS login endpoint, not the game connection.");
-        }
-
         return encoded.Header.MessageId switch
         {
             MessageIds.ClientHello when decoded is ClientHello hello =>
                 await AcceptClientHelloAsync(hello, cancellationToken).ConfigureAwait(false),
-            MessageIds.Authenticate when decoded is Authenticate authenticate =>
-                await AcceptAuthenticateAsync(authenticate, cancellationToken).ConfigureAwait(false),
-            MessageIds.Register when decoded is Register register =>
-                await AcceptRegisterAsync(register, cancellationToken).ConfigureAwait(false),
             MessageIds.CreateCharacter when decoded is CreateCharacter create =>
                 await AcceptCreateCharacterAsync(create, cancellationToken).ConfigureAwait(false),
             MessageIds.DeleteCharacter when decoded is DeleteCharacter delete =>
                 await AcceptDeleteCharacterAsync(delete, cancellationToken).ConfigureAwait(false),
-            MessageIds.RequestPasswordReset when decoded is RequestPasswordReset request =>
-                await AcceptRequestPasswordResetAsync(request, cancellationToken).ConfigureAwait(false),
-            MessageIds.ResetPassword when decoded is ResetPassword reset =>
-                await AcceptResetPasswordAsync(reset, cancellationToken).ConfigureAwait(false),
-            MessageIds.ChangePassword when decoded is ChangePassword change =>
-                await AcceptChangePasswordAsync(change, cancellationToken).ConfigureAwait(false),
-            MessageIds.DeleteAccount when decoded is DeleteAccount deleteAccount =>
-                await AcceptDeleteAccountAsync(deleteAccount, cancellationToken).ConfigureAwait(false),
-            MessageIds.DeleteAccountWithToken when decoded is DeleteAccountWithToken deleteToken =>
-                await AcceptDeleteAccountWithTokenAsync(deleteToken, cancellationToken).ConfigureAwait(false),
             MessageIds.SelectCharacter when decoded is SelectCharacter selection =>
                 await AcceptSelectCharacterAsync(selection, cancellationToken).ConfigureAwait(false),
             MessageIds.ZoneReady when decoded is ZoneReady ready =>
@@ -423,6 +364,13 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         ClientHello hello,
         CancellationToken cancellationToken)
     {
+        if (_secureClaims is not { } claims)
+        {
+            return Reject(
+                ProtocolErrorCode.InvalidState,
+                "A game connection needs a connect token. Sign in at the TLS login endpoint.");
+        }
+
         long now = _clock.NowMilliseconds;
 
         if (_handshake.State == ServerHandshakeState.AwaitingClientHello)
@@ -454,17 +402,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             return Reject(ProtocolErrorCode.Internal, "The handshake machine did not answer the client hello.");
         }
 
-        ServerHello serverHello = _handshake.CreateServerHello();
-        if (_secureClaims is not { } claims)
-        {
-            return new SessionHandshakeOutcome.Send(
-                MessageIds.ServerHello,
-                serverHello,
-                CloseAfterSend: false,
-                SessionCloseReason.None);
-        }
-
-        return await AuthenticateTokenClaimsAsync(serverHello, claims, cancellationToken).ConfigureAwait(false);
+        return await AuthenticateTokenClaimsAsync(_handshake.CreateServerHello(), claims, cancellationToken)
+            .ConfigureAwait(false);
     }
 
     private async ValueTask<SessionHandshakeOutcome> AuthenticateTokenClaimsAsync(
@@ -559,76 +498,6 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             SessionCloseReason.AuthenticationRejected);
     }
 
-    private async ValueTask<SessionHandshakeOutcome> AcceptAuthenticateAsync(
-        Authenticate authenticate,
-        CancellationToken cancellationToken)
-    {
-        long now = _clock.NowMilliseconds;
-        HandshakeStep step = _handshake.AcceptAuthenticate(
-            in authenticate,
-            now,
-            NextDeadline(now, ServerHandshakeState.AwaitingAuthenticate));
-
-        if (step.Action == HandshakeAction.Reject)
-        {
-            return new SessionHandshakeOutcome.Reject(step.Error!.Value);
-        }
-
-        if (step.Action == HandshakeAction.Terminated)
-        {
-            return new SessionHandshakeOutcome.Terminate(SessionCloseReason.PeerProtocolError);
-        }
-
-        if (step.Action != HandshakeAction.ProcessAuthentication)
-        {
-            return Reject(ProtocolErrorCode.Internal, "The handshake machine did not accept the credentials.");
-        }
-
-        var authenticated = await _authentication
-            .AuthenticateAsync(authenticate.Username, authenticate.Password, _remoteAddress, cancellationToken)
-            .ConfigureAwait(false);
-        if (authenticated.IsFailure)
-        {
-            return RefuseAuthentication((ushort)ProtocolErrorCode.AuthFailed);
-        }
-
-        var account = authenticated.Value.Account;
-        if (_bans is not null
-            && (await _bans.IsAddressBannedAsync(_remoteAddress, cancellationToken).ConfigureAwait(false)
-                || await _bans.IsAccountBannedAsync(account.Id, cancellationToken).ConfigureAwait(false)))
-        {
-            return RefuseAuthentication((ushort)ProtocolErrorCode.AuthFailed);
-        }
-
-        var listed = await _characters.ListAsync(account.Id, cancellationToken).ConfigureAwait(false);
-        if (listed.IsFailure)
-        {
-            return RefuseAuthentication((ushort)ProtocolErrorCode.Internal);
-        }
-
-        var summaries = BuildCharacterSummaries(listed.Value);
-        var result = new AuthResult(account.Id, [.. summaries], 0);
-        long submitNow = _clock.NowMilliseconds;
-        HandshakeStep submitted = _handshake.SubmitAuthResult(
-            in result,
-            submitNow,
-            NextDeadline(submitNow, ServerHandshakeState.AwaitingSelectCharacter));
-
-        return submitted.Action switch
-        {
-            HandshakeAction.SendAuthResult when !submitted.CloseAfterSend => AcceptAccount(account, result),
-            HandshakeAction.SendAuthResult => new SessionHandshakeOutcome.Send(
-                MessageIds.AuthResult,
-                result,
-                submitted.CloseAfterSend,
-                SessionCloseReason.AuthenticationRejected),
-            HandshakeAction.Reject => new SessionHandshakeOutcome.Reject(submitted.Error!.Value),
-            HandshakeAction.Terminated => new SessionHandshakeOutcome.Terminate(
-                SessionCloseReason.PeerProtocolError),
-            _ => Reject(ProtocolErrorCode.Internal, "The handshake machine did not accept the authentication result."),
-        };
-    }
-
     private async ValueTask<SessionHandshakeOutcome> AcceptSelectCharacterAsync(
         SelectCharacter selection,
         CancellationToken cancellationToken)
@@ -717,35 +586,6 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         return state.Zone;
     }
 
-    private async ValueTask<SessionHandshakeOutcome> AcceptRegisterAsync(
-        Register register,
-        CancellationToken cancellationToken)
-    {
-        if (_handshake.State != ServerHandshakeState.AwaitingAuthenticate)
-        {
-            return Reject(ProtocolErrorCode.InvalidState, "Register is only accepted before login.");
-        }
-
-        var result = _registration is null
-            ? RegistrationResult.Failed(AccountError.RegistrationClosed)
-            : ++_registrations > MaxRegistrationsPerSession
-                ? RegistrationResult.Failed(AccountError.TooManyAttempts)
-                : await _registration
-                    .RegisterAsync(
-                        register.Username,
-                        register.Password,
-                        _remoteAddress,
-                        register.Email,
-                        cancellationToken)
-                    .ConfigureAwait(false);
-
-        return new SessionHandshakeOutcome.Send(
-            MessageIds.RegisterResult,
-            new RegisterResult((ushort)result.Error, result.RecoveryCode ?? string.Empty),
-            CloseAfterSend: false,
-            SessionCloseReason.None);
-    }
-
     private async ValueTask<SessionHandshakeOutcome> AcceptCreateCharacterAsync(
         CreateCharacter create,
         CancellationToken cancellationToken)
@@ -804,180 +644,6 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             };
         return await SendCharacterListAsync(error, cancellationToken).ConfigureAwait(false);
     }
-
-    private async ValueTask<SessionHandshakeOutcome> AcceptRequestPasswordResetAsync(
-        RequestPasswordReset request,
-        CancellationToken cancellationToken)
-    {
-        if (_handshake.State != ServerHandshakeState.AwaitingAuthenticate)
-        {
-            return Reject(ProtocolErrorCode.InvalidState, "Recovery is only accepted before login.");
-        }
-
-        if (_recovery is null)
-        {
-            return SendPasswordResetRequested(AccountError.Internal, null, null);
-        }
-
-        if (!TryTakeRecoveryAction())
-        {
-            return SendPasswordResetRequested(AccountError.TooManyAttempts, null, null);
-        }
-
-        var result = await _recovery
-            .RequestPasswordResetAsync(
-                request.Username,
-                request.RecoveryCode,
-                _remoteAddress,
-                cancellationToken)
-            .ConfigureAwait(false);
-        return result.IsSuccess
-            ? SendPasswordResetRequested(
-                AccountError.None,
-                result.Value.ResetToken,
-                result.Value.NewRecoveryCode)
-            : SendPasswordResetRequested(RecoveryErrorMapping.ToAccountError(result.Error), null, null);
-    }
-
-    private async ValueTask<SessionHandshakeOutcome> AcceptResetPasswordAsync(
-        ResetPassword reset,
-        CancellationToken cancellationToken)
-    {
-        if (_handshake.State != ServerHandshakeState.AwaitingAuthenticate)
-        {
-            return Reject(ProtocolErrorCode.InvalidState, "A password reset is only accepted before login.");
-        }
-
-        if (_recovery is null)
-        {
-            return SendAccountActionResult(AccountError.Internal);
-        }
-
-        if (!TryTakeRecoveryAction())
-        {
-            return SendAccountActionResult(AccountError.TooManyAttempts);
-        }
-
-        var result = await _recovery
-            .ResetPasswordAsync(
-                reset.Username,
-                reset.ResetToken,
-                reset.NewPassword,
-                _remoteAddress,
-                cancellationToken)
-            .ConfigureAwait(false);
-        return SendAccountActionResult(
-            result.IsSuccess ? AccountError.None : RecoveryErrorMapping.ToAccountError(result.Error));
-    }
-
-    private async ValueTask<SessionHandshakeOutcome> AcceptChangePasswordAsync(
-        ChangePassword change,
-        CancellationToken cancellationToken)
-    {
-        if (_accountId == Guid.Empty)
-        {
-            return Reject(ProtocolErrorCode.InvalidState, "Log in before changing the password.");
-        }
-
-        if (_recovery is null)
-        {
-            return SendAccountActionResult(AccountError.Internal);
-        }
-
-        if (!TryTakeRecoveryAction())
-        {
-            return SendAccountActionResult(AccountError.TooManyAttempts);
-        }
-
-        var result = await _recovery
-            .ChangePasswordAsync(
-                _accountId,
-                change.CurrentPassword,
-                change.NewPassword,
-                _remoteAddress,
-                cancellationToken)
-            .ConfigureAwait(false);
-        return SendAccountActionResult(
-            result.IsSuccess ? AccountError.None : RecoveryErrorMapping.ToAccountError(result.Error));
-    }
-
-    private async ValueTask<SessionHandshakeOutcome> AcceptDeleteAccountAsync(
-        DeleteAccount delete,
-        CancellationToken cancellationToken)
-    {
-        if (_accountId == Guid.Empty)
-        {
-            return Reject(ProtocolErrorCode.InvalidState, "Log in before deleting the account.");
-        }
-
-        if (_recovery is null)
-        {
-            return SendAccountActionResult(AccountError.Internal);
-        }
-
-        if (!TryTakeRecoveryAction())
-        {
-            return SendAccountActionResult(AccountError.TooManyAttempts);
-        }
-
-        var result = await _recovery
-            .DeleteAccountAsync(_accountId, delete.Password, _remoteAddress, cancellationToken)
-            .ConfigureAwait(false);
-        return SendAccountActionResult(
-            result.IsSuccess ? AccountError.None : RecoveryErrorMapping.ToAccountError(result.Error));
-    }
-
-    private async ValueTask<SessionHandshakeOutcome> AcceptDeleteAccountWithTokenAsync(
-        DeleteAccountWithToken delete,
-        CancellationToken cancellationToken)
-    {
-        if (_handshake.State != ServerHandshakeState.AwaitingAuthenticate)
-        {
-            return Reject(ProtocolErrorCode.InvalidState, "Token account deletion is only accepted before login.");
-        }
-
-        if (_recovery is null)
-        {
-            return SendAccountActionResult(AccountError.Internal);
-        }
-
-        if (!TryTakeRecoveryAction())
-        {
-            return SendAccountActionResult(AccountError.TooManyAttempts);
-        }
-
-        var result = await _recovery
-            .DeleteAccountWithTokenAsync(
-                delete.Username,
-                delete.ResetToken,
-                _remoteAddress,
-                cancellationToken)
-            .ConfigureAwait(false);
-        return SendAccountActionResult(
-            result.IsSuccess ? AccountError.None : RecoveryErrorMapping.ToAccountError(result.Error));
-    }
-
-    private bool TryTakeRecoveryAction() => ++_recoveryActions <= MaxRecoveryActionsPerSession;
-
-    private static SessionHandshakeOutcome SendPasswordResetRequested(
-        AccountError error,
-        string? resetToken,
-        string? newRecoveryCode) =>
-        new SessionHandshakeOutcome.Send(
-            MessageIds.PasswordResetRequested,
-            new PasswordResetRequested(
-                (ushort)error,
-                resetToken ?? string.Empty,
-                newRecoveryCode ?? string.Empty),
-            CloseAfterSend: false,
-            SessionCloseReason.None);
-
-    private static SessionHandshakeOutcome SendAccountActionResult(AccountError error) =>
-        new SessionHandshakeOutcome.Send(
-            MessageIds.AccountActionResult,
-            new AccountActionResult((ushort)error),
-            CloseAfterSend: false,
-            SessionCloseReason.None);
 
     private async ValueTask<SessionHandshakeOutcome> SendCharacterListAsync(
         AccountError error,
@@ -1090,46 +756,6 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             _sessionId,
             (ushort)rejection.Code);
         return new SessionHandshakeOutcome.Terminate(SessionCloseReason.PeerProtocolError);
-    }
-
-    private SessionHandshakeOutcome RefuseAuthentication(ushort errorCode)
-    {
-        var empty = new CharacterSummary[CharacterSlotCount];
-        for (var slot = 0; slot < empty.Length; slot++)
-        {
-            empty[slot] = new CharacterSummary(Guid.Empty, string.Empty, Guid.Empty, 0);
-        }
-
-        var refused = new AuthResult(Guid.Empty, [.. empty], errorCode);
-        long now = _clock.NowMilliseconds;
-        HandshakeStep step = _handshake.SubmitAuthResult(
-            in refused,
-            now,
-            NextDeadline(now, ServerHandshakeState.AwaitingSelectCharacter));
-
-        return step.Action switch
-        {
-            HandshakeAction.Reject => new SessionHandshakeOutcome.Reject(step.Error!.Value),
-            HandshakeAction.Terminated => new SessionHandshakeOutcome.Terminate(
-                SessionCloseReason.PeerProtocolError),
-            HandshakeAction.SendAuthResult => new SessionHandshakeOutcome.Send(
-                MessageIds.AuthResult,
-                refused,
-                step.CloseAfterSend,
-                SessionCloseReason.AuthenticationRejected),
-            _ => Reject(ProtocolErrorCode.Internal, "The handshake machine did not accept the authentication refusal."),
-        };
-    }
-
-    private SessionHandshakeOutcome AcceptAccount(
-        CryBits.Persistence.Models.AccountRecord account,
-        AuthResult result)
-    {
-        _accountId = account.Id;
-        _accessLevel = account.Access <= 0
-            ? (byte)0
-            : (byte)Math.Min(account.Access, byte.MaxValue);
-        return new SessionHandshakeOutcome.Authenticated(account.Id, account.Version, result, _accessLevel);
     }
 
     private SessionHandshakeOutcome ToRejectionOrTermination(in HandshakeStep step) =>

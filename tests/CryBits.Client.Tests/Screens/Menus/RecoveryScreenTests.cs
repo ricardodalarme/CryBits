@@ -60,11 +60,9 @@ public sealed class RecoveryScreenTests
     public async Task A_sign_in_that_fails_after_registering_still_shows_the_recovery_code()
     {
         var factory = new ScriptedConnectionFactory();
-        FakeClientConnection connection = factory.Enqueue();
-        connection.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHello());
-        connection.Enqueue(MessageIds.RegisterResult, MessageChannel.Control, new RegisterResult(0, "CODE-1"));
+        factory.Login.Registered = new RegisterResult(0, "CODE-1");
 
-        // No second connection is scripted, so signing in cannot connect.
+        // No connection is scripted, so signing in cannot connect.
         ScreenList screens = Screens(HostTestKit.Session(HostTestKit.OnlineOptions(), factory));
         screens.Get<MenusWindow>().Credentials = () => ("hero", "password-1");
         screens.Get<MenusWindow>().ConfirmPassword = () => "password-1";
@@ -81,9 +79,7 @@ public sealed class RecoveryScreenTests
     public async Task Register_screen_validates_sends_an_optional_recovery_email_and_signs_in()
     {
         var factory = new ScriptedConnectionFactory();
-        FakeClientConnection connection = factory.Enqueue();
-        connection.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHello());
-        connection.Enqueue(MessageIds.RegisterResult, MessageChannel.Control, new RegisterResult(0, "CODE-1"));
+        factory.Login.Registered = new RegisterResult(0, "CODE-1");
         FakeClientConnection signIn = factory.Enqueue();
         signIn.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHello());
         signIn.Enqueue(MessageIds.AuthResult, MessageChannel.Control, NoCharacters());
@@ -96,7 +92,7 @@ public sealed class RecoveryScreenTests
         screens.Bindings.Actions["client.register"]();
         Assert.Contains("valid email", screens.Get<MenusWindow>().Status, StringComparison.OrdinalIgnoreCase);
         Assert.Equal(ClientScreen.Register, screens.Screen);
-        Assert.Empty(connection.Sends);
+        Assert.Empty(factory.Login.Requests);
 
         screens.Get<MenusWindow>().RegistrationEmail = () => " hero@example.test ";
         screens.Bindings.Actions["client.register"]();
@@ -105,11 +101,7 @@ public sealed class RecoveryScreenTests
             () => screens.Screen == ClientScreen.Characters && screens.Get<MenusWindow>().Status.Contains("CODE-1", StringComparison.Ordinal),
             "the new account never reached character selection");
 
-        FakeClientConnection.SentFrame sent = Assert.Single(
-            connection.Sends,
-            frame => frame.MessageId == MessageIds.Register);
-        Assert.True(MessageRegistry.TryRead(MessageIds.Register, sent.Payload, out object? decoded));
-        var register = Assert.IsType<Register>(decoded);
+        var register = Assert.Single(factory.Login.Requests.OfType<Register>());
         Assert.Equal("hero", register.Username);
         Assert.Equal("password-1", register.Password);
         Assert.Equal("hero@example.test", register.Email);
@@ -119,15 +111,8 @@ public sealed class RecoveryScreenTests
     public async Task Recover_with_a_code_requests_a_reset_and_sets_the_new_password()
     {
         var factory = new ScriptedConnectionFactory();
-        FakeClientConnection requestConnection = factory.Enqueue();
-        requestConnection.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHello());
-        requestConnection.Enqueue(
-            MessageIds.PasswordResetRequested,
-            MessageChannel.Control,
-            new PasswordResetRequested(0, "reset-token", "NEW1-NEW2-NEW3-NEW4"));
-        FakeClientConnection resetConnection = factory.Enqueue();
-        resetConnection.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHello());
-        resetConnection.Enqueue(MessageIds.AccountActionResult, MessageChannel.Control, new AccountActionResult(0));
+        factory.Login.ResetRequested = new PasswordResetRequested(0, "reset-token", "NEW1-NEW2-NEW3-NEW4");
+        factory.Login.Action = new AccountActionResult(0);
 
         ScreenList screens = Screens(HostTestKit.Session(HostTestKit.OnlineOptions(), factory));
         screens.Get<MenusWindow>().RecoveryInputs = () => ("hero", "ABCD-EFGH-JKMN-PQRS", "new-password", "new-password");
@@ -140,19 +125,11 @@ public sealed class RecoveryScreenTests
             "the recovery never finished");
 
         Assert.Contains("Password reset", screens.Get<MenusWindow>().Status, StringComparison.Ordinal);
-        FakeClientConnection.SentFrame request = Assert.Single(
-            requestConnection.Sends,
-            frame => frame.MessageId == MessageIds.RequestPasswordReset);
-        Assert.True(MessageRegistry.TryRead(MessageIds.RequestPasswordReset, request.Payload, out object? decodedRequest));
-        var resetRequest = Assert.IsType<RequestPasswordReset>(decodedRequest);
+        var resetRequest = Assert.Single(factory.Login.Requests.OfType<RequestPasswordReset>());
         Assert.Equal("hero", resetRequest.Username);
         Assert.Equal("ABCD-EFGH-JKMN-PQRS", resetRequest.RecoveryCode);
 
-        FakeClientConnection.SentFrame reset = Assert.Single(
-            resetConnection.Sends,
-            frame => frame.MessageId == MessageIds.ResetPassword);
-        Assert.True(MessageRegistry.TryRead(MessageIds.ResetPassword, reset.Payload, out object? decodedReset));
-        var resetCommand = Assert.IsType<ResetPassword>(decodedReset);
+        var resetCommand = Assert.Single(factory.Login.Requests.OfType<ResetPassword>());
         Assert.Equal("hero", resetCommand.Username);
         Assert.Equal("reset-token", resetCommand.ResetToken);
         Assert.Equal("new-password", resetCommand.NewPassword);
@@ -162,12 +139,7 @@ public sealed class RecoveryScreenTests
     public async Task Recover_with_an_empty_code_uses_email_recovery_and_stays_on_the_screen()
     {
         var factory = new ScriptedConnectionFactory();
-        FakeClientConnection connection = factory.Enqueue();
-        connection.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHello());
-        connection.Enqueue(
-            MessageIds.PasswordResetRequested,
-            MessageChannel.Control,
-            new PasswordResetRequested(0));
+        factory.Login.ResetRequested = new PasswordResetRequested(0, string.Empty, string.Empty);
 
         ScreenList screens = Screens(HostTestKit.Session(HostTestKit.OnlineOptions(), factory));
         screens.Get<MenusWindow>().RecoveryInputs = () => ("hero", string.Empty, "new-password", "new-password");
@@ -181,11 +153,7 @@ public sealed class RecoveryScreenTests
             "the email recovery message never appeared");
 
         Assert.Equal(ClientScreen.Recover, screens.Screen);
-        FakeClientConnection.SentFrame request = Assert.Single(
-            connection.Sends,
-            frame => frame.MessageId == MessageIds.RequestPasswordReset);
-        Assert.True(MessageRegistry.TryRead(MessageIds.RequestPasswordReset, request.Payload, out object? decoded));
-        var resetRequest = Assert.IsType<RequestPasswordReset>(decoded);
+        var resetRequest = Assert.Single(factory.Login.Requests.OfType<RequestPasswordReset>());
         Assert.Equal(string.Empty, resetRequest.RecoveryCode);
     }
 
@@ -196,7 +164,7 @@ public sealed class RecoveryScreenTests
         FakeClientConnection connection = factory.Enqueue();
         connection.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHello());
         connection.Enqueue(MessageIds.AuthResult, MessageChannel.Control, AuthResult());
-        connection.Enqueue(MessageIds.AccountActionResult, MessageChannel.Control, new AccountActionResult(0));
+        factory.Login.Action = new AccountActionResult(0);
 
         LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions(), factory);
         Assert.True((await session.Accounts.LoginAsync("hero", "old-password", TestContext.Current.CancellationToken)).Succeeded);
@@ -210,11 +178,7 @@ public sealed class RecoveryScreenTests
             () => screens.Screen == ClientScreen.Login && screens.Get<MenusWindow>().Status.Contains("Password changed", StringComparison.Ordinal),
             "the password change never finished");
 
-        FakeClientConnection.SentFrame sent = Assert.Single(
-            connection.Sends,
-            frame => frame.MessageId == MessageIds.ChangePassword);
-        Assert.True(MessageRegistry.TryRead(MessageIds.ChangePassword, sent.Payload, out object? decoded));
-        var change = Assert.IsType<ChangePassword>(decoded);
+        var change = Assert.Single(factory.Login.Requests.OfType<ChangePassword>());
         Assert.Equal("old-password", change.CurrentPassword);
         Assert.Equal("new-password", change.NewPassword);
     }
@@ -226,7 +190,7 @@ public sealed class RecoveryScreenTests
         FakeClientConnection connection = factory.Enqueue();
         connection.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHello());
         connection.Enqueue(MessageIds.AuthResult, MessageChannel.Control, AuthResult());
-        connection.Enqueue(MessageIds.AccountActionResult, MessageChannel.Control, new AccountActionResult(0));
+        factory.Login.Action = new AccountActionResult(0);
 
         LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions(), factory);
         Assert.True((await session.Accounts.LoginAsync("hero", "secret-password", TestContext.Current.CancellationToken)).Succeeded);
@@ -236,7 +200,7 @@ public sealed class RecoveryScreenTests
 
         screens.Bindings.Actions["client.delete_account"]();
         Assert.Contains("Delete account again", screens.Get<MenusWindow>().Status, StringComparison.Ordinal);
-        Assert.DoesNotContain(connection.Sends, frame => frame.MessageId == MessageIds.DeleteAccount);
+        Assert.Empty(factory.Login.Requests.OfType<DeleteAccount>());
 
         screens.Bindings.Actions["client.delete_account"]();
         await PumpUntilAsync(
@@ -244,11 +208,7 @@ public sealed class RecoveryScreenTests
             () => screens.Screen == ClientScreen.Login && screens.Get<MenusWindow>().Status.Contains("deleted", StringComparison.OrdinalIgnoreCase),
             "the account deletion never finished");
 
-        FakeClientConnection.SentFrame sent = Assert.Single(
-            connection.Sends,
-            frame => frame.MessageId == MessageIds.DeleteAccount);
-        Assert.True(MessageRegistry.TryRead(MessageIds.DeleteAccount, sent.Payload, out object? decoded));
-        var delete = Assert.IsType<DeleteAccount>(decoded);
+        var delete = Assert.Single(factory.Login.Requests.OfType<DeleteAccount>());
         Assert.Equal("secret-password", delete.Password);
     }
 

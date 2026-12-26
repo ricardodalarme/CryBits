@@ -16,7 +16,7 @@ internal sealed class FakeSessionChannel : ISessionChannel
 
     public TransportCapabilities Capabilities => TransportCapabilities.ReliableSnapshots;
 
-    public bool IsTrustedLoopback => true;
+    public SecureSessionClaims? SecureClaims { get; init; }
 
     public ConnectionMetrics Metrics => default;
 

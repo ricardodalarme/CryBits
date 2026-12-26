@@ -8,6 +8,8 @@ using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
+using CryBits.Server.Persistence;
+using CryBits.Networking.Security;
 using CryBits.Networking.Versioning;
 using CryBits.Persistence.Models;
 using CryBits.Server.Auth;
@@ -77,10 +79,13 @@ public sealed class HandshakeCompositionTests
 
         var account = TestData.Account(username: "alice", passwordHash: "unused");
         var record = TestData.Character("Alice", accountId: account.Id) with { Version = 0 };
-        var authentication = new FixedAuthenticationService(account);
+        var accounts = new FakeAccountRepository();
+        accounts.Accounts[account.Id] = account;
         var characters = new FixedCharacterService(record);
-        services.RemoveAll<IAuthenticationService>();
-        services.AddSingleton<IAuthenticationService>(authentication);
+        // The connect token's account is checked against the store.
+        services.RemoveAll<IPersistenceStoreFactory>();
+        services.AddSingleton<IPersistenceStoreFactory>(
+            new FakePersistenceStoreFactory(accounts, new FakeCharacterRepository()));
         services.RemoveAll<ICharacterService>();
         services.AddSingleton<ICharacterService>(characters);
         services.RemoveAll<CryBits.Server.Admin.IBanService>();
@@ -105,7 +110,14 @@ public sealed class HandshakeCompositionTests
         var listener = new ScriptedTransportListener();
         using var lifetime = new CancellationTokenSource();
         _ = manager.RunAsync(listener, lifetime.Token);
-        var channel = new FakeSessionChannel();
+        var channel = new FakeSessionChannel
+        {
+            SecureClaims = new SecureSessionClaims(
+                account.Id,
+                account.Version,
+                Guid.CreateVersion7(),
+                CanonicalClientAddress.From(System.Net.IPAddress.Loopback)),
+        };
         listener.Enqueue(channel);
 
         try
@@ -125,10 +137,6 @@ public sealed class HandshakeCompositionTests
                     "crybits-test-client",
                     content.Revision.Value,
                     (ulong)ProtocolCapabilities.Snapshots));
-            await SendControlAsync(
-                channel,
-                MessageIds.Authenticate,
-                new Authenticate("alice", "secret", Guid.Parse("a0000000-0000-4000-8000-000000000001")));
             await SendControlAsync(
                 channel,
                 MessageIds.SelectCharacter,
@@ -209,20 +217,6 @@ public sealed class HandshakeCompositionTests
         public Task<Result<System.Collections.Generic.IReadOnlyList<BanRecord>>> ListAsync(
             CancellationToken cancellationToken = default) =>
             Task.FromResult(Result<System.Collections.Generic.IReadOnlyList<BanRecord>>.Ok([]));
-    }
-
-    private sealed class FixedAuthenticationService : IAuthenticationService
-    {
-        private readonly AccountRecord _account;
-
-        public FixedAuthenticationService(AccountRecord account) => _account = account;
-
-        public Task<Result<AuthenticatedAccount>> AuthenticateAsync(
-            string username,
-            string password,
-            string? address = null,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(Result<AuthenticatedAccount>.Ok(new AuthenticatedAccount(_account, Rehashed: false)));
     }
 
     private sealed class FixedCharacterService : ICharacterService

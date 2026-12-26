@@ -49,7 +49,7 @@ public sealed class SinglePlayerTests
             ClientCompositionOptions defaults = HostTestKit.OnlineOptions();
             ClientCompositionOptions clientOptions = defaults with
             {
-                Connection = new ClientConnectionOptions { Host = "127.0.0.1", Port = server.Port, TrustedLoopback = true },
+                Connection = server.Connect(new ClientConnectionOptions()),
             };
             var cache = new ContentCache();
             await using LiveClientSession client = HostTestKit.Session(
@@ -120,6 +120,14 @@ public sealed class SinglePlayerTests
             Assert.NotNull(server);
             Assert.True(server!.IsRunning);
             Assert.True(server.Port > 0);
+
+            // The player types no fingerprint and nothing about the certificate is written to the game.
+            var accounts = desktop.Client.Session.Accounts;
+            var registered = await accounts.RegisterAsync("hero", "password-1", ct);
+            Assert.True(registered.Succeeded, registered.Error);
+            var signedIn = await accounts.LoginAsync("hero", "password-1", ct);
+            Assert.True(signedIn.Succeeded, signedIn.Error);
+            Assert.False(Directory.Exists(Path.Combine(game, "server-data")));
 
             await desktop.DisposeAsync();
             Assert.False(server.IsRunning);
@@ -264,7 +272,7 @@ public sealed class SinglePlayerTests
         ClientCompositionOptions defaults = HostTestKit.OnlineOptions();
         ClientCompositionOptions clientOptions = defaults with
         {
-            Connection = new ClientConnectionOptions { Host = "127.0.0.1", Port = server.Port, TrustedLoopback = true },
+            Connection = server.Connect(new ClientConnectionOptions()),
         };
         var cache = new ContentCache();
         return HostTestKit.Session(

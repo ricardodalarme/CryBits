@@ -57,7 +57,6 @@ public sealed class UdpServerTransportFactory : IServerTransportFactory
         var options = new UdpTransportOptions
         {
             MaxSessions = _maxSessions,
-            AllowLoopbackTrusted = _network.AllowLoopbackTrusted,
             SecureHandshakeTimeout = TimeSpan.FromSeconds(Math.Max(1, _network.LoginHandshakeTimeoutSeconds)),
             MaxPendingSecureHandshakes = _network.MaxPendingSecureHandshakes,
             MaxPendingSecureHandshakesPerAddress = _network.MaxPendingSecureHandshakesPerAddress,

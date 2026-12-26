@@ -1,9 +1,11 @@
+using CryBits.Client.Login;
+using CryBits.Core.Hashing;
+using CryBits.Networking.Messages;
+using CryBits.Networking.Abstractions;
 using System.Collections.Concurrent;
 using System.Threading.Channels;
 using CryBits.Client.Connection;
-using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;
-using CryBits.Networking.Messages;
 
 namespace CryBits.Client.Tests;
 
@@ -135,9 +137,58 @@ internal sealed class ScriptedConnectionFactory : IClientConnectionFactory
         return connection;
     }
 
-    public ValueTask<IClientConnection> ConnectAsync(CancellationToken ct) =>
+    /// <summary>The login endpoint every session of this factory signs in at.</summary>
+    public ScriptedLogin Login { get; } = new();
+
+    public IClientLogin CreateLogin(ContentHash contractHash, string clientVersion) => Login;
+    public ValueTask<IClientConnection> ConnectAsync(ConnectTokenCredential credential, CancellationToken ct) =>
         ValueTask.FromResult<IClientConnection>(
             _connections.Count > 0
                 ? _connections.Dequeue()
                 : throw new InvalidOperationException("No scripted connection remains."));
+}
+
+/// <summary>A login endpoint that keeps what it was asked and accepts it unless a test scripts an answer.</summary>
+internal sealed class ScriptedLogin : IClientLogin
+{
+    public List<object> Requests { get; } = [];
+
+    public RegisterResult Registered { get; set; } = new(0, string.Empty);
+
+    public PasswordResetRequested ResetRequested { get; set; } = new(0, string.Empty, string.Empty);
+
+    public AccountActionResult Action { get; set; }
+
+    public Task<LoginResult> SignInAsync(string username, string password, Guid clientNonce, CancellationToken ct) =>
+        Task.FromResult(new LoginResult(
+            0, Guid.NewGuid(), clientNonce, new byte[] { 1 }, new byte[] { 2 }, new byte[] { 3 }, "localhost", 1));
+
+    public Task<RegisterResult> RegisterAsync(string username, string password, string email, CancellationToken ct) =>
+        Keep(new Register(username, password, email), Registered);
+
+    public Task<PasswordResetRequested> RequestPasswordResetAsync(string username, string recoveryCode, CancellationToken ct) =>
+        Keep(new RequestPasswordReset(username, recoveryCode), ResetRequested);
+
+    public Task<AccountActionResult> ResetPasswordAsync(string username, string resetToken, string newPassword, CancellationToken ct) =>
+        Keep(new ResetPassword(username, resetToken, newPassword), Action);
+
+    public Task<AccountActionResult> ChangePasswordAsync(
+        string username, string currentPassword, string newPassword, Guid clientNonce, CancellationToken ct) =>
+        Keep(new ChangePassword(currentPassword, newPassword), Action);
+
+    public Task<AccountActionResult> DeleteAccountAsync(string username, string password, Guid clientNonce, CancellationToken ct) =>
+        Keep(new DeleteAccount(password), Action);
+
+    public Task<AccountActionResult> DeleteAccountWithTokenAsync(string username, string resetToken, CancellationToken ct) =>
+        Keep(new DeleteAccountWithToken(username, resetToken), Action);
+
+    private Task<T> Keep<T>(object request, T answer)
+    {
+        lock (Requests)
+        {
+            Requests.Add(request);
+        }
+
+        return Task.FromResult(answer);
+    }
 }

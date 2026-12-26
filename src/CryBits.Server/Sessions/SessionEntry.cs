@@ -291,45 +291,6 @@ internal sealed class SessionEntry
                     .ConfigureAwait(false);
                 return;
 
-            case SessionHandshakeOutcome.Authenticated authenticated:
-                if (State == SessionState.Closed)
-                {
-                    return;
-                }
-
-                if (!TryPublishIdentity(
-                        authenticated.AccountId,
-                        authenticated.CredentialVersion,
-                        authenticated.AccessLevel))
-                {
-                    // A credential change superseded this login while it was authenticating. Closing here
-                    // without publishing the identity means no live session survives the race.
-                    await _closer.CloseLocalAsync(
-                            SessionCloseReason.AccountSecurityChanged,
-                            sendProtocolError: false,
-                            ProtocolErrorCode.None,
-                            string.Empty,
-                            cancellationToken)
-                        .ConfigureAwait(false);
-                    return;
-                }
-
-                if (await CloseIfBannedAsync(authenticated.AccountId, Guid.Empty, cancellationToken)
-                        .ConfigureAwait(false))
-                {
-                    return;
-                }
-
-                await _closer.ApplyAsync(SessionTrigger.AuthenticationSucceeded, cancellationToken).ConfigureAwait(false);
-                if (State == SessionState.Closed)
-                {
-                    return;
-                }
-
-                await SendHandshakeMessageAsync(MessageIds.AuthResult, authenticated.Result, cancellationToken)
-                    .ConfigureAwait(false);
-                return;
-
             case SessionHandshakeOutcome.CharacterSelected selected:
                 if (State == SessionState.Closed)
                 {

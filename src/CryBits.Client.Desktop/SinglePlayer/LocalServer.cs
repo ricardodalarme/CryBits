@@ -1,3 +1,4 @@
+using CryBits.Client.Startup;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Globalization;
@@ -10,8 +11,10 @@ namespace CryBits.Client.Desktop.SinglePlayer;
 /// Starts the real server program for one player on this computer.
 /// </summary>
 /// <remarks>
-/// The client never contains server rules (ADR-068): single-player is the server program, a SQLite file and
-/// the ordinary loopback connection, so collision, combat and saving are the same code as in an online game.
+/// The client never contains server rules (ADR-068): single-player is the server program on this computer and
+/// a SQLite file, so signing in, collision, combat and saving are the same code as in an online game. The
+/// server makes a login certificate for each run, outside the game folder, and the client pins it, so the
+/// player types no fingerprint.
 /// </remarks>
 public sealed class LocalServer : IAsyncDisposable
 {
@@ -22,16 +25,20 @@ public sealed class LocalServer : IAsyncDisposable
     public static readonly TimeSpan ShutdownWait = TimeSpan.FromSeconds(35);
 
     private const string DatabaseLockSuffix = ".server-lock";
+    private const string FingerprintLine = "Login certificate pinned fingerprint (SHA-256): ";
     private const string ServerLockBusyLine = "Another server or a repair is using this database.";
 
     private readonly Process _process;
     private readonly ConcurrentQueue<string> _log = new();
+    private readonly DirectoryInfo _certificate;
     private bool _disposed;
 
-    private LocalServer(Process process, int port, string database, string serverProgram)
+    private LocalServer(Process process, int port, int loginPort, DirectoryInfo certificate, string database, string serverProgram)
     {
         _process = process;
+        _certificate = certificate;
         Port = port;
+        LoginPort = loginPort;
         Database = database;
         ServerProgram = serverProgram;
         process.OutputDataReceived += Keep;
@@ -42,6 +49,12 @@ public sealed class LocalServer : IAsyncDisposable
 
     /// <summary>The loopback UDP port the server listens on.</summary>
     public int Port { get; }
+
+    /// <summary>The loopback TCP port players sign in on.</summary>
+    public int LoginPort { get; }
+
+    /// <summary>The fingerprint of the certificate this run of the server signs in with.</summary>
+    public string Fingerprint { get; private set; } = string.Empty;
 
     /// <summary>The SQLite file the server saves to.</summary>
     public string Database { get; }
@@ -65,6 +78,25 @@ public sealed class LocalServer : IAsyncDisposable
         }
     }
 
+    /// <summary>Points client connection settings at this server, pinned to its certificate.</summary>
+    /// <param name="options">The settings to start from.</param>
+    /// <returns>Settings that sign in to this server without asking the player anything.</returns>
+    public ClientConnectionOptions Connect(ClientConnectionOptions options)
+    {
+        ArgumentNullException.ThrowIfNull(options);
+        return options with
+        {
+            Host = "127.0.0.1",
+            Port = Port,
+            LoginHost = "127.0.0.1",
+            LoginPort = LoginPort,
+            TrustMode = null,
+            Pin = Fingerprint,
+            // The certificate lasts one run, so nothing about it is worth saving.
+            PinStorePath = string.Empty,
+        };
+    }
+
     /// <summary>Starts a server program for the game folder of the options.</summary>
     /// <param name="options">The launch options; only the game, database and server program are read.</param>
     /// <param name="cancellationToken">Cancels the start.</param>
@@ -84,6 +116,8 @@ public sealed class LocalServer : IAsyncDisposable
         Directory.CreateDirectory(Path.GetDirectoryName(database)!);
         EnsureDatabaseUnlocked(database);
         int port = FreeUdpPort();
+        int loginPort = FreeTcpPort();
+        DirectoryInfo certificate = Directory.CreateTempSubdirectory("crybits-login-");
 
         var start = new ProcessStartInfo("dotnet")
         {
@@ -100,8 +134,8 @@ public sealed class LocalServer : IAsyncDisposable
             "--port", port.ToString(CultureInfo.InvariantCulture),
             "--database", "Data Source=" + database + ";Pooling=False",
             "--urls", "http://127.0.0.1:0",
-            "--allow-loopback-trusted", "true",
-            "--login-tls-enabled", "false",
+            "--login-port", loginPort.ToString(CultureInfo.InvariantCulture),
+            "--Server:Network:LoginTls:DataDirectory", certificate.FullName,
             "--exit-on-eof",
         ])
         {
@@ -109,10 +143,11 @@ public sealed class LocalServer : IAsyncDisposable
         }
 
         Process process = Process.Start(start) ?? throw new InvalidOperationException("The server program did not start.");
-        var server = new LocalServer(process, port, database, program);
+        var server = new LocalServer(process, port, loginPort, certificate, database, program);
         try
         {
             server.WaitForReady(cancellationToken);
+            server.ReadFingerprint();
             return server;
         }
         catch
@@ -166,6 +201,14 @@ public sealed class LocalServer : IAsyncDisposable
         }
 
         _process.Dispose();
+        try
+        {
+            _certificate.Delete(recursive: true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // A temporary folder the system still holds is left for the system to clear.
+        }
     }
 
     /// <summary>Finds the built server program, or returns the configured one.</summary>
@@ -303,6 +346,27 @@ public sealed class LocalServer : IAsyncDisposable
         return ((IPEndPoint)probe.LocalEndPoint!).Port;
     }
 
+    private static int FreeTcpPort()
+    {
+        using var probe = new Socket(AddressFamily.InterNetwork, SocketType.Stream, ProtocolType.Tcp);
+        probe.Bind(new IPEndPoint(IPAddress.Loopback, 0));
+        return ((IPEndPoint)probe.LocalEndPoint!).Port;
+    }
+
+    private void ReadFingerprint()
+    {
+        foreach (string line in _log)
+        {
+            int at = line.IndexOf(FingerprintLine, StringComparison.Ordinal);
+            if (at >= 0)
+            {
+                Fingerprint = line[(at + FingerprintLine.Length)..].Trim();
+                return;
+            }
+        }
+
+        throw new InvalidOperationException("The server program did not print its login certificate:\n" + Log(30));
+    }
 
     private void WaitForReady(CancellationToken cancellationToken)
     {

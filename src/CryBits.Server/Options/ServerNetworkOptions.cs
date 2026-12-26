@@ -33,9 +33,6 @@ public sealed record ServerLoginTlsOptions
     /// </summary>
     public string PublicLoginHost { get; init; } = string.Empty;
 
-    /// <summary>Whether the login listener is enabled. A public server must keep it enabled.</summary>
-    public bool Enabled { get; init; } = true;
-
     /// <summary>Returns whether any owner-supplied certificate location is configured.</summary>
     public bool HasConfiguredCertificate =>
         !string.IsNullOrWhiteSpace(CertificatePath)
@@ -85,12 +82,6 @@ public sealed record ServerNetworkOptions
 
     /// <summary>The login endpoint's certificate configuration.</summary>
     public ServerLoginTlsOptions LoginTls { get; init; } = new();
-
-    /// <summary>
-    /// Explicitly allows the local loopback trusted path. It is valid only when both the game and login
-    /// listeners bind loopback addresses.
-    /// </summary>
-    public bool AllowLoopbackTrusted { get; init; }
 
     /// <summary>The configured connect-token lifetime, in seconds.</summary>
     public int ConnectTokenLifetimeSeconds { get; init; } = 60;

@@ -20,6 +20,7 @@ using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
+using CryBits.Networking.Security;
 using CryBits.Networking.Versioning;
 using CryBits.Persistence.Models;
 using CryBits.Server.Admin;
@@ -221,7 +222,6 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
     private long _tick;
     private uint _handshakeSequence;
     private readonly Dictionary<SessionId, int> _controlCursors = [];
-    private IRegistrationService? _registration;
 
     public OnlineServerHarness(
         bool publishContent = true,
@@ -457,14 +457,6 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
 
     public Argon2IdPasswordHasher PasswordHasher { get; }
 
-    public IRegistrationService? Registration
-    {
-        get => _registration;
-        set => _registration = value;
-    }
-
-    public IAccountRecoveryService? Recovery { get; set; }
-
     /// <summary>The persistent ban service when the harness enforces bans.</summary>
     public IBanService? Bans { get; }
 
@@ -646,7 +638,45 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         return client.Actor;
     }
 
-    public async Task<OnlineClient> ConnectClientAsync(CancellationToken cancellationToken = default)
+    /// <summary>Connects with the connect token the login endpoint would give the account.</summary>
+    public Task<OnlineClient> ConnectClientAsync(CancellationToken cancellationToken = default) =>
+        ConnectAsync(TokenClaims(), cancellationToken);
+
+    private SecureSessionClaims TokenClaims() => new(
+        Account.Id,
+        Accounts.Accounts[Account.Id].Version,
+        Guid.CreateVersion7(),
+        CanonicalClientAddress.From(System.Net.IPAddress.Loopback));
+
+    /// <summary>Connects without a connect token, which the server refuses.</summary>
+    public Task<OnlineClient> ConnectAnonymousClientAsync(CancellationToken cancellationToken = default) =>
+        ConnectAsync(null, cancellationToken);
+
+    /// <summary>The hello of a client built from the same game.</summary>
+    public ClientHello Hello(Guid? contentRevision = null) => new(
+        ProtocolVersion.Current,
+        NetworkContract.HashFor(RpgShared.Model),
+        "crybits-test-client",
+        contentRevision ?? Content.Revision.Value,
+        (ulong)ProtocolCapabilities.Snapshots);
+
+    /// <summary>
+    /// Says hello and reads the identity the connect token carries. Every test that needs a signed-in session
+    /// goes through here.
+    /// </summary>
+    public async Task<AuthResult> SignInAsync(
+        FakeSessionChannel channel,
+        CancellationToken cancellationToken = default,
+        ClientHello? hello = null)
+    {
+        await SendHandshakeAsync(channel, MessageIds.ClientHello, hello ?? Hello(), cancellationToken);
+        Assert.Equal(MessageIds.ServerHello, (await ReadControlAsync(channel, cancellationToken)).MessageId);
+        var reply = await ReadControlAsync(channel, cancellationToken);
+        Assert.Equal(MessageIds.AuthResult, reply.MessageId);
+        return Assert.IsType<AuthResult>(reply.Payload);
+    }
+
+    private async Task<OnlineClient> ConnectAsync(SecureSessionClaims? claims, CancellationToken cancellationToken)
     {
         if (!_managerStarted)
         {
@@ -654,7 +684,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             _managerStarted = true;
         }
 
-        var channel = new FakeSessionChannel();
+        var channel = new FakeSessionChannel { SecureClaims = claims };
         Listener.Enqueue(channel);
 
         await Wait.UntilAsync(
@@ -724,11 +754,6 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         Assert.Equal((ushort)30, serverHello.SnapshotRate);
         Assert.Equal((ushort)ProtocolCapabilities.Snapshots, (ushort)serverHello.Capabilities);
 
-        await SendHandshakeAsync(
-            client.Channel,
-            MessageIds.Authenticate,
-            new Authenticate(Username, Password, Guid.Parse("a0000000-0000-4000-8000-000000000001")),
-            cancellationToken);
         var auth = await ReadControlAsync(client.Channel, cancellationToken);
         Assert.Equal(MessageIds.AuthResult, auth.MessageId);
         var authResult = Assert.IsType<AuthResult>(auth.Payload);
@@ -955,7 +980,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
     {
         var sessionId = new SessionId(Guid.CreateVersion7());
         var frames = new SessionFrames(transport);
-        var pipeline = CreateHandshakePipeline(sessionId);
+        var pipeline = CreateHandshakePipeline(sessionId, TokenClaims());
         var actor = new SessionActor(
             sessionId,
             Clock,
@@ -998,7 +1023,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
     {
         var transport = new SessionChannelTransport(channel);
         var frames = new SessionFrames(transport);
-        var pipeline = CreateHandshakePipeline(channel.Id);
+        var pipeline = CreateHandshakePipeline(channel.Id, channel.SecureClaims);
         var actor = new SessionActor(
             channel.Id,
             Clock,
@@ -1021,23 +1046,22 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         return actor;
     }
 
-    private SessionHandshakePipeline CreateHandshakePipeline(SessionId sessionId) =>
+    private SessionHandshakePipeline CreateHandshakePipeline(SessionId sessionId, SecureSessionClaims? claims) =>
         new(
             sessionId,
             Clock,
             _timeouts,
             _options,
-            Authentication,
             Characters,
             World,
             World,
             Readiness,
             NullLogger<SessionHandshakePipeline>.Instance,
-            _registration,
             Claims,
             remoteAddress: AttemptLimiter.AddressKey(RemoteAddress),
-            recovery: Recovery,
-            bans: Bans);
+            bans: Bans,
+            secureClaims: claims,
+            stores: StoreFactory);
 
     /// <inheritdoc />
     public async ValueTask DisposeAsync()

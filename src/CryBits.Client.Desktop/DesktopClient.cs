@@ -43,7 +43,7 @@ public sealed class DesktopClient : IAsyncDisposable
             if (options.SinglePlayer)
             {
                 local = LocalServer.Start(options, cancellationToken);
-                connection = connection with { Host = "127.0.0.1", Port = local.Port, TrustedLoopback = true };
+                connection = local.Connect(connection);
             }
 
             var client = ClientGraph.Create(new ClientCompositionOptions { Connection = connection }, options.Game);

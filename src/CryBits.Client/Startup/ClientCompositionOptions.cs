@@ -37,12 +37,6 @@ public sealed record ClientConnectionOptions
     public int LoginPort { get; init; } = 7778;
 
     /// <summary>
-    /// Connects without a login or encryption. Only for the server this client started itself, on a
-    /// loopback address; it has no effect on any other host.
-    /// </summary>
-    public bool TrustedLoopback { get; init; }
-
-    /// <summary>
     /// The explicit client trust mode, or <see langword="null"/> to resolve it: the certificate is pinned,
     /// and a loopback login host without a <see cref="Pin"/> is accepted as it is.
     /// </summary>

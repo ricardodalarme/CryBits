@@ -1,3 +1,4 @@
+using CryBits.Client.Login;
 using System.Buffers;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;
@@ -113,26 +114,16 @@ public interface IClientConnection : IAsyncDisposable
 /// Opens client connections.
 /// </summary>
 /// <remarks>
-/// The factory is the one place that knows whether the client speaks UDP or loopback. Nothing above it
-/// branches on offline mode: the host composes a different factory and the session flow is identical.
+/// The factory is the one place that knows how the client reaches a server: it signs in at the login
+/// endpoint and opens the game connection with the token that returns. Single-player is no different.
 /// </remarks>
-public interface IClientConnectionFactory
+public interface IClientConnectionFactory : IClientLoginFactory
 {
-    /// <summary>Opens a connection.</summary>
-    /// <param name="ct">Cancels the connect.</param>
-    /// <returns>The connected session.</returns>
-    ValueTask<IClientConnection> ConnectAsync(CancellationToken ct);
-
     /// <summary>Opens a secure connection with a connect token from the login endpoint.</summary>
     /// <param name="credential">The single-use token and its root keys.</param>
     /// <param name="ct">Cancels the connect and token handshake.</param>
     /// <returns>The connected encrypted session.</returns>
-    /// <remarks>
-    /// The default implementation ignores the credential and calls <see cref="ConnectAsync(CancellationToken)"/>,
-    /// which is what an in-memory scripted connection in a test does.
-    /// </remarks>
-    ValueTask<IClientConnection> ConnectAsync(ConnectTokenCredential credential, CancellationToken ct) =>
-        ConnectAsync(ct);
+    ValueTask<IClientConnection> ConnectAsync(ConnectTokenCredential credential, CancellationToken ct);
 }
 
 /// <summary>

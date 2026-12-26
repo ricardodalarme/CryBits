@@ -6,7 +6,7 @@ using CryBits.Networking.Messages;
 
 namespace CryBits.Client.Tests;
 
-/// <summary>Verifies the client recovery, password change and deletion wire methods.</summary>
+/// <summary>Verifies the client asks the login endpoint for recovery, password change and deletion.</summary>
 public sealed class RecoveryWireTests
 {
     [Fact]
@@ -14,12 +14,7 @@ public sealed class RecoveryWireTests
     {
         var ct = TestContext.Current.CancellationToken;
         var factory = new ScriptedConnectionFactory();
-        FakeClientConnection connection = factory.Enqueue();
-        connection.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHello());
-        connection.Enqueue(
-            MessageIds.PasswordResetRequested,
-            MessageChannel.Control,
-            new PasswordResetRequested(0, "reset-token", "NEW1-NEW2-NEW3-NEW4"));
+        factory.Login.ResetRequested = new PasswordResetRequested(0, "reset-token", "NEW1-NEW2-NEW3-NEW4");
 
         LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions(), factory);
         ClientPasswordResetRequest result = await session.Accounts.RequestPasswordResetAsync(
@@ -30,11 +25,7 @@ public sealed class RecoveryWireTests
         Assert.True(result.Succeeded, result.Error);
         Assert.Equal("reset-token", result.ResetToken);
         Assert.Equal("NEW1-NEW2-NEW3-NEW4", result.NewRecoveryCode);
-        FakeClientConnection.SentFrame sent = Assert.Single(
-            connection.Sends,
-            frame => frame.MessageId == MessageIds.RequestPasswordReset);
-        Assert.True(MessageRegistry.TryRead(MessageIds.RequestPasswordReset, sent.Payload, out object? decoded));
-        var request = Assert.IsType<RequestPasswordReset>(decoded);
+        var request = Assert.Single(factory.Login.Requests.OfType<RequestPasswordReset>());
         Assert.Equal("hero", request.Username);
         Assert.Equal("ABCD-EFGH-JKMN-PQRS", request.RecoveryCode);
         Assert.Equal(ClientSessionState.Disconnected, session.Session.State);
@@ -45,46 +36,32 @@ public sealed class RecoveryWireTests
     {
         var ct = TestContext.Current.CancellationToken;
         var factory = new ScriptedConnectionFactory();
-        FakeClientConnection connection = factory.Enqueue();
-        connection.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHello());
-        connection.Enqueue(
-            MessageIds.AccountActionResult,
-            MessageChannel.Control,
-            new AccountActionResult((ushort)AccountError.ResetTokenExpired));
+        factory.Login.Action = new AccountActionResult((ushort)AccountError.ResetTokenExpired);
 
         LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions(), factory);
         ClientCommandResult result = await session.Accounts.ResetPasswordAsync("hero", "old-token", "new-password", ct);
 
         Assert.False(result.Succeeded);
         Assert.Contains("expired", result.Error, StringComparison.OrdinalIgnoreCase);
-        Assert.Contains(
-            connection.Sends,
-            frame => frame.MessageId == MessageIds.ResetPassword);
+        Assert.Single(factory.Login.Requests.OfType<ResetPassword>());
     }
 
     [Fact]
-    public async Task Change_password_uses_the_authenticated_session_and_signs_out()
+    public async Task Change_password_after_signing_in_signs_out()
     {
         var ct = TestContext.Current.CancellationToken;
         var factory = new ScriptedConnectionFactory();
         FakeClientConnection connection = factory.Enqueue();
         connection.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHello());
         connection.Enqueue(MessageIds.AuthResult, MessageChannel.Control, AuthResult());
-        connection.Enqueue(
-            MessageIds.AccountActionResult,
-            MessageChannel.Control,
-            new AccountActionResult(0));
+        factory.Login.Action = new AccountActionResult(0);
 
         LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions(), factory);
         Assert.True((await session.Accounts.LoginAsync("hero", "old-password", ct)).Succeeded);
         ClientCommandResult result = await session.Accounts.ChangePasswordAsync("old-password", "new-password", ct);
 
         Assert.True(result.Succeeded, result.Error);
-        FakeClientConnection.SentFrame sent = Assert.Single(
-            connection.Sends,
-            frame => frame.MessageId == MessageIds.ChangePassword);
-        Assert.True(MessageRegistry.TryRead(MessageIds.ChangePassword, sent.Payload, out object? decoded));
-        var change = Assert.IsType<ChangePassword>(decoded);
+        var change = Assert.Single(factory.Login.Requests.OfType<ChangePassword>());
         Assert.Equal("old-password", change.CurrentPassword);
         Assert.Equal("new-password", change.NewPassword);
         Assert.Equal(ClientSessionState.Disconnected, session.Session.State);
@@ -95,22 +72,13 @@ public sealed class RecoveryWireTests
     {
         var ct = TestContext.Current.CancellationToken;
         var factory = new ScriptedConnectionFactory();
-        FakeClientConnection connection = factory.Enqueue();
-        connection.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHello());
-        connection.Enqueue(
-            MessageIds.AccountActionResult,
-            MessageChannel.Control,
-            new AccountActionResult((ushort)AccountError.InvalidResetToken));
+        factory.Login.Action = new AccountActionResult((ushort)AccountError.InvalidResetToken);
 
         LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions(), factory);
         ClientCommandResult result = await session.Accounts.DeleteAccountWithTokenAsync("hero", "spent-token", ct);
 
         Assert.False(result.Succeeded);
-        FakeClientConnection.SentFrame sent = Assert.Single(
-            connection.Sends,
-            frame => frame.MessageId == MessageIds.DeleteAccountWithToken);
-        Assert.True(MessageRegistry.TryRead(MessageIds.DeleteAccountWithToken, sent.Payload, out object? decoded));
-        var delete = Assert.IsType<DeleteAccountWithToken>(decoded);
+        var delete = Assert.Single(factory.Login.Requests.OfType<DeleteAccountWithToken>());
         Assert.Equal("hero", delete.Username);
         Assert.Equal("spent-token", delete.ResetToken);
     }

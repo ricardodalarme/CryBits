@@ -201,22 +201,7 @@ public sealed class ServerOptionsValidator : IValidateOptions<ServerOptions>
             failures.Add("LoginTls requires both CertificatePath and PrivateKeyPath when using PEM files.");
         }
 
-        if (!network.LoginTls.Enabled && !network.AllowLoopbackTrusted)
-        {
-            failures.Add("A server without the loopback trusted path must keep the TLS login endpoint enabled.");
-        }
-
-        if (network.AllowLoopbackTrusted)
-        {
-            if (!LoginCertificateProvider.IsLoopbackHost(network.ListenHost)
-                || (network.LoginTls.Enabled && !LoginCertificateProvider.IsLoopbackHost(network.EffectiveLoginHost)))
-            {
-                failures.Add(
-                    "AllowLoopbackTrusted requires both the game and login listeners to bind loopback addresses.");
-            }
-        }
-
-        if (network.LoginTls.Enabled && LoginCertificateProvider.ResolvePublicLoginHost(network) is null)
+        if (LoginCertificateProvider.ResolvePublicLoginHost(network) is null)
         {
             failures.Add(
                 "PublicHost is required when the login listener binds a wildcard address: add --public-host <the name or address players type>.");

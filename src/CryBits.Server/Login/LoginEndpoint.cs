@@ -24,9 +24,6 @@ namespace CryBits.Server.Login;
 /// <summary>The login listener seam owned by the server runtime.</summary>
 public interface IServerLoginEndpoint : IAsyncDisposable
 {
-    /// <summary>Whether the login listener is configured to run.</summary>
-    bool Enabled { get; }
-
     /// <summary>The bound login address after <see cref="StartAsync"/>, or <see langword="null"/>.</summary>
     TransportAddress? LocalAddress { get; }
 
@@ -125,9 +122,6 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
     }
 
     /// <inheritdoc />
-    public bool Enabled => _options.Network.LoginTls.Enabled;
-
-    /// <inheritdoc />
     public TransportAddress? LocalAddress { get; private set; }
 
     /// <inheritdoc />
@@ -137,11 +131,6 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
     public async ValueTask StartAsync(TransportAddress publicGameEndpoint, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
-        if (!Enabled)
-        {
-            return;
-        }
-
         ServerNetworkOptions network = _options.Network;
         _publicGameEndpoint = publicGameEndpoint;
 

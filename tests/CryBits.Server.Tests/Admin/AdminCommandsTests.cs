@@ -532,28 +532,7 @@ public sealed class AdminCommandsTests
             "host",
             ct)).IsSuccess);
         var client = await harness.ConnectClientAsync(ct);
-        await harness.SendHandshakeAsync(
-            client.Channel,
-            MessageIds.ClientHello,
-            new ClientHello(
-                ProtocolVersion.Current,
-                NetworkContract.HashFor(RpgShared.Model),
-                "crybits-test-client",
-                harness.Content.Revision.Value,
-                (ulong)ProtocolCapabilities.Snapshots),
-            ct);
-        Assert.Equal(MessageIds.ServerHello, (await harness.ReadControlAsync(client.Channel, ct)).MessageId);
-        await harness.SendHandshakeAsync(
-            client.Channel,
-            MessageIds.Authenticate,
-            new Authenticate(
-                harness.Username,
-                harness.Password,
-                Guid.Parse("a0000000-0000-4000-8000-000000000001")),
-            ct);
-        var authReply = await harness.ReadControlAsync(client.Channel, ct);
-        Assert.Equal(MessageIds.AuthResult, authReply.MessageId);
-        Assert.Equal((ushort)0, Assert.IsType<AuthResult>(authReply.Payload).ErrorCode);
+        Assert.Equal((ushort)0, (await harness.SignInAsync(client.Channel, ct)).ErrorCode);
         await harness.SendHandshakeAsync(
             client.Channel,
             MessageIds.SelectCharacter,

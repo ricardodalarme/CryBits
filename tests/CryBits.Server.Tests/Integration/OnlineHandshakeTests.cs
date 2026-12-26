@@ -96,23 +96,7 @@ public sealed class OnlineHandshakeTests
         SessionActor actor = client.Actor;
         CancellationToken ct = TestContext.Current.CancellationToken;
 
-        await harness.SendHandshakeAsync(
-            client.Channel,
-            MessageIds.ClientHello,
-            new ClientHello(
-                ProtocolVersion.Current,
-                NetworkContract.HashFor(RpgShared.Model),
-                "crybits-test-client",
-                harness.Content.Revision.Value,
-                (ulong)ProtocolCapabilities.Snapshots),
-            ct);
-        _ = await harness.ReadControlAsync(client.Channel, ct);
-        await harness.SendHandshakeAsync(
-            client.Channel,
-            MessageIds.Authenticate,
-            new Authenticate(harness.Username, harness.Password, Guid.Parse("a0000000-0000-4000-8000-000000000001")),
-            ct);
-        _ = await harness.ReadControlAsync(client.Channel, ct);
+        _ = await harness.SignInAsync(client.Channel, ct);
 
         await harness.SendHandshakeAsync(
             client.Channel,
@@ -286,44 +270,6 @@ public sealed class OnlineHandshakeTests
         Assert.Equal(0, harness.Persistence.Roster.BoundCharacterCount);
     }
 
-    [Fact]
-    public async Task Bad_credentials_are_refused_with_a_framed_auth_result_and_single_close()
-    {
-        await using var harness = new OnlineServerHarness();
-        SessionActor actor = await harness.ConnectAsync(TestContext.Current.CancellationToken);
-
-        await harness.SendHandshakeAsync(
-            MessageIds.ClientHello,
-            new ClientHello(
-                ProtocolVersion.Current,
-                NetworkContract.HashFor(RpgShared.Model),
-                "crybits-test-client",
-                harness.Content.Revision.Value,
-                (ulong)ProtocolCapabilities.Snapshots),
-            TestContext.Current.CancellationToken);
-        var hello = await harness.ReadControlAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(MessageIds.ServerHello, hello.MessageId);
-
-        await harness.SendHandshakeAsync(
-            MessageIds.Authenticate,
-            new Authenticate(harness.Username, "wrong-password", Guid.Parse("a0000000-0000-4000-8000-000000000001")),
-            TestContext.Current.CancellationToken);
-        var refusal = await harness.ReadControlAsync(TestContext.Current.CancellationToken);
-
-        Assert.Equal(MessageIds.AuthResult, refusal.MessageId);
-        var result = Assert.IsType<AuthResult>(refusal.Payload);
-        Assert.Equal((ushort)ProtocolErrorCode.AuthFailed, result.ErrorCode);
-        Assert.Equal(8, result.Characters.Length);
-        Assert.All(result.Characters, slot => Assert.Equal(Guid.Empty, slot.CharacterId));
-
-        await Wait.UntilAsync(
-            () => actor.State == SessionState.Closed && harness.Channel!.CloseCount == 1,
-            "the credentials refusal to close the session once");
-        Assert.Equal(SessionCloseReason.AuthenticationRejected, actor.CloseReason);
-        Assert.DoesNotContain((ushort)MessageIds.ProtocolError, harness.SentControlMessageIds());
-        Assert.Equal(EntityHandle.None, actor.SpawnHandle);
-    }
-
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -368,9 +314,7 @@ public sealed class OnlineHandshakeTests
             harness.Content.Revision.Value,
             (ulong)ProtocolCapabilities.Snapshots);
 
-        await harness.SendHandshakeAsync(MessageIds.ClientHello, hello, TestContext.Current.CancellationToken);
-        var first = await harness.ReadControlAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(MessageIds.ServerHello, first.MessageId);
+        _ = await harness.SignInAsync(harness.Channel!, TestContext.Current.CancellationToken, hello);
 
         await harness.SendHandshakeAsync(MessageIds.ClientHello, hello, TestContext.Current.CancellationToken);
         var second = await harness.ReadControlAsync(TestContext.Current.CancellationToken);
@@ -402,17 +346,7 @@ public sealed class OnlineHandshakeTests
         await using var harness = new OnlineServerHarness(timeouts: options);
         SessionActor actor = await harness.ConnectAsync(TestContext.Current.CancellationToken);
 
-        await harness.SendHandshakeAsync(
-            MessageIds.ClientHello,
-            new ClientHello(
-                ProtocolVersion.Current,
-                NetworkContract.HashFor(RpgShared.Model),
-                "crybits-test-client",
-                harness.Content.Revision.Value,
-                (ulong)ProtocolCapabilities.Snapshots),
-            TestContext.Current.CancellationToken);
-        var hello = await harness.ReadControlAsync(TestContext.Current.CancellationToken);
-        Assert.Equal(MessageIds.ServerHello, hello.MessageId);
+        _ = await harness.SignInAsync(harness.Channel!, TestContext.Current.CancellationToken);
 
         harness.Clock.Advance(5_000);
 
@@ -435,22 +369,7 @@ public sealed class OnlineHandshakeTests
             characters: new StubCharacterService(TestData.Character()));
         SessionActor actor = await harness.ConnectAsync(TestContext.Current.CancellationToken);
 
-        await harness.SendHandshakeAsync(
-            MessageIds.ClientHello,
-            new ClientHello(
-                ProtocolVersion.Current,
-                NetworkContract.HashFor(RpgShared.Model),
-                "crybits-test-client",
-                harness.Content.Revision.Value,
-                (ulong)ProtocolCapabilities.Snapshots),
-            TestContext.Current.CancellationToken);
-        Assert.Equal(MessageIds.ServerHello, (await harness.ReadControlAsync(TestContext.Current.CancellationToken)).MessageId);
-
-        await harness.SendHandshakeAsync(
-            MessageIds.Authenticate,
-            new Authenticate(harness.Username, harness.Password, Guid.Parse("a0000000-0000-4000-8000-000000000001")),
-            TestContext.Current.CancellationToken);
-        Assert.Equal(MessageIds.AuthResult, (await harness.ReadControlAsync(TestContext.Current.CancellationToken)).MessageId);
+        _ = await harness.SignInAsync(harness.Channel!, TestContext.Current.CancellationToken);
 
         await harness.SendHandshakeAsync(
             MessageIds.SelectCharacter,
@@ -475,22 +394,7 @@ public sealed class OnlineHandshakeTests
         await using var harness = new OnlineServerHarness(publishContent: false);
         SessionActor actor = await harness.ConnectAsync(TestContext.Current.CancellationToken);
 
-        await harness.SendHandshakeAsync(
-            MessageIds.ClientHello,
-            new ClientHello(
-                ProtocolVersion.Current,
-                NetworkContract.HashFor(RpgShared.Model),
-                "crybits-test-client",
-                Guid.Empty,
-                (ulong)ProtocolCapabilities.Snapshots),
-            TestContext.Current.CancellationToken);
-        Assert.Equal(MessageIds.ServerHello, (await harness.ReadControlAsync(TestContext.Current.CancellationToken)).MessageId);
-
-        await harness.SendHandshakeAsync(
-            MessageIds.Authenticate,
-            new Authenticate(harness.Username, harness.Password, Guid.Parse("a0000000-0000-4000-8000-000000000001")),
-            TestContext.Current.CancellationToken);
-        Assert.Equal(MessageIds.AuthResult, (await harness.ReadControlAsync(TestContext.Current.CancellationToken)).MessageId);
+        _ = await harness.SignInAsync(harness.Channel!, TestContext.Current.CancellationToken, harness.Hello(Guid.Empty));
 
         await harness.SendHandshakeAsync(
             MessageIds.SelectCharacter,
@@ -632,7 +536,8 @@ public sealed class OnlineHandshakeTests
 
         await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
 
-        Assert.Single(transport.Sent);
+        // The server hello and the identity the connect token carries.
+        Assert.Equal(2, transport.Sent.Count);
         Assert.Equal(0, harness.Zone.World.Entities.AliveCount);
         Assert.Equal(0, harness.Queue.Count);
 
@@ -659,10 +564,8 @@ public sealed class OnlineHandshakeTests
     }
 
     [Theory]
-    [InlineData("authenticate-before-hello")]
-    [InlineData("select-before-auth-result")]
+    [InlineData("select-before-hello")]
     [InlineData("zone-ready-before-selection")]
-    [InlineData("duplicate-authenticate")]
     [InlineData("duplicate-selection")]
     [InlineData("duplicate-zone-ready-after-active")]
     public async Task Invalid_handshake_transitions_are_rejected_once(string scenario)
@@ -679,16 +582,7 @@ public sealed class OnlineHandshakeTests
 
         switch (scenario)
         {
-            case "authenticate-before-hello":
-                await harness.SendHandshakeAsync(
-                    client.Channel,
-                    MessageIds.Authenticate,
-                    new Authenticate(harness.Username, harness.Password, Guid.NewGuid()),
-                    TestContext.Current.CancellationToken);
-                break;
-
-            case "select-before-auth-result":
-                await SendHelloAndReadAsync(harness, client, hello);
+            case "select-before-hello":
                 await harness.SendHandshakeAsync(
                     client.Channel,
                     MessageIds.SelectCharacter,
@@ -698,7 +592,6 @@ public sealed class OnlineHandshakeTests
 
             case "zone-ready-before-selection":
                 await SendHelloAndReadAsync(harness, client, hello);
-                await SendCredentialsAndReadAsync(harness, client);
                 await harness.SendHandshakeAsync(
                     client.Channel,
                     MessageIds.ZoneReady,
@@ -706,19 +599,8 @@ public sealed class OnlineHandshakeTests
                     TestContext.Current.CancellationToken);
                 break;
 
-            case "duplicate-authenticate":
-                await SendHelloAndReadAsync(harness, client, hello);
-                await SendCredentialsAndReadAsync(harness, client);
-                await harness.SendHandshakeAsync(
-                    client.Channel,
-                    MessageIds.Authenticate,
-                    new Authenticate(harness.Username, harness.Password, Guid.CreateVersion7()),
-                    TestContext.Current.CancellationToken);
-                break;
-
             case "duplicate-selection":
                 await SendHelloAndReadAsync(harness, client, hello);
-                await SendCredentialsAndReadAsync(harness, client);
                 await SelectAndReadManifestAsync(harness, client);
                 await harness.SendHandshakeAsync(
                     client.Channel,
@@ -839,7 +721,6 @@ public sealed class OnlineHandshakeTests
     [Theory]
     [InlineData(0)]
     [InlineData(1)]
-    [InlineData(2)]
     public async Task Handshake_timeout_closes_once_in_pre_active_states(int state)
     {
         var timeouts = new SessionTimeoutOptions
@@ -865,11 +746,6 @@ public sealed class OnlineHandshakeTests
         if (state >= 1)
         {
             await SendHelloAndReadAsync(harness, client, hello);
-        }
-
-        if (state >= 2)
-        {
-            await SendCredentialsAndReadAsync(harness, client);
         }
 
         harness.Clock.Advance(5_000);
@@ -934,7 +810,6 @@ public sealed class OnlineHandshakeTests
             (ulong)ProtocolCapabilities.Snapshots);
 
         await SendHelloAndReadAsync(harness, client, hello);
-        await SendCredentialsAndReadAsync(harness, client);
         await harness.SendHandshakeAsync(
             client.Channel,
             MessageIds.SelectCharacter,
@@ -1026,7 +901,6 @@ public sealed class OnlineHandshakeTests
             harness.Content.Revision.Value,
             (ulong)ProtocolCapabilities.Snapshots);
         await SendHelloAndReadAsync(harness, client, hello);
-        await SendCredentialsAndReadAsync(harness, client);
         ContentManifest manifest = await SelectAndReadManifestAsync(harness, client);
 
         harness.Readiness.Publish(harness.Content.WithRevision(new ContentRevision(Guid.CreateVersion7())));
@@ -1088,7 +962,6 @@ public sealed class OnlineHandshakeTests
             Guid.Empty,
             (ulong)ProtocolCapabilities.Snapshots);
         await SendHelloAndReadAsync(harness, client, hello);
-        await SendCredentialsAndReadAsync(harness, client);
         ContentManifest manifest = await SelectAndReadManifestAsync(harness, client);
         Assert.Equal(Guid.Empty, manifest.ContentRevision);
 
@@ -1158,23 +1031,7 @@ public sealed class OnlineHandshakeTests
 
         OnlineServerHarness.OnlineClient second = await harness.ConnectClientAsync(
             TestContext.Current.CancellationToken);
-        await harness.SendHandshakeAsync(
-            second.Channel,
-            MessageIds.ClientHello,
-            new ClientHello(
-                ProtocolVersion.Current,
-                NetworkContract.HashFor(RpgShared.Model),
-                "crybits-test-client",
-                harness.Content.Revision.Value,
-                (ulong)ProtocolCapabilities.Snapshots),
-            TestContext.Current.CancellationToken);
-        await harness.ReadControlAsync(second.Channel, TestContext.Current.CancellationToken);
-        await harness.SendHandshakeAsync(
-            second.Channel,
-            MessageIds.Authenticate,
-            new Authenticate(harness.Username, harness.Password, Guid.CreateVersion7()),
-            TestContext.Current.CancellationToken);
-        await harness.ReadControlAsync(second.Channel, TestContext.Current.CancellationToken);
+        _ = await harness.SignInAsync(second.Channel, TestContext.Current.CancellationToken);
 
         var deleted = await harness.Characters.DeleteAsync(
             harness.Account.Id, harness.Character.Id, TestContext.Current.CancellationToken);
@@ -1298,32 +1155,8 @@ public sealed class OnlineHandshakeTests
     private static async Task SendHelloAndReadAsync(
         OnlineServerHarness harness,
         OnlineServerHarness.OnlineClient client,
-        ClientHello hello)
-    {
-        await harness.SendHandshakeAsync(
-            client.Channel,
-            MessageIds.ClientHello,
-            hello,
-            TestContext.Current.CancellationToken);
-        var reply = await harness.ReadControlAsync(client.Channel, TestContext.Current.CancellationToken);
-        Assert.Equal(MessageIds.ServerHello, reply.MessageId);
-    }
-
-    private static async Task SendCredentialsAndReadAsync(
-        OnlineServerHarness harness,
-        OnlineServerHarness.OnlineClient client)
-    {
-        await harness.SendHandshakeAsync(
-            client.Channel,
-            MessageIds.Authenticate,
-            new Authenticate(
-                harness.Username,
-                harness.Password,
-                Guid.Parse("a0000000-0000-4000-8000-000000000001")),
-            TestContext.Current.CancellationToken);
-        var reply = await harness.ReadControlAsync(client.Channel, TestContext.Current.CancellationToken);
-        Assert.Equal(MessageIds.AuthResult, reply.MessageId);
-    }
+        ClientHello hello) =>
+        _ = await harness.SignInAsync(client.Channel, TestContext.Current.CancellationToken, hello);
 
     private static async Task<ContentManifest> SelectAndReadManifestAsync(
         OnlineServerHarness harness,
@@ -1350,7 +1183,6 @@ public sealed class OnlineHandshakeTests
             harness.Content.Revision.Value,
             (ulong)ProtocolCapabilities.Snapshots);
         await SendHelloAndReadAsync(harness, client, hello);
-        await SendCredentialsAndReadAsync(harness, client);
         await SelectAndReadManifestAsync(harness, client);
         await Task.Delay(10, TestContext.Current.CancellationToken);
     }
