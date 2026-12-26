@@ -154,7 +154,7 @@ public sealed class SnapshotCodecWireTests
     [Fact]
     public void TooManyComponents_IsRejected()
     {
-        var entries = new (ushort Id, byte[] Body)[66];
+        var entries = new (ushort Id, byte[] Body)[SnapshotCodecOptions.MaxComponentsPerEntityDefault + 1];
         entries[0] = (SnapshotComponentId.Position, [1]);
         for (int i = 1; i < entries.Length; i++)
         {

@@ -39,7 +39,7 @@ public sealed class ShopSystemTests
     public void Open_refuses_a_closed_shop()
     {
         var content = InventoryTestKit.NewContent(
-            rules: InventoryTestKit.Rules() with { Clock = new() { DayMinutes = 24 } },
+            rules: InventoryTestKit.Rules() with { Clock = new(dayMinutes: 24) },
             shopHours: (8, 19));
         var zone = InventoryTestKit.NewZone(content, null);
         var player = zone.AddPlayer(1, new TilePosition(1, 1));
