@@ -70,7 +70,7 @@ public sealed class ArchitectureRules
         "History/ServerItemHistoryJournal.cs",
         "Interest/InterestManager.cs",
         "Persistence/CharacterEntry.cs",
-        "Persistence/CharacterSnapshotProjector.cs",
+        "Persistence/CharacterSaves.cs",
         "Persistence/ItemLedger.cs",
         "Persistence/JointSaves.cs",
         "Persistence/TickCharacterPersistence.cs",

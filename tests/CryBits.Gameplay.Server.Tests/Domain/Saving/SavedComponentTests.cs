@@ -1,11 +1,11 @@
 using CryBits.Contracts.Modules;
-using CryBits.Simulation.Ecs;
-using CryBits.Gameplay.Server.Snapshots;
+using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Server.Tests.Systems.Inventory;
+using CryBits.Simulation.Ecs;
 using Xunit;
 
-namespace CryBits.Gameplay.Server.Tests.Domain.Snapshots;
+namespace CryBits.Gameplay.Server.Tests.Domain.Saving;
 
 /// <summary>A module component saved with the character under its component name.</summary>
 [Component("test.saved", Saved = true)]
@@ -15,22 +15,20 @@ public readonly record struct SavedSkill(int Level, long Experience);
 public sealed class SavedComponentTests
 {
     [Fact]
-    public void Snapshot_captures_every_saved_component_present_on_the_player()
+    public void A_save_captures_every_saved_component_present_on_the_player()
     {
         var content = DomainTestKit.Content();
         var world = DomainTestKit.NewWorld(content);
         world.Components.Register<SavedSkill>(240, "test.saved");
-        var sink = new RecordingSnapshotSink();
-        var system = new CharacterSnapshotSystem(sink);
+        var sink = new RecordingSaveSink();
+        var system = new CharacterSaveSystem(sink);
         var handle = DomainTestKit.AddPlayer(world, 1);
         Assert.True(world.Add(handle, new SavedSkill(3, 25)));
 
         var context = DomainTestKit.Context(world, content, 1);
         system.Execute(in context);
 
-        var snapshot = Assert.Single(sink.Snapshots);
-        var section = Assert.Single(snapshot.Sections);
-        Assert.Equal("test.saved", section.Name);
+        var section = Assert.Single(Assert.Single(sink.Saves).Sections, section => section.Name == "test.saved");
         Assert.Equal(ModuleSaveSection.FirstVersion, section.Version);
         Assert.Contains("\"level\":3", section.Data, StringComparison.Ordinal);
         Assert.Contains("\"experience\":25", section.Data, StringComparison.Ordinal);
@@ -42,14 +40,14 @@ public sealed class SavedComponentTests
         var content = DomainTestKit.Content();
         var world = DomainTestKit.NewWorld(content);
         world.Components.Register<SavedSkill>(240, "test.saved");
-        var sink = new RecordingSnapshotSink();
-        var system = new CharacterSnapshotSystem(sink);
+        var sink = new RecordingSaveSink();
+        var system = new CharacterSaveSystem(sink);
         DomainTestKit.AddPlayer(world, 1);
 
         var context = DomainTestKit.Context(world, content, 1);
         system.Execute(in context);
 
-        Assert.Empty(Assert.Single(sink.Snapshots).Sections);
+        Assert.DoesNotContain(Assert.Single(sink.Saves).Sections, section => section.Name == "test.saved");
     }
 
     [Fact]
@@ -59,10 +57,13 @@ public sealed class SavedComponentTests
         world.Components.Register<SavedSkill>(240, "test.saved");
         var handle = world.Create(new CryBits.Core.Ids.EntityKey(Guid.Parse("12121212-1212-4212-8212-121212121212")));
 
-        Assert.False(world.Components.TryRestoreSaved(world, handle, CryBits.Core.Time.Tick.Zero, "test.removed", "{\"level\":9}"));
+        var scope = new SaveScope(CryBits.Content.Catalogs.ContentSnapshot.Empty, CryBits.Core.Time.Tick.Zero);
+        Assert.False(world.Components.TryRestoreSaved(
+            world, handle, in scope, new ModuleSaveSection("test.removed", 1, "{\"level\":9}")));
         Assert.False(world.Has<SavedSkill>(handle));
 
-        Assert.True(world.Components.TryRestoreSaved(world, handle, CryBits.Core.Time.Tick.Zero, "test.saved", "{\"level\":4,\"experience\":80}"));
+        Assert.True(world.Components.TryRestoreSaved(
+            world, handle, in scope, new ModuleSaveSection("test.saved", 1, "{\"level\":4,\"experience\":80}")));
         Assert.Equal(new SavedSkill(4, 80), world.Read<SavedSkill>(handle));
     }
 }

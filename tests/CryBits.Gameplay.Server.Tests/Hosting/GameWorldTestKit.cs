@@ -89,7 +89,7 @@ internal sealed class TestLayout(ContentSnapshot content, TestLedger ledger, par
     {
         var model = RpgServer.CreateDefaultGame().Server();
         var services = new ZoneServiceProvider(
-            new TradeRegistry(TradeRules.Default, id, ledger), Parties, new RecordingSnapshotSink());
+            new TradeRegistry(TradeRules.Default, id, ledger), Parties, new RecordingSaveSink());
         return ZoneDefinition.Create(
             id,
             CoreSystemTestKit.WorldSeed,

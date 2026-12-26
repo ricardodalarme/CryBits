@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Server.Saving;
 using CryBits.Persistence.Models;
-using CryBits.Gameplay.Server.Snapshots;
 
 namespace CryBits.Server.Persistence;
 
@@ -35,7 +35,7 @@ internal sealed class CharacterEntry(Guid characterId, EntityKey key)
     internal CharacterRecord? Projected { get; set; }
 
     /// <summary>That snapshot. A field, so comparing with it copies nothing.</summary>
-    internal CharacterSnapshot ProjectedFrom;
+    internal CharacterSave ProjectedFrom;
 }
 
 /// <summary>The authoritative played-time total of a character through one tick.</summary>

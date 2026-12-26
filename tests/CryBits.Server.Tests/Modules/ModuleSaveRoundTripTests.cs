@@ -1,11 +1,12 @@
-using CryBits.Gameplay.Shared.Registration;
-using CryBits.Contracts.Movement;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
 using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Saving;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Persistence.EntityFrameworkCore.Json;
 using CryBits.Server.Characters;
 using CryBits.Server.Persistence;
@@ -14,7 +15,6 @@ using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Snapshots;
 using CryBits.Simulation.Zones;
 using Mining.Server;
 using Mining.Shared;
@@ -44,13 +44,12 @@ public sealed class ModuleSaveRoundTripTests
 
         // First life: spawn the character, give it mining progress, and extract a snapshot.
         ZoneState firstZone = NewZone(model, content);
-        var spawn = CharacterStateMapper.ToSpawn(record, new EntityKey(record.Id), accessLevel: 0);
-        Assert.True(spawn.IsSuccess);
-        var first = spawner.Spawn(firstZone, content, spawn.Value);
+        var spawn = TestSpawns.Spawn(record, new EntityKey(record.Id));
+        var first = spawner.Spawn(firstZone, content, spawn);
         Assert.True(first.IsSuccess);
         Assert.True(firstZone.World.Add(first.Value, new MiningSkill(2, 75)));
         var sink = new RecordingSink();
-        var system = new CharacterSnapshotSystem(sink);
+        var system = new CharacterSaveSystem(sink);
         var tick = new Tick(5);
         var context = new SystemContext(
             firstZone.World,
@@ -63,7 +62,7 @@ public sealed class ModuleSaveRoundTripTests
 
         // Save: project onto the loaded record and round-trip the durable JSON document.
         Assert.True(
-            CharacterSnapshotProjector.TryProject(record, in snapshot, Written, out var saved, out var error),
+            CharacterSaves.TryApply(record, in snapshot, Written, record.State.PlayedTicks, out var saved, out var error),
             error);
         var json = CharacterStateJson.Serialize(saved.State);
         var decoded = CharacterStateJson.TryDeserialize(json);
@@ -72,9 +71,8 @@ public sealed class ModuleSaveRoundTripTests
 
         // Second life: spawn from the reloaded record into a fresh world and check the skill returned.
         ZoneState secondZone = NewZone(model, content);
-        var respawn = CharacterStateMapper.ToSpawn(reloaded, new EntityKey(reloaded.Id), accessLevel: 0);
-        Assert.True(respawn.IsSuccess);
-        var second = spawner.Spawn(secondZone, content, respawn.Value);
+        var respawn = TestSpawns.Spawn(reloaded, new EntityKey(reloaded.Id));
+        var second = spawner.Spawn(secondZone, content, respawn);
         Assert.True(second.IsSuccess);
         Assert.Equal(new MiningSkill(2, 75), secondZone.World.Read<MiningSkill>(second.Value));
     }
@@ -90,6 +88,7 @@ public sealed class ModuleSaveRoundTripTests
             {
                 Sections =
                 [
+                    .. record.State.Sections,
                     // The first save format stored the server's absolute ready tick.
                     new CryBits.Persistence.Models.ModuleSaveSection("mygame.mining", 1, "{\"level\":2,\"experience\":75,\"readyAt\":1000000}"),
                 ],
@@ -98,10 +97,9 @@ public sealed class ModuleSaveRoundTripTests
             record.UpdatedAt,
             record.LastSeenAt);
         ZoneState restarted = NewZone(model, content);
-        var spawn = CharacterStateMapper.ToSpawn(record, new EntityKey(record.Id), accessLevel: 0);
-        Assert.True(spawn.IsSuccess);
+        var spawn = TestSpawns.Spawn(record, new EntityKey(record.Id));
         var spawner = new CharacterSpawner();
-        var restored = spawner.Spawn(restarted, content, spawn.Value);
+        var restored = spawner.Spawn(restarted, content, spawn);
         Assert.True(restored.IsSuccess);
         Assert.Equal(new MiningSkill(2, 75, 0), restarted.World.Read<MiningSkill>(restored.Value));
 
@@ -153,11 +151,11 @@ public sealed class ModuleSaveRoundTripTests
             7);
     }
 
-    private sealed class RecordingSink : ICharacterSnapshotSink
+    private sealed class RecordingSink : ICharacterSaveSink
     {
-        public List<CharacterSnapshot> Snapshots { get; } = [];
+        public List<CharacterSave> Snapshots { get; } = [];
 
-        public bool TryEnqueue(in CharacterSnapshot snapshot)
+        public bool TryEnqueue(in CharacterSave snapshot)
         {
             Snapshots.Add(snapshot);
             return true;

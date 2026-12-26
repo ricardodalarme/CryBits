@@ -1,11 +1,8 @@
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Hotbar;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Shared.Maps;
+using CryBits.Content.Catalogs;
 using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Shops;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Death;
 using CryBits.Gameplay.Server.Equipment;
@@ -15,26 +12,29 @@ using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Progression;
+using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Server.Shops;
 using CryBits.Gameplay.Server.Spawning;
+using CryBits.Gameplay.Server.Tests.Domain.History;
+using CryBits.Gameplay.Server.Tests.Systems.Core;
+using CryBits.Gameplay.Server.Tests.Systems.Inventory;
 using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Server.Vitals;
-using CryBits.Content.Catalogs;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
-using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Hotbar;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Maps;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Shops;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Snapshots;
-using CryBits.Gameplay.Server.Tests.Domain.History;
-using CryBits.Gameplay.Server.Tests.Systems.Core;
-using CryBits.Gameplay.Server.Tests.Systems.Inventory;
 using CryBits.Simulation.Zones;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Gameplay.Server.Tests.Domain;
 
@@ -46,8 +46,8 @@ internal sealed class DomainZone
 {
     /// <summary>Initializes the fixture.</summary>
     /// <param name="content">The pinned content snapshot.</param>
-    /// <param name="snapshotSink">The snapshot sink, or <see langword="null"/> for a recording sink.</param>
-    internal DomainZone(ContentSnapshot content, ICharacterSnapshotSink? snapshotSink = null)
+    /// <param name="saveSink">The snapshot sink, or <see langword="null"/> for a recording sink.</param>
+    internal DomainZone(ContentSnapshot content, ICharacterSaveSink? saveSink = null)
     {
         Content = content;
         History = new RecordingItemHistoryJournal();
@@ -59,7 +59,7 @@ internal sealed class DomainZone
         JournalPort = new RecordingTradeJournal();
         Trade = new TradeRegistry(TradeRules.Default, CoreSystemTestKit.Zone, JournalPort);
         TradeSystem = new TradeSystem(Trade, History);
-        Sink = snapshotSink ?? new RecordingSnapshotSink();
+        Sink = saveSink ?? new RecordingSaveSink();
 
         ISystem[] systems =
         [
@@ -76,7 +76,7 @@ internal sealed class DomainZone
             new DeathSystem(),
             new PartySystem(Party),
             TradeSystem,
-            new CharacterSnapshotSystem(Sink, Party),
+            new CharacterSaveSystem(Sink),
         ];
 
         var descriptors = new SystemDescriptor[systems.Length];
@@ -119,7 +119,7 @@ internal sealed class DomainZone
     internal RecordingItemHistoryJournal History { get; }
 
     /// <summary>Gets the snapshot sink the snapshot system enqueues to.</summary>
-    internal ICharacterSnapshotSink Sink { get; }
+    internal ICharacterSaveSink Sink { get; }
 
     /// <summary>Gets the validated scheduler graph.</summary>
     internal SystemGraph Graph { get; }

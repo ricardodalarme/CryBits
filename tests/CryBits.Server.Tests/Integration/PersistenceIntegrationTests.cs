@@ -96,14 +96,13 @@ public sealed class PersistenceIntegrationTests
         persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
         persistence.BeginTick(new Tick(25));
 
-        var spawn = CharacterStateMapper.ToSpawn(record, PersistenceTestKit.Key, accessLevel: 0);
-        Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
+        var spawn = TestSpawns.Spawn(record, PersistenceTestKit.Key);
 
         // The drain path goes through the tick boundary, so its played time is the same accumulator the
         // periodic path uses.
         Assert.True(
             persistence.RequestSave(
-                CharacterStateMapper.ToSnapshot(spawn.Value),
+                new CryBits.Server.Characters.SessionCharacter(spawn),
                 CharacterSavePriority.Disconnect));
 
         Assert.Equal(1, persistence.Pump(new Tick(55)).Enqueued);
@@ -134,12 +133,11 @@ public sealed class PersistenceIntegrationTests
         Assert.True(persistence.TryEnqueue(PersistenceTestKit.Snapshot(hp: 17)));
 
         // The session drains with the snapshot it loaded at selection time (hp 80, tile 4,5).
-        var spawn = CharacterStateMapper.ToSpawn(record, PersistenceTestKit.Key, accessLevel: 0);
-        Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
+        var spawn = TestSpawns.Spawn(record, PersistenceTestKit.Key);
 
         Assert.True(
             persistence.RequestSave(
-                CharacterStateMapper.ToSnapshot(spawn.Value),
+                new CryBits.Server.Characters.SessionCharacter(spawn),
                 CharacterSavePriority.Disconnect));
 
         Assert.True(
@@ -166,13 +164,12 @@ public sealed class PersistenceIntegrationTests
         persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
         persistence.BeginTick(new Tick(5));
 
-        var spawn = CharacterStateMapper.ToSpawn(record, PersistenceTestKit.Key, accessLevel: 0);
-        Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
+        var spawn = TestSpawns.Spawn(record, PersistenceTestKit.Key);
 
         // Nothing was ever projected, so the session snapshot is the only durable state there is.
         Assert.True(
             persistence.RequestSave(
-                CharacterStateMapper.ToSnapshot(spawn.Value),
+                new CryBits.Server.Characters.SessionCharacter(spawn),
                 CharacterSavePriority.Disconnect));
 
         Assert.Equal(1, persistence.Pump(new Tick(35)).Enqueued);

@@ -1,5 +1,5 @@
+using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Server.Trade;
-using CryBits.Gameplay.Server.Snapshots;
 
 namespace CryBits.Testing.Fakes;
 
@@ -49,21 +49,21 @@ public sealed class InMemoryTradeJournal : ITradeJournal
 /// The sink copies the value snapshot and never performs I/O, so the persistence phase of a harness tick can
 /// run exactly as it does on a server. <see cref="Accept"/> lets a test exercise the degraded-retry path.
 /// </remarks>
-public sealed class RecordingCharacterSnapshotSink : ICharacterSnapshotSink
+public sealed class RecordingCharacterSaveSink : ICharacterSaveSink
 {
-    private readonly List<CharacterSnapshot> _snapshots = [];
+    private readonly List<CharacterSave> _snapshots = [];
 
     /// <summary>Gets or sets a value indicating whether the sink accepts snapshots.</summary>
     public bool Accept { get; set; } = true;
 
     /// <summary>Gets the accepted snapshots, in enqueue order.</summary>
-    public IReadOnlyList<CharacterSnapshot> Snapshots => _snapshots;
+    public IReadOnlyList<CharacterSave> Snapshots => _snapshots;
 
     /// <summary>Gets the number of refused snapshots.</summary>
     public int RejectedCount { get; private set; }
 
     /// <inheritdoc />
-    public bool TryEnqueue(in CharacterSnapshot snapshot)
+    public bool TryEnqueue(in CharacterSave snapshot)
     {
         if (!Accept)
         {

@@ -1,16 +1,21 @@
-using System.Collections.Immutable;
-using System.Globalization;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Persistence.Models;
+using System.Collections.Immutable;
+using System.Globalization;
+using System.Text;
+using ModuleSaveSection = CryBits.Persistence.Models.ModuleSaveSection;
 
 namespace CryBits.Benchmarks;
 
@@ -150,26 +155,27 @@ internal static class BenchmarkContent
         var accountId = DeterministicGuid(2, index);
         var name = string.Create(CultureInfo.InvariantCulture, $"Player{index:D4}");
 
+        // A character with no section for its vitals or progression does not enter the world.
+        var scope = new SaveScope(ContentSnapshot.Empty, Tick.Zero);
+        var vitals = new VitalPools(100, 50, 100, 50);
+        var progression = new ProgressionState(0, 1, 0, 0, 0, 0, 0, 0);
         var state = new CharacterState(
-            CharacterState.CurrentSchemaVersion,
             ZoneId,
             MapId,
-            tile,
             tile.ToWorldCenter(),
             Direction.Down,
             ClassId,
             name,
             1,
-            0,
-            0,
-            StatBlock.Zero,
-            new Vitals(100, 50, 100, 50),
             ImmutableArray<InventorySlotState>.Empty,
             ImmutableArray<EquipmentSlotState>.Empty,
-            ImmutableArray<HotbarSlotState>.Empty,
-            ImmutableArray<QuestSlotState>.Empty,
             0,
-            Timestamp);
+            Timestamp,
+            [
+                new ModuleSaveSection(
+                    "rpg.vitals", 1, Encoding.UTF8.GetString(new ModuleData().Write(in vitals, Tick.Zero))),
+                new ModuleSaveSection("rpg.progression", 1, ProgressionState.Save(in progression, in scope)),
+            ]);
 
         return new CharacterRecord(
             characterId,
@@ -178,7 +184,6 @@ internal static class BenchmarkContent
             name,
             ClassId,
             state,
-            CharacterState.CurrentSchemaVersion,
             Revision,
             0,
             Timestamp,

@@ -1,29 +1,29 @@
-using CryBits.Gameplay.Shared.Registration;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Server.Progression;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Effects;
+using CryBits.Gameplay.Server.Progression;
+using CryBits.Gameplay.Server.Registration;
+using CryBits.Gameplay.Server.Requests;
+using CryBits.Gameplay.Server.Saving;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Persistence.EntityFrameworkCore.Json;
 using CryBits.Persistence.Models;
 using CryBits.Server.Characters;
+using CryBits.Server.Composition;
 using CryBits.Server.Persistence;
 using CryBits.Server.Tests.Integration;
-using CryBits.Server.Composition;
 using CryBits.Server.Ticking;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Gameplay.Server.Effects;
+using CryBits.Simulation.Game;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Snapshots;
 using CryBits.Simulation.Zones;
-using CryBits.Gameplay.Server.Registration;
-using CryBits.Gameplay.Server.Requests;
-using CryBits.Simulation.Game;
 
 namespace CryBits.Server.Tests.Modules;
 
@@ -70,8 +70,8 @@ public sealed class LevelRewardSaveTests
         var zone = layout.Zones[0].Factory!(content);
         var plan = ZoneTickPlan.Create(zone, layout.Zones[0].ScheduledSystems);
         var record = TestData.Character("Alice", characterId: Guid.Parse("d3000000-0000-4000-8000-0000000000b2"));
-        var spawn = CharacterStateMapper.ToSpawn(record, new EntityKey(record.Id), accessLevel: 0);
-        var player = new CharacterSpawner().Spawn(zone, content, spawn.Value).Value;
+        var spawn = TestSpawns.Spawn(record);
+        var player = new CharacterSpawner().Spawn(zone, content, spawn).Value;
         using (var write = zone.World.Write<ProgressionState>(player))
         {
             write.Value = write.Value with { Level = 5, StatPoints = 12 };
@@ -136,9 +136,8 @@ public sealed class LevelRewardSaveTests
         model.Server().RegisterComponents(world);
         var zone = new ZoneState(
             TestData.Zone, world, content, new ZoneSpatialIndex(), 7);
-        var spawn = CharacterStateMapper.ToSpawn(record, new EntityKey(record.Id), accessLevel: 0);
-        Assert.True(spawn.IsSuccess);
-        var player = new CharacterSpawner().Spawn(zone, content, spawn.Value);
+        var spawn = TestSpawns.Spawn(record, new EntityKey(record.Id));
+        var player = new CharacterSpawner().Spawn(zone, content, spawn);
         Assert.True(player.IsSuccess);
         return (zone, player.Value);
     }
@@ -147,10 +146,10 @@ public sealed class LevelRewardSaveTests
     {
         var sink = new RecordingSink();
         var context = Context(zone, content);
-        new CharacterSnapshotSystem(sink).Execute(in context);
+        new CharacterSaveSystem(sink).Execute(in context);
         var snapshot = Assert.Single(sink.Snapshots);
         Assert.True(
-            CharacterSnapshotProjector.TryProject(record, in snapshot, Written, out var saved, out var error),
+            CharacterSaves.TryApply(record, in snapshot, Written, record.State.PlayedTicks, out var saved, out var error),
             error);
         var decoded = CharacterStateJson.TryDeserialize(CharacterStateJson.Serialize(saved.State));
         Assert.True(decoded.IsSuccess);
@@ -173,11 +172,11 @@ public sealed class LevelRewardSaveTests
         new EventBuffer(),
         null);
 
-    private sealed class RecordingSink : ICharacterSnapshotSink
+    private sealed class RecordingSink : ICharacterSaveSink
     {
-        public List<CharacterSnapshot> Snapshots { get; } = [];
+        public List<CharacterSave> Snapshots { get; } = [];
 
-        public bool TryEnqueue(in CharacterSnapshot snapshot)
+        public bool TryEnqueue(in CharacterSave snapshot)
         {
             Snapshots.Add(snapshot);
             return true;

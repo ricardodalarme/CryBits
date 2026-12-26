@@ -1,18 +1,17 @@
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Chat;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Death;
-using CryBits.Gameplay.Shared.Dialogues;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Spawning;
-using CryBits.Gameplay.Server.Party;
-using System.Buffers;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Chat;
+using CryBits.Gameplay.Shared.Death;
+using CryBits.Gameplay.Shared.Dialogues;
+using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
@@ -25,16 +24,17 @@ using CryBits.Server.Persistence;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Server.Snapshots;
-using CryBits.Server.Ticking;
 using CryBits.Server.Tests.Ingress;
 using CryBits.Server.Tests.Replication;
+using CryBits.Server.Ticking;
 using CryBits.Server.World;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Game;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Game;
+using System.Buffers;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -526,15 +526,14 @@ internal sealed class RuntimeHarness : IDisposable
             inboxCapacity: 32,
             snapshots: transport);
 
-        var spawn = CharacterStateMapper.ToSpawn(record, key ?? IngressTestKit.PlayerKey, accessLevel: 0);
-        Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
+        var spawn = TestSpawns.Spawn(record, key ?? IngressTestKit.PlayerKey);
 
         actor.TryEnqueue(new SessionMessage.TransportAccepted());
         actor.TryEnqueue(new SessionMessage.AuthenticationSucceeded(record.AccountId));
         actor.TryEnqueue(new SessionMessage.CharacterSelectionStarted());
         actor.TryEnqueue(new SessionMessage.CharacterSelected(record.Id));
         await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
-        Assert.True(await actor.AttachCharacterAsync(spawn.Value, TestContext.Current.CancellationToken));
+        Assert.True(await actor.AttachCharacterAsync(spawn, TestContext.Current.CancellationToken));
         actor.TryEnqueue(new SessionMessage.ContentLoaded());
         await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
         actor.TryEnqueue(

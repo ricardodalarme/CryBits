@@ -1,14 +1,14 @@
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Server.GroundItems;
-using System.Collections.Immutable;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.GroundItems;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.Models;
 using CryBits.Server.Characters;
 using CryBits.Server.Composition;
 using CryBits.Server.Options;
 using CryBits.Server.Persistence;
+using System.Collections.Immutable;
 
 namespace CryBits.Server.Tests.Durability;
 
@@ -51,9 +51,10 @@ public sealed class DropFlushTests
                 new TickPersistenceOptions { Capacity = 16, DebounceSeconds = 1 });
 
             var key = new EntityKey(character.Id);
-            var inventory = CharacterStateMapper.ToSpawn(character, key, 0);
-            Assert.True(inventory.IsSuccess);
-            var original = inventory.Value.Components.Inventory;
+            var inventory = TestSpawns.Spawn(character, key);
+            var original = character.State.Inventory.Aggregate(
+                InventoryState.Empty,
+                static (bag, slot) => bag.WithSlot(slot.Slot, new ItemStack(slot.Item, slot.Amount)));
             var item = original.GetSlot(0).Item;
             var originalTotal = TotalItems(original);
             var afterDrop = original.WithAmount(0, original.GetSlot(0).Amount - 1);
@@ -76,7 +77,7 @@ public sealed class DropFlushTests
 
             // The shutdown path: the session drains, the ground is cleared, and the flush writes through the worker.
             Assert.True(persistence.RequestSave(
-                CharacterStateMapper.ToSnapshot(inventory.Value), CharacterSavePriority.Disconnect));
+                new CryBits.Server.Characters.SessionCharacter(inventory), CharacterSavePriority.Disconnect));
             persistence.Ledger.ReturnAllGround();
             Assert.Equal(1, persistence.Pump(new Tick(11)).Enqueued);
             Assert.True(await persistence.Scheduler.FlushAsync(TimeSpan.FromSeconds(10), ct));

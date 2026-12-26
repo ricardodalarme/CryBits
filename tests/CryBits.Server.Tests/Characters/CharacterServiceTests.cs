@@ -1,4 +1,3 @@
-using System.Collections.Immutable;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Results;
@@ -7,80 +6,9 @@ using CryBits.Persistence.Repositories;
 using CryBits.Server.Characters;
 using CryBits.Server.Persistence;
 using CryBits.Server.Sessions;
+using System.Collections.Immutable;
 
 namespace CryBits.Server.Tests.Characters;
-
-/// <summary>Verifies the single character mapper.</summary>
-public sealed class CharacterStateMapperTests
-{
-    [Fact]
-    public void Maps_durable_state_onto_every_spawn_component()
-    {
-        var record = TestData.Character();
-
-        var result = CharacterStateMapper.ToSpawn(record, EntityKey.New(), accessLevel: 3);
-
-        Assert.True(result.IsSuccess);
-        var spawn = result.Value;
-        Assert.Equal(record.Id, spawn.CharacterId);
-        Assert.Equal(record.AccountId, spawn.AccountId);
-        Assert.Equal(7, spawn.Components.Progression.Level);
-        Assert.Equal(1234, spawn.Components.Progression.Experience);
-        Assert.Equal(5, spawn.Components.Progression.Will);
-        Assert.Equal(100, spawn.Components.Vitals.MaxHp);
-        Assert.Equal(80, spawn.Components.Vitals.Hp);
-        Assert.Equal(TestData.Map, spawn.Components.Position.Map);
-        Assert.Equal(Direction.Down, spawn.Components.Position.Facing);
-        Assert.Equal("Alice", spawn.Components.Profile.Name.ToString());
-        Assert.Equal(3, spawn.Components.Profile.AccessLevel);
-        Assert.Equal(1, spawn.Components.Inventory.UsedSlotCount);
-        Assert.Equal(1, spawn.Components.Equipment.UsedSlotCount);
-        Assert.Equal(1, spawn.Components.Hotbar.UsedSlotCount);
-    }
-
-    [Fact]
-    public void Round_trips_state_and_record_without_field_loss()
-    {
-        var record = TestData.Character();
-        var spawn = CharacterStateMapper.ToSpawn(record, EntityKey.New(), 0).Value;
-
-        var snapshot = CharacterStateMapper.ToSnapshot(spawn);
-        var state = CharacterStateMapper.ToState(spawn);
-        var roundTripped = CharacterStateMapper.ToRecord(snapshot);
-
-        Assert.Same(record, roundTripped);
-        Assert.Same(record.State, state);
-        Assert.Equal(record.Version, snapshot.Version);
-        Assert.Equal(spawn.Key, snapshot.Key);
-    }
-
-    [Fact]
-    public void Null_record_fails_loudly()
-    {
-        var result = CharacterStateMapper.ToSpawn(null, EntityKey.New(), 0);
-
-        Assert.True(result.IsFailure);
-        Assert.Equal(CharacterErrors.MissingState, result.Error.Code);
-    }
-
-    [Fact]
-    public void Empty_entity_key_fails_loudly()
-    {
-        var result = CharacterStateMapper.ToSpawn(TestData.Character(), EntityKey.Empty, 0);
-
-        Assert.True(result.IsFailure);
-        Assert.Equal(CharacterErrors.MissingState, result.Error.Code);
-    }
-
-    [Fact]
-    public void Validation_names_the_missing_required_state()
-    {
-        var record = TestData.Character();
-
-        Assert.True(CharacterStateMapper.Validate(record).IsSuccess);
-        Assert.True(CharacterStateMapper.Validate(record.State).IsSuccess);
-    }
-}
 
 /// <summary>Verifies list, create, select, save, and party restoration.</summary>
 public sealed class CharacterServiceTests
@@ -222,7 +150,7 @@ public sealed class CharacterServiceTests
         repository.Characters[TestData.CharacterId] = TestData.Character();
         var service = Service(repository);
         var spawn = (await service.SelectAsync(TestData.AccountId, TestData.CharacterId, 0, TestContext.Current.CancellationToken)).Value;
-        var snapshot = CharacterStateMapper.ToSnapshot(spawn);
+        var snapshot = new CryBits.Server.Characters.SessionCharacter(spawn);
 
         var result = await service.SaveAsync(snapshot, TestContext.Current.CancellationToken);
 
@@ -279,12 +207,12 @@ public sealed class SessionDrainerTests
             characters,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<SessionDrainer>.Instance);
         var actor = TestActorFactory.Create();
-        var spawn = CharacterStateMapper.ToSpawn(TestData.Character(), EntityKey.New(), 0).Value;
+        var spawn = TestSpawns.Spawn(TestData.Character(), EntityKey.New());
         var context = new CryBits.Server.Sessions.SessionDrainContext(
             actor.Id,
             CryBits.Server.Sessions.SessionCloseReason.ClientRequest,
             TestData.AccountId,
-            CharacterStateMapper.ToSnapshot(spawn),
+            new CryBits.Server.Characters.SessionCharacter(spawn),
             actor.Observer);
 
         await drainer.EnqueueCharacterSnapshotAsync(context, TestContext.Current.CancellationToken);

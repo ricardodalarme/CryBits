@@ -186,7 +186,14 @@ public readonly record struct MiningSkill(int Level, int Experience);
 ```
 
 `Saved = true` keeps it with the character, in a section under its name; a `Tick` in it is saved as the
-ticks left. `SeenBy` sends it to nobody (the default), to the owning player or to everyone who sees the
+ticks left. A component whose memory is not what should be stored implements `ISavedForm<T>`: the
+built-in stats, custom vitals and statuses are stored by content key that way, so moving a definition
+moves nothing a character owns. A property of a stored object that the component no longer writes is
+kept.
+
+A stored section is in players' databases. When its shape changes, raise `Version` and implement
+`ISaveUpgrade<T>`, which rewrites one version into the next; the game does not start without it.
+`SeenBy` sends it to nobody (the default), to the owning player or to everyone who sees the
 entity; the client reads the same struct (its bytes, trailing zeros left out, so the struct size is part
 of the contract). `EveryPlayer = true` gives each player an empty one at spawn. A module event that names an entity
 the observer cannot alias is skipped rather than sent with `EntityHandle.None`.

@@ -1,4 +1,31 @@
-using CryBits.Gameplay.Shared.Registration;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Content.Maps;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
+using CryBits.Core.Collections;
+using CryBits.Core.Hashing;
+using CryBits.Core.History;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Chat;
+using CryBits.Gameplay.Server.Combat;
+using CryBits.Gameplay.Server.Death;
+using CryBits.Gameplay.Server.Effects;
+using CryBits.Gameplay.Server.Equipment;
+using CryBits.Gameplay.Server.GroundItems;
+using CryBits.Gameplay.Server.History;
+using CryBits.Gameplay.Server.Movement;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Progression;
+using CryBits.Gameplay.Server.Requests;
+using CryBits.Gameplay.Server.Saving;
+using CryBits.Gameplay.Server.Spawning;
+using CryBits.Gameplay.Server.Trade;
+using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Chat;
@@ -9,59 +36,32 @@ using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Maps;
-using CryBits.Contracts.Movement;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Trade;
-using CryBits.Gameplay.Server.Chat;
-using CryBits.Gameplay.Server.Combat;
-using CryBits.Gameplay.Server.Death;
-using CryBits.Gameplay.Server.Equipment;
-using CryBits.Gameplay.Server.GroundItems;
-using CryBits.Gameplay.Server.History;
-using CryBits.Gameplay.Server.Movement;
-using CryBits.Gameplay.Server.Party;
-using CryBits.Gameplay.Server.Progression;
-using CryBits.Gameplay.Server.Spawning;
-using CryBits.Gameplay.Server.Trade;
-using CryBits.Gameplay.Server.Vitals;
-using System.Collections.Immutable;
-using CryBits.Core.History;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.History;
 using CryBits.Persistence.Models;
+using CryBits.Server.Characters;
+using CryBits.Server.Composition;
 using CryBits.Server.History;
 using CryBits.Server.Options;
 using CryBits.Server.Persistence;
-using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
-using CryBits.Content.Localization;
-using CryBits.Content.Maps;
-using CryBits.Core.Collections;
-using CryBits.Core.Hashing;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
-using CryBits.Core.Time;
-using CryBits.Server.Characters;
-using CryBits.Server.Composition;
-using CryBits.Server.Tests.Composition;
 using CryBits.Server.Sessions;
+using CryBits.Server.Tests.Composition;
 using CryBits.Server.Tests.Replication;
 using CryBits.Server.Ticking;
 using CryBits.Simulation.Buffers;
-using CryBits.Contracts.Modules;
+using CryBits.Simulation.Game;
 using CryBits.Simulation.Modules;
-using CryBits.Contracts.Components;
-using CryBits.Gameplay.Server.Effects;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Snapshots;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Server.Requests;
-using CryBits.Simulation.Game;
+using System.Collections.Immutable;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -110,7 +110,7 @@ public sealed class ProductionZoneLayoutTests
         Assert.Contains(typeof(DeathSystem), scheduled);
         Assert.Contains(typeof(PartySystem), scheduled);
         Assert.Contains(typeof(TradeSystem), scheduled);
-        Assert.Contains(typeof(CharacterSnapshotSystem), scheduled);
+        Assert.Contains(typeof(CharacterSaveSystem), scheduled);
 
         // The shared writers are ordered, not left to the phase plan's incidental order.
         Assert.True(IndexOf(plan, typeof(MovementSystem)) < IndexOf(plan, typeof(CombatSystem)));
@@ -793,20 +793,20 @@ public sealed class ProductionZoneLayoutTests
         Assert.Empty(removed.State.CustomEquipment);
         Assert.Equal(ring, Assert.Single(removed.State.Inventory).Item);
 
-        static CharacterRecord Project(CharacterRecord baseline, in CryBits.Gameplay.Server.Snapshots.CharacterSnapshot snapshot)
+        static CharacterRecord Project(CharacterRecord baseline, in CryBits.Gameplay.Server.Saving.CharacterSave snapshot)
         {
             Assert.True(
-                CharacterSnapshotProjector.TryProject(baseline, in snapshot, DateTimeOffset.UnixEpoch.AddDays(2), out var record, out var error),
+                CharacterSaves.TryApply(baseline, in snapshot, DateTimeOffset.UnixEpoch.AddDays(2), baseline.State.PlayedTicks, out var record, out var error),
                 error);
             return record;
         }
     }
 
-    private sealed class LastSnapshotSink : ICharacterSnapshotSink
+    private sealed class LastSnapshotSink : ICharacterSaveSink
     {
-        public CryBits.Gameplay.Server.Snapshots.CharacterSnapshot Last { get; private set; }
+        public CryBits.Gameplay.Server.Saving.CharacterSave Last { get; private set; }
 
-        public bool TryEnqueue(in CryBits.Gameplay.Server.Snapshots.CharacterSnapshot snapshot)
+        public bool TryEnqueue(in CryBits.Gameplay.Server.Saving.CharacterSave snapshot)
         {
             Last = snapshot;
             return true;
@@ -1178,13 +1178,13 @@ public sealed class ProductionZoneLayoutTests
     }
 
     /// <summary>Records the character snapshots the persistence phase extracted.</summary>
-    private sealed class RecordingSnapshotSink : ICharacterSnapshotSink
+    private sealed class RecordingSnapshotSink : ICharacterSaveSink
     {
         /// <summary>The number of snapshots the sink accepted.</summary>
         public int Accepted { get; private set; }
 
         /// <inheritdoc />
-        public bool TryEnqueue(in CryBits.Gameplay.Server.Snapshots.CharacterSnapshot snapshot)
+        public bool TryEnqueue(in CryBits.Gameplay.Server.Saving.CharacterSave snapshot)
         {
             Accepted++;
             return true;
@@ -1192,13 +1192,13 @@ public sealed class ProductionZoneLayoutTests
     }
 
     /// <summary>A snapshot sink that fails the zone's persistence phase while armed.</summary>
-    private sealed class ThrowingSnapshotSink : ICharacterSnapshotSink
+    private sealed class ThrowingSnapshotSink : ICharacterSaveSink
     {
         /// <summary>Whether the next snapshot throws instead of being accepted.</summary>
         public bool Armed { get; set; }
 
         /// <inheritdoc />
-        public bool TryEnqueue(in CryBits.Gameplay.Server.Snapshots.CharacterSnapshot snapshot)
+        public bool TryEnqueue(in CryBits.Gameplay.Server.Saving.CharacterSave snapshot)
         {
             if (Armed)
             {

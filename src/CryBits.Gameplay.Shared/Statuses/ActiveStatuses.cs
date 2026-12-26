@@ -4,6 +4,7 @@ using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Components;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text.Json.Nodes;
 
 namespace CryBits.Gameplay.Shared.Statuses;
 
@@ -107,8 +108,9 @@ public readonly struct StatusInstance : IEquatable<StatusInstance>
 /// <remarks>
 /// Every mutation returns a new value; the component stays unmanaged and deterministic.
 /// </remarks>
-[Component("rpg.active_statuses", SeenBy = Audience.Everyone)]
-public readonly struct ActiveStatuses : IEquatable<ActiveStatuses>
+// Statuses are saved by status key with the time they have left. Those that end at logout are not saved.
+[Component("rpg.active_statuses", Saved = true, Version = 1, SeenBy = Audience.Everyone)]
+public readonly struct ActiveStatuses : IEquatable<ActiveStatuses>, ISavedForm<ActiveStatuses>
 {
     /// <summary>Maximum number of concurrent status instances an entity can hold.</summary>
     public const int Capacity = 16;
@@ -259,4 +261,112 @@ public readonly struct ActiveStatuses : IEquatable<ActiveStatuses>
         public readonly ReadOnlySpan<StatusInstance> AsReadOnlySpan() =>
             MemoryMarshal.CreateReadOnlySpan(ref Unsafe.AsRef(in _element0), Capacity);
     }
+
+    /// <inheritdoc />
+    public static bool ChangesWithTime(in ActiveStatuses value)
+    {
+        foreach (var slot in value.Slots)
+        {
+            if (!slot.IsEmpty && slot.ExpiresAtTick > 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <inheritdoc />
+    public static string Save(in ActiveStatuses value, in SaveScope scope)
+    {
+        var saved = new JsonArray();
+        foreach (var slot in value.Slots)
+        {
+            if (slot.IsEmpty
+                || !scope.Content.Definitions.Statuses.TryGet(slot.StatusId, out var definition)
+                || (definition.EndTriggers & StatusEndTrigger.Logout) != 0)
+            {
+                continue;
+            }
+
+            saved.Add((JsonNode)new JsonObject
+            {
+                ["key"] = definition.Key,
+                ["caster"] = slot.Caster.Value,
+                ["remaining"] = slot.ExpiresAtTick > 0 ? Math.Max(1L, slot.ExpiresAtTick - scope.Now.Value) : 0L,
+                ["shield"] = slot.ShieldRemaining,
+                ["stacks"] = slot.Stacks,
+                ["countsOffline"] = definition.CountsOffline,
+            });
+        }
+
+        return new JsonObject { ["statuses"] = saved }.ToJsonString();
+    }
+
+    /// <inheritdoc />
+    public static ActiveStatuses Load(string data, ActiveStatuses current, in SaveScope scope)
+    {
+        var result = Empty;
+        var slot = 0;
+        var now = scope.Now.Value;
+        foreach (var saved in SavedJson.Objects(SavedJson.Object(data), "statuses"))
+        {
+            if (slot >= Capacity)
+            {
+                break;
+            }
+
+            var key = SavedJson.Text(saved, "key");
+            StatusDefinition? definition = null;
+            foreach (var candidate in scope.Content.Definitions.Statuses.All)
+            {
+                if (string.Equals(candidate.Key, key, StringComparison.Ordinal))
+                {
+                    definition = candidate;
+                    break;
+                }
+            }
+
+            var stacks = SavedJson.Number<byte>(saved, "stacks");
+            if (definition is null)
+            {
+                scope.Missing?.Invoke("status", key);
+                continue;
+            }
+
+            if (stacks == 0)
+            {
+                continue;
+            }
+
+            long expiresAt = 0;
+            var left = SavedJson.Number<long>(saved, "remaining");
+            if (left > 0)
+            {
+                if (SavedJson.Flag(saved, "countsOffline"))
+                {
+                    left -= scope.AwayTicks;
+                }
+
+                if (left <= 0)
+                {
+                    continue;
+                }
+
+                expiresAt = After(now, left);
+            }
+
+            result = result.WithSlot(slot++, new StatusInstance(
+                definition.Id,
+                new EntityKey(Guid.Parse(SavedJson.Text(saved, "caster"))),
+                expiresAt,
+                definition.PeriodicIntervalTicks > 0 ? After(now, definition.PeriodicIntervalTicks) : 0L,
+                SavedJson.Number<int>(saved, "shield"),
+                (byte)Math.Min(stacks, (byte)StatusDefinition.MaxAllowedStacks)));
+        }
+
+        return result;
+    }
+
+    private static long After(long now, long ticks) => ticks >= long.MaxValue - now ? long.MaxValue : now + ticks;
 }

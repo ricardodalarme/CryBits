@@ -15,5 +15,5 @@ namespace CryBits.Gameplay.Shared.Progression;
 /// The level up to which rewards were already received before the character started over at level 1.
 /// Rewards are only owed above it.
 /// </param>
-[Component("rpg.level_reward", Saved = true)]
+[Component("rpg.level_reward", Saved = true, Version = 1)]
 public readonly record struct PendingLevelReward(int Level, bool Told = false, ushort Rewarded = 0);

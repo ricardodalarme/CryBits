@@ -1,12 +1,3 @@
-using System.Collections.Immutable;
-using System.Data.Common;
-using System.Diagnostics;
-using System.Globalization;
-using System.IO.Compression;
-using System.Reflection;
-using System.Security.Cryptography;
-using System.Text;
-using System.Text.Json;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
@@ -16,6 +7,15 @@ using CryBits.Persistence.Models;
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using System.Collections.Immutable;
+using System.Data.Common;
+using System.Diagnostics;
+using System.Globalization;
+using System.IO.Compression;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Text;
+using System.Text.Json;
 
 namespace CryBits.Persistence.Backup;
 
@@ -634,12 +634,8 @@ public sealed class BackupService
 
             // A stack that lay on the ground is still listed in the backup row and is given back on the next
             // login, whether or not somebody else has picked it up since.
-            var onGround = backupRecord.Value.State.Sections
-                .Where(section => section.Name == ModuleSaveSection.PendingReturnsName)
-                .SelectMany(section => section.Data.Split('\n', StringSplitOptions.RemoveEmptyEntries))
-                .Select(line => line.Split('|'))
-                .Where(parts => parts.Length >= 3)
-                .Select(parts => $"{parts[^2]} x {parts[^3]}")
+            var onGround = backupRecord.Value.State.Owed
+                .Select(owed => $"{owed.Amount.ToString(CultureInfo.InvariantCulture)} x {owed.Item.Value:D}")
                 .ToArray();
             if (onGround.Length > 0)
             {
@@ -1499,14 +1495,14 @@ public sealed class BackupService
             record.Id,
             record.NameDisplay,
             state.Level,
-            state.Experience,
             state.PlayedTicks,
             inventory,
             equipment,
             record.Version,
             record.UpdatedAt,
             state.Zone.Value.ToString("D", CultureInfo.InvariantCulture),
-            state.Map.Value.ToString("D", CultureInfo.InvariantCulture));
+            state.Map.Value.ToString("D", CultureInfo.InvariantCulture),
+            state.Sections.ToImmutableDictionary(section => section.Name, section => section.Data, StringComparer.Ordinal));
     }
 
     private static string FormatSlots(IEnumerable<(int Slot, ContentId<ItemDefinition> Item, int Amount)> slots)
@@ -1532,12 +1528,17 @@ public sealed class BackupService
 
         var changes = new List<string>();
         AddChange(changes, "level", current.Level, backup.Level);
-        AddChange(changes, "experience", current.Experience, backup.Experience);
         AddChange(changes, "played ticks", current.PlayedTicks, backup.PlayedTicks);
         AddChange(changes, "inventory", current.Inventory, backup.Inventory);
         AddChange(changes, "equipment", current.Equipment, backup.Equipment);
         AddChange(changes, "zone", current.Zone, backup.Zone);
         AddChange(changes, "map", current.Map, backup.Map);
+
+        // Sections are each feature's own text, so only the ones that differ are named.
+        changes.AddRange(current.Sections.Keys.Union(backup.Sections.Keys)
+            .Where(name => current.Sections.GetValueOrDefault(name) != backup.Sections.GetValueOrDefault(name))
+            .Order(StringComparer.Ordinal)
+            .Select(name => $"{name} changed"));
         return [.. changes];
     }
 

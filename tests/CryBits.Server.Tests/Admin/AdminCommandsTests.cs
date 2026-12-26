@@ -1,22 +1,22 @@
-using CryBits.Gameplay.Shared.Registration;
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Server.Chat;
-using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
+using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Results;
 using CryBits.Core.Time;
-using CryBits.Server.Characters;
+using CryBits.Gameplay.Server.Chat;
+using CryBits.Gameplay.Server.Saving;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Registration;
+using CryBits.Networking.Errors;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Versioning;
-using CryBits.Networking.Errors;
 using CryBits.Persistence.Models;
 using CryBits.Server.Admin;
 using CryBits.Server.Auth;
+using CryBits.Server.Characters;
 using CryBits.Server.Composition;
 using CryBits.Server.Persistence;
 using CryBits.Server.Sessions;
@@ -24,9 +24,9 @@ using CryBits.Server.Tests.Integration;
 using CryBits.Server.Tests.Replication;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Snapshots;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.DependencyInjection;
+using System.Collections.Immutable;
 
 namespace CryBits.Server.Tests.Administration;
 
@@ -435,11 +435,10 @@ public sealed class AdminCommandsTests
             new CryBits.Core.Time.TickRate(30),
             new TickPersistenceOptions { Capacity = 8, DebounceSeconds = 1 });
         var record = TestData.Character() with { Version = 0 };
-        var spawn = CharacterStateMapper.ToSpawn(record, new EntityKey(record.Id), accessLevel: 0);
-        Assert.True(spawn.IsSuccess);
+        var spawn = TestSpawns.Spawn(record, new EntityKey(record.Id));
 
         var result = await persistence.SaveAllAsync(
-            [CharacterStateMapper.ToSnapshot(spawn.Value)],
+            [new CryBits.Server.Characters.SessionCharacter(spawn)],
             TimeSpan.FromMilliseconds(30),
             TestContext.Current.CancellationToken);
 
@@ -878,9 +877,9 @@ public sealed class AdminCommandsTests
             basic.Localization);
     }
 
-    private sealed class NullSnapshotSink : ICharacterSnapshotSink
+    private sealed class NullSnapshotSink : ICharacterSaveSink
     {
-        public bool TryEnqueue(in CryBits.Gameplay.Server.Snapshots.CharacterSnapshot snapshot) => true;
+        public bool TryEnqueue(in CryBits.Gameplay.Server.Saving.CharacterSave snapshot) => true;
     }
 
     private sealed class ScriptedReloadSource : IContentReloadSource

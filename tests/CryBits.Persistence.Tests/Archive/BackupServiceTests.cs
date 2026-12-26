@@ -1,7 +1,6 @@
-using System.Collections.Immutable;
 using CryBits.Content.Definitions;
-using CryBits.Core.Results;
 using CryBits.Core.Ids;
+using CryBits.Core.Results;
 using CryBits.Persistence.Backup;
 using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.EntityFrameworkCore.Schema;
@@ -9,6 +8,7 @@ using CryBits.Persistence.Models;
 using CryBits.Persistence.Tests.EfCore;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Time.Testing;
+using System.Collections.Immutable;
 
 namespace CryBits.Persistence.Tests.Backup;
 
@@ -273,7 +273,7 @@ public sealed class BackupServiceTests
         aria = aria.WithState(
             aria.State with
             {
-                Sections = [new ModuleSaveSection(ModuleSaveSection.PendingReturnsName, 1, $"{TestData.ItemId.Value:D}|2|10")],
+                Owed = [new OwedItemState(TestData.ItemId, 2, 10)],
             },
             aria.ContentRevision,
             aria.UpdatedAt,

@@ -23,6 +23,12 @@ public sealed class ComponentAttribute(string name) : Attribute
     /// <summary>Whether it is saved with the character, under its name.</summary>
     public bool Saved { get; init; }
 
+    /// <summary>
+    /// The version of the saved section. Raise it when the saved form changes and give the component
+    /// <see cref="ISaveUpgrade{TSelf}"/> so older saves still load.
+    /// </summary>
+    public int Version { get; init; } = 1;
+
     /// <summary>Which clients receive it, as the struct itself.</summary>
     public Audience SeenBy { get; init; }
 

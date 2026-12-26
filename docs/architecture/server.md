@@ -123,8 +123,12 @@ sequenceDiagram
   restored party has every member offline until they log in.
 - A character is offered to the save queue on every tick it changes. A character who only walked
   moves the last record; nothing else is built again.
-- Gameplay state is one JSON document with a section per module
-  ([ADR-072](../decisions/0072-modules-own-their-save-data.md)).
+- A character is a row (name, class, place, level, played time), its goods (bag, equipment and
+  items owed) and one named, versioned section per saved component
+  ([ADR-072](../decisions/0072-modules-own-their-save-data.md)). Goods stay typed because item
+  history, restores and trades edit them.
+- A character whose section cannot be read, or that lacks its vitals or progression, does not enter
+  the world, so no default is ever saved over what is stored.
 - A trade writes both characters in one transaction. Players see "trade complete"
   only after it commits.
 - On shutdown: stop logins, stop commands, save everyone, stop zones, close.

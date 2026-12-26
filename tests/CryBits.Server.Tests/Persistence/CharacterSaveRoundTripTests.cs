@@ -234,7 +234,7 @@ public sealed class CharacterSaveRoundTripTests
         return string.Join('\n', lines);
     }
 
-    private static ContentSnapshot Content(params string[] stats)
+    internal static ContentSnapshot Content(params string[] stats)
     {
         var content = OnlineServerHarness.BuildContent();
         var definitions = content.Definitions

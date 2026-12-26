@@ -25,25 +25,20 @@ public sealed class CharacterRepositoryTests
         Assert.Equal("aria", stored.NameNormalized);
         Assert.Equal("Aria", stored.NameDisplay);
         Assert.Equal(0, stored.Version);
-        Assert.Equal(CharacterState.CurrentSchemaVersion, stored.State.SchemaVersion);
-        Assert.Equal(CharacterState.CurrentSchemaVersion, stored.StateSchemaVersion);
         Assert.Equal(state.Level, stored.State.Level);
-        Assert.Equal(state.Experience, stored.State.Experience);
         Assert.Equal(state.Tile, stored.State.Tile);
         Assert.Equal(state.World, stored.State.World);
         Assert.Equal(state.Facing, stored.State.Facing);
-        Assert.Equal(state.Vitals, stored.State.Vitals);
-        Assert.Equal(state.AllocatedStats, stored.State.AllocatedStats);
         Assert.Equal(state.PlayedTicks, stored.State.PlayedTicks);
         Assert.Equal<InventorySlotState>(state.Inventory, stored.State.Inventory);
         Assert.Equal<EquipmentSlotState>(state.Equipment, stored.State.Equipment);
-        Assert.Equal<HotbarSlotState>(state.Hotbar, stored.State.Hotbar);
+        Assert.Equal<ModuleSaveSection>(state.Sections, stored.State.Sections);
         Assert.Equal(TestData.Revision, stored.ContentRevision);
     }
 
-    /// <summary>An update stores version + 1 and keeps the document schema version.</summary>
+    /// <summary>An update stores version + 1.</summary>
     [Fact]
-    public async Task Update_increments_version_and_preserves_schema_version()
+    public async Task Update_increments_the_version()
     {
         var repository = new InMemoryCharacterRepository();
         var character = TestData.Character();
@@ -57,13 +52,10 @@ public sealed class CharacterRepositoryTests
         Assert.True(updated.IsSuccess);
         Assert.Equal(1, updated.Value.Version);
         Assert.Equal(6, updated.Value.State.Level);
-        Assert.Equal(CharacterState.CurrentSchemaVersion, updated.Value.StateSchemaVersion);
-        Assert.Equal(CharacterState.CurrentSchemaVersion, updated.Value.State.SchemaVersion);
         Assert.Equal(TestData.Updated, updated.Value.LastSeenAt);
 
         var reloaded = await repository.GetAsync(character.Id, TestContext.Current.CancellationToken);
         Assert.Equal(1, reloaded.Value.Version);
-        Assert.Equal(CharacterState.CurrentSchemaVersion, reloaded.Value.StateSchemaVersion);
     }
 
     /// <summary>A stale version returns a conflict and never overwrites the newer state.</summary>

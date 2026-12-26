@@ -110,6 +110,50 @@ public sealed class SqliteMigrationTests
     }
 
     [Fact]
+    public async Task The_sections_migration_sets_old_characters_aside_and_frees_their_names()
+    {
+        await using var database = SqliteTestDatabase.CreateEmpty();
+        await using (var context = database.CreateContext())
+        {
+            await context.GetService<IMigrator>().MigrateAsync("20261226173046_DropPartyTables");
+            await context.Database.ExecuteSqlAsync(
+                $"""
+                INSERT INTO "accounts"
+                    ("Id", "UsernameNormalized", "UsernameDisplay", "PasswordHash", "PasswordScheme",
+                     "Access", "Status", "Version", "CreatedAt", "UpdatedAt")
+                VALUES
+                    ({TestData.AccountId}, {"ALICE"}, {"Alice"}, {"hash:alice"}, {"bcrypt"},
+                     {(short)0}, {(short)0}, {0L}, {TestData.Created.UtcTicks}, {TestData.Created.UtcTicks});
+                """,
+                TestContext.Current.CancellationToken);
+            await context.Database.ExecuteSqlAsync(
+                $"""
+                INSERT INTO "characters"
+                    ("Id", "AccountId", "NameNormalized", "NameDisplay", "ClassId", "StateJson",
+                     "StateSchemaVersion", "ContentRevision", "Version", "CreatedAt", "UpdatedAt")
+                VALUES
+                    ({TestData.CharacterId}, {TestData.AccountId}, {"aria"}, {"Aria"}, {TestData.ClassId.Value},
+                     {"the old document"}, {5}, {TestData.Revision.Value}, {0L}, {TestData.Created.UtcTicks},
+                     {TestData.Created.UtcTicks});
+                """,
+                TestContext.Current.CancellationToken);
+        }
+
+        await using (var context = database.CreateContext())
+        {
+            await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
+            var kept = await context.Database
+                .SqlQueryRaw<string>("SELECT \"StateJson\" AS \"Value\" FROM \"characters_before_sections\"")
+                .SingleAsync(TestContext.Current.CancellationToken);
+            Assert.Equal("the old document", kept);
+        }
+
+        await using var store = database.CreateStore();
+        var created = await store.Characters.CreateAsync(TestData.Character(), TestContext.Current.CancellationToken);
+        Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
+    }
+
+    [Fact]
     public async Task Verify_SucceedsOnACurrentSchema()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();

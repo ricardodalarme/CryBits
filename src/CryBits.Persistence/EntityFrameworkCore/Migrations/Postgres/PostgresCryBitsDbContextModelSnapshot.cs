@@ -16,7 +16,7 @@ partial class PostgresCryBitsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226173047_DropPartyTables";
+    public override string LastMigrationId => "20261226180704_CharacterSections";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -220,8 +220,23 @@ partial class PostgresCryBitsDbContextModelSnapshot : ModelSnapshot
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamptz");
 
+                b.Property<string>("Facing")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
+                b.Property<string>("GoodsJson")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
                 b.Property<DateTimeOffset?>("LastSeenAt")
                     .HasColumnType("timestamptz");
+
+                b.Property<int>("Level")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("MapId")
+                    .HasColumnType("uuid");
 
                 b.Property<string>("NameDisplay")
                     .IsRequired()
@@ -233,12 +248,12 @@ partial class PostgresCryBitsDbContextModelSnapshot : ModelSnapshot
                     .HasMaxLength(64)
                     .HasColumnType("character varying(64)");
 
-                b.Property<string>("StateJson")
+                b.Property<long>("PlayedTicks")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("SectionsJson")
                     .IsRequired()
                     .HasColumnType("jsonb");
-
-                b.Property<int>("StateSchemaVersion")
-                    .HasColumnType("integer");
 
                 b.Property<DateTimeOffset>("UpdatedAt")
                     .HasColumnType("timestamptz");
@@ -246,6 +261,15 @@ partial class PostgresCryBitsDbContextModelSnapshot : ModelSnapshot
                 b.Property<long>("Version")
                     .IsConcurrencyToken()
                     .HasColumnType("bigint");
+
+                b.Property<int>("WorldX")
+                    .HasColumnType("integer");
+
+                b.Property<int>("WorldY")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("ZoneId")
+                    .HasColumnType("uuid");
 
                 b.HasKey("Id")
                     .HasName("pk_characters");
@@ -259,9 +283,9 @@ partial class PostgresCryBitsDbContextModelSnapshot : ModelSnapshot
 
                 b.ToTable("characters", t =>
                     {
-                        t.HasCheckConstraint("ck_characters_name_normalized", "length(\"NameNormalized\") > 0");
+                        t.HasCheckConstraint("ck_characters_level", "\"Level\" >= 1");
 
-                        t.HasCheckConstraint("ck_characters_state_schema_version", "\"StateSchemaVersion\" >= 1");
+                        t.HasCheckConstraint("ck_characters_name_normalized", "length(\"NameNormalized\") > 0");
 
                         t.HasCheckConstraint("ck_characters_version", "\"Version\" >= 0");
                     });

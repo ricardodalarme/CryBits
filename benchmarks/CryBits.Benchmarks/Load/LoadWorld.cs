@@ -1,15 +1,14 @@
-using CryBits.Gameplay.Shared.Registration;
-using CryBits.Contracts.Modules.Wire;
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Combat;
 using CryBits.Contracts;
-using System.Buffers;
-using System.Globalization;
+using CryBits.Contracts.Modules;
+using CryBits.Contracts.Modules.Wire;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
@@ -26,10 +25,11 @@ using CryBits.Server.Sessions;
 using CryBits.Server.Snapshots;
 using CryBits.Server.Ticking;
 using CryBits.Server.World;
-using CryBits.Gameplay.Server.Party;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+using System.Buffers;
+using System.Globalization;
 
 namespace CryBits.Benchmarks.Load;
 
@@ -285,14 +285,9 @@ internal sealed class LoadWorld : IAsyncDisposable
         {
             TilePosition tile = Placement(index, scenario.Clustered);
             CharacterRecord record = BenchmarkContent.CreateRecord(index, tile);
-            var spawn = CharacterStateMapper.ToSpawn(record, new EntityKey(record.Id), accessLevel: 0);
-            if (spawn.IsFailure)
-            {
-                throw new InvalidOperationException(
-                    $"Player {index} spawn record is invalid: {spawn.Error.Code} {spawn.Error.Message}");
-            }
+            var spawn = new CharacterSpawnRequest(record, new EntityKey(record.Id), AccessLevel: 0);
 
-            var spawned = spawner.Spawn(Zone, content, spawn.Value, new Tick(_tick));
+            var spawned = spawner.Spawn(Zone, content, spawn, new Tick(_tick));
             if (spawned.IsFailure)
             {
                 throw new InvalidOperationException(
@@ -361,18 +356,14 @@ internal sealed class LoadWorld : IAsyncDisposable
             inboxCapacity: 32,
             snapshots: transport);
 
-        var spawn = CharacterStateMapper.ToSpawn(record, new EntityKey(record.Id), accessLevel: 0);
-        if (spawn.IsFailure)
-        {
-            throw new InvalidOperationException($"The record of {record.NameDisplay} is not spawnable: {spawn.Error.Code}");
-        }
+        var spawn = new CharacterSpawnRequest(record, new EntityKey(record.Id), AccessLevel: 0);
 
         actor.TryEnqueue(new SessionMessage.TransportAccepted());
         actor.TryEnqueue(new SessionMessage.AuthenticationSucceeded(record.AccountId));
         actor.TryEnqueue(new SessionMessage.CharacterSelectionStarted());
         actor.TryEnqueue(new SessionMessage.CharacterSelected(record.Id));
         await actor.ProcessAllAsync().ConfigureAwait(false);
-        if (!await actor.AttachCharacterAsync(spawn.Value).ConfigureAwait(false))
+        if (!await actor.AttachCharacterAsync(spawn).ConfigureAwait(false))
         {
             throw new InvalidOperationException($"The session of {record.NameDisplay} did not attach its character.");
         }

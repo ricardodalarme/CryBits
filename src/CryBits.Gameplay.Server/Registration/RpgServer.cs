@@ -1,11 +1,13 @@
-using CryBits.Gameplay.Shared.Registration;
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Server.Ai;
 using CryBits.Gameplay.Server.Chat;
 using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Death;
 using CryBits.Gameplay.Server.Dialogues;
+using CryBits.Gameplay.Server.Effects;
 using CryBits.Gameplay.Server.Equipment;
 using CryBits.Gameplay.Server.Events;
+using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.GroundItems;
 using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Hotbar;
@@ -15,19 +17,17 @@ using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Progression;
 using CryBits.Gameplay.Server.Quests;
+using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Server.Shops;
 using CryBits.Gameplay.Server.Spawning;
 using CryBits.Gameplay.Server.Spells;
 using CryBits.Gameplay.Server.Statuses;
 using CryBits.Gameplay.Server.Trade;
-using CryBits.Gameplay.Server.Vitals;
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Server.Effects;
-using CryBits.Gameplay.Server.Snapshots;
 using CryBits.Gameplay.Server.Variables;
-using CryBits.Simulation.Zones;
-using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Simulation.Modules;
+using CryBits.Simulation.Zones;
 
 namespace CryBits.Gameplay.Server.Registration;
 
@@ -43,14 +43,14 @@ public sealed class ZoneServiceProvider : IServiceProvider
 {
     private readonly TradeRegistry _trades;
     private readonly PartyRegistry _parties;
-    private readonly ICharacterSnapshotSink _snapshotSink;
+    private readonly ICharacterSaveSink _saveSink;
     private readonly EffectHandlerRegistry? _effectHandlers;
     private readonly IItemCustodyJournal? _itemCustody;
     private readonly IItemHistoryJournal? _itemHistory;
     private readonly IChatModerationQuery? _chatModeration;
     private readonly IChatRoutingQuery? _chatRouting;
     private readonly GroundItemOptions _groundItemOptions;
-    private readonly CharacterSnapshotOptions? _snapshotOptions;
+    private readonly CharacterSaveOptions? _saveOptions;
     private readonly VariableStore _variables;
     private readonly EventStage _eventStage = new();
     private readonly IServiceProvider? _fallback;
@@ -59,46 +59,46 @@ public sealed class ZoneServiceProvider : IServiceProvider
     /// <summary>Initializes the zone service provider.</summary>
     /// <param name="trades">The zone-scoped trade registry (also the inventory reservation query).</param>
     /// <param name="parties">The world-scoped party registry.</param>
-    /// <param name="snapshotSink">The character snapshot sink.</param>
+    /// <param name="saveSink">The character snapshot sink.</param>
     /// <param name="effectHandlers">The effect handler registry, or <see langword="null"/> for built-ins.</param>
     /// <param name="itemCustody">The durable ground-item custody port, or <see langword="null"/> when off.</param>
     /// <param name="itemHistory">The item and money history port, or <see langword="null"/> when off.</param>
     /// <param name="chatModeration">The chat moderation query, or <see langword="null"/> when off.</param>
     /// <param name="chatRouting">The chat routing query, or <see langword="null"/> for zone-only routing.</param>
     /// <param name="groundItemOptions">The ground-item lifetime options, or <see langword="null"/> for defaults.</param>
-    /// <param name="snapshotOptions">The character snapshot cadence options, or <see langword="null"/> for defaults.</param>
+    /// <param name="saveOptions">The character snapshot cadence options, or <see langword="null"/> for defaults.</param>
     /// <param name="fallback">An optional host service provider consulted for any other service type.</param>
     /// <param name="variables">The variable store for character and world variables, or <see langword="null"/> for a new store.</param>
     /// <param name="copy">The map the zone is a copy of; <see langword="null"/> for a shared zone.</param>
     public ZoneServiceProvider(
         TradeRegistry trades,
         PartyRegistry parties,
-        ICharacterSnapshotSink snapshotSink,
+        ICharacterSaveSink saveSink,
         EffectHandlerRegistry? effectHandlers = null,
         IItemCustodyJournal? itemCustody = null,
         IItemHistoryJournal? itemHistory = null,
         IChatModerationQuery? chatModeration = null,
         IChatRoutingQuery? chatRouting = null,
         GroundItemOptions? groundItemOptions = null,
-        CharacterSnapshotOptions? snapshotOptions = null,
+        CharacterSaveOptions? saveOptions = null,
         IServiceProvider? fallback = null,
         VariableStore? variables = null,
         ZoneCopy? copy = null)
     {
         ArgumentNullException.ThrowIfNull(trades);
         ArgumentNullException.ThrowIfNull(parties);
-        ArgumentNullException.ThrowIfNull(snapshotSink);
+        ArgumentNullException.ThrowIfNull(saveSink);
 
         _trades = trades;
         _parties = parties;
-        _snapshotSink = snapshotSink;
+        _saveSink = saveSink;
         _effectHandlers = effectHandlers;
         _itemCustody = itemCustody;
         _itemHistory = itemHistory;
         _chatModeration = chatModeration;
         _chatRouting = chatRouting;
         _groundItemOptions = groundItemOptions ?? new GroundItemOptions();
-        _snapshotOptions = snapshotOptions;
+        _saveOptions = saveOptions;
         _variables = variables ?? new VariableStore();
         _fallback = fallback;
         _copy = copy;
@@ -119,9 +119,9 @@ public sealed class ZoneServiceProvider : IServiceProvider
             return _parties;
         }
 
-        if (serviceType == typeof(ICharacterSnapshotSink))
+        if (serviceType == typeof(ICharacterSaveSink))
         {
-            return _snapshotSink;
+            return _saveSink;
         }
 
         if (serviceType == typeof(EffectHandlerRegistry))
@@ -154,9 +154,9 @@ public sealed class ZoneServiceProvider : IServiceProvider
             return _groundItemOptions;
         }
 
-        if (serviceType == typeof(CharacterSnapshotOptions))
+        if (serviceType == typeof(CharacterSaveOptions))
         {
-            return _snapshotOptions;
+            return _saveOptions;
         }
 
         if (serviceType == typeof(VariableStore))
@@ -325,10 +325,9 @@ public sealed class RpgServer : IServerModule
                     Require<TradeRegistry>(services),
                     Optional<IItemHistoryJournal>(services))),
             static s => s.AddSystem(
-                services => new CharacterSnapshotSystem(
-                    Require<ICharacterSnapshotSink>(services),
-                    Require<PartyRegistry>(services),
-                    OptionalValue<CharacterSnapshotOptions>(services),
+                services => new CharacterSaveSystem(
+                    Require<ICharacterSaveSink>(services),
+                    OptionalValue<CharacterSaveOptions>(services),
                     variables: Optional<VariableStore>(services))),
         ];
 

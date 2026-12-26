@@ -1,6 +1,3 @@
-using System.Collections.Immutable;
-using System.Diagnostics;
-using System.Text.Json;
 using CryBits.Cli.Services;
 using CryBits.Content.Definitions;
 using CryBits.Core.History;
@@ -9,6 +6,9 @@ using CryBits.Core.Math;
 using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.EntityFrameworkCore.Schema;
 using CryBits.Persistence.Models;
+using System.Collections.Immutable;
+using System.Diagnostics;
+using System.Text.Json;
 
 namespace CryBits.Cli.Tests;
 
@@ -185,26 +185,18 @@ public sealed class HistoryCommandTests
         var classId = new ContentId<ClassDefinition>(Guid.Parse("77777777-7777-7777-7777-777777777777"));
         var revision = new ContentRevision(Guid.Parse("bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb"));
         var state = new CharacterState(
-            CharacterState.CurrentSchemaVersion,
             new ZoneId(Guid.Parse("99999999-9999-9999-9999-999999999999")),
             new MapId(Guid.Parse("aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa")),
-            new TilePosition(1, 2),
             new WorldPosition(1 * WorldUnits.PerTile, 2 * WorldUnits.PerTile),
             Direction.Down,
             classId,
             "Aria",
             7,
-            100,
-            0,
-            StatBlock.Zero,
-            new Vitals(10, 10, 10, 10),
             [
                 new InventorySlotState(0, new ContentId<ItemDefinition>(Sword), 2),
                 new InventorySlotState(1, new ContentId<ItemDefinition>(Gold), 100),
             ],
             ImmutableArray<EquipmentSlotState>.Empty,
-            ImmutableArray<HotbarSlotState>.Empty,
-            ImmutableArray<QuestSlotState>.Empty,
             42,
             now);
         var account = new AccountRecord(AccountId, "ALICE", "Alice", "hash", "argon2id", 1, 1, 0, now, now);
@@ -215,7 +207,6 @@ public sealed class HistoryCommandTests
             "Aria",
             classId,
             state,
-            state.SchemaVersion,
             revision,
             0,
             now,

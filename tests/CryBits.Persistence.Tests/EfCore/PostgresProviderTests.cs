@@ -274,7 +274,7 @@ public sealed class PostgresProviderTests
                 """
                 SELECT data_type AS "Value"
                 FROM information_schema.columns
-                WHERE table_name = 'characters' AND column_name = 'StateJson'
+                WHERE table_name = 'characters' AND column_name = 'SectionsJson'
                 """)
             .SingleAsync();
         Assert.Equal("jsonb", columnType);

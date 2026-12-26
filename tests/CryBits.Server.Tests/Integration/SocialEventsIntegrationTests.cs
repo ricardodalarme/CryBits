@@ -1,23 +1,23 @@
-using CryBits.Testing;
+using CryBits.Core.Collections;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Maps;
 using CryBits.Gameplay.Shared.Party;
 using CryBits.Gameplay.Shared.Trade;
-using CryBits.Gameplay.Server.Party;
-using System.Buffers;
-using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Server.Composition;
 using CryBits.Server.Interest;
 using CryBits.Server.Sessions;
-using CryBits.Server.Ticking;
 using CryBits.Server.Tests.Replication;
-using CryBits.Core.Collections;
-using CryBits.Core.Math;
-using CryBits.Gameplay.Server.Snapshots;
+using CryBits.Server.Ticking;
 using CryBits.Simulation.Zones;
-using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Testing;
+using System.Buffers;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -492,8 +492,8 @@ public sealed class SocialEventsIntegrationTests
             : ushort.MaxValue),
     ];
 
-    private sealed class AcceptingSink : ICharacterSnapshotSink
+    private sealed class AcceptingSink : ICharacterSaveSink
     {
-        public bool TryEnqueue(in CharacterSnapshot snapshot) => true;
+        public bool TryEnqueue(in CharacterSave snapshot) => true;
     }
 }

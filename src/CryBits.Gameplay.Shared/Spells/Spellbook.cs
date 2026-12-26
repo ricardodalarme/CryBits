@@ -20,7 +20,7 @@ public readonly record struct SpellSlot(ContentId<SpellDefinition> Spell, Tick R
 }
 
 /// <summary>The spells a character knows, in the order they were learned, with their cooldowns.</summary>
-[Component("rpg.spellbook", Saved = true, SeenBy = Audience.Owner, EveryPlayer = true)]
+[Component("rpg.spellbook", Saved = true, Version = 1, SeenBy = Audience.Owner, EveryPlayer = true)]
 public readonly struct Spellbook : IEquatable<Spellbook>
 {
     /// <summary>The most spells one character can know.</summary>

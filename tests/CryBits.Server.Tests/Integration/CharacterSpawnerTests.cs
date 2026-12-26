@@ -1,32 +1,32 @@
-using CryBits.Gameplay.Shared.Registration;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Maps;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Contracts.Movement;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Quests;
-using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Gameplay.Shared.Spells;
-using System.Collections.Immutable;
-using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
-using CryBits.Content.Maps;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
-using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Persistence.Models;
 using CryBits.Server.Characters;
 using CryBits.Server.Tests.Replication;
-using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Simulation.Zones;
-using CryBits.Contracts.Modules;
 using CryBits.Simulation.Modules;
+using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 using Mining.Server;
 using Mining.Shared;
-using CryBits.Gameplay.Shared.Vitals;
+using System.Collections.Immutable;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -52,7 +52,6 @@ public sealed class CharacterSpawnerTests
         var world = new WorldPosition((2 * WorldUnits.PerTile) + 500, (2 * WorldUnits.PerTile) + 500);
         var saved = record.State with
         {
-            Tile = new TilePosition(2, 2),
             World = world,
         };
         var loaded = CryBits.Persistence.EntityFrameworkCore.Json.CharacterStateJson.TryDeserialize(
@@ -78,7 +77,8 @@ public sealed class CharacterSpawnerTests
         ZoneState zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
         var record = TestData.Character("Alice", characterId: Guid.Parse("d2000000-0000-4000-8000-0000000000ae"));
         record = record.WithState(
-            record.State with { CustomVitals = [new CustomVitalState("sanity", 3)] },
+            record.State.With(new CryBits.Persistence.Models.ModuleSaveSection(
+                "rpg.custom_vitals", 1, "{\"current\":{\"sanity\":3}}")),
             record.ContentRevision,
             record.UpdatedAt,
             record.LastSeenAt);
@@ -99,12 +99,11 @@ public sealed class CharacterSpawnerTests
         var spell = Guid.Parse("e2201000-0000-4000-8000-0000000000aa");
         var record = TestData.Character(characterId: Guid.Parse("d2000000-0000-4000-8000-0000000000ae"));
         record = record.WithState(
-            record.State with
-            {
-                Sections = [new CryBits.Persistence.Models.ModuleSaveSection(
-                    "rpg.spellbook", 1, $$"""{"slots":[{"spell":{"value":"{{spell}}"},"readyAtTick":45}]}""")],
-                Hotbar = [new HotbarSlotState(3, new ContentId<ItemDefinition>(spell), IsSpell: true)],
-            },
+            record.State
+                .With(new CryBits.Persistence.Models.ModuleSaveSection(
+                    "rpg.spellbook", 1, $$"""{"slots":[{"spell":{"value":"{{spell}}"},"readyAtTick":45}]}"""))
+                .With(new CryBits.Persistence.Models.ModuleSaveSection(
+                    "rpg.hotbar", 1, $$"""{"slots":[{},{},{},{"item":{"value":"{{spell}}"},"type":"Spell"}]}""")),
             record.ContentRevision,
             record.UpdatedAt,
             record.LastSeenAt);
@@ -127,10 +126,10 @@ public sealed class CharacterSpawnerTests
         var quest = new ContentId<QuestDefinition>(Guid.Parse("d1000000-0000-4000-8000-0000000000aa"));
         var record = TestData.Character(characterId: Guid.Parse("d2000000-0000-4000-8000-0000000000aa"));
         record = record.WithState(
-            record.State with
-            {
-                Quests = [new QuestSlotState(2, quest, 1, 2, 0, 0, Done: true)],
-            },
+            record.State.With(new CryBits.Persistence.Models.ModuleSaveSection(
+                "rpg.quest_log",
+                1,
+                $$"""{"entries":[{},{},{"quest":{"value":"{{quest.Value}}"},"kills0":1,"kills1":2,"done":true}]}""")),
             record.ContentRevision,
             record.UpdatedAt,
             record.LastSeenAt);
@@ -171,6 +170,7 @@ public sealed class CharacterSpawnerTests
             {
                 Sections =
                 [
+                    .. record.State.Sections,
                     new CryBits.Persistence.Models.ModuleSaveSection("mygame.mining", 1, "{\"level\":3,\"experience\":25}"),
                     new CryBits.Persistence.Models.ModuleSaveSection("mygame.removed", 1, "{\"kept\":true}"),
                 ],
@@ -184,8 +184,7 @@ public sealed class CharacterSpawnerTests
 
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : string.Empty);
         Assert.Equal(new MiningSkill(3, 25), zone.World.Read<MiningSkill>(result.Value));
-        Assert.Equal(2, record.State.Sections.Length);
-        Assert.Equal("mygame.removed", record.State.Sections[1].Name);
+        Assert.Contains(record.State.Sections, section => section.Name == "mygame.removed");
     }
 
     [Fact]
@@ -195,7 +194,7 @@ public sealed class CharacterSpawnerTests
         ZoneState zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
         var record = TestData.Character("Alice", characterId: Guid.Parse("d2000000-0000-4000-8000-0000000000ab"));
         record = record.WithState(
-            record.State with { LookId = OnlineServerHarness.SecondLookId },
+            record.State.WithLook(OnlineServerHarness.SecondLookId),
             record.ContentRevision,
             record.UpdatedAt,
             record.LastSeenAt);
@@ -326,7 +325,6 @@ public sealed class CharacterSpawnerTests
             {
                 Zone = OtherZone,
                 Map = OtherMap,
-                Tile = new TilePosition(9, 9),
                 World = WorldPosition.FromTile(new TilePosition(9, 9)),
                 Facing = Direction.Left,
             },
@@ -335,9 +333,8 @@ public sealed class CharacterSpawnerTests
 
     private static CharacterSpawnRequest SpawnRequest(CharacterRecord record)
     {
-        var spawn = CharacterStateMapper.ToSpawn(record, new EntityKey(record.Id), accessLevel: 0);
-        Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
-        return spawn.Value;
+        var spawn = TestSpawns.Spawn(record, new EntityKey(record.Id));
+        return spawn;
     }
 
     private static void Occupy(ZoneState zone, int x, int y)
@@ -363,15 +360,13 @@ public sealed class CharacterSpawnerTests
             {
                 Zone = OtherZone,
                 Map = OtherMap,
-                Tile = new TilePosition(9, 9),
                 World = WorldPosition.FromTile(new TilePosition(9, 9)),
                 Facing = Direction.Left,
             },
         };
-        var spawn = CharacterStateMapper.ToSpawn(record, EntityKey.New(), accessLevel: 0);
-        Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
+        var spawn = TestSpawns.Spawn(record, EntityKey.New());
 
-        var result = spawner.Spawn(zone, content, spawn.Value);
+        var result = spawner.Spawn(zone, content, spawn);
 
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : string.Empty);
         EntityHandle handle = result.Value;
@@ -399,10 +394,9 @@ public sealed class CharacterSpawnerTests
         {
             State = TestData.Character().State with { ClassId = MissingClass },
         };
-        var spawn = CharacterStateMapper.ToSpawn(record, EntityKey.New(), accessLevel: 0);
-        Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
+        var spawn = TestSpawns.Spawn(record, EntityKey.New());
 
-        var result = spawner.Spawn(zone, content, spawn.Value);
+        var result = spawner.Spawn(zone, content, spawn);
 
         Assert.True(result.IsFailure);
         Assert.Equal(CharacterErrors.ContentNotReady, result.Error.Code);

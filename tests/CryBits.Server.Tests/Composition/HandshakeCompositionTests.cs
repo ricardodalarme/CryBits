@@ -1,17 +1,15 @@
-using CryBits.Gameplay.Shared.Registration;
 using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Server.Party;
-using CryBits.Networking.Versioning;
-using System.Buffers;
-using System.Collections.Immutable;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Abstractions;
-using CryBits.Persistence.Models;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
+using CryBits.Networking.Versioning;
+using CryBits.Persistence.Models;
 using CryBits.Server.Auth;
 using CryBits.Server.Characters;
 using CryBits.Server.Composition;
@@ -25,6 +23,8 @@ using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using System.Buffers;
+using System.Collections.Immutable;
 
 namespace CryBits.Server.Tests.Composition;
 
@@ -254,13 +254,13 @@ public sealed class HandshakeCompositionTests
         CancellationToken cancellationToken = default) =>
         Task.FromResult(Result.Fail(CharacterErrors.MissingStateError("unsupported")));
 
-    public Task<Result<CharacterSpawnRequest>> SelectAsync(
-            Guid accountId,
-            Guid characterId,
-            byte accessLevel,
-            CancellationToken cancellationToken = default) =>
-            Task.FromResult(
-                CharacterStateMapper.ToSpawn(_record, new EntityKey(_record.Id), accessLevel));
+        public Task<Result<CharacterSpawnRequest>> SelectAsync(
+                Guid accountId,
+                Guid characterId,
+                byte accessLevel,
+                CancellationToken cancellationToken = default) =>
+                Task.FromResult(
+                    Result<CharacterSpawnRequest>.Ok(new CharacterSpawnRequest(_record, new EntityKey(_record.Id), accessLevel)));
 
         public Task<Result<CharacterRecord>> SaveAsync(
             CryBits.Server.Characters.SessionCharacter snapshot,

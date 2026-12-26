@@ -1,16 +1,16 @@
-using CryBits.Gameplay.Shared.Maps;
-using CryBits.Contracts.Movement;
-using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Server.Sessions;
-using CryBits.Gameplay.Server.Snapshots;
-using CryBits.Server.Composition;
+using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Server.Variables;
+using CryBits.Gameplay.Shared.Maps;
+using CryBits.Server.Composition;
+using CryBits.Server.Sessions;
 using CryBits.Simulation.Zones;
+using System.Collections.Immutable;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -223,9 +223,9 @@ public sealed class EventWarpAndPlateTests
             layout: new ProductionServerZoneLayout([TestData.Zone, SecondZone], new AcceptingSink(), variables: variables));
     }
 
-    private sealed class AcceptingSink : ICharacterSnapshotSink
+    private sealed class AcceptingSink : ICharacterSaveSink
     {
-        public bool TryEnqueue(in CharacterSnapshot snapshot) => true;
+        public bool TryEnqueue(in CharacterSave snapshot) => true;
     }
 
     private static EventDefinition Teleporter() => new()

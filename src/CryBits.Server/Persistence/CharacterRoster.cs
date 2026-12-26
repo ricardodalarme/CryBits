@@ -1,6 +1,6 @@
+using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Core.Ids;
 using CryBits.Persistence.Models;
 
 namespace CryBits.Server.Persistence;
@@ -366,9 +366,9 @@ public sealed class CharacterRoster
         return current.WithState(
             current.State with
             {
-                Inventory = CharacterSnapshotProjector.ProjectInventory(inventory),
+                Inventory = CharacterGoods.Bag(inventory),
                 Equipment = equipment is { } worn
-                    ? CharacterSnapshotProjector.ProjectEquipment(worn)
+                    ? CharacterGoods.Worn(worn)
                     : current.State.Equipment,
                 PlayedTicks = played is { } clock ? clock.TotalTicks + Math.Max(0, tick - clock.SavedAtTick) : current.State.PlayedTicks,
             },

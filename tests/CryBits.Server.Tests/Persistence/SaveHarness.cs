@@ -2,7 +2,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Registration;
-using CryBits.Gameplay.Server.Snapshots;
+using CryBits.Gameplay.Server.Saving;
 using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.Models;
 using CryBits.Server.Characters;
@@ -46,9 +46,8 @@ internal sealed class SaveHarness : IAsyncDisposable
     public static (ZoneState Zone, EntityHandle Handle) Spawn(ContentSnapshot content, CharacterRecord record)
     {
         var zone = new ZoneState(TestData.Zone, RpgWorld.Create(), content, new ZoneSpatialIndex(), 7);
-        var request = CharacterStateMapper.ToSpawn(record, new EntityKey(record.Id), accessLevel: 0);
-        Assert.True(request.IsSuccess, request.IsSuccess ? null : request.Error.Message);
-        var spawned = new CharacterSpawner().Spawn(zone, content, request.Value, new Tick(1));
+        var request = new CharacterSpawnRequest(record, new EntityKey(record.Id), AccessLevel: 0);
+        var spawned = new CharacterSpawner().Spawn(zone, content, request, new Tick(1));
         Assert.True(spawned.IsSuccess, spawned.IsSuccess ? null : spawned.Error.Message);
         return (zone, spawned.Value);
     }
@@ -66,11 +65,11 @@ internal sealed class SaveHarness : IAsyncDisposable
             TickContext.Create(new Tick(1), new TickRate(30), content.Revision, 7),
             zone.Spatial,
             zone.Random);
-        new CharacterSnapshotSystem(sink).Execute(in context);
+        new CharacterSaveSystem(sink).Execute(in context);
         var snapshot = Assert.Single(sink.Snapshots);
         Assert.True(
-            CharacterSnapshotProjector.TryProject(
-                loaded, in snapshot, DateTimeOffset.UtcNow, out var saved, out var error),
+            CharacterSaves.TryApply(
+                loaded, in snapshot, DateTimeOffset.UtcNow, loaded.State.PlayedTicks, out var saved, out var error),
             error);
         var updated = await _store.Characters.UpdateAsync(saved, loaded.Version, cancellationToken);
         Assert.True(updated.IsSuccess, updated.IsSuccess ? null : updated.Error.Message);
@@ -85,11 +84,11 @@ internal sealed class SaveHarness : IAsyncDisposable
         Directory.Delete(_directory, recursive: true);
     }
 
-    private sealed class Sink : ICharacterSnapshotSink
+    private sealed class Sink : ICharacterSaveSink
     {
-        public List<CharacterSnapshot> Snapshots { get; } = [];
+        public List<CharacterSave> Snapshots { get; } = [];
 
-        public bool TryEnqueue(in CharacterSnapshot snapshot)
+        public bool TryEnqueue(in CharacterSave snapshot)
         {
             Snapshots.Add(snapshot);
             return true;

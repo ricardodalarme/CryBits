@@ -1,9 +1,9 @@
-using System.Globalization;
-using System.Text.Json;
 using CryBits.Persistence.Backup;
 using CryBits.Persistence.EntityFrameworkCore;
 using Spectre.Console;
 using Spectre.Console.Cli;
+using System.Globalization;
+using System.Text.Json;
 
 namespace CryBits.Cli.Commands;
 
@@ -398,7 +398,6 @@ public sealed class RestoreCommand : AsyncCommand<RestoreSettings>
 
     private static string Describe(CharacterStateSummary summary) =>
         $"{summary.Name} level {summary.Level.ToString(CultureInfo.InvariantCulture)}, "
-        + $"{summary.Experience.ToString(CultureInfo.InvariantCulture)} xp, "
         + $"{summary.PlayedTicks.ToString(CultureInfo.InvariantCulture)} played ticks, "
         + $"inventory [{summary.Inventory}], equipment [{summary.Equipment}], "
         + $"version {summary.Version.ToString(CultureInfo.InvariantCulture)}, updated {summary.UpdatedAt:u}";

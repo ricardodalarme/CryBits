@@ -100,47 +100,30 @@ internal static class TestData
             passwordResetTokenExpiresAt);
 
     /// <summary>Creates a valid durable character document.</summary>
-    /// <param name="schemaVersion">The document schema version.</param>
     /// <param name="level">The character level.</param>
     /// <param name="inventory">The inventory slots, or <see langword="default"/> for the fixture set.</param>
     /// <param name="equipment">The equipment slots, or <see langword="default"/> for the fixture set.</param>
-    /// <param name="hotbar">The hotbar slots, or <see langword="default"/> for the fixture set.</param>
-    /// <param name="quests">The quest slots, or <see langword="default"/> for none.</param>
     /// <param name="displayName">The character display name.</param>
-    /// <param name="lookId">The chosen look identity, or <see langword="null"/> for the fallback sprite.</param>
-    /// <param name="sections">The module save sections, or <see langword="default"/> for none.</param>
+    /// <param name="sections">The saved sections, or <see langword="default"/> for none.</param>
     /// <returns>The character state.</returns>
     public static CharacterState State(
-        int schemaVersion = CharacterState.CurrentSchemaVersion,
         int level = 5,
         ImmutableArray<InventorySlotState> inventory = default,
         ImmutableArray<EquipmentSlotState> equipment = default,
-        ImmutableArray<HotbarSlotState> hotbar = default,
-        ImmutableArray<QuestSlotState> quests = default,
         string displayName = "Aria",
-        Guid? lookId = null,
         ImmutableArray<ModuleSaveSection> sections = default) =>
         new(
-            schemaVersion,
             Zone,
             Map,
-            new TilePosition(10, 20),
             new WorldPosition(320, 640),
             Direction.Down,
             ClassId,
             displayName,
             level,
-            1234,
-            3,
-            new StatBlock(1, 2, 3, 4, 5),
-            new Vitals(80, 40, 100, 50),
             inventory.IsDefault ? [new InventorySlotState(0, ItemId, 5)] : inventory,
             equipment.IsDefault ? [new EquipmentSlotState(EquipmentSlot.Weapon, ItemId)] : equipment,
-            hotbar.IsDefault ? [new HotbarSlotState(1, ItemId)] : hotbar,
-            quests.IsDefault ? [] : quests,
             900,
             Created,
-            lookId,
             sections);
 
     /// <summary>Creates a valid character row.</summary>
@@ -169,7 +152,6 @@ internal static class TestData
             nameDisplay,
             document.ClassId,
             document,
-            document.SchemaVersion,
             Revision,
             version,
             Created,

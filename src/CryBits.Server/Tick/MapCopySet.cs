@@ -14,10 +14,10 @@ using CryBits.Server.Characters;
 using CryBits.Server.Options;
 using CryBits.Server.Sessions;
 using CryBits.Server.World;
+using CryBits.Simulation.Game;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 using System.Buffers;
-using CryBits.Simulation.Game;
 
 namespace CryBits.Server.Ticking;
 
@@ -107,7 +107,7 @@ public sealed class MapCopySet
         ContentSnapshot content,
         ref CharacterSpawnRequest spawn)
     {
-        var saved = spawn.Components.Position;
+        var saved = spawn.State;
         if (!content.Maps.TryGet(saved.Map, out var map) || map.Definition.Copy.IsShared)
         {
             return zone;
@@ -118,7 +118,7 @@ public sealed class MapCopySet
             return copy;
         }
 
-        if (!TryFindWayOut(content, saved.Map, spawn.Components.Profile.Class, out var target, out var tile)
+        if (!TryFindWayOut(content, saved.Map, saved.ClassId, out var target, out var tile)
             || !content.Maps.TryGet(target, out var outside)
             || _world.FindZone(outside.Definition.Zone) is not { } shared)
         {
@@ -127,7 +127,7 @@ public sealed class MapCopySet
 
         spawn = spawn with
         {
-            Components = spawn.Components with { Position = new Position(target, tile.ToWorldCenter(), saved.Facing) },
+            Record = spawn.Record with { State = saved with { Map = target, World = tile.ToWorldCenter() } },
         };
         return shared;
     }

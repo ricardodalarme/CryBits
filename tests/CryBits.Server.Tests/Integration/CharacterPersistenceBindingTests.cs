@@ -28,11 +28,10 @@ public sealed class CharacterPersistenceBindingTests
         persistence.BeginTick(new Tick(25));
         Assert.False(persistence.Roster.EnsureCharacterBound(key, record));
 
-        var spawn = CharacterStateMapper.ToSpawn(record, key, accessLevel: 0);
-        Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
+        var spawn = TestSpawns.Spawn(record, key);
         Assert.True(
             persistence.RequestSave(
-                CharacterStateMapper.ToSnapshot(spawn.Value),
+                new CryBits.Server.Characters.SessionCharacter(spawn),
                 CharacterSavePriority.Disconnect));
         Assert.True(
             await persistence.Scheduler.FlushAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken));

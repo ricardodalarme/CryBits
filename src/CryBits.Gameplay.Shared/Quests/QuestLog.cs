@@ -4,6 +4,7 @@ using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Components;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text.Json.Serialization;
 
 namespace CryBits.Gameplay.Shared.Quests;
 
@@ -72,7 +73,7 @@ public readonly record struct QuestEntry(
 }
 
 /// <summary>The quests a character accepted, active and handed in.</summary>
-[Component("rpg.quest_log", SeenBy = Audience.Owner)]
+[Component("rpg.quest_log", Saved = true, Version = 1, SeenBy = Audience.Owner)]
 public readonly struct QuestLog : IEquatable<QuestLog>
 {
     /// <summary>The most quests a character can have accepted, finished ones included.</summary>
@@ -81,6 +82,8 @@ public readonly struct QuestLog : IEquatable<QuestLog>
     /// <summary>The most objectives one quest can track.</summary>
     public const int MaxObjectives = 4;
 
+    [JsonInclude]
+    [JsonPropertyName("entries")]
     private readonly QuestEntries _entries;
 
     private QuestLog(QuestEntries entries) => _entries = entries;

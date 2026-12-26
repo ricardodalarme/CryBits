@@ -2,6 +2,7 @@ using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Components;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text.Json.Serialization;
 
 namespace CryBits.Gameplay.Shared.Hotbar;
 
@@ -12,12 +13,14 @@ namespace CryBits.Gameplay.Shared.Hotbar;
 /// The bindings are stored inline, so the component stays unmanaged. Every mutation copies the buffer
 /// and returns a new value, and equality compares every binding.
 /// </remarks>
-[Component("rpg.hotbar", SeenBy = Audience.Owner)]
+[Component("rpg.hotbar", Saved = true, Version = 1, SeenBy = Audience.Owner)]
 public readonly struct HotbarState : IEquatable<HotbarState>
 {
     /// <summary>The most bindings a hotbar can have. A game chooses its own size in its rules.</summary>
     public const int Capacity = CryBits.Content.Rules.SizeRules.MaxHotbarSlots;
 
+    [JsonInclude]
+    [JsonPropertyName("slots")]
     private readonly HotbarBuffer _slots;
 
     private HotbarState(HotbarBuffer slots) => _slots = slots;
@@ -32,6 +35,7 @@ public readonly struct HotbarState : IEquatable<HotbarState>
     /// different value has been assigned to the same variable. Use <see cref="CopySlotsTo"/> to retain
     /// an independent copy.
     /// </remarks>
+    [JsonIgnore]
     public ReadOnlySpan<HotbarSlot> Slots => _slots.AsReadOnlySpan();
 
     /// <summary>Gets the number of bindings that hold a non-empty slot.</summary>

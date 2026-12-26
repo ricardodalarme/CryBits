@@ -25,7 +25,6 @@ public sealed class SqliteCharacterRepositoryTests
         Assert.Equal(character.NameNormalized, stored.NameNormalized);
         Assert.Equal(character.ClassId, stored.ClassId);
         Assert.Equal(character.ContentRevision, stored.ContentRevision);
-        Assert.Equal(character.StateSchemaVersion, stored.StateSchemaVersion);
         Assert.True(character.State.ContentEquals(stored.State));
 
         var state = stored.State;
@@ -33,8 +32,8 @@ public sealed class SqliteCharacterRepositoryTests
         Assert.Equal(5, state.Inventory[0].Amount);
         Assert.True(state.Inventory[2].IsEmpty);
         Assert.Equal(2, state.Equipment.Length);
-        Assert.Equal(2, state.Hotbar.Length);
-        Assert.Equal(9, state.Hotbar[1].Slot);
+        Assert.Equal(2, state.Sections.Length);
+        Assert.Equal(TestData.ItemId, Assert.Single(state.Owed).Item);
     }
 
     [Fact]
@@ -151,7 +150,7 @@ public sealed class SqliteCharacterRepositoryTests
             var loaded = await first.Characters.GetAsync(character.Id);
             var saved = await first.Characters.UpdateAsync(
                 loaded.Value.WithState(
-                    loaded.Value.State with { Level = 12, Experience = 9000 },
+                    loaded.Value.State with { Level = 12, Sections = [new ModuleSaveSection("rpg.progression", 1, "{}")] },
                     loaded.Value.ContentRevision,
                     TestData.Updated,
                     TestData.Updated),
@@ -164,7 +163,7 @@ public sealed class SqliteCharacterRepositoryTests
 
         Assert.True(reloaded.IsSuccess, Failure(reloaded));
         Assert.Equal(12, reloaded.Value.State.Level);
-        Assert.Equal(9000, reloaded.Value.State.Experience);
+        Assert.Equal("rpg.progression", Assert.Single(reloaded.Value.State.Sections).Name);
         Assert.Equal(1, reloaded.Value.Version);
         Assert.Equal(TestData.Updated, reloaded.Value.LastSeenAt);
     }
@@ -193,7 +192,7 @@ public sealed class SqliteCharacterRepositoryTests
         await using (var context = database.CreateContext())
         {
             var row = await context.Characters.SingleAsync(stored => stored.Id == character.Id);
-            row.StateJson = "{\"schemaVersion\":1}";
+            row.GoodsJson = "{\"bag\":[]}";
             await context.SaveChangesAsync();
         }
 

@@ -1,4 +1,3 @@
-using System.Globalization;
 using CryBits.Persistence.Models;
 
 namespace CryBits.Server.Persistence;
@@ -15,54 +14,27 @@ namespace CryBits.Server.Persistence;
 internal static class PendingReturns
 {
     /// <summary>The reserved section name.</summary>
-    public const string SectionName = ModuleSaveSection.PendingReturnsName;
-
     /// <summary>Lists the entries of a record.</summary>
-    public static List<PendingReturn> Read(CharacterRecord record)
-    {
-        var list = new List<PendingReturn>();
-        foreach (var section in record.State.Sections)
-        {
-            if (section.Name != SectionName)
-            {
-                continue;
-            }
+    public static List<PendingReturn> Read(CharacterRecord record) =>
+        [.. record.State.Owed.Select(owed => new PendingReturn(owed.Item.Value, owed.Amount, owed.MaxStack))];
 
-            foreach (var line in section.Data.Split('\n', StringSplitOptions.RemoveEmptyEntries))
-            {
-                var parts = line.Split('|');
-                list.Add(new PendingReturn(
-                    Guid.Parse(parts[^3]),
-                    int.Parse(parts[^2], CultureInfo.InvariantCulture),
-                    int.Parse(parts[^1], CultureInfo.InvariantCulture)));
-            }
-        }
-
-        return list;
-    }
-
-    /// <summary>Replaces the entries of a record.</summary>
     public static CharacterRecord With(CharacterRecord record, IReadOnlyList<PendingReturn> list)
     {
-        var sections = record.State.Sections.RemoveAll(section => section.Name == SectionName);
-        if (list.Count == 0 && sections.Length == record.State.Sections.Length)
+        if (list.Count == 0 && record.State.Owed.IsEmpty)
         {
             return record;
         }
 
-        if (list.Count > 0)
-        {
-            var data = string.Join('\n', list.Select(entry => string.Create(
-                CultureInfo.InvariantCulture,
-                $"{entry.Item:D}|{entry.Amount}|{entry.MaxStack}")));
-            sections = sections.Add(new ModuleSaveSection(SectionName, ModuleSaveSection.FirstVersion, data));
-        }
-
         // The row's version and timestamps belong to whoever writes the record, so only the document changes.
-        return record with { State = record.State with { Sections = sections } };
+        return record with
+        {
+            State = record.State with
+            {
+                Owed = [.. list.Select(entry => new OwedItemState(new(entry.Item), entry.Amount, entry.MaxStack))],
+            },
+        };
     }
 
-    /// <summary>Adds a dropped stack. Stacks of one item share a line, so the list stays as short as the bag.</summary>
     public static CharacterRecord Add(CharacterRecord record, PendingReturn entry)
     {
         var list = Read(record);

@@ -1,12 +1,12 @@
-using CryBits.Gameplay.Server.GroundItems;
-using CryBits.Gameplay.Server.Party;
-using CryBits.Gameplay.Server.Trade;
 using CryBits.Content.Catalogs;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.GroundItems;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Saving;
+using CryBits.Gameplay.Server.Trade;
 using CryBits.Testing.Invariants;
-using CryBits.Gameplay.Server.Snapshots;
 using System.Collections.Immutable;
 
 namespace CryBits.Testing;
@@ -59,10 +59,10 @@ public sealed record HarnessOptions
     public ITradeJournal? TradeJournal { get; init; }
 
     /// <summary>Gets the character snapshot sink, or <see langword="null"/> for the recording fake.</summary>
-    public ICharacterSnapshotSink? SnapshotSink { get; init; }
+    public ICharacterSaveSink? SnapshotSink { get; init; }
 
     /// <summary>Gets the character snapshot extraction options.</summary>
-    public CharacterSnapshotOptions SnapshotOptions { get; init; } = CharacterSnapshotOptions.Default;
+    public CharacterSaveOptions SnapshotOptions { get; init; } = CharacterSaveOptions.Default;
 
     /// <summary>Gets the first party identity value, which a replay must reproduce.</summary>
     /// <remarks>

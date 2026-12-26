@@ -1,14 +1,16 @@
-using System.Collections.Immutable;
-using CryBits.Core.History;
 using CryBits.Content.Definitions;
+using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Results;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Persistence;
 using CryBits.Persistence.Models;
 using CryBits.Persistence.Repositories;
 using CryBits.Persistence.Transactions;
 using CryBits.Server.Persistence;
+using System.Collections.Immutable;
 
 namespace CryBits.Server.Tests;
 
@@ -406,25 +408,25 @@ internal static class TestData
     {
         var now = DateTimeOffset.UnixEpoch.AddDays(1);
         var state = new CharacterState(
-            CharacterState.CurrentSchemaVersion,
             Zone,
             Map,
-            new TilePosition(4, 5),
             new WorldPosition(4 * WorldUnits.PerTile, 5 * WorldUnits.PerTile),
             Direction.Down,
             ClassId,
             name,
             7,
-            1234,
-            2,
-            new StatBlock(1, 2, 3, 4, 5),
-            new Vitals(80, 20, 100, 30),
             ImmutableArray.Create(new InventorySlotState(0, new ContentId<ItemDefinition>(Guid.CreateVersion7()), 3)),
             ImmutableArray.Create(new EquipmentSlotState(EquipmentSlot.Weapon, new ContentId<ItemDefinition>(Guid.CreateVersion7()))),
-            ImmutableArray.Create(new HotbarSlotState(0, new ContentId<ItemDefinition>(Guid.CreateVersion7()))),
-            ImmutableArray<QuestSlotState>.Empty,
             42,
-            now);
+            now,
+            [
+                TestSections.VitalsSection(new VitalPools(80, 20, 100, 30)),
+                TestSections.ProgressionSection(new ProgressionState(1234, 7, 2, 1, 2, 3, 4, 5)),
+                new ModuleSaveSection(
+                    "rpg.hotbar",
+                    1,
+                    $$"""{"slots":[{"item":{"value":"{{Guid.CreateVersion7()}}"},"type":"Inventory"}]}"""),
+            ]);
 
         return new CharacterRecord(
             characterId ?? CharacterId,
@@ -433,7 +435,6 @@ internal static class TestData
             name,
             ClassId,
             state,
-            CharacterState.CurrentSchemaVersion,
             Revision,
             3,
             now,

@@ -1,300 +1,104 @@
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
+using CryBits.Core.Ids;
+using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Maps;
-using CryBits.Contracts.Movement;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Server.Party;
-using CryBits.Content.Catalogs;
-using CryBits.Core.Ids;
-using CryBits.Core.Time;
-using CryBits.Contracts.Components;
-using CryBits.Contracts.Modules;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Variables;
 using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
-using CryBits.Content.Definitions;
 
-namespace CryBits.Gameplay.Server.Snapshots;
+namespace CryBits.Gameplay.Server.Saving;
 
 /// <summary>
-/// The immutable durable state of one character at one tick.
+/// What one character saves at one tick: who and where it is, the goods it holds, and one section per saved
+/// component.
 /// </summary>
 /// <remarks>
-/// <para>
-/// The snapshot is the complete extraction of a player entity: identity, zone, placement, profile,
-/// appearance, progression, vitals, inventory, equipment, hotbar, quest log, an optional pending zone
-/// transfer, and the party the character belongs to. It also pins the content revision and schema versions it was produced
-/// against, so a persistence worker can reject a row written by an incompatible catalog or code shape.
-/// </para>
-/// <para>
-/// The value carries its fixed engine components as plain values and the module save sections as an
-/// immutable array of immutable records. Enqueuing it copies the values into the sink's own storage,
-/// which lets a persistence worker write it off-thread without touching the world.
-/// </para>
-/// <para>
-/// The snapshot schema version is separate from <see cref="ContentSchemaVersion"/>: the latter identifies
-/// the shape of the content model, the former the shape of this durable row. A change to either must not be
-/// confused with a content data revision, which is <see cref="ContentRevision"/>.
-/// </para>
+/// Goods stay typed because trades, item history and repairs edit them. Everything else is a section the
+/// component wrote itself, so the save route names no other feature.
 /// </remarks>
-public readonly struct CharacterSnapshot
+public readonly struct CharacterSave
 {
-    /// <summary>Whether two snapshots save the same character, wherever it stands and whenever it was taken.</summary>
-    /// <param name="other">The snapshot to compare with.</param>
-    /// <returns><see langword="true"/> when nothing but the position and the tick can differ.</returns>
-    public bool SameExceptPosition(in CharacterSnapshot other) =>
-        !(!other.ContentRevision.Equals(ContentRevision)
-        || !other.Profile.Equals(Profile)
-        || !other.Appearance.Equals(Appearance)
-        || !other.Vitals.Equals(Vitals)
-        || !other.Progression.Equals(Progression)
-        || !other.Inventory.Equals(Inventory)
-        || !other.Equipment.Equals(Equipment)
-        || !other.Hotbar.Equals(Hotbar)
-        || !other.Quests.Equals(Quests)
-        || !other.Party.Equals(Party)
-        || other.HasPendingTransfer != HasPendingTransfer
-        || !other.Transfer.Equals(Transfer)
-        || !SameSections(other.Sections, Sections)
-        || !SameStats(other.Stats, Stats)
-        || !SameVitals(other.CustomVitals, CustomVitals)
-        || !SameEquipment(other.CustomEquipment, CustomEquipment)
-        || !SameStatuses(other.ActiveStatuses, ActiveStatuses));
-
-    private static bool SameStatuses(ImmutableArray<StatusSaveValue> left, ImmutableArray<StatusSaveValue> right)
-    {
-        if (left.Length != right.Length)
-        {
-            return false;
-        }
-
-        for (var index = 0; index < left.Length; index++)
-        {
-            if (!left[index].Equals(right[index]))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /// <summary>Compares the saved content-defined vital values in order.</summary>
-    private static bool SameVitals(ImmutableArray<VitalSaveValue> left, ImmutableArray<VitalSaveValue> right)
-    {
-        if (left.Length != right.Length)
-        {
-            return false;
-        }
-
-        for (var index = 0; index < left.Length; index++)
-        {
-            if (!left[index].Equals(right[index]))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /// <summary>Compares the saved custom equipment slots in order.</summary>
-    private static bool SameEquipment(ImmutableArray<EquipmentSaveSlot> left, ImmutableArray<EquipmentSaveSlot> right)
-    {
-        if (left.Length != right.Length)
-        {
-            return false;
-        }
-
-        for (var index = 0; index < left.Length; index++)
-        {
-            if (!left[index].Equals(right[index]))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /// <summary>Compares the saved content-defined stat values in order.</summary>
-    private static bool SameStats(ImmutableArray<StatSaveValue> left, ImmutableArray<StatSaveValue> right)
-    {
-        if (left.Length != right.Length)
-        {
-            return false;
-        }
-
-        for (var index = 0; index < left.Length; index++)
-        {
-            if (!left[index].Equals(right[index]))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /// <summary>Compares the saved module sections in order.</summary>
-    private static bool SameSections(ImmutableArray<ModuleSaveSection> left, ImmutableArray<ModuleSaveSection> right)
-    {
-        if (left.Length != right.Length)
-        {
-            return false;
-        }
-
-        for (var index = 0; index < left.Length; index++)
-        {
-            if (!left[index].Equals(right[index]))
-            {
-                return false;
-            }
-        }
-
-        return true;
-    }
-
-    /// <summary>The schema version of the durable character row this build produces.</summary>
-    public const int CurrentSchemaVersion = 2;
-
-    /// <summary>Creates a character snapshot.</summary>
+    /// <summary>Creates the save of one character.</summary>
     /// <param name="key">The durable identity of the character.</param>
-    /// <param name="handle">
-    /// The zone-local handle the snapshot was taken from. Diagnostic only: it is never persisted as an
-    /// identity and is meaningless outside the zone and process that produced it.
-    /// </param>
-    /// <param name="zone">The zone the snapshot was taken in.</param>
-    /// <param name="tick">The tick the snapshot was extracted at.</param>
+    /// <param name="handle">The zone-local handle, for diagnostics only; never persisted.</param>
+    /// <param name="zone">The zone the character is in.</param>
+    /// <param name="tick">The tick it was taken at.</param>
     /// <param name="contentRevision">The content revision the entity was simulated against.</param>
-    /// <param name="contentSchemaVersion">The schema version of the content model.</param>
-    /// <param name="schemaVersion">The schema version of this durable row.</param>
     /// <param name="position">The authoritative placement.</param>
-    /// <param name="profile">The durable identity and class of the character.</param>
-    /// <param name="appearance">The renderable avatar description.</param>
-    /// <param name="vitals">The current vital pools.</param>
-    /// <param name="progression">The experience, level, and allocated attributes.</param>
+    /// <param name="profile">The name and class.</param>
+    /// <param name="level">The level, a copy of what the progression section holds.</param>
     /// <param name="inventory">The inventory slots.</param>
     /// <param name="equipment">The worn equipment.</param>
-    /// <param name="hotbar">The quick-access bindings.</param>
-    /// <param name="quests">The accepted and finished quest entries.</param>
-    /// <param name="party">The party the character belongs to, or <see cref="PartyId.Empty"/>.</param>
-    /// <param name="hasPendingTransfer">Whether the character has a pending zone transfer.</param>
-    /// <param name="transfer">The pending transfer, or a default value when none is pending.</param>
-    /// <param name="sections">
-    /// The saved module sections of the character, or a default array when the character has no saved
-    /// module components.
-    /// </param>
-    /// <param name="stats">
-    /// The allocated values of the game's content-defined stats, or a default array when the game defines
-    /// none.
-    /// </param>
+    /// <param name="sections">The saved sections, in component number order.</param>
     /// <param name="customEquipment">
-    /// Every content-defined equipment slot, with an empty item when nothing is worn, or a default array when
-    /// the game defines none.
+    /// Every content-defined equipment slot by key, with an empty item when nothing is worn.
     /// </param>
-    /// <param name="customVitals">
-    /// The current values of the game's content-defined vital pools, or a default array when the game
-    /// defines none.
-    /// </param>
-    /// <param name="activeStatuses">
-    /// Active status effects persisted for this character, or a default array when none are active.
-    /// </param>
-    public CharacterSnapshot(
+    public CharacterSave(
         EntityKey key,
         EntityHandle handle,
         ZoneId zone,
         Tick tick,
         ContentRevision contentRevision,
-        ContentSchemaVersion contentSchemaVersion,
-        int schemaVersion,
         Position position,
         PlayerProfile profile,
-        Appearance appearance,
-        VitalPools vitals,
-        ProgressionState progression,
+        int level,
         InventoryState inventory,
         EquipmentState equipment,
-        HotbarState hotbar,
-        QuestLog quests,
-        PartyId party,
-        bool hasPendingTransfer,
-        ZoneTransfer transfer,
         ImmutableArray<ModuleSaveSection> sections = default,
-        ImmutableArray<StatSaveValue> stats = default,
-        ImmutableArray<EquipmentSaveSlot> customEquipment = default,
-        ImmutableArray<VitalSaveValue> customVitals = default,
-        ImmutableArray<StatusSaveValue> activeStatuses = default)
+        ImmutableArray<EquipmentSaveSlot> customEquipment = default)
     {
         Key = key;
         Handle = handle;
         Zone = zone;
         Tick = tick;
         ContentRevision = contentRevision;
-        ContentSchemaVersion = contentSchemaVersion;
-        SchemaVersion = schemaVersion;
         Position = position;
         Profile = profile;
-        Appearance = appearance;
-        Vitals = vitals;
-        Progression = progression;
+        Level = level;
         Inventory = inventory;
         Equipment = equipment;
-        Hotbar = hotbar;
-        Quests = quests;
-        Party = party;
-        HasPendingTransfer = hasPendingTransfer;
-        Transfer = transfer;
         Sections = sections.IsDefault ? ImmutableArray<ModuleSaveSection>.Empty : sections;
-        Stats = stats.IsDefault ? ImmutableArray<StatSaveValue>.Empty : stats;
         CustomEquipment = customEquipment.IsDefault ? ImmutableArray<EquipmentSaveSlot>.Empty : customEquipment;
-        CustomVitals = customVitals.IsDefault ? ImmutableArray<VitalSaveValue>.Empty : customVitals;
-        ActiveStatuses = activeStatuses.IsDefault ? ImmutableArray<StatusSaveValue>.Empty : activeStatuses;
     }
 
     /// <summary>Gets the durable identity of the character.</summary>
     public EntityKey Key { get; }
 
-    /// <summary>Gets the zone-local handle the snapshot was taken from. Diagnostic only; never persist it.</summary>
+    /// <summary>Gets the zone-local handle. Diagnostic only; never persist it.</summary>
     public EntityHandle Handle { get; }
 
-    /// <summary>Gets the zone the snapshot was taken in.</summary>
+    /// <summary>Gets the zone the character is in.</summary>
     public ZoneId Zone { get; }
 
-    /// <summary>Gets the tick the snapshot was extracted at.</summary>
+    /// <summary>Gets the tick the save was taken at.</summary>
     public Tick Tick { get; }
 
     /// <summary>Gets the content revision the entity was simulated against.</summary>
     public ContentRevision ContentRevision { get; }
 
-    /// <summary>Gets the schema version of the content model the snapshot was produced from.</summary>
-    public ContentSchemaVersion ContentSchemaVersion { get; }
-
-    /// <summary>Gets the schema version of this durable row.</summary>
-    public int SchemaVersion { get; }
-
     /// <summary>Gets the authoritative placement.</summary>
     public Position Position { get; }
 
-    /// <summary>Gets the durable identity and class of the character.</summary>
+    /// <summary>Gets the name and class of the character.</summary>
     public PlayerProfile Profile { get; }
 
-    /// <summary>Gets the renderable avatar description.</summary>
-    public Appearance Appearance { get; }
-
-    /// <summary>Gets the current vital pools.</summary>
-    public VitalPools Vitals { get; }
-
-    /// <summary>Gets the experience, level, and allocated attributes.</summary>
-    public ProgressionState Progression { get; }
+    /// <summary>Gets the level.</summary>
+    public int Level { get; }
 
     /// <summary>Gets the inventory slots.</summary>
     public InventoryState Inventory { get; }
@@ -302,35 +106,23 @@ public readonly struct CharacterSnapshot
     /// <summary>Gets the worn equipment.</summary>
     public EquipmentState Equipment { get; }
 
-    /// <summary>Gets the quick-access bindings.</summary>
-    public HotbarState Hotbar { get; }
-
-    /// <summary>Gets the accepted and finished quest entries.</summary>
-    public QuestLog Quests { get; }
-
-    /// <summary>Gets the party the character belongs to, or <see cref="PartyId.Empty"/>.</summary>
-    public PartyId Party { get; }
-
-    /// <summary>Gets a value indicating whether the character has a pending zone transfer.</summary>
-    public bool HasPendingTransfer { get; }
-
-    /// <summary>Gets the pending zone transfer, or a default value when none is pending.</summary>
-    public ZoneTransfer Transfer { get; }
-
-    /// <summary>Gets the saved module sections captured for the character, in component id order.</summary>
+    /// <summary>Gets the saved sections, in component number order.</summary>
     public ImmutableArray<ModuleSaveSection> Sections { get; }
-
-    /// <summary>Gets the allocated values of the game's content-defined stats, in catalog order.</summary>
-    public ImmutableArray<StatSaveValue> Stats { get; }
 
     /// <summary>Gets every content-defined equipment slot; an empty item means nothing is worn.</summary>
     public ImmutableArray<EquipmentSaveSlot> CustomEquipment { get; }
 
-    /// <summary>Gets the current values of the game's content-defined vital pools.</summary>
-    public ImmutableArray<VitalSaveValue> CustomVitals { get; }
-
-    /// <summary>Gets the active status effects persisted for this character.</summary>
-    public ImmutableArray<StatusSaveValue> ActiveStatuses { get; }
+    /// <summary>Whether two saves hold the same character, wherever it stands and whenever it was taken.</summary>
+    /// <param name="other">The save to compare with.</param>
+    /// <returns><see langword="true"/> when nothing but the position and the tick can differ.</returns>
+    public bool SameExceptPosition(in CharacterSave other) =>
+        other.ContentRevision.Equals(ContentRevision)
+        && other.Profile.Equals(Profile)
+        && other.Level == Level
+        && other.Inventory.Equals(Inventory)
+        && other.Equipment.Equals(Equipment)
+        && other.Sections.AsSpan().SequenceEqual(Sections.AsSpan(), EqualityComparer<ModuleSaveSection>.Default)
+        && other.CustomEquipment.AsSpan().SequenceEqual(CustomEquipment.AsSpan(), EqualityComparer<EquipmentSaveSlot>.Default);
 }
 
 /// <summary>
@@ -349,16 +141,16 @@ public readonly struct CharacterSnapshot
 /// <c>CryBits.Simulation</c>, which is why this package adds no persistence reference.
 /// </para>
 /// </remarks>
-public interface ICharacterSnapshotSink
+public interface ICharacterSaveSink
 {
     /// <summary>Attempts to enqueue one immutable character snapshot for durable delivery.</summary>
     /// <param name="snapshot">The snapshot to enqueue. It is copied, never retained by reference.</param>
     /// <returns><see langword="true"/> when the bounded queue accepted the snapshot.</returns>
-    bool TryEnqueue(in CharacterSnapshot snapshot);
+    bool TryEnqueue(in CharacterSave snapshot);
 }
 
 /// <summary>
-/// A character snapshot sink that may refuse a snapshot after <see cref="ICharacterSnapshotSink.TryEnqueue"/>
+/// A character snapshot sink that may refuse a snapshot after <see cref="ICharacterSaveSink.TryEnqueue"/>
 /// already returned <see langword="true"/>.
 /// </summary>
 /// <remarks>
@@ -367,7 +159,7 @@ public interface ICharacterSnapshotSink
 /// returns <see langword="true"/> before the sink knows whether the commit will be accepted, and the commit
 /// can still be refused by queue capacity or a sealed boundary. A sink that implements this interface
 /// reports each refused character here, scoped to the zone whose commit refused it, so that zone's
-/// <see cref="CharacterSnapshotSystem"/> can validate the entity is still the same live character, mark
+/// <see cref="CharacterSaveSystem"/> can validate the entity is still the same live character, mark
 /// the row degraded, count the rejection, report it through the diagnostics port, and retry on the next
 /// tick exactly as it does for an immediate refusal.
 /// </para>
@@ -375,7 +167,7 @@ public interface ICharacterSnapshotSink
 /// Implementations run on the authoritative tick thread and must not block.
 /// </para>
 /// </remarks>
-public interface ICharacterSnapshotRefusalSource
+public interface ICharacterSaveRefusalSource
 {
     /// <summary>Removes one deferred snapshot refusal recorded for a zone, if any is queued.</summary>
     /// <param name="zone">The zone whose snapshot system is asking.</param>
@@ -400,7 +192,7 @@ public interface ICharacterSnapshotRefusalSource
 /// is a valid logging policy; the system's own counters stay available either way.
 /// </para>
 /// </remarks>
-public interface ICharacterSnapshotDiagnostics
+public interface ICharacterSaveDiagnostics
 {
     /// <summary>Reports that a required component was missing and the tick was not saved for the character.</summary>
     /// <param name="key">The durable character identity.</param>
@@ -413,7 +205,7 @@ public interface ICharacterSnapshotDiagnostics
     /// <param name="key">The durable character identity.</param>
     /// <param name="handle">The zone-local handle, for diagnostics only.</param>
     /// <param name="zone">The zone.</param>
-    void SnapshotRejected(EntityKey key, EntityHandle handle, ZoneId zone);
+    void SaveRejected(EntityKey key, EntityHandle handle, ZoneId zone);
 
     /// <summary>Reports that the tracking table no longer has a row for a character's entity slot.</summary>
     /// <param name="key">The durable character identity.</param>
@@ -438,7 +230,7 @@ public interface ICharacterSnapshotDiagnostics
 /// dirty check, plus the persistence worker's own batching and rate limit.
 /// </para>
 /// </remarks>
-public readonly record struct CharacterSnapshotOptions
+public readonly record struct CharacterSaveOptions
 {
     /// <summary>The default save cadence: every tick.</summary>
     public const int DefaultSaveCadenceTicks = 1;
@@ -451,15 +243,10 @@ public readonly record struct CharacterSnapshotOptions
     /// <param name="trackedPlayerCapacity">
     /// The number of entity slots whose last known good snapshot is retained. Must be between 1 and 4096.
     /// </param>
-    /// <param name="requirePartyQuery">
-    /// Whether the construction must fail when no <see cref="IPartyQuery"/> is supplied. A host that runs
-    /// parties must set this so it cannot silently persist <see cref="PartyId.Empty"/> for every character.
-    /// </param>
     /// <exception cref="ArgumentOutOfRangeException">A value is outside its allowed range.</exception>
-    public CharacterSnapshotOptions(
+    public CharacterSaveOptions(
         int saveCadenceTicks = DefaultSaveCadenceTicks,
-        int trackedPlayerCapacity = DefaultTrackedPlayerCapacity,
-        bool requirePartyQuery = false)
+        int trackedPlayerCapacity = DefaultTrackedPlayerCapacity)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(saveCadenceTicks);
 
@@ -473,23 +260,18 @@ public readonly record struct CharacterSnapshotOptions
 
         SaveCadenceTicks = saveCadenceTicks;
         TrackedPlayerCapacity = trackedPlayerCapacity;
-        RequirePartyQuery = requirePartyQuery;
     }
 
-    /// <summary>Gets the default options: one-tick cadence, 256 tracked entity slots, party query optional.</summary>
-    public static CharacterSnapshotOptions Default { get; } = new(
+    /// <summary>Gets the default options: one-tick cadence, 256 tracked entity slots.</summary>
+    public static CharacterSaveOptions Default { get; } = new(
         DefaultSaveCadenceTicks,
-        DefaultTrackedPlayerCapacity,
-        requirePartyQuery: false);
+        DefaultTrackedPlayerCapacity);
 
     /// <summary>Gets the maximum age in ticks of an unchanged save.</summary>
     public int SaveCadenceTicks { get; }
 
     /// <summary>Gets the number of entity slots whose last known good snapshot is retained.</summary>
     public int TrackedPlayerCapacity { get; }
-
-    /// <summary>Gets a value indicating whether a missing <see cref="IPartyQuery"/> is a construction error.</summary>
-    public bool RequirePartyQuery { get; }
 }
 
 /// <summary>
@@ -509,21 +291,21 @@ public readonly record struct CharacterSnapshotOptions
 /// <see cref="EquipmentState"/>, <see cref="HotbarState"/>, and <see cref="QuestLog"/>. A missing required
 /// component is an
 /// invariant violation, not a reason to skip a save: the system reports it through
-/// <see cref="ICharacterSnapshotDiagnostics"/> and its own counters, keeps the last known good snapshot of
+/// <see cref="ICharacterSaveDiagnostics"/> and its own counters, keeps the last known good snapshot of
 /// that character, marks the session degraded, and enqueues nothing for it. The next healthy tick clears the
 /// degraded mark and enqueues again. <see cref="ZoneTransfer"/> is optional because a player normally has no
 /// pending transfer; its absence means "no transfer pending", the same state a default component carries.
 /// </para>
 /// <para>
 /// A healthy character is saved when its state changed since the last successful enqueue, when it was
-/// degraded, or when <see cref="CharacterSnapshotOptions.SaveCadenceTicks"/> elapsed. An unchanged character
+/// degraded, or when <see cref="CharacterSaveOptions.SaveCadenceTicks"/> elapsed. An unchanged character
 /// is not re-enqueued every tick, which is what keeps the durable volume bounded for W7-H.
 /// </para>
 /// <para>
 /// Last known good state is indexed by <see cref="EntityHandle.Index"/>, not by durable identity, so the
 /// table is bounded and a slot reuse overwrites its own row. Rows whose entity is no longer alive are
 /// evicted at the end of every tick, so a zone cannot leak tracking rows as players leave. A handle index
-/// beyond the configured capacity is reported through <see cref="ICharacterSnapshotDiagnostics"/> and still
+/// beyond the configured capacity is reported through <see cref="ICharacterSaveDiagnostics"/> and still
 /// enqueues the snapshot; it only loses the degraded-retry bookkeeping for that slot.
 /// </para>
 /// <para>
@@ -532,60 +314,53 @@ public readonly record struct CharacterSnapshotOptions
 /// no wall clock, uses no random stream, and keeps no authoritative state in a field. Only the diagnostic
 /// message of an invariant violation formats a string, and only when a trace listener is attached.
 /// <para>
-/// A sink that implements <see cref="ICharacterSnapshotRefusalSource"/> can report a snapshot refused after
+/// A sink that implements <see cref="ICharacterSaveRefusalSource"/> can report a snapshot refused after
 /// a staged enqueue already returned <see langword="true"/>. The system drains only the reports recorded for
 /// its own zone at the start of its next run; each refusal is validated against the world so a stale,
 /// destroyed, or reused entity slot cannot mark a live character degraded. A valid refused character's row
 /// is marked degraded, the rejection is counted and reported through
-/// <see cref="ICharacterSnapshotDiagnostics.SnapshotRejected"/>, and the same run retries the save.
+/// <see cref="ICharacterSaveDiagnostics.SaveRejected"/>, and the same run retries the save.
 /// </para>
 /// </para>
 /// </remarks>
 [System(
-    Name = "rpg.character_snapshot",
+    Name = "rpg.character_save",
     Phase = SystemPhase.Persistence,
     Reads = [
         typeof(Position),
         typeof(PlayerProfile),
         typeof(Appearance),
         typeof(VitalPools),
+        typeof(CustomVitals),
         typeof(ProgressionState),
         typeof(InventoryState),
         typeof(EquipmentState),
         typeof(HotbarState),
         typeof(QuestLog),
-        typeof(ZoneTransfer),
         typeof(ActiveStatuses),
     ],
     Writes = [],
     Cadence = 1)]
-public sealed class CharacterSnapshotSystem : ISystem
+public sealed class CharacterSaveSystem : ISystem
 {
-    private readonly ICharacterSnapshotSink _sink;
-    private readonly IPartyQuery? _partyQuery;
-    private readonly ICharacterSnapshotDiagnostics? _diagnostics;
+    private readonly ICharacterSaveSink _sink;
+    private readonly ICharacterSaveDiagnostics? _diagnostics;
     private readonly VariableStore? _variables;
-    private readonly CharacterSnapshotOptions _options;
+    private readonly CharacterSaveOptions _options;
     private readonly TrackedCharacter[] _tracked;
 
     // Scratch for the lists of one character, so a list that did not change costs no allocation.
-    private readonly List<StatusSaveValue> _statuses = [];
+    private readonly List<ModuleSaveSection> _sections = [];
     private readonly List<EquipmentSaveSlot> _customEquipment = [];
-    private readonly List<VitalSaveValue> _customVitals = [];
-    private readonly List<StatSaveValue> _stats = [];
 
     private int _invariantViolationCount;
-    private int _rejectedSnapshotCount;
+    private int _rejectedSaveCount;
     private int _trackingExhaustedCount;
 
     /// <summary>Initializes the snapshot system.</summary>
     /// <param name="sink">The sink that receives the snapshots.</param>
-    /// <param name="partyQuery">
-    /// The party query the snapshot reads the party identity from, or <see langword="null"/> when the host
-    /// runs without parties. A character in no party snapshots <see cref="PartyId.Empty"/>.
-    /// </param>
     /// <param name="options">
-    /// The extraction options, or <see langword="null"/> for <see cref="CharacterSnapshotOptions.Default"/>.
+    /// The extraction options, or <see langword="null"/> for <see cref="CharacterSaveOptions.Default"/>.
     /// </param>
     /// <param name="diagnostics">
     /// The diagnostics port, or <see langword="null"/> when the host only reads the system counters.
@@ -595,29 +370,17 @@ public sealed class CharacterSnapshotSystem : ISystem
     /// or <see langword="null"/> when variables are unused.
     /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="sink"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentNullException">
-    /// The options require a party query and <paramref name="partyQuery"/> is <see langword="null"/>.
-    /// </exception>
-    public CharacterSnapshotSystem(
-        ICharacterSnapshotSink sink,
-        IPartyQuery? partyQuery = null,
-        CharacterSnapshotOptions? options = null,
-        ICharacterSnapshotDiagnostics? diagnostics = null,
+    public CharacterSaveSystem(
+        ICharacterSaveSink sink,
+        CharacterSaveOptions? options = null,
+        ICharacterSaveDiagnostics? diagnostics = null,
         VariableStore? variables = null)
     {
         ArgumentNullException.ThrowIfNull(sink);
 
-        var resolved = Normalize(options ?? CharacterSnapshotOptions.Default);
-
-        if (resolved.RequirePartyQuery && partyQuery is null)
-        {
-            throw new ArgumentNullException(
-                nameof(partyQuery),
-                "The snapshot options require a party query so a character's party is never saved as empty by omission.");
-        }
+        var resolved = Normalize(options ?? CharacterSaveOptions.Default);
 
         _sink = sink;
-        _partyQuery = partyQuery;
         _options = resolved;
         _diagnostics = diagnostics;
         _variables = variables;
@@ -625,19 +388,19 @@ public sealed class CharacterSnapshotSystem : ISystem
     }
 
     /// <summary>Gets the extraction options.</summary>
-    public CharacterSnapshotOptions Options => _options;
+    public CharacterSaveOptions Options => _options;
 
     /// <summary>Replaces the zero values of a <c>default</c> options value with the documented defaults.</summary>
-    private static CharacterSnapshotOptions Normalize(CharacterSnapshotOptions options)
+    private static CharacterSaveOptions Normalize(CharacterSaveOptions options)
     {
         var cadence = options.SaveCadenceTicks > 0
             ? options.SaveCadenceTicks
-            : CharacterSnapshotOptions.DefaultSaveCadenceTicks;
+            : CharacterSaveOptions.DefaultSaveCadenceTicks;
         var capacity = options.TrackedPlayerCapacity is >= 1 and <= 4096
             ? options.TrackedPlayerCapacity
-            : CharacterSnapshotOptions.DefaultTrackedPlayerCapacity;
+            : CharacterSaveOptions.DefaultTrackedPlayerCapacity;
 
-        return new CharacterSnapshotOptions(cadence, capacity, options.RequirePartyQuery);
+        return new CharacterSaveOptions(cadence, capacity);
     }
 
     /// <summary>Gets the number of characters currently marked degraded for any reason.</summary>
@@ -682,7 +445,7 @@ public sealed class CharacterSnapshotSystem : ISystem
     public int InvariantViolationCount => _invariantViolationCount;
 
     /// <summary>Gets the number of snapshots the sink rejected, which are retried on a later tick.</summary>
-    public int RejectedSnapshotCount => _rejectedSnapshotCount;
+    public int RejectedSaveCount => _rejectedSaveCount;
 
     /// <summary>Gets the number of entity slots beyond the configured tracking capacity.</summary>
     public int TrackingExhaustedCount => _trackingExhaustedCount;
@@ -700,7 +463,7 @@ public sealed class CharacterSnapshotSystem : ISystem
     /// <param name="key">The durable character identity.</param>
     /// <param name="snapshot">The last healthy snapshot, when one was captured and accepted.</param>
     /// <returns><see langword="true"/> when a healthy snapshot is retained for the character.</returns>
-    public bool TryGetLastKnownGood(EntityKey key, out CharacterSnapshot snapshot)
+    public bool TryGetLastKnownGood(EntityKey key, out CharacterSave snapshot)
     {
         var index = IndexOf(key);
 
@@ -726,6 +489,10 @@ public sealed class CharacterSnapshotSystem : ISystem
         {
             var key = world.Entities.Key(handle);
             var missing = MissingComponents(world, handle);
+            if (missing == 0)
+            {
+                missing = InvalidValues(world, handle);
+            }
 
             if (missing != 0)
             {
@@ -742,7 +509,7 @@ public sealed class CharacterSnapshotSystem : ISystem
         EvictOrphans(world);
     }
 
-    private CharacterSnapshot LastSaved(EntityHandle handle, EntityKey key) =>
+    private CharacterSave LastSaved(EntityHandle handle, EntityKey key) =>
         handle.Index < (uint)_tracked.Length && _tracked[(int)handle.Index] is { HasSnapshot: true } row && row.Key.Equals(key)
             ? row.Snapshot
             : default;
@@ -773,15 +540,15 @@ public sealed class CharacterSnapshotSystem : ISystem
     /// </remarks>
     private void ReportDeferredRefusals(World world, ZoneId zone)
     {
-        if (_sink is not ICharacterSnapshotRefusalSource refusals)
+        if (_sink is not ICharacterSaveRefusalSource refusals)
         {
             return;
         }
 
         while (refusals.TryTakeRefusal(zone, out EntityKey key, out EntityHandle handle))
         {
-            _rejectedSnapshotCount++;
-            _diagnostics?.SnapshotRejected(key, handle, zone);
+            _rejectedSaveCount++;
+            _diagnostics?.SaveRejected(key, handle, zone);
 
             if (handle.Index >= (uint)_tracked.Length
                 || !world.Entities.IsAlive(handle)
@@ -811,7 +578,7 @@ public sealed class CharacterSnapshotSystem : ISystem
 
     /// <summary>Retains and enqueues one healthy snapshot when it is dirty, degraded, or due.</summary>
     private void Save(
-        in CharacterSnapshot snapshot,
+        in CharacterSave snapshot,
         EntityHandle handle,
         EntityKey key,
         ZoneId zone,
@@ -841,9 +608,9 @@ public sealed class CharacterSnapshotSystem : ISystem
 
         if (!_sink.TryEnqueue(snapshot))
         {
-            _rejectedSnapshotCount++;
+            _rejectedSaveCount++;
             row.Degraded = true;
-            _diagnostics?.SnapshotRejected(key, handle, zone);
+            _diagnostics?.SaveRejected(key, handle, zone);
             return;
         }
 
@@ -854,12 +621,12 @@ public sealed class CharacterSnapshotSystem : ISystem
     }
 
     /// <summary>Attempts to enqueue a snapshot that has no tracking row.</summary>
-    private void Enqueue(in CharacterSnapshot snapshot, EntityHandle handle, EntityKey key, ZoneId zone)
+    private void Enqueue(in CharacterSave snapshot, EntityHandle handle, EntityKey key, ZoneId zone)
     {
         if (!_sink.TryEnqueue(snapshot))
         {
-            _rejectedSnapshotCount++;
-            _diagnostics?.SnapshotRejected(key, handle, zone);
+            _rejectedSaveCount++;
+            _diagnostics?.SaveRejected(key, handle, zone);
         }
     }
 
@@ -900,7 +667,7 @@ public sealed class CharacterSnapshotSystem : ISystem
     }
 
     /// <summary>Compares the saved and current snapshot state, excluding the extraction tick.</summary>
-    private static bool HasChanged(in CharacterSnapshot previous, in CharacterSnapshot current) =>
+    private static bool HasChanged(in CharacterSave previous, in CharacterSave current) =>
         !previous.Position.Equals(current.Position) || !current.SameExceptPosition(in previous);
 
     /// <summary>Compares the saved active statuses in order.</summary>
@@ -947,110 +714,57 @@ public sealed class CharacterSnapshotSystem : ISystem
         return missing;
     }
 
-    /// <summary>Builds one snapshot from the required and optional components of a player.</summary>
-    private CharacterSnapshot Build(
+    /// <summary>Values a save could not be loaded from again; the last good save is kept instead.</summary>
+    private static RequiredComponents InvalidValues(World world, EntityHandle handle)
+    {
+        var invalid = RequiredComponents.None;
+        var vitals = world.Read<VitalPools>(handle);
+        if (vitals.MaxHp < 0 || vitals.MaxMp < 0 || vitals.Hp < 0 || vitals.Hp > vitals.MaxHp
+            || vitals.Mp < 0 || vitals.Mp > vitals.MaxMp)
+        {
+            invalid |= RequiredComponents.Vitals;
+        }
+
+        var progression = world.Read<ProgressionState>(handle);
+        if (progression.Level < 1 || progression.Experience < 0 || progression.StatPoints < 0)
+        {
+            invalid |= RequiredComponents.Progression;
+        }
+
+        return invalid;
+    }
+
+    /// <summary>Builds the save of one player.</summary>
+    private CharacterSave Build(
         in SystemContext context,
         World world,
         EntityHandle handle,
         EntityKey key,
         ZoneId zone,
-        in CharacterSnapshot previous)
+        in CharacterSave previous)
     {
-        var hasTransfer = world.Has<ZoneTransfer>(handle);
-        var transfer = hasTransfer ? world.Read<ZoneTransfer>(handle) : default;
-        var party = _partyQuery is not null && _partyQuery.TryGetParty(key, out var view)
-            ? view.Id
-            : PartyId.Empty;
-        var sections = world.Components.CaptureSaved(world, handle, context.Tick.Tick);
-        if (_variables?.CaptureCharacterSection(key) is { } variableSection)
+        _sections.Clear();
+        var scope = new SaveScope(context.Content, context.Tick.Tick);
+        world.Components.CaptureSaved(world, handle, in scope, _sections);
+        if (_variables?.CaptureCharacterSection(key) is { } variables)
         {
-            sections = !sections.IsDefaultOrEmpty
-                ? sections.Add(variableSection)
-                : previous.Sections is { IsDefault: false, Length: 1 } kept && kept[0].Equals(variableSection)
-                    ? kept
-                    : [variableSection];
+            _sections.Add(variables);
         }
-        var progression = world.Read<ProgressionState>(handle);
-        var statValues = CaptureStats(context.Content, progression, previous.Stats);
-        var equipment = world.Read<EquipmentState>(handle);
-        var customEquipment = CaptureCustomEquipment(context.Content, equipment, previous.CustomEquipment);
-        var customPools = world.Components.TryGet<CustomVitals>(out _) && world.Has<CustomVitals>(handle)
-            ? world.Read<CustomVitals>(handle)
-            : default;
-        var customVitals = CaptureCustomVitals(context.Content, customPools, previous.CustomVitals);
-        var activeStatuses = CaptureActiveStatuses(
-            context.Content,
-            world.Components.TryGet<ActiveStatuses>(out _) && world.Has<ActiveStatuses>(handle)
-                ? world.Read<ActiveStatuses>(handle)
-                : default,
-            context.Tick.Tick.Value,
-            previous.ActiveStatuses);
 
-        return new CharacterSnapshot(
+        var equipment = world.Read<EquipmentState>(handle);
+        return new CharacterSave(
             key,
             handle,
             zone,
             context.Tick.Tick,
             context.Content.Revision,
-            context.Content.SchemaVersion,
-            CharacterSnapshot.CurrentSchemaVersion,
             world.Read<Position>(handle),
             world.Read<PlayerProfile>(handle),
-            world.Read<Appearance>(handle),
-            world.Read<VitalPools>(handle),
-            progression,
+            world.Read<ProgressionState>(handle).Level,
             world.Read<InventoryState>(handle),
             equipment,
-            world.Read<HotbarState>(handle),
-            world.Has<QuestLog>(handle) ? world.Read<QuestLog>(handle) : default,
-            party,
-            hasTransfer && transfer.HasTarget,
-            transfer,
-            sections,
-            statValues,
-            customEquipment,
-            customVitals,
-            activeStatuses);
-    }
-
-    /// <summary>Captures active statuses that survive logout, keyed by status key with remaining ticks.</summary>
-    private ImmutableArray<StatusSaveValue> CaptureActiveStatuses(
-        ContentSnapshot content,
-        in ActiveStatuses statuses,
-        long currentTick,
-        ImmutableArray<StatusSaveValue> previous)
-    {
-        if (statuses.IsEmpty)
-        {
-            return ImmutableArray<StatusSaveValue>.Empty;
-        }
-
-        _statuses.Clear();
-        var slots = statuses.Slots;
-        for (var i = 0; i < slots.Length; i++)
-        {
-            var slot = slots[i];
-            if (slot.IsEmpty || !content.Definitions.Statuses.TryGet(slot.StatusId, out var def))
-            {
-                continue;
-            }
-
-            if ((def.EndTriggers & CryBits.Content.Definitions.StatusEndTrigger.Logout) != 0)
-            {
-                continue;
-            }
-
-            var remaining = slot.ExpiresAtTick > 0 ? Math.Max(1L, slot.ExpiresAtTick - currentTick) : 0L;
-            _statuses.Add(new StatusSaveValue(
-                def.Key,
-                slot.Caster,
-                remaining,
-                slot.ShieldRemaining,
-                slot.Stacks,
-                def.CountsOffline));
-        }
-
-        return Keep(previous, _statuses);
+            Keep(previous.Sections, _sections),
+            CaptureCustomEquipment(context.Content, equipment, previous.CustomEquipment));
     }
 
     /// <summary>Captures every content-defined equipment slot, worn or empty, by its stable key.</summary>
@@ -1086,52 +800,6 @@ public sealed class CharacterSnapshotSystem : ISystem
         }
 
         return Keep(previous, _customEquipment);
-    }
-
-    /// <summary>Captures every content-defined vital pool by its stable key.</summary>
-    private ImmutableArray<VitalSaveValue> CaptureCustomVitals(
-        ContentSnapshot content,
-        in CustomVitals pools,
-        ImmutableArray<VitalSaveValue> previous)
-    {
-        var definitions = content.Definitions.Vitals;
-        if (definitions.Count == 0)
-        {
-            return ImmutableArray<VitalSaveValue>.Empty;
-        }
-
-        var all = definitions.All;
-        var count = Math.Min(all.Length, CustomVitals.Capacity);
-        _customVitals.Clear();
-        for (var index = 0; index < count; index++)
-        {
-            _customVitals.Add(new VitalSaveValue(all[index].Key, pools.Current(index)));
-        }
-
-        return Keep(previous, _customVitals);
-    }
-
-    /// <summary>Captures every content-defined stat allocation by its stable key.</summary>
-    private ImmutableArray<StatSaveValue> CaptureStats(
-        ContentSnapshot content,
-        in ProgressionState progression,
-        ImmutableArray<StatSaveValue> previous)
-    {
-        var stats = content.Definitions.Stats;
-        if (stats.Count == 0)
-        {
-            return ImmutableArray<StatSaveValue>.Empty;
-        }
-
-        var all = stats.All;
-        var count = Math.Min(all.Length, StatValues.Capacity);
-        _stats.Clear();
-        for (var index = 0; index < count; index++)
-        {
-            _stats.Add(new StatSaveValue(all[index].Key, progression.CustomStats.Get(index)));
-        }
-
-        return Keep(previous, _stats);
     }
 
     /// <summary>Reports every missing required component through the diagnostics port and the trace channel.</summary>
@@ -1179,7 +847,7 @@ public sealed class CharacterSnapshotSystem : ISystem
 
         Trace.TraceError(
             FormattableString.Invariant(
-                $"CharacterSnapshotSystem: player {handle} in zone {zone} is missing required component(s) {missing}; the last known good snapshot is retained and the session is marked degraded."));
+                $"CharacterSaveSystem: player {handle} in zone {zone} is missing required component(s) {missing}; the last known good snapshot is retained and the session is marked degraded."));
     }
 
     /// <summary>Finds the tracking row of one durable character identity, or <c>-1</c>.</summary>
@@ -1201,7 +869,7 @@ public sealed class CharacterSnapshotSystem : ISystem
     {
         public EntityKey Key;
         public EntityHandle Handle;
-        public CharacterSnapshot Snapshot;
+        public CharacterSave Snapshot;
         public long LastSavedTick;
         public bool Tracked;
         public bool HasSnapshot;

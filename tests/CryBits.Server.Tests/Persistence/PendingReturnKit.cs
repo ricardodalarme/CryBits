@@ -12,9 +12,8 @@ internal static class PendingReturnKit
     public static CharacterRecord EnterAgain(CharacterRecord saved, EntityKey key)
     {
         var persistence = new TickCharacterPersistence(new NullWorker(), new TickRate(30));
-        var spawn = CharacterStateMapper.ToSpawn(saved, key, 0);
-        Assert.True(spawn.IsSuccess);
-        return persistence.Ledger.ReturnPending(spawn.Value).Record;
+        var spawn = TestSpawns.Spawn(saved, key);
+        return persistence.Ledger.ReturnPending(spawn).Record;
     }
 
     public static int Total(CharacterRecord record) => record.State.Inventory.Sum(slot => slot.Amount);

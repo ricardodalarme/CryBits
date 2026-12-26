@@ -1,18 +1,18 @@
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Shared.Progression;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
+using CryBits.Contracts.Common;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Effects;
-using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Tests.Systems.Inventory;
-using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Gameplay.Server.Requests;
+using CryBits.Gameplay.Server.Tests.Systems.Inventory;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Leveling;
 
@@ -90,12 +90,14 @@ public sealed class ClassGrowthTests
         Award(zone, 1, (hero, 60));
         zone.RunPhase(SystemPhase.Simulation, 2);
 
-        var saved = Assert.Single(
-            zone.World.Components.CaptureSaved(zone.World, hero, CryBits.Core.Time.Tick.Zero),
-            static section => section.Name == "rpg.level_reward");
+        var scope = new CryBits.Contracts.Modules.SaveScope(
+            CryBits.Content.Catalogs.ContentSnapshot.Empty, CryBits.Core.Time.Tick.Zero);
+        var sections = new List<CryBits.Contracts.Modules.ModuleSaveSection>();
+        zone.World.Components.CaptureSaved(zone.World, hero, in scope, sections);
+        var saved = Assert.Single(sections, static section => section.Name == "rpg.level_reward");
         var other = zone.AddPlayer(2, new TilePosition(2, 1));
 
-        Assert.True(zone.World.Components.TryRestoreSaved(zone.World, other, CryBits.Core.Time.Tick.Zero, saved.Name, saved.Data));
+        Assert.True(zone.World.Components.TryRestoreSaved(zone.World, other, in scope, saved));
         Assert.Equal(zone.World.Read<PendingLevelReward>(hero), zone.World.Read<PendingLevelReward>(other));
     }
 

@@ -1,6 +1,3 @@
-using System.Globalization;
-using System.Net;
-using System.Net.Sockets;
 using CryBits.Cli.Mcp;
 using CryBits.Cli.Services;
 using CryBits.Content.Catalogs;
@@ -21,6 +18,9 @@ using CryBits.Server.World;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
+using System.Globalization;
+using System.Net;
+using System.Net.Sockets;
 
 namespace CryBits.Cli.Replay;
 
@@ -318,7 +318,6 @@ public static class Replayer
                 join.Name,
                 state.ClassId,
                 state,
-                state.SchemaVersion,
                 new ContentRevision(recording.Revision),
                 Version: 0,
                 now,

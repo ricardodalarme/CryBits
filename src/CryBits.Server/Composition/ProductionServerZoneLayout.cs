@@ -7,7 +7,7 @@ using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Registration;
-using CryBits.Gameplay.Server.Snapshots;
+using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Server.Admin;
@@ -88,7 +88,7 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
 
     /// <summary>Creates the layout for a fixed set of zones.</summary>
     /// <param name="zones">The zone identities to simulate. An empty sequence is refused.</param>
-    /// <param name="snapshotSink">
+    /// <param name="saveSink">
     /// The sink the character snapshot system enqueues to. Required: a zone that cannot extract a character
     /// snapshot would silently skip a required save.
     /// </param>
@@ -102,8 +102,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
     /// <param name="groundItemDespawnTicks">
     /// The ground-item lifetime, or <see cref="GroundItemSystem.DefaultDespawnTicks"/>.
     /// </param>
-    /// <param name="snapshotOptions">
-    /// The character snapshot cadence, or <see cref="CharacterSnapshotOptions.Default"/>.
+    /// <param name="saveOptions">
+    /// The character snapshot cadence, or <see cref="CharacterSaveOptions.Default"/>.
     /// </param>
     /// <param name="loggerFactory">The logger factory, or <see langword="null"/> for none.</param>
     /// <param name="partyRegistry">
@@ -126,7 +126,7 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
     /// </param>
     /// <param name="itemHistory">The item and money history port, or <see langword="null"/> when history is off.</param>
     /// <param name="variables">The world's variable store, or <see langword="null"/> for a fresh one.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="zones"/> or <paramref name="snapshotSink"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="zones"/> or <paramref name="saveSink"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
     /// <paramref name="zones"/> is empty, names an empty identity, or declares a zone twice.
     /// </exception>
@@ -136,12 +136,12 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
     /// </exception>
     public ProductionServerZoneLayout(
         IEnumerable<ZoneId> zones,
-        ICharacterSnapshotSink snapshotSink,
+        ICharacterSaveSink saveSink,
         ulong worldSeed = DefaultWorldSeed,
         ITradeJournal? tradeJournal = null,
         IItemCustodyJournal? itemCustody = null,
         int groundItemDespawnTicks = GroundItemSystem.DefaultDespawnTicks,
-        CharacterSnapshotOptions? snapshotOptions = null,
+        CharacterSaveOptions? saveOptions = null,
         ILoggerFactory? loggerFactory = null,
         PartyRegistry? partyRegistry = null,
         EffectHandlerRegistry? effectHandlers = null,
@@ -152,7 +152,7 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
         VariableStore? variables = null)
     {
         ArgumentNullException.ThrowIfNull(zones);
-        ArgumentNullException.ThrowIfNull(snapshotSink);
+        ArgumentNullException.ThrowIfNull(saveSink);
         ArgumentOutOfRangeException.ThrowIfNegative(groundItemDespawnTicks);
 
         var ids = new List<ZoneId>();
@@ -222,9 +222,9 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
             var descriptors = BuildDescriptors(
                 registry,
                 parties,
-                snapshotSink,
+                saveSink,
                 groundItemDespawnTicks,
-                snapshotOptions,
+                saveOptions,
                 effectHandlers,
                 modules,
                 _services,
@@ -387,7 +387,7 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
 
     /// <summary>Builds the layout from the server configuration.</summary>
     /// <param name="options">The server options.</param>
-    /// <param name="snapshotSink">The character snapshot sink.</param>
+    /// <param name="saveSink">The character snapshot sink.</param>
     /// <param name="tradeJournal">The trade durability port, or <see langword="null"/> for a bounded in-memory one.</param>
     /// <param name="loggerFactory">The logger factory, or <see langword="null"/> for none.</param>
     /// <param name="partyRegistry">The shared world-scoped party registry, or <see langword="null"/> for a fresh one.</param>
@@ -414,7 +414,7 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
     /// </remarks>
     public static ProductionServerZoneLayout Create(
         ServerOptions options,
-        ICharacterSnapshotSink snapshotSink,
+        ICharacterSaveSink saveSink,
         ITradeJournal? tradeJournal = null,
         ILoggerFactory? loggerFactory = null,
         PartyRegistry? partyRegistry = null,
@@ -468,7 +468,7 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
 
         return new ProductionServerZoneLayout(
             zones,
-            snapshotSink,
+            saveSink,
             options.ZoneWorldSeed,
             tradeJournal,
             itemCustody: itemCustody,
@@ -529,9 +529,9 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
     private static SystemDescriptor[] BuildDescriptors(
         TradeRegistry trades,
         PartyRegistry parties,
-        ICharacterSnapshotSink snapshotSink,
+        ICharacterSaveSink saveSink,
         int groundItemDespawnTicks,
-        CharacterSnapshotOptions? snapshotOptions,
+        CharacterSaveOptions? saveOptions,
         EffectHandlerRegistry? effectHandlers,
         ServerModel? modules,
         IServiceProvider? services,
@@ -544,14 +544,14 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
         var zoneServices = new ZoneServiceProvider(
             trades,
             parties,
-            snapshotSink,
+            saveSink,
             effectHandlers ?? modules?.EffectHandlers,
             custody,
             history,
             moderation,
             new ServerChatRoutingQuery(parties, trades),
             new GroundItemOptions(groundItemDespawnTicks),
-            snapshotOptions,
+            saveOptions,
             fallback: services,
             variables: variables,
             copy: copy);

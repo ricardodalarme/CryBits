@@ -1,29 +1,29 @@
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Movement;
+using CryBits.Core.Collections;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Inventory;
+using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Registration;
+using CryBits.Gameplay.Server.Saving;
+using CryBits.Gameplay.Server.Tests.Systems.Core;
+using CryBits.Gameplay.Server.Tests.Systems.Inventory;
+using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Maps;
-using CryBits.Contracts.Movement;
+using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Quests;
-using CryBits.Gameplay.Server.Party;
-using CryBits.Gameplay.Server.Trade;
-using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
-using CryBits.Core.Collections;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
-using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Snapshots;
-using CryBits.Gameplay.Server.Tests.Systems.Core;
-using CryBits.Gameplay.Server.Tests.Systems.Inventory;
 using CryBits.Simulation.Zones;
-using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Server.Inventory;
 
 namespace CryBits.Gameplay.Server.Tests.Domain;
 
@@ -188,7 +188,7 @@ internal sealed class RecordingTradeJournal : ITradeJournal
 }
 
 /// <summary>A snapshot sink that records every accepted snapshot and can refuse enqueues by zone.</summary>
-internal sealed class RecordingSnapshotSink : ICharacterSnapshotSink, ICharacterSnapshotRefusalSource
+internal sealed class RecordingSaveSink : ICharacterSaveSink, ICharacterSaveRefusalSource
 {
     private readonly Dictionary<ZoneId, Queue<(EntityKey Key, EntityHandle Handle)>> _refusals = [];
 
@@ -196,7 +196,7 @@ internal sealed class RecordingSnapshotSink : ICharacterSnapshotSink, ICharacter
     internal bool Accept { get; set; } = true;
 
     /// <summary>Gets the accepted snapshots, in enqueue order.</summary>
-    internal List<CharacterSnapshot> Snapshots { get; } = [];
+    internal List<CharacterSave> Saves { get; } = [];
 
     /// <summary>Gets the number of refused snapshots.</summary>
     internal int Rejected { get; private set; }
@@ -220,7 +220,7 @@ internal sealed class RecordingSnapshotSink : ICharacterSnapshotSink, ICharacter
     }
 
     /// <inheritdoc />
-    public bool TryEnqueue(in CharacterSnapshot snapshot)
+    public bool TryEnqueue(in CharacterSave snapshot)
     {
         Attempts++;
 
@@ -230,7 +230,7 @@ internal sealed class RecordingSnapshotSink : ICharacterSnapshotSink, ICharacter
             return false;
         }
 
-        Snapshots.Add(snapshot);
+        Saves.Add(snapshot);
         return true;
     }
 
@@ -260,7 +260,7 @@ internal sealed class RecordingSnapshotSink : ICharacterSnapshotSink, ICharacter
 }
 
 /// <summary>A snapshot diagnostics sink that records every reported violation.</summary>
-internal sealed class RecordingSnapshotDiagnostics : ICharacterSnapshotDiagnostics
+internal sealed class RecordingSaveDiagnostics : ICharacterSaveDiagnostics
 {
     /// <summary>Gets the missing component identities, in report order.</summary>
     internal List<ushort> Missing { get; } = [];
@@ -276,7 +276,7 @@ internal sealed class RecordingSnapshotDiagnostics : ICharacterSnapshotDiagnosti
         Missing.Add(componentId);
 
     /// <inheritdoc />
-    public void SnapshotRejected(EntityKey key, EntityHandle handle, ZoneId zone) => Rejected++;
+    public void SaveRejected(EntityKey key, EntityHandle handle, ZoneId zone) => Rejected++;
 
     /// <inheritdoc />
     public void TrackingExhausted(EntityKey key, EntityHandle handle, ZoneId zone) => TrackingExhaustedReports++;

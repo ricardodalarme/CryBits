@@ -1,18 +1,18 @@
+using CryBits.Contracts.Movement;
+using CryBits.Gameplay.Server.GroundItems;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Saving;
+using CryBits.Gameplay.Server.Spawning;
+using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Maps;
-using CryBits.Contracts.Movement;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Server.GroundItems;
-using CryBits.Gameplay.Server.Party;
-using CryBits.Gameplay.Server.Spawning;
-using CryBits.Gameplay.Server.Trade;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Snapshots;
 
 namespace CryBits.Gameplay.Server.Tests.Domain;
 
@@ -34,7 +34,7 @@ public sealed class DomainPlanTests
         var npcSpawn = IndexOf(zone, typeof(NpcSpawnSystem));
         var party = IndexOf(zone, typeof(PartySystem));
         var trade = IndexOf(zone, typeof(TradeSystem));
-        var snapshots = IndexOf(zone, typeof(CharacterSnapshotSystem));
+        var snapshots = IndexOf(zone, typeof(CharacterSaveSystem));
 
         Assert.True(groundItems < npcSpawn);
         Assert.True(npcSpawn < party);
@@ -66,7 +66,7 @@ public sealed class DomainPlanTests
         Assert.Contains("rpg.ground_items", party.RunsAfter);
         Assert.Contains("rpg.npc_spawn", party.RunsAfter);
 
-        var snapshots = zone.Graph.Systems[IndexOf(zone, typeof(CharacterSnapshotSystem))];
+        var snapshots = zone.Graph.Systems[IndexOf(zone, typeof(CharacterSaveSystem))];
         Assert.Empty(snapshots.Writes);
         Assert.Contains(typeof(Position), snapshots.Reads);
         Assert.Contains(typeof(PlayerProfile), snapshots.Reads);
@@ -77,7 +77,8 @@ public sealed class DomainPlanTests
         Assert.Contains(typeof(EquipmentState), snapshots.Reads);
         Assert.Contains(typeof(HotbarState), snapshots.Reads);
         Assert.Contains(typeof(QuestLog), snapshots.Reads);
-        Assert.Contains(typeof(ZoneTransfer), snapshots.Reads);
+        Assert.Contains(typeof(CryBits.Gameplay.Shared.Vitals.CustomVitals), snapshots.Reads);
+        Assert.Contains(typeof(CryBits.Gameplay.Shared.Statuses.ActiveStatuses), snapshots.Reads);
     }
 
     /// <summary>The persistence phase runs the snapshot system after every gameplay phase.</summary>
@@ -85,12 +86,12 @@ public sealed class DomainPlanTests
     public void Snapshot_extraction_runs_at_the_end_of_the_tick()
     {
         var zone = new DomainZone(DomainTestKit.Content());
-        var snapshots = IndexOf(zone, typeof(CharacterSnapshotSystem));
+        var snapshots = IndexOf(zone, typeof(CharacterSaveSystem));
 
         for (var index = 0; index < zone.Graph.Systems.Count; index++)
         {
             var system = zone.Graph.Systems[index];
-            if (system.SystemType == typeof(CharacterSnapshotSystem))
+            if (system.SystemType == typeof(CharacterSaveSystem))
             {
                 Assert.Equal(SystemPhase.Persistence, system.Phase);
                 continue;

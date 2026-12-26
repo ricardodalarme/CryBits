@@ -9,7 +9,7 @@ using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Effects;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Registration;
-using CryBits.Gameplay.Server.Snapshots;
+using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
@@ -66,7 +66,7 @@ public sealed class HarnessWorld
     private readonly HarnessSchemaHashes _schemaHashes;
     private readonly PartyRegistry _partyRegistry;
     private readonly TradeRegistry _tradeRegistry;
-    private readonly ICharacterSnapshotSink _snapshotSink;
+    private readonly ICharacterSaveSink _saveSink;
 
     private ImmutableArray<ScenarioAction> _actions = ImmutableArray<ScenarioAction>.Empty;
     private int _actionIndex;
@@ -96,15 +96,15 @@ public sealed class HarnessWorld
         _partyRegistry = new PartyRegistry(PartyRules.Default, options.PartyIdSeed);
         TradeJournal = options.TradeJournal ?? new InMemoryTradeJournal();
         _tradeRegistry = new TradeRegistry(TradeRules.Default, options.Zone, TradeJournal, options.TradeIdSeed);
-        _snapshotSink = options.SnapshotSink ?? new RecordingCharacterSnapshotSink();
+        _saveSink = options.SnapshotSink ?? new RecordingCharacterSaveSink();
 
         var zoneServices = new ZoneServiceProvider(
             _tradeRegistry,
             _partyRegistry,
-            _snapshotSink,
+            _saveSink,
             server.EffectHandlers,
             groundItemOptions: new GroundItemOptions(options.GroundItemDespawnTicks),
-            snapshotOptions: options.SnapshotOptions);
+            saveOptions: options.SnapshotOptions);
 
         Graph = server.CreateSystems(world, zoneServices, Boundary);
     }
@@ -146,7 +146,7 @@ public sealed class HarnessWorld
     public ITradeJournal TradeJournal { get; }
 
     /// <summary>Gets the character snapshot sink the extraction system enqueues to.</summary>
-    public ICharacterSnapshotSink SnapshotSink => _snapshotSink;
+    public ICharacterSaveSink SnapshotSink => _saveSink;
 
     /// <summary>Gets the tick the zone currently represents.</summary>
     public Tick Tick => State.Tick;

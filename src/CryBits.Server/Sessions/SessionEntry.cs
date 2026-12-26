@@ -343,7 +343,7 @@ internal sealed class SessionEntry
                 }
 
                 _characterId = selected.Spawn.CharacterId;
-                Volatile.Write(ref _character, CharacterStateMapper.ToSnapshot(selected.Spawn));
+                Volatile.Write(ref _character, new SessionCharacter(selected.Spawn));
                 if (await CloseIfBannedAsync(AccountId, _characterId, cancellationToken).ConfigureAwait(false))
                 {
                     return;
@@ -371,7 +371,7 @@ internal sealed class SessionEntry
                 _characterId = completed.Spawn.CharacterId;
                 if (Volatile.Read(ref _character) is null)
                 {
-                    Volatile.Write(ref _character, CharacterStateMapper.ToSnapshot(completed.Spawn));
+                    Volatile.Write(ref _character, new SessionCharacter(completed.Spawn));
                 }
 
                 if (State == SessionState.LoadingContent)

@@ -4,8 +4,7 @@ namespace CryBits.Persistence.EntityFrameworkCore.Entities;
 /// The stored shape of a <see cref="Models.CharacterRecord"/>.
 /// </summary>
 /// <remarks>
-/// The state document is stored as an opaque JSON text; the provider project owns its serialization
-/// and the rest of the engine never sees it.
+/// Goods and sections are stored as opaque JSON text; the provider project owns their serialization.
 /// </remarks>
 public sealed class CharacterEntity
 {
@@ -24,11 +23,32 @@ public sealed class CharacterEntity
     /// <summary>The character's class at the row level.</summary>
     public Guid ClassId { get; set; }
 
-    /// <summary>The serialized durable character document.</summary>
-    public string StateJson { get; set; } = string.Empty;
+    /// <summary>The zone the character was last in.</summary>
+    public Guid ZoneId { get; set; }
 
-    /// <summary>The schema version of <see cref="StateJson"/>.</summary>
-    public int StateSchemaVersion { get; set; }
+    /// <summary>The map the character was last on.</summary>
+    public Guid MapId { get; set; }
+
+    /// <summary>The world X position in sub-tile units.</summary>
+    public int WorldX { get; set; }
+
+    /// <summary>The world Y position in sub-tile units.</summary>
+    public int WorldY { get; set; }
+
+    /// <summary>The name of the facing direction.</summary>
+    public string Facing { get; set; } = string.Empty;
+
+    /// <summary>The level, for lists and search.</summary>
+    public int Level { get; set; }
+
+    /// <summary>The total played time in ticks.</summary>
+    public long PlayedTicks { get; set; }
+
+    /// <summary>The bag, equipment and owed items.</summary>
+    public string GoodsJson { get; set; } = string.Empty;
+
+    /// <summary>The named, versioned sections.</summary>
+    public string SectionsJson { get; set; } = string.Empty;
 
     /// <summary>The content revision the state was written against.</summary>
     public Guid ContentRevision { get; set; }

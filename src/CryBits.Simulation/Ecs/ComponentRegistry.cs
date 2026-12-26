@@ -1,11 +1,10 @@
 using CryBits.Contracts.Modules;
-using System.Reflection;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
+using System.Reflection;
 
 namespace CryBits.Simulation.Ecs;
 
@@ -108,55 +107,47 @@ public sealed class ComponentRegistry
         return column;
     }
 
-    /// <summary>Captures every saved component present on an entity into named sections.</summary>
+    /// <summary>Adds the section of every saved component present on an entity, in component id order.</summary>
     /// <param name="world">The world that owns the entity.</param>
     /// <param name="handle">The entity to capture.</param>
-    /// <param name="now">The current tick.</param>
-    /// <returns>The sections in component id order; empty when no saved component is present.</returns>
+    /// <param name="scope">The content and tick to write against.</param>
+    /// <param name="sections">The list the sections are added to.</param>
     /// <remarks>
-    /// Capture runs on the tick thread and never mutates the entity. The result is deterministic because
-    /// the saved columns stay in component id order.
+    /// Capture runs on the tick thread and never mutates the entity. A section is the same instance while what
+    /// it holds is unchanged, so an unchanged character costs no allocation.
     /// </remarks>
-    public ImmutableArray<ModuleSaveSection> CaptureSaved(World world, EntityHandle handle, Tick now)
+    public void CaptureSaved(World world, EntityHandle handle, in SaveScope scope, List<ModuleSaveSection> sections)
     {
         ArgumentNullException.ThrowIfNull(world);
-        if (_saved.Count == 0)
-        {
-            return ImmutableArray<ModuleSaveSection>.Empty;
-        }
-
-        var builder = ImmutableArray.CreateBuilder<ModuleSaveSection>(_saved.Count);
+        ArgumentNullException.ThrowIfNull(sections);
         for (var index = 0; index < _saved.Count; index++)
         {
-            if (_saved[index].TryCapture(world, handle, now, out var data))
+            if (_saved[index].Capture(world, handle, in scope) is { } section)
             {
-                builder.Add(new ModuleSaveSection(_saved[index].Name, ModuleSaveSection.FirstVersion, data));
+                sections.Add(section);
             }
         }
-
-        return builder.Count == 0 ? ImmutableArray<ModuleSaveSection>.Empty : builder.ToImmutable();
     }
 
     /// <summary>Restores one saved component section onto an entity.</summary>
     /// <param name="world">The world that owns the entity.</param>
     /// <param name="handle">The entity to restore onto.</param>
-    /// <param name="now">The current tick.</param>
-    /// <param name="name">The section name, which is the component name.</param>
-    /// <param name="data">The serialized section payload.</param>
+    /// <param name="scope">The content and tick to read against.</param>
+    /// <param name="section">The saved section, named after its component.</param>
     /// <returns>
     /// <see langword="true"/> when a registered saved component accepted the section; <see langword="false"/>
-    /// when no registered component owns that name or the payload is not readable as that component.
+    /// when no registered component owns that name or the section cannot be read as that component.
     /// </returns>
     /// <remarks>
     /// A name with no registered component is an unknown section: it is left untouched in the durable
     /// state so removing a module never destroys its data.
     /// </remarks>
-    public bool TryRestoreSaved(World world, EntityHandle handle, Tick now, string name, string data)
+    public bool TryRestoreSaved(World world, EntityHandle handle, in SaveScope scope, ModuleSaveSection section)
     {
         ArgumentNullException.ThrowIfNull(world);
-        ArgumentNullException.ThrowIfNull(name);
-        ArgumentNullException.ThrowIfNull(data);
-        return _savedByName.TryGetValue(name, out var saved) && saved.TryRestore(world, handle, now, data);
+        ArgumentNullException.ThrowIfNull(section);
+        return _savedByName.TryGetValue(section.Name, out var saved)
+            && saved.TryRestore(world, handle, in scope, section);
     }
 
     /// <summary>Returns <see langword="true"/> when a saved component is registered under a name.</summary>

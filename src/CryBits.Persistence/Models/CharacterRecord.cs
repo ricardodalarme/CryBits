@@ -15,10 +15,8 @@ namespace CryBits.Persistence.Models;
 /// <c>persistence.conflict</c> instead of overwriting newer state.
 /// </para>
 /// <para>
-/// <see cref="StateSchemaVersion"/> must equal <see cref="CharacterState.SchemaVersion"/> so a row can
-/// never claim a document version that differs from the document it carries. Assigning
-/// <see cref="State"/> derives the schema version, <see cref="ClassId"/>, and <see cref="NameDisplay"/>
-/// from the document, so the row and document can never disagree.
+/// Assigning <see cref="State"/> derives <see cref="ClassId"/> and <see cref="NameDisplay"/> from the
+/// document, so the row and document can never disagree.
 /// </para>
 /// <para>
 /// <see cref="LastSeenAt"/> is authoritative on the row. <see cref="WithState"/> mirrors a supplied
@@ -40,7 +38,6 @@ namespace CryBits.Persistence.Models;
 /// <param name="NameDisplay">The character name spelling shown in game.</param>
 /// <param name="ClassId">The character's class at the row level.</param>
 /// <param name="State">The durable character document.</param>
-/// <param name="StateSchemaVersion">The schema version of <paramref name="State"/>.</param>
 /// <param name="ContentRevision">The content revision the state was written against.</param>
 /// <param name="Version">The optimistic concurrency token.</param>
 /// <param name="CreatedAt">When the character was created.</param>
@@ -53,7 +50,6 @@ public sealed record CharacterRecord(
     string NameDisplay,
     ContentId<ClassDefinition> ClassId,
     CharacterState State,
-    int StateSchemaVersion,
     ContentRevision ContentRevision,
     long Version,
     DateTimeOffset CreatedAt,
@@ -66,7 +62,6 @@ public sealed record CharacterRecord(
     private readonly CharacterState _state = State ?? throw new ArgumentNullException(nameof(State));
     private readonly string _nameDisplay = ValidateDisplayName(NameDisplay, State);
     private readonly ContentId<ClassDefinition> _classId = RequireClassId(ClassId, State);
-    private readonly int _stateSchemaVersion = ValidateStateSchemaVersion(StateSchemaVersion, State);
     private readonly ContentRevision _contentRevision = RequireContentRevision(ContentRevision);
     private readonly long _version = ValidateVersion(Version);
 
@@ -138,8 +133,7 @@ public sealed record CharacterRecord(
 
     /// <summary>The durable character document.</summary>
     /// <remarks>
-    /// Assigning the document also derives <see cref="StateSchemaVersion"/>, <see cref="ClassId"/>, and
-    /// <see cref="NameDisplay"/>, so a <c>with</c> expression cannot leave the row describing a
+    /// Assigning the document also derives <see cref="ClassId"/> and <see cref="NameDisplay"/>, so a <c>with</c> expression cannot leave the row describing a
     /// different document.
     /// </remarks>
     /// <exception cref="ArgumentNullException">The document is <see langword="null"/>.</exception>
@@ -150,18 +144,9 @@ public sealed record CharacterRecord(
         {
             var state = value ?? throw new ArgumentNullException(nameof(State));
             _state = state;
-            _stateSchemaVersion = state.SchemaVersion;
             _classId = state.ClassId;
             _nameDisplay = state.DisplayName;
         }
-    }
-
-    /// <summary>The schema version of <see cref="State"/>. Derived from the document on assignment.</summary>
-    /// <exception cref="ArgumentException">The value differs from <see cref="CharacterState.SchemaVersion"/>.</exception>
-    public int StateSchemaVersion
-    {
-        get => _stateSchemaVersion;
-        init => _stateSchemaVersion = ValidateStateSchemaVersion(value, State);
     }
 
     /// <summary>The content revision the state was written against.</summary>
@@ -214,20 +199,10 @@ public sealed record CharacterRecord(
             ? throw new ArgumentException("A durable character must record a content revision.", nameof(ContentRevision))
             : value;
 
-    private static int ValidateStateSchemaVersion(int value, CharacterState state) =>
-        value != state.SchemaVersion
-            ? throw new ArgumentException(
-                "The row state schema version must match the state document schema version.",
-                nameof(StateSchemaVersion))
-            : value;
-
     private static long ValidateVersion(long value) =>
         value < 0
             ? throw new ArgumentOutOfRangeException(nameof(Version), value, "The version must not be negative.")
             : value;
-
-    /// <summary>Returns <see langword="true"/> when the row uses the current state schema version.</summary>
-    public bool IsCurrentStateSchema => StateSchemaVersion == CharacterState.CurrentSchemaVersion;
 
     /// <summary>
     /// Produces the record an update writes: the new document and content revision at the current

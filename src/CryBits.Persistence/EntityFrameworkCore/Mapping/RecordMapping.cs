@@ -5,6 +5,7 @@ using CryBits.Core.Results;
 using CryBits.Persistence.EntityFrameworkCore.Entities;
 using CryBits.Persistence.EntityFrameworkCore.Json;
 using CryBits.Persistence.Models;
+using System.Text.Json;
 
 namespace CryBits.Persistence.EntityFrameworkCore.Mapping;
 
@@ -70,17 +71,14 @@ internal static class RecordMapping
             entity.PasswordResetTokenExpiresAt);
     }
 
-    /// <summary>Maps a character record to its stored row, including the serialized document.</summary>
+    /// <summary>Maps a character record to its stored row.</summary>
     /// <param name="record">The character record.</param>
     /// <returns>A new row.</returns>
     public static CharacterEntity ToEntity(CharacterRecord record)
     {
         ArgumentNullException.ThrowIfNull(record);
 
-        var state = record.LastSeenAt is { } lastSeenAt
-            ? record.State with { LastSeenAt = lastSeenAt }
-            : record.State;
-
+        var saved = CharacterStateJson.ToSaved(record.State);
         return new CharacterEntity
         {
             Id = record.Id,
@@ -88,8 +86,15 @@ internal static class RecordMapping
             NameNormalized = record.NameNormalized,
             NameDisplay = record.NameDisplay,
             ClassId = record.ClassId.Value,
-            StateJson = CharacterStateJson.Serialize(state),
-            StateSchemaVersion = state.SchemaVersion,
+            ZoneId = saved.Zone,
+            MapId = saved.Map,
+            WorldX = saved.X,
+            WorldY = saved.Y,
+            Facing = saved.Facing,
+            Level = saved.Level,
+            PlayedTicks = saved.PlayedTicks,
+            GoodsJson = JsonSerializer.Serialize(saved.Goods, CharacterStateJsonContext.Default.SavedGoods),
+            SectionsJson = JsonSerializer.Serialize(saved.Sections, CharacterStateJsonContext.Default.SavedSectionArray),
             ContentRevision = record.ContentRevision.Value,
             Version = record.Version,
             CreatedAt = record.CreatedAt.ToUniversalTime(),
@@ -100,51 +105,39 @@ internal static class RecordMapping
 
     /// <summary>Maps a character row to its durable record.</summary>
     /// <param name="entity">The stored row.</param>
-    /// <returns>The character record, or <c>persistence.invalid_state</c> when the document is unreadable.</returns>
+    /// <returns>The character record, or <c>persistence.invalid_state</c> when the row is unreadable.</returns>
     public static Result<CharacterRecord> ToRecord(CharacterEntity entity)
     {
         ArgumentNullException.ThrowIfNull(entity);
 
-        var state = CharacterStateJson.TryDeserialize(entity.StateJson);
-        if (state.IsFailure)
+        return CharacterStateJson.Read(() =>
         {
-            return Result<CharacterRecord>.Fail(state.Error);
-        }
-
-        if (!CharacterStateJson.TryReadSchemaVersion(entity.StateJson, out var storedSchemaVersion) ||
-            storedSchemaVersion != entity.StateSchemaVersion)
-        {
-            return Result<CharacterRecord>.Fail(
-                PersistenceErrors.InvalidStateError(
-                    $"Character {entity.Id} claims state schema version {entity.StateSchemaVersion} but stores version {storedSchemaVersion}."));
-        }
-
-        // A legacy document is migrated to the current schema by the JSON reader; the returned record
-        // advertises the upgraded document so the next update writes the current schema and version.
-
-        try
-        {
-            return Result<CharacterRecord>.Ok(
-                new CharacterRecord(
-                    entity.Id,
-                    entity.AccountId,
-                    entity.NameNormalized,
-                    entity.NameDisplay,
-                    new ContentId<ClassDefinition>(entity.ClassId),
-                    state.Value,
-                    state.Value.SchemaVersion,
-                    new ContentRevision(entity.ContentRevision),
-                    entity.Version,
-                    entity.CreatedAt,
-                    entity.UpdatedAt,
-                    entity.LastSeenAt));
-        }
-        catch (ArgumentException exception)
-        {
-            return Result<CharacterRecord>.Fail(
-                PersistenceErrors.InvalidStateError(
-                    $"Character {entity.Id} violates a durable invariant: {exception.Message}"));
-        }
+            var state = CharacterStateJson.FromSaved(new SavedCharacter(
+                entity.ZoneId,
+                entity.MapId,
+                entity.WorldX,
+                entity.WorldY,
+                entity.Facing,
+                entity.ClassId,
+                entity.NameDisplay,
+                entity.Level,
+                entity.PlayedTicks,
+                entity.LastSeenAt ?? entity.UpdatedAt,
+                CharacterStateJson.Parse(entity.GoodsJson, CharacterStateJsonContext.Default.SavedGoods),
+                CharacterStateJson.Parse(entity.SectionsJson, CharacterStateJsonContext.Default.SavedSectionArray)));
+            return new CharacterRecord(
+                entity.Id,
+                entity.AccountId,
+                entity.NameNormalized,
+                entity.NameDisplay,
+                state.ClassId,
+                state,
+                new ContentRevision(entity.ContentRevision),
+                entity.Version,
+                entity.CreatedAt,
+                entity.UpdatedAt,
+                entity.LastSeenAt);
+        });
     }
 
     /// <summary>Maps a content revision row to the durable record.</summary>

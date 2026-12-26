@@ -1,12 +1,13 @@
-using CryBits.Server.Admin;
-using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Persistence;
 using CryBits.Persistence.Models;
+using CryBits.Server.Admin;
 using CryBits.Server.Auth;
 using CryBits.Server.Persistence;
+using System.Collections.Immutable;
 
 namespace CryBits.Server.Characters;
 
@@ -116,26 +117,21 @@ public sealed class CharacterService : ICharacterService
 
         var now = _timeProvider.GetUtcNow();
         var state = new CharacterState(
-            CharacterState.CurrentSchemaVersion,
             request.Zone,
             request.Map,
-            request.Tile,
             request.World,
             request.Facing,
             request.ClassId,
             name,
             request.Level,
-            0,
-            0,
-            StatBlock.Zero,
-            new Vitals(request.MaxHp, request.MaxMp, request.MaxHp, request.MaxMp),
             request.Inventory.IsDefault ? ImmutableArray<InventorySlotState>.Empty : request.Inventory,
             ImmutableArray<EquipmentSlotState>.Empty,
-            ImmutableArray<HotbarSlotState>.Empty,
-            ImmutableArray<QuestSlotState>.Empty,
             0,
             now,
-            request.LookId == Guid.Empty ? null : request.LookId);
+            NewCharacterSections.Create(
+                request.Level,
+                new VitalPools(request.MaxHp, request.MaxMp, request.MaxHp, request.MaxMp),
+                new ContentId<LookDefinition>(request.LookId)));
 
         var record = new CharacterRecord(
             Guid.CreateVersion7(),
@@ -144,7 +140,6 @@ public sealed class CharacterService : ICharacterService
             name,
             request.ClassId,
             state,
-            CharacterState.CurrentSchemaVersion,
             request.ContentRevision,
             0,
             now,
@@ -245,7 +240,7 @@ public sealed class CharacterService : ICharacterService
         // A character's durable identity is also its stable world entity key: a reconnect and every party
         // member use the same key, so the world-scoped party aggregate and the character binding agree
         // across sessions instead of minting a fresh key per login.
-        return CharacterStateMapper.ToSpawn(record, new EntityKey(record.Id), accessLevel);
+        return Result<CharacterSpawnRequest>.Ok(new CharacterSpawnRequest(record, new EntityKey(record.Id), accessLevel));
     }
 
     /// <inheritdoc />
@@ -254,12 +249,6 @@ public sealed class CharacterService : ICharacterService
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
-
-        var validation = CharacterStateMapper.Validate(snapshot.Record);
-        if (validation.IsFailure)
-        {
-            return Result<CharacterRecord>.Fail(validation.Error);
-        }
 
         var now = _timeProvider.GetUtcNow();
         var updated = snapshot.Record.WithState(

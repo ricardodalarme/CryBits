@@ -1,7 +1,7 @@
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Server.GroundItems;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.GroundItems;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Server.Characters;
 using CryBits.Server.Persistence;
 
@@ -43,9 +43,9 @@ public sealed class DropShutdownTests
             };
             Assert.True(harness.Persistence.Ledger.TryRecordDrop(in drop));
 
-            var spawn = CharacterStateMapper.ToSpawn(owner, key, 0).Value;
+            var spawn = TestSpawns.Spawn(owner, key);
             Assert.True(harness.Persistence.RequestSave(
-                CharacterStateMapper.ToSnapshot(spawn), CharacterSavePriority.Disconnect));
+                new CryBits.Server.Characters.SessionCharacter(spawn), CharacterSavePriority.Disconnect));
 
             Assert.True(await harness.Host.FlushPersistenceAsync(TimeSpan.FromSeconds(10), ct));
 

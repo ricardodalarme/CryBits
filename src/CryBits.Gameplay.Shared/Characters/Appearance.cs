@@ -1,5 +1,8 @@
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Components;
+using System.Text.Json.Nodes;
 
 namespace CryBits.Gameplay.Shared.Characters;
 
@@ -20,10 +23,34 @@ namespace CryBits.Gameplay.Shared.Characters;
 /// <param name="Hair">The hair style lookup index.</param>
 /// <param name="Body">The body style lookup index.</param>
 /// <param name="Look">The chosen look definition identity, or empty for the fallback sprite.</param>
+// Only the chosen look is saved: the rest comes from the class.
+[Component("rpg.appearance", Saved = true, Version = 1)]
 public readonly record struct Appearance(
     AssetId Sprite,
     int Palette,
     byte Gender,
     byte Hair,
     byte Body,
-    ContentId<LookDefinition> Look = default);
+    ContentId<LookDefinition> Look = default) : ISavedForm<Appearance>
+{
+    /// <inheritdoc />
+    public static string Save(in Appearance value, in SaveScope scope)
+    {
+        var saved = new JsonObject();
+        if (!value.Look.IsEmpty)
+        {
+            saved["look"] = value.Look.Value;
+        }
+
+        return saved.ToJsonString();
+    }
+
+    /// <inheritdoc />
+    public static Appearance Load(string data, Appearance current, in SaveScope scope)
+    {
+        var saved = SavedJson.Object(data);
+        return saved.ContainsKey("look")
+            ? current with { Look = new(Guid.Parse(SavedJson.Text(saved, "look"))) }
+            : current;
+    }
+}

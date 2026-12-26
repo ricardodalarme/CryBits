@@ -1,7 +1,7 @@
-using System.Reflection;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Modules.Wire;
 using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules.Wire;
+using System.Reflection;
 
 namespace CryBits.Contracts.Modules;
 
@@ -154,6 +154,18 @@ public sealed class GameBuilder
         if (components.Length > 0 && components[^1].Number > 255)
         {
             throw new ModuleException($"A game holds at most 255 components; this one needs {components[^1].Number}.");
+        }
+
+        foreach (var component in components)
+        {
+            if (component.Type.GetCustomAttribute<ComponentAttribute>() is { Saved: true, Version: not 1 } saved
+                && (saved.Version < 1
+                    || !component.Type.GetInterfaces().Any(i =>
+                        i.IsGenericType && i.GetGenericTypeDefinition() == typeof(ISaveUpgrade<>))))
+            {
+                throw new ModuleException(
+                    $"Component '{component.Name}' is saved at version {saved.Version} and needs ISaveUpgrade to load older saves.");
+            }
         }
 
         var model = new GameModel(

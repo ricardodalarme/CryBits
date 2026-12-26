@@ -239,7 +239,7 @@ internal static class ProviderTestData
                 : null);
     }
 
-    /// <summary>Creates a character state with a full inventory, equipment set, and hotbar.</summary>
+    /// <summary>Creates a character state with something in every stored field.</summary>
     /// <returns>The character state.</returns>
     public static CharacterState RichState() =>
         TestData.State(
@@ -259,31 +259,13 @@ internal static class ProviderTestData
                     EquipmentSlot.Accessory,
                     new ContentId<ItemDefinition>(Guid.Parse("88888888-0000-0000-0000-000000000003"))),
             ],
-            hotbar:
+            sections:
             [
-                new HotbarSlotState(0, TestData.ItemId),
-                new HotbarSlotState(
-                    9,
-                    new ContentId<ItemDefinition>(Guid.Parse("88888888-0000-0000-0000-000000000004"))),
-            ],
-            quests:
-            [
-                new QuestSlotState(
-                    0,
-                    new ContentId<QuestDefinition>(Guid.Parse("99999999-0000-0000-0000-000000000001")),
-                    2,
-                    1,
-                    0,
-                    0,
-                    Done: false),
-                new QuestSlotState(
-                    3,
-                    new ContentId<QuestDefinition>(Guid.Parse("99999999-0000-0000-0000-000000000002")),
-                    0,
-                    0,
-                    0,
-                    0,
-                    Done: true),
-            ],
-            lookId: Guid.Parse("bbbbbbbb-0000-0000-0000-000000000001"));
+                new ModuleSaveSection("mygame.mining", 1, "{\"level\":3,\"experience\":25}"),
+                new ModuleSaveSection("mygame.removed", 2, "{\"kept\":true}"),
+            ]) with
+        {
+            CustomEquipment = [new CustomEquipmentSlotState("ring", 1, TestData.ItemId)],
+            Owed = [new OwedItemState(TestData.ItemId, 2, 10)],
+        };
 }

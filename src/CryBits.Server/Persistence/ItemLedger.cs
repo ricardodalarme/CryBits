@@ -1,7 +1,7 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using CryBits.Persistence.Models;
 using CryBits.Gameplay.Server.GroundItems;
+using CryBits.Persistence.Models;
 using CryBits.Simulation.Scheduling;
 using Microsoft.Extensions.Logging;
 using System.Globalization;
@@ -479,17 +479,7 @@ public sealed class ItemLedger : IItemCustodyJournal
             }
 
             record = PendingReturns.With(record, kept);
-            var rebuilt = Characters.CharacterStateMapper.ToSpawn(record, spawn.Key, spawn.AccessLevel);
-            if (rebuilt.IsFailure)
-            {
-                _logger.LogError(
-                    "The dropped stacks of character {CharacterId} could not be returned ({Error}); they stay pending.",
-                    spawn.CharacterId,
-                    rebuilt.Error.Message);
-                return spawn;
-            }
-
-            return rebuilt.Value;
+            return spawn with { Record = record };
         }
     }
 

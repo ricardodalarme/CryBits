@@ -1,5 +1,4 @@
 using CryBits.Contracts.Common;
-using System.Buffers;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;
@@ -15,6 +14,7 @@ using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Game;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
+using System.Buffers;
 
 namespace CryBits.Server.Tests.Ingress;
 
@@ -161,15 +161,14 @@ internal static class IngressTestKit
             inboxCapacity: 16);
 
         record ??= TestData.Character();
-        var spawn = CharacterStateMapper.ToSpawn(record, key ?? PlayerKey, accessLevel: 0);
-        Assert.True(spawn.IsSuccess);
+        var spawn = TestSpawns.Spawn(record, key ?? PlayerKey);
 
         actor.TryEnqueue(new SessionMessage.TransportAccepted());
         actor.TryEnqueue(new SessionMessage.AuthenticationSucceeded(record.AccountId));
         actor.TryEnqueue(new SessionMessage.CharacterSelectionStarted());
         actor.TryEnqueue(new SessionMessage.CharacterSelected(record.Id));
         await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
-        Assert.True(await actor.AttachCharacterAsync(spawn.Value, TestContext.Current.CancellationToken));
+        Assert.True(await actor.AttachCharacterAsync(spawn, TestContext.Current.CancellationToken));
         actor.TryEnqueue(new SessionMessage.ContentLoaded());
         await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
         actor.TryEnqueue(new SessionMessage.ZoneReadyReceived(new ZoneReady(record.State.Zone.Value, Guid.CreateVersion7())));

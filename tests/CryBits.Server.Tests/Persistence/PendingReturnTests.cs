@@ -1,8 +1,8 @@
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Server.GroundItems;
-using CryBits.Gameplay.Server.Trade;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.GroundItems;
+using CryBits.Gameplay.Server.Trade;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Persistence.Models;
 using CryBits.Server.Characters;
 using CryBits.Server.Persistence;
@@ -169,7 +169,7 @@ public sealed class PendingReturnTests
         Drop();
         var saved = Save(_owner);
 
-        var spawn = CharacterStateMapper.ToSpawn(saved, _key, 0).Value;
+        var spawn = TestSpawns.Spawn(saved, _key);
 
         Assert.Equal(Total(saved), Total(_persistence.Ledger.ReturnPending(spawn).Record));
     }
@@ -190,7 +190,7 @@ public sealed class PendingReturnTests
         Assert.Equal(Total(stored), Total(EnterAgain(stored, _key)));
 
         // A session that loaded its record just before the pickup must not get the stack either.
-        var spawn = CharacterStateMapper.ToSpawn(loadedBeforeThePickup, _key, 0).Value;
+        var spawn = TestSpawns.Spawn(loadedBeforeThePickup, _key);
         Assert.Equal(Total(stored), Total(_persistence.Ledger.ReturnPending(spawn).Record));
     }
 
@@ -287,7 +287,7 @@ public sealed class PendingReturnTests
         Assert.Equal(2, Assert.Single(PendingAmounts(_worker.Saved[^1])));
 
         // Two still lie on the ground: they are not given back while they do.
-        var spawn = CharacterStateMapper.ToSpawn(_worker.Saved[^1], _key, 0).Value;
+        var spawn = TestSpawns.Spawn(_worker.Saved[^1], _key);
         Assert.Equal(Total(_worker.Saved[^1]), Total(_persistence.Ledger.ReturnPending(spawn).Record));
 
         // After a restart nothing lies on the ground, so both come back.
@@ -306,18 +306,13 @@ public sealed class PendingReturnTests
         _ = _persistence.Pump(new Tick(_tick += 600));
 
         // A retained entry would still overrule the old record from memory; a pruned one takes it as given.
-        var spawn = CharacterStateMapper.ToSpawn(listing, _key, 0).Value;
+        var spawn = TestSpawns.Spawn(listing, _key);
         Assert.Equal(Total(listing) + 1, Total(_persistence.Ledger.ReturnPending(spawn).Record));
     }
 
     /// <summary>The amount on each line of the list of dropped stacks in a record.</summary>
     private static int[] PendingAmounts(CharacterRecord record) =>
-    [
-        .. record.State.Sections
-            .Where(section => section.Name == ModuleSaveSection.PendingReturnsName)
-            .SelectMany(section => section.Data.Split('\n'))
-            .Select(line => int.Parse(line.Split('|')[^2], System.Globalization.CultureInfo.InvariantCulture)),
-    ];
+        [.. record.State.Owed.Select(static owed => owed.Amount)];
 
     private InventoryState Drop()
     {
@@ -333,8 +328,8 @@ public sealed class PendingReturnTests
 
     private CharacterRecord Save(CharacterRecord loaded)
     {
-        var spawn = CharacterStateMapper.ToSpawn(loaded, _key, 0).Value;
-        Assert.True(_persistence.RequestSave(CharacterStateMapper.ToSnapshot(spawn), CharacterSavePriority.Disconnect));
+        var spawn = TestSpawns.Spawn(loaded, _key);
+        Assert.True(_persistence.RequestSave(new CryBits.Server.Characters.SessionCharacter(spawn), CharacterSavePriority.Disconnect));
         _ = _persistence.Pump(new Tick(++_tick));
         return _worker.Saved[^1];
     }

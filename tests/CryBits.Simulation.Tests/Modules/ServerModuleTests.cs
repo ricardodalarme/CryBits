@@ -1,36 +1,36 @@
-using CryBits.Gameplay.Shared.Registration;
-using CryBits.Gameplay.Server.Effects;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Server.Inventory;
-using CryBits.Gameplay.Server.Party;
-using CryBits.Gameplay.Server.Progression;
-using CryBits.Gameplay.Server.Trade;
-using CryBits.Contracts.Modules;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
+using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
-using CryBits.Simulation.Modules;
+using CryBits.Gameplay.Server.Effects;
+using CryBits.Gameplay.Server.Inventory;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Progression;
+using CryBits.Gameplay.Server.Registration;
+using CryBits.Gameplay.Server.Trade;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Simulation.Buffers;
-using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
+using CryBits.Simulation.Modules;
+using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Tests.Harness;
 using CryBits.Simulation.Tests.Motion;
 using CryBits.Simulation.Zones;
 using CryBits.Testing;
 using CryBits.Testing.Fakes;
 using CryBits.Testing.Hashing;
-using CryBits.Simulation.Scheduling;
 using Mining.Server;
 using Mining.Shared;
-using CryBits.Gameplay.Server.Registration;
 
 namespace CryBits.Simulation.Tests.Modules;
 
@@ -642,7 +642,7 @@ public sealed class ServerModuleTests
         var services = new ZoneServiceProvider(
             new TradeRegistry(TradeRules.Default, TestMapCatalog.ZoneId, new InMemoryTradeJournal()),
             new PartyRegistry(PartyRules.Default),
-            new RecordingCharacterSnapshotSink(),
+            new RecordingCharacterSaveSink(),
             server.EffectHandlers);
 
         SystemGraph graph = server.CreateSystems(world, services);

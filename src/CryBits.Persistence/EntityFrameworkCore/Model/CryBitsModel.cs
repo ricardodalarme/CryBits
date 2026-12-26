@@ -82,7 +82,7 @@ internal static class CryBitsModel
         entity.ToTable("characters", table =>
         {
             table.HasCheckConstraint("ck_characters_version", "\"Version\" >= 0");
-            table.HasCheckConstraint("ck_characters_state_schema_version", "\"StateSchemaVersion\" >= 1");
+            table.HasCheckConstraint("ck_characters_level", "\"Level\" >= 1");
             table.HasCheckConstraint("ck_characters_name_normalized", "length(\"NameNormalized\") > 0");
         });
 
@@ -91,8 +91,15 @@ internal static class CryBitsModel
         entity.Property(character => character.NameNormalized).HasMaxLength(64).IsRequired();
         entity.Property(character => character.NameDisplay).HasMaxLength(64).IsRequired();
         entity.Property(character => character.ClassId);
-        entity.Property(character => character.StateJson).HasColumnType(types.Json).IsRequired();
-        entity.Property(character => character.StateSchemaVersion);
+        entity.Property(character => character.ZoneId);
+        entity.Property(character => character.MapId);
+        entity.Property(character => character.WorldX);
+        entity.Property(character => character.WorldY);
+        entity.Property(character => character.Facing).HasMaxLength(16).IsRequired();
+        entity.Property(character => character.Level);
+        entity.Property(character => character.PlayedTicks);
+        entity.Property(character => character.GoodsJson).HasColumnType(types.Json).IsRequired();
+        entity.Property(character => character.SectionsJson).HasColumnType(types.Json).IsRequired();
         entity.Property(character => character.ContentRevision);
         entity.Property(character => character.Version).IsConcurrencyToken();
         entity.Property(character => character.CreatedAt).HasColumnType(types.Timestamp);

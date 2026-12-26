@@ -2,6 +2,7 @@ using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Components;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
+using System.Text.Json.Nodes;
 
 namespace CryBits.Gameplay.Shared.Vitals;
 
@@ -20,8 +21,9 @@ namespace CryBits.Gameplay.Shared.Vitals;
 /// pool once the spawner fills it from content.
 /// </para>
 /// </remarks>
-[Component("rpg.custom_vitals", SeenBy = Audience.Owner)]
-public readonly struct CustomVitals : IEquatable<CustomVitals>
+// The current values are saved by vital key; the maximums come from the content.
+[Component("rpg.custom_vitals", Saved = true, Version = 1, SeenBy = Audience.Owner)]
+public readonly struct CustomVitals : IEquatable<CustomVitals>, ISavedForm<CustomVitals>
 {
     /// <summary>The number of content-defined vital pools a character can hold.</summary>
     public const int Capacity = 14;
@@ -132,6 +134,52 @@ public readonly struct CustomVitals : IEquatable<CustomVitals>
                 index,
                 $"A vital index must be smaller than {Capacity}.");
         }
+    }
+
+    /// <inheritdoc />
+    public static string Save(in CustomVitals value, in SaveScope scope)
+    {
+        var current = new JsonObject();
+        var defined = scope.Content.Definitions.Vitals.All;
+        for (var index = 0; index < defined.Length && index < Capacity; index++)
+        {
+            current[defined[index].Key] = value.Current(index);
+        }
+
+        return new JsonObject { ["current"] = current }.ToJsonString();
+    }
+
+    /// <inheritdoc />
+    public static CustomVitals Load(string data, CustomVitals current, in SaveScope scope)
+    {
+        var saved = SavedJson.Child(SavedJson.Object(data), "current");
+        var defined = scope.Content.Definitions.Vitals.All;
+        var result = current;
+        for (var index = 0; index < defined.Length && index < Capacity; index++)
+        {
+            if (saved.ContainsKey(defined[index].Key))
+            {
+                var maximum = result.Maximum(index);
+                var value = Math.Clamp(SavedJson.Number<int>(saved, defined[index].Key), 0, maximum);
+                result = result.With(index, value, maximum);
+            }
+        }
+
+        foreach (var (key, _) in saved)
+        {
+            var known = false;
+            foreach (var vital in defined)
+            {
+                known |= string.Equals(vital.Key, key, StringComparison.Ordinal);
+            }
+
+            if (!known)
+            {
+                scope.Missing?.Invoke("vital", key);
+            }
+        }
+
+        return result;
     }
 }
 

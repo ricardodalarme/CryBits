@@ -1,24 +1,24 @@
-using CryBits.Server.Tests.Replication;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Death;
-using CryBits.Testing;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.Progression;
 using CryBits.Content.Definitions;
-using System.Buffers;
+using CryBits.Contracts.Common;
+using CryBits.Core.Ids;
+using CryBits.Gameplay.Server.Saving;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Death;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;
-using Microsoft.Extensions.Logging.Abstractions;
-using CryBits.Core.Ids;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
 using CryBits.Server.Composition;
 using CryBits.Server.Interest;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
+using CryBits.Server.Tests.Replication;
 using CryBits.Server.Ticking;
-using CryBits.Gameplay.Server.Snapshots;
-using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Testing;
+using Microsoft.Extensions.Logging.Abstractions;
+using System.Buffers;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -123,7 +123,7 @@ public sealed class MultiClientConvergenceTests
         harness.Tick();
 
         // The persistence phase extracted a durable record for the player, keyed by its durable identity.
-        CharacterSnapshot durable = sink.Snapshots.Last(candidate => candidate.Key.Equals(FirstKey));
+        CharacterSave durable = sink.Snapshots.Last(candidate => candidate.Key.Equals(FirstKey));
         Assert.Equal(TestData.Zone, durable.Zone);
         Assert.True(durable.Tick.Value > 0);
         Assert.NotEmpty(durable.Profile.Name.ToString());
@@ -336,12 +336,12 @@ public sealed class MultiClientConvergenceTests
         ModuleFrames.Command(actor, sequence, new Attack(new EntityHandle(target, 1)));
 
     /// <summary>Accepts and records every character snapshot the persistence phase extracts.</summary>
-    private sealed class AcceptingSnapshotSink : ICharacterSnapshotSink
+    private sealed class AcceptingSnapshotSink : ICharacterSaveSink
     {
-        private readonly List<CharacterSnapshot> _snapshots = [];
+        private readonly List<CharacterSave> _snapshots = [];
 
         /// <summary>The snapshots the sink accepted, in extraction order.</summary>
-        public IReadOnlyList<CharacterSnapshot> Snapshots
+        public IReadOnlyList<CharacterSave> Snapshots
         {
             get
             {
@@ -353,7 +353,7 @@ public sealed class MultiClientConvergenceTests
         }
 
         /// <inheritdoc />
-        public bool TryEnqueue(in CharacterSnapshot snapshot)
+        public bool TryEnqueue(in CharacterSave snapshot)
         {
             lock (_snapshots)
             {

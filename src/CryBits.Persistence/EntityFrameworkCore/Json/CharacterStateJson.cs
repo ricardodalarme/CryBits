@@ -3,459 +3,89 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Results;
 using CryBits.Persistence.Models;
-using System.Collections.Immutable;
 using System.Text.Json;
 
 namespace CryBits.Persistence.EntityFrameworkCore.Json;
 
 /// <summary>
-/// Converts between <see cref="CharacterState"/> and the versioned durable JSON document.
+/// Converts a <see cref="CharacterState"/> to and from its stored text: the goods and sections columns of a
+/// character row, and the whole state inside a tick recording.
 /// </summary>
-/// <remarks>
-/// <para>
-/// The document version is <see cref="CharacterState.CurrentSchemaVersion"/>; a document of any other version
-/// is rejected. Serialization is source-generated: no reflection serializer runs at runtime.
-/// </para>
-/// <para>
-/// Enums are pinned to their stable names, so inserting a value in the middle of an engine enum never
-/// rewrites a stored character.
-/// </para>
-/// </remarks>
+/// <remarks>Serialization is source-generated: no reflection serializer runs at runtime.</remarks>
 public static class CharacterStateJson
 {
-    /// <summary>The media type of a stored character document.</summary>
-    public const string MediaType = "application/vnd.crybits.character-state+json";
+    /// <summary>Serializes a whole character state.</summary>
+    /// <param name="state">The state.</param>
+    /// <returns>Compact JSON text.</returns>
+    public static string Serialize(CharacterState state) =>
+        JsonSerializer.Serialize(ToSaved(state), CharacterStateJsonContext.Default.SavedCharacter);
 
-    /// <summary>Serializes a durable character document.</summary>
-    /// <param name="state">The document to serialize.</param>
-    /// <returns>The compact JSON text stored by the provider.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="state"/> is <see langword="null"/>.</exception>
-    public static string Serialize(CharacterState state)
+    /// <summary>Reads a whole character state.</summary>
+    /// <param name="json">The text <see cref="Serialize"/> wrote.</param>
+    /// <returns>The state, or <c>persistence.invalid_state</c> when the text is not readable.</returns>
+    public static Result<CharacterState> TryDeserialize(string json) => Read(() => FromSaved(
+        Parse(json, CharacterStateJsonContext.Default.SavedCharacter)));
+
+    internal static SavedCharacter ToSaved(CharacterState state)
     {
         ArgumentNullException.ThrowIfNull(state);
-
-        var document = new CharacterStateDocument(
-            state.SchemaVersion,
+        return new SavedCharacter(
             state.Zone.Value,
             state.Map.Value,
-            state.Tile.X,
-            state.Tile.Y,
             state.World.X,
             state.World.Y,
             state.Facing.ToString(),
             state.ClassId.Value,
             state.DisplayName,
             state.Level,
-            state.Experience,
-            state.StatPoints,
-            ToStatDocument(state.AllocatedStats),
-            ToVitalsDocument(state.Vitals),
-            [.. state.Inventory.Select(slot => new InventorySlotDocument(slot.Slot, slot.Item.Value, slot.Amount))],
-            [.. state.Equipment.Select(slot => new EquipmentSlotDocument(slot.Slot.ToString(), slot.Item.Value))],
-            [.. state.Hotbar.Select(slot => new HotbarSlotDocument(slot.Slot, slot.Item.Value, slot.IsSpell))],
-            [.. state.Quests.Select(slot => new QuestSlotDocument(
-                slot.Slot,
-                slot.Quest.Value,
-                slot.Kills0,
-                slot.Kills1,
-                slot.Kills2,
-                slot.Kills3,
-                slot.Done))],
             state.PlayedTicks,
             state.LastSeenAt,
-            state.LookId,
-            [.. state.Sections.Select(section => new ModuleSectionDocument(
-                section.Name,
-                section.Version,
-                section.Data))],
-            [.. state.Stats.Select(stat => new NamedStatDocument(stat.Key, stat.Value))],
-            [.. state.CustomEquipment.Select(slot => new CustomEquipmentSlotDocument(slot.SlotKey, slot.Copy, slot.Item.Value))],
-            [.. state.CustomVitals.Select(vital => new NamedVitalDocument(vital.Key, vital.Value))],
-            state.ActiveStatuses.IsEmpty
-                ? null
-                : [.. state.ActiveStatuses.Select(s => new ActiveStatusDocument(s.Key, s.Caster.Value, s.RemainingTicks, s.ShieldRemaining, s.Stacks, s.CountsOffline))]);
-
-        return JsonSerializer.Serialize(document, CharacterStateJsonContext.Default.CharacterStateDocument);
+            new SavedGoods(
+                [.. state.Inventory.Select(slot => new SavedStack(slot.Slot, slot.Item.Value, slot.Amount))],
+                [.. state.Equipment.Select(slot => new SavedWorn(slot.Slot.ToString(), slot.Item.Value))],
+                [.. state.CustomEquipment.Select(slot => new SavedCustomWorn(slot.SlotKey, slot.Copy, slot.Item.Value))],
+                [.. state.Owed.Select(owed => new SavedOwed(owed.Item.Value, owed.Amount, owed.MaxStack))]),
+            [.. state.Sections.Select(section => new SavedSection(section.Name, section.Version, section.Data))]);
     }
 
-    /// <summary>Reads a durable character document.</summary>
-    /// <param name="json">The stored JSON text.</param>
-    /// <returns>
-    /// The document, or <c>persistence.invalid_state</c> when the text is not a readable document, uses
-    /// an unknown enum name, or carries a schema version this build cannot read.
-    /// </returns>
-    public static Result<CharacterState> TryDeserialize(string json)
+    /// <summary>Builds the state, throwing on anything a durable invariant refuses.</summary>
+    internal static CharacterState FromSaved(SavedCharacter saved) => new(
+        new ZoneId(saved.Zone),
+        new MapId(saved.Map),
+        new WorldPosition(saved.X, saved.Y),
+        Named<Direction>(saved.Facing),
+        new ContentId<ClassDefinition>(saved.ClassId),
+        saved.DisplayName,
+        saved.Level,
+        [.. saved.Goods.Bag.Select(slot => new InventorySlotState(slot.Slot, new(slot.Item), slot.Amount))],
+        [.. saved.Goods.Worn.Select(slot => new EquipmentSlotState(Named<EquipmentSlot>(slot.Slot), new(slot.Item)))],
+        saved.PlayedTicks,
+        saved.LastSeenAt,
+        [.. saved.Sections.Select(section => new ModuleSaveSection(section.Name, section.Version, section.Data))],
+        [.. saved.Goods.CustomWorn.Select(slot => new CustomEquipmentSlotState(slot.SlotKey, slot.Copy, new(slot.Item)))],
+        [.. saved.Goods.Owed.Select(owed => new OwedItemState(new(owed.Item), owed.Amount, owed.MaxStack))]);
+
+    internal static T Parse<T>(string json, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type)
+        where T : class =>
+        JsonSerializer.Deserialize(json, type) ?? throw new JsonException("The stored text is null.");
+
+    /// <summary>Turns every way stored data can be unreadable into one failure.</summary>
+    internal static Result<T> Read<T>(Func<T> read)
     {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return Result<CharacterState>.Fail(
-                PersistenceErrors.InvalidStateError("The stored character document is empty."));
-        }
-
-        if (!TryReadSchemaVersion(json, out var schemaVersion))
-        {
-            return Result<CharacterState>.Fail(
-                PersistenceErrors.InvalidStateError(
-                    "The stored character document is not valid JSON or does not record a schema version."));
-        }
-
-        if (schemaVersion != CharacterState.CurrentSchemaVersion)
-        {
-            return Result<CharacterState>.Fail(
-                PersistenceErrors.InvalidStateError(
-                    $"The stored character document schema version {schemaVersion} is not supported by this build ({CharacterState.CurrentSchemaVersion})."));
-        }
-
-        return DeserializeCurrent(json);
-    }
-
-    /// <summary>Reads the schema version recorded by a stored document.</summary>
-    /// <param name="json">The stored JSON text.</param>
-    /// <param name="schemaVersion">The recorded schema version.</param>
-    /// <returns><see langword="true"/> when the document is a JSON object with an integer schema version.</returns>
-    internal static bool TryReadSchemaVersion(string json, out int schemaVersion)
-    {
-        schemaVersion = 0;
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return false;
-        }
-
         try
         {
-            using var document = JsonDocument.Parse(json);
-            return document.RootElement.ValueKind == JsonValueKind.Object
-                && document.RootElement.TryGetProperty("schemaVersion", out var version)
-                && version.TryGetInt32(out schemaVersion);
+            return Result<T>.Ok(read());
         }
-        catch (JsonException)
+        catch (Exception exception) when (exception is JsonException or ArgumentException or NullReferenceException)
         {
-            return false;
+            return Result<T>.Fail(
+                PersistenceErrors.InvalidStateError($"The stored character cannot be read: {exception.Message}"));
         }
     }
 
-    private static Result<CharacterState> DeserializeCurrent(string json)
-    {
-        CharacterStateDocument? document;
-        try
-        {
-            document = JsonSerializer.Deserialize(
-                json,
-                CharacterStateJsonContext.Default.CharacterStateDocument);
-        }
-        catch (JsonException exception)
-        {
-            return InvalidJson(exception);
-        }
-
-        if (document is null)
-        {
-            return MissingDocument();
-        }
-
-        if (document.AllocatedStats is null)
-        {
-            return MissingDocumentPart("allocatedStats");
-        }
-
-        if (document.Vitals is null)
-        {
-            return MissingDocumentPart("vitals");
-        }
-
-        if (document.Quests is null)
-        {
-            return MissingDocumentPart("quests");
-        }
-
-        if (document.Quests.Any(static quest => quest is null))
-        {
-            return NullDocumentEntry(nameof(CharacterState.Quests));
-        }
-
-        if (document.Sections is null)
-        {
-            return MissingDocumentPart("sections");
-        }
-
-        if (document.Sections.Any(static section => section is null))
-        {
-            return NullDocumentEntry(nameof(CharacterState.Sections));
-        }
-
-        if (document.CustomVitals is { } vitals && vitals.Any(static vital => vital is null))
-        {
-            return NullDocumentEntry(nameof(CharacterState.CustomVitals));
-        }
-
-        if (!ValidateDocumentParts(document.Facing, document.AllocatedStats, document.Vitals, out var facing))
-        {
-            return Result<CharacterState>.Fail(
-                PersistenceErrors.InvalidStateError("The stored character document is invalid."));
-        }
-
-        return MapState(
-            CharacterState.CurrentSchemaVersion,
-            document.Zone,
-            document.Map,
-            document.TileX,
-            document.TileY,
-            document.WorldX,
-            document.WorldY,
-            facing,
-            document.ClassId,
-            document.DisplayName,
-            document.Level,
-            document.Experience,
-            document.StatPoints,
-            document.AllocatedStats,
-            document.Vitals,
-            document.Inventory,
-            document.Equipment,
-            document.Hotbar,
-            document.Quests,
-            document.PlayedTicks,
-            document.LastSeenAt,
-            document.LookId,
-            document.Sections,
-            document.Stats,
-            document.CustomEquipment,
-            document.CustomVitals,
-            document.ActiveStatuses);
-    }
-
-    private static bool ValidateDocumentParts(
-        string? facingName,
-        StatDocument? allocatedStats,
-        VitalsDocument? vitals,
-        out Direction facing)
-    {
-        facing = default;
-        return TryParseEnum(facingName, out facing)
-            && allocatedStats is not null
-            && vitals is not null;
-    }
-
-    private static Result<CharacterState> MapState(
-        int schemaVersion,
-        Guid zone,
-        Guid map,
-        int tileX,
-        int tileY,
-        int worldX,
-        int worldY,
-        Direction facing,
-        Guid classId,
-        string displayName,
-        int level,
-        long experience,
-        int statPoints,
-        StatDocument allocatedStats,
-        VitalsDocument vitals,
-        InventorySlotDocument[]? inventorySlots,
-        EquipmentSlotDocument[]? equipmentSlots,
-        HotbarSlotDocument[]? hotbarSlots,
-        QuestSlotDocument[]? questSlots,
-        long playedTicks,
-        DateTimeOffset lastSeenAt,
-        Guid? lookId,
-        ModuleSectionDocument[]? sections,
-        NamedStatDocument[]? stats,
-        CustomEquipmentSlotDocument[]? customEquipment,
-        NamedVitalDocument[]? customVitals,
-        ActiveStatusDocument[]? activeStatuses = null)
-    {
-        var equipment = ImmutableArray.CreateBuilder<EquipmentSlotState>(equipmentSlots?.Length ?? 0);
-        foreach (var slot in equipmentSlots ?? [])
-        {
-            if (slot is null || !TryParseEnum(slot.Slot, out EquipmentSlot position))
-            {
-                return InvalidEnum(nameof(CharacterState.Equipment), slot?.Slot ?? "<null>");
-            }
-
-            equipment.Add(new EquipmentSlotState(position, new ContentId<ItemDefinition>(slot.Item)));
-        }
-
-        var inventory = ImmutableArray.CreateBuilder<InventorySlotState>(inventorySlots?.Length ?? 0);
-        foreach (var slot in inventorySlots ?? [])
-        {
-            if (slot is null)
-            {
-                return NullDocumentEntry(nameof(CharacterState.Inventory));
-            }
-
-            inventory.Add(new InventorySlotState(
-                slot.Slot,
-                new ContentId<ItemDefinition>(slot.Item),
-                slot.Amount));
-        }
-
-        var hotbar = ImmutableArray.CreateBuilder<HotbarSlotState>(hotbarSlots?.Length ?? 0);
-        foreach (var slot in hotbarSlots ?? [])
-        {
-            if (slot is null)
-            {
-                return NullDocumentEntry(nameof(CharacterState.Hotbar));
-            }
-
-            hotbar.Add(new HotbarSlotState(slot.Slot, new ContentId<ItemDefinition>(slot.Item), slot.Spell));
-        }
-
-        var quests = ImmutableArray.CreateBuilder<QuestSlotState>(questSlots?.Length ?? 0);
-        foreach (var slot in questSlots ?? [])
-        {
-            if (slot is null)
-            {
-                return NullDocumentEntry(nameof(CharacterState.Quests));
-            }
-
-            quests.Add(new QuestSlotState(
-                slot.Slot,
-                new ContentId<QuestDefinition>(slot.Quest),
-                slot.Kills0,
-                slot.Kills1,
-                slot.Kills2,
-                slot.Kills3,
-                slot.Done));
-        }
-
-        var moduleSections = ImmutableArray.CreateBuilder<ModuleSaveSection>(sections?.Length ?? 0);
-        foreach (var section in sections ?? [])
-        {
-            moduleSections.Add(new ModuleSaveSection(section.Name, section.Version, section.Data));
-        }
-
-        var namedStats = ImmutableArray.CreateBuilder<StatValueState>(stats?.Length ?? 0);
-        foreach (var stat in stats ?? [])
-        {
-            if (stat is null)
-            {
-                return NullDocumentEntry(nameof(CharacterState.Stats));
-            }
-
-            namedStats.Add(new StatValueState(stat.Key, stat.Value));
-        }
-
-        var namedVitals = ImmutableArray.CreateBuilder<CustomVitalState>(customVitals?.Length ?? 0);
-        foreach (var vital in customVitals ?? [])
-        {
-            if (vital is null)
-            {
-                return NullDocumentEntry(nameof(CharacterState.CustomVitals));
-            }
-
-            namedVitals.Add(new CustomVitalState(vital.Key, vital.Value));
-        }
-
-        var savedStatuses = ImmutableArray.CreateBuilder<ActiveStatusState>(activeStatuses?.Length ?? 0);
-        foreach (var st in activeStatuses ?? [])
-        {
-            if (st is null || string.IsNullOrWhiteSpace(st.Key) || st.Stacks == 0)
-            {
-                continue;
-            }
-
-            savedStatuses.Add(new ActiveStatusState(
-                st.Key,
-                new EntityKey(st.Caster),
-                Math.Max(0L, st.RemainingTicks),
-                Math.Max(0, st.ShieldRemaining),
-                (byte)Math.Min(st.Stacks, (byte)StatusDefinition.MaxAllowedStacks),
-                st.CountsOffline));
-        }
-
-        var customSlots = ImmutableArray.CreateBuilder<CustomEquipmentSlotState>(customEquipment?.Length ?? 0);
-        foreach (var slot in customEquipment ?? [])
-        {
-            if (slot is null)
-            {
-                return NullDocumentEntry(nameof(CharacterState.CustomEquipment));
-            }
-
-            customSlots.Add(new CustomEquipmentSlotState(
-                slot.SlotKey,
-                slot.Copy,
-                new ContentId<ItemDefinition>(slot.Item)));
-        }
-
-        try
-        {
-            return Result<CharacterState>.Ok(
-                new CharacterState(
-                    schemaVersion,
-                    new ZoneId(zone),
-                    new MapId(map),
-                    new TilePosition(tileX, tileY),
-                    new WorldPosition(worldX, worldY),
-                    facing,
-                    new ContentId<ClassDefinition>(classId),
-                    displayName,
-                    level,
-                    experience,
-                    statPoints,
-                    new StatBlock(
-                        allocatedStats.Strength,
-                        allocatedStats.Endurance,
-                        allocatedStats.Intelligence,
-                        allocatedStats.Agility,
-                        allocatedStats.Will),
-                    new Vitals(
-                        vitals.Hp,
-                        vitals.Mp,
-                        vitals.MaxHp,
-                        vitals.MaxMp),
-                    inventory.ToImmutable(),
-                    equipment.ToImmutable(),
-                    hotbar.ToImmutable(),
-                    quests.ToImmutable(),
-                    playedTicks,
-                    lastSeenAt,
-                    lookId,
-                    moduleSections.ToImmutable(),
-                    namedStats.ToImmutable(),
-                    customSlots.ToImmutable(),
-                    namedVitals.ToImmutable(),
-                    savedStatuses.ToImmutable()));
-        }
-        catch (ArgumentException exception)
-        {
-            return Result<CharacterState>.Fail(
-                PersistenceErrors.InvalidStateError(
-                    $"The stored character document violates a durable invariant: {exception.Message}"));
-        }
-    }
-
-    private static StatDocument ToStatDocument(StatBlock stats) =>
-        new(stats.Strength, stats.Endurance, stats.Intelligence, stats.Agility, stats.Will);
-
-    private static VitalsDocument ToVitalsDocument(Vitals vitals) =>
-        new(vitals.Hp, vitals.Mp, vitals.MaxHp, vitals.MaxMp);
-
-    private static bool TryParseEnum<TEnum>(string? text, out TEnum value)
+    private static TEnum Named<TEnum>(string name)
         where TEnum : struct, Enum =>
-        Enum.TryParse(text, ignoreCase: false, out value) && Enum.IsDefined(value);
-
-    private static Result<CharacterState> InvalidJson(JsonException exception) =>
-        Result<CharacterState>.Fail(
-            PersistenceErrors.InvalidStateError(
-                $"The stored character document is not valid JSON: {exception.Message}"));
-
-    private static Result<CharacterState> MissingDocument() =>
-        Result<CharacterState>.Fail(
-            PersistenceErrors.InvalidStateError("The stored character document is missing."));
-
-    private static Result<CharacterState> InvalidEnum(string field, string text) =>
-        Result<CharacterState>.Fail(
-            PersistenceErrors.InvalidStateError(
-                $"The stored character document has an unknown {field} value '{text}'."));
-
-    private static Result<CharacterState> MissingDocumentPart(string field) =>
-        Result<CharacterState>.Fail(
-            PersistenceErrors.InvalidStateError(
-                $"The stored character document is missing the '{field}' object."));
-
-    private static Result<CharacterState> NullDocumentEntry(string field) =>
-        Result<CharacterState>.Fail(
-            PersistenceErrors.InvalidStateError(
-                $"The stored character document contains a null '{field}' entry."));
+        Enum.TryParse(name, ignoreCase: false, out TEnum value) && Enum.IsDefined(value)
+            ? value
+            : throw new ArgumentException($"'{name}' is not a {typeof(TEnum).Name}.");
 }

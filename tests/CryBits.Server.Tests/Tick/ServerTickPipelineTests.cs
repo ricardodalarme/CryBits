@@ -1,13 +1,14 @@
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Quests;
-using CryBits.Gameplay.Server.Trade;
 using CryBits.Content.Catalogs;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Saving;
+using CryBits.Gameplay.Server.Trade;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Quests;
 using CryBits.Persistence.Models;
 using CryBits.Server.Characters;
 using CryBits.Server.Ingress;
@@ -17,12 +18,11 @@ using CryBits.Server.Tests.Replication;
 using CryBits.Server.Ticking;
 using CryBits.Server.World;
 using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Snapshots;
-using CryBits.Simulation.Zones;
-using Microsoft.Extensions.Logging;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Game;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Zones;
+using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Tests.Ticking;
 
@@ -406,7 +406,7 @@ public sealed class ServerTickPipelineTests
         var plan = ZoneTickPlan.Create(
             zone,
             [
-                SystemDescriptor.FromInstance(new CharacterSnapshotSystem(persistence)),
+                SystemDescriptor.FromInstance(new CharacterSaveSystem(persistence)),
                 SystemDescriptor.FromInstance(new ThrowingAfterSnapshotSystem()),
             ]);
 
@@ -547,7 +547,7 @@ public sealed class ServerTickPipelineTests
         Assert.True(persistence.RequestSave(otherRecord, CharacterSavePriority.Disconnect));
 
         var diagnostics = new RecordingSnapshotDiagnostics();
-        var snapshotSystem = new CharacterSnapshotSystem(persistence, diagnostics: diagnostics);
+        var snapshotSystem = new CharacterSaveSystem(persistence, diagnostics: diagnostics);
         var plan = ZoneTickPlan.Create(zone, [SystemDescriptor.FromInstance(snapshotSystem)]);
 
         var pipeline = NewPipeline(
@@ -563,7 +563,7 @@ public sealed class ServerTickPipelineTests
         // itself still committed, and the boundary handed the queued disconnect save to the worker.
         Assert.Equal(1, first.ZonesTicked);
         Assert.Equal(0, first.ZonesFaulted);
-        Assert.Equal(0, snapshotSystem.RejectedSnapshotCount);
+        Assert.Equal(0, snapshotSystem.RejectedSaveCount);
         Assert.Equal(0, persistence.Scheduler.Queue.Count);
 
         TickResult second = pipeline.Execute(Tick.Zero.Next);
@@ -571,7 +571,7 @@ public sealed class ServerTickPipelineTests
         // The refusal is surfaced to the snapshot system, reported, and retried in the same run.
         Assert.Equal(1, second.ZonesTicked);
         Assert.Equal(0, second.ZonesFaulted);
-        Assert.Equal(1, snapshotSystem.RejectedSnapshotCount);
+        Assert.Equal(1, snapshotSystem.RejectedSaveCount);
         Assert.Equal(1, diagnostics.Rejected);
         Assert.True(persistence.Scheduler.Queue.Contains(TestData.CharacterId));
     }
@@ -610,8 +610,8 @@ public sealed class ServerTickPipelineTests
 
         var diagnosticsA = new RecordingSnapshotDiagnostics();
         var diagnosticsB = new RecordingSnapshotDiagnostics();
-        var snapshotA = new CharacterSnapshotSystem(persistence, diagnostics: diagnosticsA);
-        var snapshotB = new CharacterSnapshotSystem(persistence, diagnostics: diagnosticsB);
+        var snapshotA = new CharacterSaveSystem(persistence, diagnostics: diagnosticsA);
+        var snapshotB = new CharacterSaveSystem(persistence, diagnostics: diagnosticsB);
         var plans = new ZoneTickRegistry(
         [
             ZoneTickPlan.Create(zoneA, [SystemDescriptor.FromInstance(snapshotA)]),
@@ -630,8 +630,8 @@ public sealed class ServerTickPipelineTests
         // the disconnect saves and left the refusals pending for the zones that produced them.
         Assert.Equal(2, first.ZonesTicked);
         Assert.Equal(0, first.ZonesFaulted);
-        Assert.Equal(0, snapshotA.RejectedSnapshotCount);
-        Assert.Equal(0, snapshotB.RejectedSnapshotCount);
+        Assert.Equal(0, snapshotA.RejectedSaveCount);
+        Assert.Equal(0, snapshotB.RejectedSaveCount);
         Assert.Equal(0, persistence.Scheduler.Queue.Count);
         Assert.Equal(2, worker.Enqueued.Count);
 
@@ -640,8 +640,8 @@ public sealed class ServerTickPipelineTests
         // Each zone's system reports only its own refusal, marks its character degraded, and retries.
         Assert.Equal(2, second.ZonesTicked);
         Assert.Equal(0, second.ZonesFaulted);
-        Assert.Equal(1, snapshotA.RejectedSnapshotCount);
-        Assert.Equal(1, snapshotB.RejectedSnapshotCount);
+        Assert.Equal(1, snapshotA.RejectedSaveCount);
+        Assert.Equal(1, snapshotB.RejectedSaveCount);
         Assert.Equal(1, diagnosticsA.Rejected);
         Assert.Equal(1, diagnosticsB.Rejected);
         Assert.Equal(0, snapshotA.DegradedCount);
@@ -716,9 +716,8 @@ public sealed class ServerTickPipelineTests
 
         // The aborted tick left both characters' durable state untouched: a disconnect drain writes the
         // original inventory, not either staged trade.
-        var spawn = CharacterStateMapper.ToSpawn(firstRecord, firstKey, accessLevel: 0);
-        Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
-        var session = CharacterStateMapper.ToSnapshot(spawn.Value);
+        var spawn = TestSpawns.Spawn(firstRecord, firstKey);
+        var session = new CryBits.Server.Characters.SessionCharacter(spawn);
         Assert.True(persistence.RequestSave(session, CharacterSavePriority.Disconnect));
 
         var pumped = persistence.Pump(Tick.Zero.Next);
@@ -767,7 +766,7 @@ public sealed class ServerTickPipelineTests
             zone,
             [
                 SystemDescriptor.FromInstance(new RecordTradeSystem(persistence, entry)),
-                SystemDescriptor.FromInstance(new CharacterSnapshotSystem(persistence)),
+                SystemDescriptor.FromInstance(new CharacterSaveSystem(persistence)),
             ]);
 
         // The journal already consumed tick zero, so EndTick rejects the duplicate frame after both the
@@ -801,9 +800,8 @@ public sealed class ServerTickPipelineTests
         Assert.DoesNotContain("unknown", message, StringComparison.Ordinal);
 
         // The staged snapshot's simulated vitals were discarded; the disconnect drain writes the original.
-        var spawn = CharacterStateMapper.ToSpawn(firstRecord, firstKey, accessLevel: 0);
-        Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
-        var session = CharacterStateMapper.ToSnapshot(spawn.Value);
+        var spawn = TestSpawns.Spawn(firstRecord, firstKey);
+        var session = new CryBits.Server.Characters.SessionCharacter(spawn);
         Assert.True(persistence.RequestSave(session, CharacterSavePriority.Disconnect));
 
         var pumped = persistence.Pump(Tick.Zero.Next);
@@ -1019,7 +1017,7 @@ public sealed class ServerTickPipelineTests
     }
 
     /// <summary>Throws after the snapshot system of the persistence phase staged its snapshot.</summary>
-    [System(Phase = SystemPhase.Persistence, After = [typeof(CharacterSnapshotSystem)])]
+    [System(Phase = SystemPhase.Persistence, After = [typeof(CharacterSaveSystem)])]
     private sealed class ThrowingAfterSnapshotSystem : ISystem
     {
         public void Execute(in SystemContext context) =>
@@ -1219,7 +1217,7 @@ public sealed class ServerTickPipelineTests
         public void Release(ZoneId zone) => Marked.Remove(zone);
     }
 
-    private sealed class RecordingSnapshotDiagnostics : ICharacterSnapshotDiagnostics
+    private sealed class RecordingSnapshotDiagnostics : ICharacterSaveDiagnostics
     {
         public int Rejected { get; private set; }
 
@@ -1227,7 +1225,7 @@ public sealed class ServerTickPipelineTests
         {
         }
 
-        public void SnapshotRejected(EntityKey key, EntityHandle handle, ZoneId zone) => Rejected++;
+        public void SaveRejected(EntityKey key, EntityHandle handle, ZoneId zone) => Rejected++;
 
         public void TrackingExhausted(EntityKey key, EntityHandle handle, ZoneId zone)
         {

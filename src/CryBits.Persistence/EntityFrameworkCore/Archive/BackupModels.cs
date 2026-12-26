@@ -1,4 +1,5 @@
 using CryBits.Persistence.EntityFrameworkCore;
+using System.Collections.Immutable;
 
 namespace CryBits.Persistence.Backup;
 
@@ -216,7 +217,6 @@ public sealed record RestoreInPlaceResult(
 /// <param name="CharacterId">The character identity.</param>
 /// <param name="Name">The display name.</param>
 /// <param name="Level">The level.</param>
-/// <param name="Experience">The experience.</param>
 /// <param name="PlayedTicks">The played time in authoritative ticks.</param>
 /// <param name="Inventory">A readable inventory summary.</param>
 /// <param name="Equipment">A readable equipment summary.</param>
@@ -224,18 +224,19 @@ public sealed record RestoreInPlaceResult(
 /// <param name="UpdatedAt">When the row was last written.</param>
 /// <param name="Zone">The saved zone.</param>
 /// <param name="Map">The saved map.</param>
+/// <param name="Sections">The saved sections by name.</param>
 public sealed record CharacterStateSummary(
     Guid CharacterId,
     string Name,
     int Level,
-    long Experience,
     long PlayedTicks,
     string Inventory,
     string Equipment,
     long Version,
     DateTimeOffset UpdatedAt,
     string Zone,
-    string Map);
+    string Map,
+    ImmutableDictionary<string, string> Sections);
 
 /// <summary>A request to compare or restore one character from a backup.</summary>
 public sealed record CharacterRestoreRequest

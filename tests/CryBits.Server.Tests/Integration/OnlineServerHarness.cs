@@ -1,24 +1,23 @@
-using CryBits.Gameplay.Shared.Registration;
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Server.Party;
-using CryBits.Networking.Versioning;
-using System.Buffers;
-using System.Collections.Immutable;
-using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Results;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Saving;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Registration;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Networking.Abstractions;
-using CryBits.Persistence.Models;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
+using CryBits.Networking.Versioning;
+using CryBits.Persistence.Models;
 using CryBits.Server.Admin;
 using CryBits.Server.Auth;
 using CryBits.Server.Characters;
@@ -29,16 +28,17 @@ using CryBits.Server.Persistence;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Server.Snapshots;
+using CryBits.Server.Tests.Replication;
 using CryBits.Server.Ticking;
 using CryBits.Server.World;
-using CryBits.Server.Tests.Replication;
+using CryBits.Simulation.Game;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Snapshots;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Simulation.Game;
+using System.Buffers;
+using System.Collections.Immutable;
+using System.Globalization;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -337,7 +337,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         {
             SystemDescriptor.FromInstance(MoveProbe),
             SystemDescriptor.FromInstance(AttackProbe),
-            SystemDescriptor.FromInstance(new CharacterSnapshotSystem(Persistence, Parties)),
+            SystemDescriptor.FromInstance(new CharacterSaveSystem(Persistence)),
         };
 
         if (systems is not null)

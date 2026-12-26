@@ -1,8 +1,8 @@
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Server.GroundItems;
-using CryBits.Core.Math;
 using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.GroundItems;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Persistence.EntityFrameworkCore.Workers;
 using CryBits.Persistence.Models;
 using CryBits.Server.Characters;
@@ -194,11 +194,10 @@ public sealed class TickCharacterPersistenceTests
         // enqueues the save. The drain must still write the simulated state, not the selection-time record.
         Assert.True(persistence.Roster.UnbindCharacter(PersistenceTestKit.Key));
 
-        var spawn = CharacterStateMapper.ToSpawn(record, PersistenceTestKit.Key, accessLevel: 0);
-        Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
+        var spawn = TestSpawns.Spawn(record, PersistenceTestKit.Key);
         Assert.True(
             persistence.RequestSave(
-                CharacterStateMapper.ToSnapshot(spawn.Value),
+                new CryBits.Server.Characters.SessionCharacter(spawn),
                 CharacterSavePriority.Disconnect));
 
         Assert.Equal(1, persistence.Pump(new Tick(40)).Enqueued);
@@ -221,9 +220,8 @@ public sealed class TickCharacterPersistenceTests
         var fresh = PersistenceTestKit.Snapshot(hp: 17);
         Assert.True(persistence.TryEnqueue(in fresh));
 
-        var spawn = CharacterStateMapper.ToSpawn(record, PersistenceTestKit.Key, accessLevel: 0);
-        Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
-        var selection = CharacterStateMapper.ToSnapshot(spawn.Value);
+        var spawn = TestSpawns.Spawn(record, PersistenceTestKit.Key);
+        var selection = new CryBits.Server.Characters.SessionCharacter(spawn);
 
         var first = await persistence.SaveAllAsync([selection], TimeSpan.FromSeconds(1), ct);
         Assert.True(first.Flushed);
@@ -254,9 +252,8 @@ public sealed class TickCharacterPersistenceTests
         var fresh = PersistenceTestKit.Snapshot(hp: 23);
         Assert.True(persistence.TryEnqueue(in fresh));
 
-        var spawn = CharacterStateMapper.ToSpawn(record, PersistenceTestKit.Key, accessLevel: 0);
-        Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
-        var selection = CharacterStateMapper.ToSnapshot(spawn.Value);
+        var spawn = TestSpawns.Spawn(record, PersistenceTestKit.Key);
+        var selection = new CryBits.Server.Characters.SessionCharacter(spawn);
 
         var saved = await persistence.SaveAllAsync([selection], TimeSpan.FromSeconds(1), ct);
         Assert.True(saved.Flushed);
@@ -276,7 +273,7 @@ public sealed class TickCharacterPersistenceTests
         var persistence = NewPersistence(worker, metrics);
         var record = PersistenceTestKit.Record();
         persistence.Roster.BindCharacter(PersistenceTestKit.Key, record);
-        var snapshot = PersistenceTestKit.Snapshot(hp: 500);
+        var snapshot = PersistenceTestKit.Snapshot(classId: new CryBits.Core.Ids.ContentId<CryBits.Content.Definitions.ClassDefinition>(Guid.Empty));
 
         Assert.False(persistence.TryEnqueue(in snapshot));
         Assert.Equal(1, metrics.ProjectionFailureCount);
@@ -1846,9 +1843,8 @@ public sealed class TickCharacterPersistenceTests
 
     private static CryBits.Server.Characters.SessionCharacter SessionSnapshot(CharacterRecord record, EntityKey key)
     {
-        var spawn = CharacterStateMapper.ToSpawn(record, key, accessLevel: 0);
-        Assert.True(spawn.IsSuccess, spawn.IsFailure ? spawn.Error.Code : string.Empty);
-        return CharacterStateMapper.ToSnapshot(spawn.Value);
+        var spawn = TestSpawns.Spawn(record, key);
+        return new CryBits.Server.Characters.SessionCharacter(spawn);
     }
 
     private static TickCharacterPersistence NewPersistence(

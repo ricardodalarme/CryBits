@@ -1,4 +1,3 @@
-using System.Buffers;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Errors;
@@ -6,6 +5,7 @@ using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Server.Characters;
 using CryBits.Server.Sessions;
+using System.Buffers;
 
 namespace CryBits.Server.Tests.Sessions;
 
@@ -529,10 +529,10 @@ public sealed class SessionActorTests
         actor.TryEnqueue(new SessionMessage.CharacterSelected(Guid.CreateVersion7()));
         await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
 
-        var spawn = CharacterStateMapper.ToSpawn(TestData.Character(), EntityKey.New(), 0).Value;
+        var spawn = TestSpawns.Spawn(TestData.Character(), EntityKey.New());
         Assert.True(await actor.AttachCharacterAsync(spawn, TestContext.Current.CancellationToken));
 
-        var projected = spawn.State with { Level = 9, Tile = new CryBits.Core.Math.TilePosition(9, 10) };
+        var projected = spawn.State with { Level = 9, World = CryBits.Core.Math.WorldPosition.FromTile(new CryBits.Core.Math.TilePosition(9, 10)) };
         Assert.True(await actor.ProjectCharacterStateAsync(projected, TestContext.Current.CancellationToken));
 
         actor.TryEnqueue(new SessionMessage.Disconnect(SessionCloseReason.ClientRequest));
@@ -558,7 +558,7 @@ public sealed class SessionActorTests
         actor.TryEnqueue(new SessionMessage.CharacterSelected(Guid.CreateVersion7()));
         await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
 
-        var spawn = CharacterStateMapper.ToSpawn(TestData.Character(), EntityKey.New(), 0).Value;
+        var spawn = TestSpawns.Spawn(TestData.Character(), EntityKey.New());
         Assert.True(await actor.AttachCharacterAsync(spawn, TestContext.Current.CancellationToken));
 
         actor.TryEnqueue(new SessionMessage.ContentLoaded());
@@ -640,7 +640,7 @@ public sealed class SessionActorTests
         actor.TryEnqueue(new SessionMessage.CharacterSelectionStarted());
         actor.TryEnqueue(new SessionMessage.CharacterSelected(Guid.CreateVersion7()));
         await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
-        var attached = CharacterStateMapper.ToSpawn(TestData.Character(), EntityKey.New(), 0).Value;
+        var attached = TestSpawns.Spawn(TestData.Character(), EntityKey.New());
         Assert.True(await actor.AttachCharacterAsync(attached, TestContext.Current.CancellationToken));
 
         using var cancellation = new CancellationTokenSource();
@@ -654,7 +654,7 @@ public sealed class SessionActorTests
         Assert.Equal(SessionState.Closed, actor.State);
         Assert.Equal(SessionCloseReason.ClientRequest, actor.CloseReason);
 
-        var spawn = CharacterStateMapper.ToSpawn(TestData.Character(), EntityKey.New(), 0).Value;
+        var spawn = TestSpawns.Spawn(TestData.Character(), EntityKey.New());
         Assert.False(await actor.AttachCharacterAsync(spawn, TestContext.Current.CancellationToken));
         Assert.False(await actor.ProjectCharacterStateAsync(
             attached.State,
@@ -671,7 +671,7 @@ public sealed class SessionActorTests
         await actor.DrainAsync(SessionCloseReason.ClientRequest, cancellation.Token);
 
         Assert.Equal(SessionState.Closed, actor.State);
-        var spawn = CharacterStateMapper.ToSpawn(TestData.Character(), EntityKey.New(), 0).Value;
+        var spawn = TestSpawns.Spawn(TestData.Character(), EntityKey.New());
         Assert.False(await actor.AttachCharacterAsync(spawn, TestContext.Current.CancellationToken));
     }
 
@@ -679,7 +679,7 @@ public sealed class SessionActorTests
     public async Task Attach_is_rejected_outside_the_loading_states_and_after_a_drain()
     {
         var actor = TestActorFactory.Create();
-        var spawn = CharacterStateMapper.ToSpawn(TestData.Character(), EntityKey.New(), 0).Value;
+        var spawn = TestSpawns.Spawn(TestData.Character(), EntityKey.New());
 
         Assert.False(await actor.AttachCharacterAsync(spawn, TestContext.Current.CancellationToken));
 
@@ -689,7 +689,7 @@ public sealed class SessionActorTests
         Assert.Equal(SessionState.Closed, actor.State);
 
         var drainingActor = TestActorFactory.Create();
-        var drainingSpawn = CharacterStateMapper.ToSpawn(TestData.Character(), EntityKey.New(), 0).Value;
+        var drainingSpawn = TestSpawns.Spawn(TestData.Character(), EntityKey.New());
         var drain = drainingActor.DrainAsync(
             SessionCloseReason.ClientRequest,
             TestContext.Current.CancellationToken).AsTask();

@@ -1,9 +1,9 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Saving;
 using CryBits.Persistence.Models;
 using CryBits.Server.History;
 using CryBits.Server.Ticking;
-using CryBits.Gameplay.Server.Snapshots;
 using CryBits.Simulation.Game;
 using Microsoft.Extensions.Logging;
 
@@ -122,7 +122,7 @@ public sealed record TickPersistenceOptions
 /// across an await or blocking I/O.
 /// </para>
 /// </remarks>
-public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacterSnapshotRefusalSource, IPersistenceTickStep, IZoneEffects
+public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSaveRefusalSource, IPersistenceTickStep, IZoneEffects
 {
     private readonly ICharacterPersistenceWorker _worker;
 
@@ -397,7 +397,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
     }
 
     /// <inheritdoc />
-    public bool TryEnqueue(in CharacterSnapshot snapshot)
+    public bool TryEnqueue(in CharacterSave snapshot)
     {
         if (Scheduler.IsSealed)
         {
@@ -430,7 +430,7 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
 
     /// <summary>Validates a snapshot and projects it onto the bound raw record.</summary>
     private bool TryProjectSnapshot(
-        in CharacterSnapshot snapshot,
+        in CharacterSave snapshot,
         out CharacterRecord record,
         out Tick tick)
     {
@@ -470,15 +470,15 @@ public sealed class TickCharacterPersistence : ICharacterSnapshotSink, ICharacte
         // The projection is pure and runs outside the gate, so the tick never holds it over record copying.
         if (moveOnly)
         {
-            record = CharacterSnapshotProjector.ProjectMove(baseline, in snapshot, updatedAt, playedTicks);
+            record = CharacterSaves.Move(baseline, in snapshot, updatedAt, playedTicks);
         }
-        else if (!CharacterSnapshotProjector.TryProject(
+        else if (!CharacterSaves.TryApply(
                 baseline,
                 in snapshot,
                 updatedAt,
+                playedTicks,
                 out record,
-                out var error,
-                playedTicks))
+                out var error))
         {
             _metrics?.ProjectionFailed();
             _logger.LogError(

@@ -18,7 +18,7 @@ public sealed class DurableModelTests
     [InlineData(typeof(OutboxMessage))]
     [InlineData(typeof(InventorySlotState))]
     [InlineData(typeof(EquipmentSlotState))]
-    [InlineData(typeof(HotbarSlotState))]
+    [InlineData(typeof(OwedItemState))]
     public void Durable_types_are_sealed(Type type)
     {
         Assert.True(type.IsSealed);
@@ -34,7 +34,7 @@ public sealed class DurableModelTests
     [InlineData(typeof(OutboxMessage))]
     [InlineData(typeof(InventorySlotState))]
     [InlineData(typeof(EquipmentSlotState))]
-    [InlineData(typeof(HotbarSlotState))]
+    [InlineData(typeof(OwedItemState))]
     public void Properties_are_init_only(Type type)
     {
         foreach (var property in type.GetProperties(BindingFlags.Public | BindingFlags.Instance))

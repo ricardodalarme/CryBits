@@ -1,16 +1,21 @@
-using CryBits.Simulation.State;
+using CryBits.Contracts.Modules;
+using CryBits.Gameplay.Server.Effects;
+using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.GroundItems;
 using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Server.Trade;
+using CryBits.Gameplay.Server.Variables;
+using CryBits.Networking.Security;
 using CryBits.Server.Admin;
-using CryBits.Server.Backup;
-using CryBits.Server.History;
 using CryBits.Server.Auth;
+using CryBits.Server.Backup;
 using CryBits.Server.Characters;
+using CryBits.Server.History;
 using CryBits.Server.Ingress;
-using CryBits.Server.Login;
 using CryBits.Server.Interest;
+using CryBits.Server.Login;
 using CryBits.Server.Observability;
 using CryBits.Server.Options;
 using CryBits.Server.Persistence;
@@ -20,18 +25,13 @@ using CryBits.Server.Sessions;
 using CryBits.Server.Snapshots;
 using CryBits.Server.Ticking;
 using CryBits.Server.World;
-using CryBits.Networking.Security;
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Server.Effects;
+using CryBits.Simulation.Game;
 using CryBits.Simulation.Modules;
-using CryBits.Gameplay.Server.Variables;
-using CryBits.Gameplay.Server.Snapshots;
+using CryBits.Simulation.State;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
-using CryBits.Gameplay.Server.Formulas;
-using CryBits.Simulation.Game;
 
 namespace CryBits.Server.Composition;
 
@@ -112,7 +112,7 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<TimeProvider>(),
                 history: provider.GetService<ItemHistoryWriter>());
         });
-        services.TryAddSingleton<ICharacterSnapshotSink>(provider =>
+        services.TryAddSingleton<ICharacterSaveSink>(provider =>
             provider.GetRequiredService<TickCharacterPersistence>());
         services.TryAddSingleton<IPersistenceTickStep>(provider =>
             provider.GetRequiredService<TickCharacterPersistence>());
@@ -356,7 +356,7 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton(provider =>
             ProductionServerZoneLayout.Create(
                 provider.GetRequiredService<IOptions<ServerOptions>>().Value,
-                provider.GetRequiredService<ICharacterSnapshotSink>(),
+                provider.GetRequiredService<ICharacterSaveSink>(),
                 provider.GetRequiredService<ITradeJournal>(),
                 provider.GetRequiredService<Microsoft.Extensions.Logging.ILoggerFactory>(),
                 provider.GetRequiredService<PartyRegistry>(),

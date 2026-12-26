@@ -307,7 +307,7 @@ public sealed class SessionActor : IAsyncDisposable
             }
 
             _entry.CharacterId = spawn.CharacterId;
-            _entry.Character = CharacterStateMapper.ToSnapshot(spawn);
+            _entry.Character = new SessionCharacter(spawn);
             _observer.EnterZone(spawn.State.Zone);
             return true;
         }
@@ -343,7 +343,14 @@ public sealed class SessionActor : IAsyncDisposable
                 return false;
             }
 
-            _entry.Character = CharacterStateMapper.ToSnapshot(current, state);
+            _entry.Character = current with
+            {
+                Spawn = current.Spawn with
+                {
+                    Record = current.Record.WithState(
+                        state, current.Record.ContentRevision, current.Record.UpdatedAt, state.LastSeenAt),
+                },
+            };
             return true;
         }
         finally

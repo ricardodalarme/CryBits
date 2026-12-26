@@ -1,8 +1,10 @@
-using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Saving;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Persistence.EntityFrameworkCore.Json;
 using CryBits.Persistence.Models;
 using CryBits.Server.Characters;
@@ -10,11 +12,9 @@ using CryBits.Server.Composition;
 using CryBits.Server.Persistence;
 using CryBits.Server.Tests.Integration;
 using CryBits.Server.Ticking;
-using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Snapshots;
-using CryBits.Simulation.Zones;
-using CryBits.Gameplay.Shared.Progression;
 using CryBits.Simulation.Game;
+using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.Zones;
 
 namespace CryBits.Server.Tests.Modules;
 
@@ -79,8 +79,8 @@ public sealed class DeathSaveTests
             _content = content;
             _zone = _layout.Zones[0].Factory!(content);
             _plan = ZoneTickPlan.Create(_zone, _layout.Zones[0].ScheduledSystems);
-            var spawn = CharacterStateMapper.ToSpawn(record, new EntityKey(record.Id), accessLevel: 0);
-            _player = new CharacterSpawner().Spawn(_zone, content, spawn.Value).Value;
+            var spawn = TestSpawns.Spawn(record);
+            _player = new CharacterSpawner().Spawn(_zone, content, spawn).Value;
         }
 
         public T Read<T>()
@@ -103,10 +103,10 @@ public sealed class DeathSaveTests
         {
             var sink = new RecordingSink();
             var context = Context(5);
-            new CharacterSnapshotSystem(sink).Execute(in context);
+            new CharacterSaveSystem(sink).Execute(in context);
             var snapshot = Assert.Single(sink.Snapshots);
             Assert.True(
-                CharacterSnapshotProjector.TryProject(record, in snapshot, DateTimeOffset.UnixEpoch.AddHours(2), out var saved, out var error),
+                CharacterSaves.TryApply(record, in snapshot, DateTimeOffset.UnixEpoch.AddHours(2), record.State.PlayedTicks, out var saved, out var error),
                 error);
             var decoded = CharacterStateJson.TryDeserialize(CharacterStateJson.Serialize(saved.State));
             Assert.True(decoded.IsSuccess);
@@ -124,11 +124,11 @@ public sealed class DeathSaveTests
             _plan.Boundary.Structural);
     }
 
-    private sealed class RecordingSink : ICharacterSnapshotSink
+    private sealed class RecordingSink : ICharacterSaveSink
     {
-        public List<CharacterSnapshot> Snapshots { get; } = [];
+        public List<CharacterSave> Snapshots { get; } = [];
 
-        public bool TryEnqueue(in CharacterSnapshot snapshot)
+        public bool TryEnqueue(in CharacterSave snapshot)
         {
             Snapshots.Add(snapshot);
             return true;
