@@ -16,11 +16,14 @@ public sealed partial class ContentVocabulary
 
     private readonly ImmutableDictionary<(Type Kind, string Name), Type> _byName;
     private readonly ImmutableDictionary<Type, string> _byType;
+    private readonly ImmutableHashSet<(string Variable, string Name)> _windowNames;
 
     private ContentVocabulary(
         ImmutableDictionary<(Type Kind, string Name), Type> byName,
-        ImmutableDictionary<Type, string> byType)
+        ImmutableDictionary<Type, string> byType,
+        ImmutableHashSet<(string Variable, string Name)> windowNames)
     {
+        _windowNames = windowNames;
         _byName = byName;
         _byType = byType;
         Names = [.. Of<Effect>().Select(entry => entry.Name)];
@@ -37,7 +40,7 @@ public sealed partial class ContentVocabulary
 
     /// <summary>A vocabulary with no kinds.</summary>
     public static ContentVocabulary CreateEmpty() =>
-        new(ImmutableDictionary<(Type, string), Type>.Empty, ImmutableDictionary<Type, string>.Empty);
+        new(ImmutableDictionary<(Type, string), Type>.Empty, ImmutableDictionary<Type, string>.Empty, []);
 
     /// <summary>Whether an effect has the name.</summary>
     /// <param name="name">The <c>type</c> content files write.</param>
@@ -62,11 +65,25 @@ public sealed partial class ContentVocabulary
             .Select(entry => (entry.Key.Name, entry.Value))
             .OrderBy(entry => entry.Name, StringComparer.Ordinal);
 
+    /// <summary>Adds a name a game's screen files may use, which its client part binds.</summary>
+    /// <param name="variable">The screen variable: <c>ValueName</c> or <c>ActionName</c>.</param>
+    /// <param name="name">The name.</param>
+    public ContentVocabulary WithWindowName(string variable, string name) =>
+        new(_byName, _byType, _windowNames.Add((variable, name)));
+
+    /// <summary>Whether a game added a name for its screen files.</summary>
+    /// <param name="variable">The screen variable.</param>
+    /// <param name="name">The name.</param>
+    public bool KnowsWindowName(string variable, string name) => _windowNames.Contains((variable, name));
+
     /// <summary>One line for every kind a game added, the same in equal builds.</summary>
     public IEnumerable<string> Added() =>
         _byName.Where(entry => !BuiltInVocabulary._byName.ContainsKey(entry.Key))
-            .Select(entry => $"{Word(entry.Key.Kind)} {entry.Key.Name}")
-            .Order(StringComparer.Ordinal);
+            .Select(entry => (Kind: Word(entry.Key.Kind).Replace(' ', '-'), entry.Key.Name))
+            .Concat(_windowNames.Select(entry => (Kind: "window", Name: $"{entry.Variable}:{entry.Name}")))
+            .OrderBy(entry => entry.Kind, StringComparer.Ordinal)
+            .ThenBy(entry => entry.Name, StringComparer.Ordinal)
+            .Select((entry, number) => $"{entry.Kind} {number} {entry.Name}");
 
     /// <summary>Adds a name for an effect, condition or event command record.</summary>
     /// <typeparam name="T">The concrete record type.</typeparam>
@@ -120,7 +137,7 @@ public sealed partial class ContentVocabulary
                 nameof(type));
         }
 
-        return new ContentVocabulary(_byName.Add((kind, name), type), _byType.Add(type, name));
+        return new ContentVocabulary(_byName.Add((kind, name), type), _byType.Add(type, name), _windowNames);
     }
 
     private static string Word(Type kind) =>

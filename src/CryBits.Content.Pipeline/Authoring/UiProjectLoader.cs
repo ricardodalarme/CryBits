@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using System.Collections.Immutable;
 using System.Text;
 using System.Text.Json;
@@ -42,7 +43,9 @@ internal static class UiProjectLoader
     /// <param name="authoringRoot">The authoring root that may hold a <c>ui</c> folder.</param>
     /// <param name="diagnostics">The compile diagnostic bag.</param>
     /// <returns>The files in ordinal path order, or empty when the game has no Gum project.</returns>
-    internal static ImmutableArray<UiFile> Load(string authoringRoot, CompileDiagnosticBag diagnostics)
+    /// <param name="vocabulary">The game's vocabulary, for the names it added to screen files.</param>
+    internal static ImmutableArray<UiFile> Load(
+        string authoringRoot, CompileDiagnosticBag diagnostics, ContentVocabulary? vocabulary = null)
     {
         ArgumentNullException.ThrowIfNull(authoringRoot);
         ArgumentNullException.ThrowIfNull(diagnostics);
@@ -116,7 +119,7 @@ internal static class UiProjectLoader
             string extension = Path.GetExtension(pair.Key).ToLowerInvariant();
             if (GumJsonExtensions.Contains(extension, StringComparer.Ordinal))
             {
-                if (!CheckGumJson(pair.Key, pair.Value, bytesByPath, diagnostics))
+                if (!CheckGumJson(pair.Key, pair.Value, bytesByPath, diagnostics, vocabulary ?? ContentVocabulary.BuiltIn))
                 {
                     continue;
                 }
@@ -134,15 +137,18 @@ internal static class UiProjectLoader
 
     /// <summary>Checks the interface folder and its Gum references, discarding the loaded files.</summary>
     /// <param name="authoringRoot">The authoring root that may hold a <c>ui</c> folder.</param>
+    /// <param name="vocabulary">The game's vocabulary, for the names it added to screen files.</param>
     /// <param name="diagnostics">The compile diagnostic bag.</param>
-    internal static void Validate(string authoringRoot, CompileDiagnosticBag diagnostics) =>
-        _ = Load(authoringRoot, diagnostics);
+    internal static void Validate(
+        string authoringRoot, CompileDiagnosticBag diagnostics, ContentVocabulary? vocabulary = null) =>
+        _ = Load(authoringRoot, diagnostics, vocabulary);
 
     private static bool CheckGumJson(
         string relative,
         byte[] bytes,
         IReadOnlyDictionary<string, byte[]> files,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics,
+        ContentVocabulary vocabulary)
     {
         JsonDocument document;
         try
@@ -180,7 +186,7 @@ internal static class UiProjectLoader
 
             var missing = new HashSet<string>(StringComparer.Ordinal);
             CollectMissing(relative, document.RootElement, files, missing, diagnostics);
-            CollectUnknownBindings(relative, document.RootElement, missing, diagnostics);
+            CollectUnknownBindings(relative, document.RootElement, missing, diagnostics, vocabulary);
         }
 
         return true;
@@ -241,7 +247,8 @@ internal static class UiProjectLoader
         string relative,
         JsonElement element,
         HashSet<string> reported,
-        CompileDiagnosticBag diagnostics)
+        CompileDiagnosticBag diagnostics,
+        ContentVocabulary vocabulary)
     {
         switch (element.ValueKind)
         {
@@ -257,6 +264,7 @@ internal static class UiProjectLoader
                     if (value.Length > 0
                         && variable is "ValueName" or "ActionName" or "VisibleName" or "ListName"
                         && !InterfaceBindingNames.Knows(variable, value)
+                        && !vocabulary.KnowsWindowName(variable, value)
                         && reported.Add("binding\u0000" + variable + "\u0000" + value))
                     {
                         diagnostics.Error(
@@ -270,14 +278,14 @@ internal static class UiProjectLoader
 
                 foreach (var property in element.EnumerateObject())
                 {
-                    CollectUnknownBindings(relative, property.Value, reported, diagnostics);
+                    CollectUnknownBindings(relative, property.Value, reported, diagnostics, vocabulary);
                 }
 
                 break;
             case JsonValueKind.Array:
                 foreach (var item in element.EnumerateArray())
                 {
-                    CollectUnknownBindings(relative, item, reported, diagnostics);
+                    CollectUnknownBindings(relative, item, reported, diagnostics, vocabulary);
                 }
 
                 break;

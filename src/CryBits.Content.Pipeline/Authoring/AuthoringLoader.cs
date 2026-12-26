@@ -153,7 +153,7 @@ internal static class AuthoringLoader
         }
 
         uiDocuments.Sort(static (left, right) => left.Id.CompareTo(right.Id));
-        var uiFiles = UiProjectLoader.Load(authoringRoot, diagnostics);
+        var uiFiles = UiProjectLoader.Load(authoringRoot, diagnostics, registry);
 
         var orderedCodepoints = new int[textCodepoints.Count];
         textCodepoints.CopyTo(orderedCodepoints);

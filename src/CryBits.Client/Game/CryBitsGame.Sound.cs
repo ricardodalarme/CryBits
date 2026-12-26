@@ -75,6 +75,12 @@ internal sealed partial class CryBitsGame
                 continue;
             }
 
+            if (raised is SoundRaised asked)
+            {
+                _sound.PlayAsset(asked.Sound);
+                continue;
+            }
+
             if (raised is VisualCueRaised)
             {
                 if (raised.Swing && raised.Subject == self)

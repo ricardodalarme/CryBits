@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using System.Collections.Immutable;
 using CryBits.Content.Bundles;
 using CryBits.Content.Pipeline.Diagnostics;
@@ -180,6 +181,12 @@ public sealed class UiProjectCompilationTests
         Assert.Equal("authoring/ui/Screens/Main.gusj", diagnostic.Source);
         Assert.Contains("bogus.value", diagnostic.Message, StringComparison.Ordinal);
         Assert.Contains("ValueName", diagnostic.Message, StringComparison.Ordinal);
+
+        // A game that declares the name may use it.
+        var declared = ContentVocabulary.BuiltIn.WithWindowName("ValueName", "bogus.value");
+        Assert.DoesNotContain(
+            workspace.Compile(strict: false, effects: declared).Diagnostics,
+            static d => d.Code == CompileDiagnosticCodes.UnknownUiBinding);
     }
 
     private static void AddProject(WorkspaceFiles files, string mainScreen)

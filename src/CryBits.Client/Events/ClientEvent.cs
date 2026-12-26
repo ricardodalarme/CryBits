@@ -520,3 +520,10 @@ public sealed record MapMarksRaised : ClientEvent;
 
 /// <summary>The server told what the character has explored of a map.</summary>
 public sealed record MapExploredRaised : ClientEvent;
+
+/// <summary>A module asks for a sound, because of an event of its own.</summary>
+public sealed record SoundRaised : ClientEvent
+{
+    /// <summary>The sound asset to play.</summary>
+    public required AssetId Sound { get; init; }
+}

@@ -6,7 +6,6 @@ using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Scenes;
-using Gum.Wireframe;
 using Mining.Shared;
 
 namespace Mining.Client;
@@ -18,15 +17,6 @@ public sealed class MiningClient : IClientModule
 
     /// <summary>The sprite texture drawn above skilled miners.</summary>
     public static readonly AssetId PickaxeBadgeTexture = new(Guid.Parse("3732bc89-e2cd-5f79-813c-d848c966c29f"));
-
-    private const string DefaultWindowMarkup =
-        """
-        {
-          "name": "MiningWindow",
-          "bindings": { "level": "mining.level" },
-          "actions": { "mine": "mygame.mine" }
-        }
-        """;
 
     public void Configure(ClientBuilder client) => client
         .AddValue("mining.level", (MiningSkill skill) => skill.Level)
@@ -41,14 +31,6 @@ public sealed class MiningClient : IClientModule
             events.NameOf(mined.Ore),
             mined.ExperienceGained,
             mined.Level)))
-        .AddWidget("mining.progress_bar", context =>
-        {
-            var bar = new GraphicalUiElement
-            {
-                Name = $"MiningLevel_{context.ReadValue("mining.level") ?? "0"}",
-            };
-            return bar;
-        })
         .AddEntityVisual<MiningSkill>("mining.pickaxe_badge", (skill, visual) =>
         {
             if (skill.Level > 0)
@@ -64,7 +46,5 @@ public sealed class MiningClient : IClientModule
                     SpriteFlip.None));
             }
         })
-        .AddSound("mining.strike", StrikeSound)
-        .AddEventSound<Mined>("mining.mined_sound", _ => StrikeSound)
-        .AddScreen("mining.window", "Screens/MiningWindow.json", DefaultWindowMarkup);
+        .AddEventSound<Mined>("mining.mined_sound", _ => StrikeSound);
 }

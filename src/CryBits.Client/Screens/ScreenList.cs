@@ -60,6 +60,7 @@ public sealed class ScreenList
 
         Gather();
         Bind(_bindings);
+        Bind(_bindings, modules);
     }
 
     /// <summary>What every window can see.</summary>
@@ -288,6 +289,26 @@ public sealed class ScreenList
         bindings.DynamicPercents = name => First(part => part.DynamicPercent(name));
         bindings.DynamicFlags = name => First(part => part.DynamicFlag(name));
         bindings.DynamicActions = name => First(part => part.DynamicAction(name));
+    }
+
+    // A module's values read the local player; its actions run as if their key was pressed with no target.
+    private void Bind(InterfaceBindings bindings, ClientModel? modules)
+    {
+        foreach (NamedValue value in modules?.Values ?? [])
+        {
+            bindings.Values.TryAdd(value.Name, () => _context.Self is { } self ? value.Text(new Components(self)) ?? "" : "");
+        }
+
+        foreach (CommandBinding binding in modules?.Bindings ?? [])
+        {
+            bindings.Actions.TryAdd(binding.Name, () => binding.TryRun(new InputContext(default), _session.Commands));
+        }
+    }
+
+    private sealed class Components(ReplicaEntity entity) : IComponentSource
+    {
+        public bool TryGet<T>(out T component)
+            where T : unmanaged => entity.TryGet(out component);
     }
 
     private T? First<T>(Func<ScreenPart, T?> resolve)

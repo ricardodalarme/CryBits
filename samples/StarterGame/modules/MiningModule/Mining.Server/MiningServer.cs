@@ -188,7 +188,10 @@ public sealed class StarterHammerSystem : ISystem
 [System(
     Name = "mygame.mining",
     Reads = [typeof(MiningSkill), typeof(OreNode), typeof(Position), typeof(PlayerProfile), typeof(VitalPools)],
-    Writes = [typeof(MiningSkill)])]
+    Writes = [typeof(MiningSkill)],
+    // Events train miners too, with TrainMiningCommand, so the two writers of MiningSkill need an order.
+    // Running before the simulation gives one without naming a system a game may leave out.
+    Phase = SystemPhase.PreSimulation)]
 [Handles(typeof(Mine))]
 public sealed class MiningSystem(MiningOptions options) : ISystem
 {

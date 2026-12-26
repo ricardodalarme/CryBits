@@ -134,6 +134,26 @@ public sealed class GameBuilder
     public GameBuilder AddEventCommand<TCommand>(string name)
         where TCommand : EventCommand => AddKind<TCommand>("event command", name);
 
+    /// <summary>
+    /// Lets screen files show a value the client part adds with <c>AddValue</c> under the same name.
+    /// </summary>
+    /// <param name="name">The <c>ValueName</c> screen files write.</param>
+    public GameBuilder AddWindowValue(string name) => AddWindowName("ValueName", name);
+
+    /// <summary>
+    /// Lets screen files run an action the client part adds with <c>BindCommand</c> under the same name.
+    /// </summary>
+    /// <param name="name">The <c>ActionName</c> screen files write.</param>
+    public GameBuilder AddWindowAction(string name) => AddWindowName("ActionName", name);
+
+    private GameBuilder AddWindowName(string variable, string name)
+    {
+        ThrowIfBuilt();
+        ModuleNames.Check("window name", name, CurrentModule);
+        _vocabulary = _vocabulary.WithWindowName(variable, name);
+        return this;
+    }
+
     private GameBuilder AddKind<T>(string word, string name)
     {
         ThrowIfBuilt();

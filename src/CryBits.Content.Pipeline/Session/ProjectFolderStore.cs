@@ -57,7 +57,7 @@ public sealed class ProjectFolderStore : IContentStore
     public IReadOnlyList<Diagnostic> Check()
     {
         var diagnostics = new CompileDiagnosticBag();
-        UiProjectLoader.Validate(_folder.Path, diagnostics);
+        UiProjectLoader.Validate(_folder.Path, diagnostics, _folder.Effects);
         return diagnostics.ToImmutableSorted();
     }
 }

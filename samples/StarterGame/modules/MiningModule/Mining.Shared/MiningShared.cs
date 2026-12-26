@@ -66,6 +66,8 @@ public sealed class MiningShared : IGameModule
 {
     public void Configure(GameBuilder game) => game
         .AddDefinition<OreDefinition>()
+        .AddWindowValue("mining.level")
+        .AddWindowAction("mygame.mine")
         .AddComponent<MiningSkill>()
         .AddComponent<OreNode>()
         .AddCommand<Mine>()

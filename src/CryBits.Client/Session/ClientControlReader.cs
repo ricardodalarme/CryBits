@@ -172,6 +172,11 @@ public sealed class ClientControlReader
                             sink.Log($"A module could not show an event: {failure.Message}");
                         }
 
+                        foreach (var sound in _modules.Bridge.EventSounds(decoded))
+                        {
+                            _runtime.Publish(new SoundRaised { ServerTick = module.Tick, Sound = sound });
+                        }
+
                         _eventCount++;
                     }
                     else
