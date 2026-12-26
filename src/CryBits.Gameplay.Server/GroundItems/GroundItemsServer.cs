@@ -12,10 +12,6 @@ public sealed class GroundItemsServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
-            .ReceiveCommand<DropItem, DropItemCommand>(static c =>
-                new DropItemCommand(c.Actor, c.Sequence, c.Command.InventorySlot, c.Command.Amount))
-            .ReceiveCommand<PickUpItem, PickupItemCommand>(static c =>
-                new PickupItemCommand(c.Actor, c.Sequence, c.Command.GroundItem))
             .SendEvent<ItemDroppedEvent>(static (in ItemDroppedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity) && viewer.Sees(f.GroundItem))
             .SendEvent<ItemPickedUpEvent, ItemPickedUpEvent>(ShowPickUp);
     }

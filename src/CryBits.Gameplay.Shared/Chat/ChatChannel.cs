@@ -21,7 +21,7 @@ public enum ChatChannel
     /// <summary>The participants of the sender's open trade session.</summary>
     Trade = 3,
 
-    /// <summary>A single player named by <see cref="ChatCommand.TargetName"/>.</summary>
+    /// <summary>A single player named by <see cref="SendChat.TargetName"/>.</summary>
     Private = 4,
 
     /// <summary>A server-authored notice. Clients are not allowed to send this channel.</summary>

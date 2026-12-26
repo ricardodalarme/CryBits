@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Maps;
@@ -139,7 +140,7 @@ public sealed class CoreSystemPlanTests
             }
             else if (tick < 7)
             {
-                zone.AddCommand(new AttackCommand(player, (uint)tick + 1, npc));
+                zone.AddCommand(new PlayerCommand<Attack>(player, (uint)tick + 1, new Attack(npc)));
             }
 
             zone.RunTick(tick);

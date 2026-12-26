@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Equipment;
@@ -36,7 +37,7 @@ public sealed class FightRulesTests
         var alice = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(2, 2));
         var bruna = CoreSystemTestKit.AddPlayer(zone, 2, new TilePosition(2, 3));
         arrange?.Invoke(zone, alice, bruna);
-        zone.AddCommand(new AttackCommand(alice, 1, bruna));
+        zone.AddCommand(new PlayerCommand<Attack>(alice, 1, new Attack(bruna)));
 
         zone.RunPhase(SystemPhase.Simulation, 1000);
 
@@ -188,7 +189,7 @@ public sealed class FightRulesTests
         var bruna = CoreSystemTestKit.AddPlayer(zone, 2, new TilePosition(2, 3));
         var before = zone.World.Read<CryBits.Gameplay.Shared.Vitals.VitalPools>(bruna).Hp;
 
-        zone.AddCommand(new AttackCommand(alice, 1, bruna));
+        zone.AddCommand(new PlayerCommand<Attack>(alice, 1, new Attack(bruna)));
         zone.RunPhase(SystemPhase.Simulation, 1000);
 
         Assert.Equal(before, zone.World.Read<CryBits.Gameplay.Shared.Vitals.VitalPools>(bruna).Hp);
@@ -210,14 +211,14 @@ public sealed class FightRulesTests
         }
 
         // Still in the fight.
-        zone.AddCommand(new EquipCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 200);
         var refused = Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());
         Assert.Equal(CommandRejectionReason.InCombat, refused.Reason);
         Assert.True(zone.World.Read<EquipmentState>(player).Get(EquipmentSlot.Weapon).IsEmpty);
 
         // The fight ends on tick 400.
-        zone.AddCommand(new EquipCommand(player, 2, 0));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 2, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 400);
         Assert.Empty(zone.Events<CommandRejectedEvent>().ToArray());
         Assert.Equal(InventoryTestKit.Sword, zone.World.Read<EquipmentState>(player).Get(EquipmentSlot.Weapon).Item);
@@ -235,7 +236,7 @@ public sealed class FightRulesTests
             write.Value = write.Value with { FightUntilTick = 350 };
         }
 
-        zone.AddCommand(new TradeInviteCommand(alice, 1, bruna));
+        zone.AddCommand(new PlayerCommand<InviteToTrade>(alice, 1, new InviteToTrade(bruna)));
         zone.RunPhase(SystemPhase.GlobalDomain, 100);
 
         var refused = Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());
@@ -248,8 +249,8 @@ public sealed class FightRulesTests
         var zone = new DomainZone(InventoryTestKit.NewContent());
         var alice = zone.AddPlayer(1);
         var bruna = zone.AddPlayer(2);
-        zone.AddCommand(new TradeInviteCommand(alice, 1, bruna));
-        zone.AddCommand(new TradeConfirmCommand(bruna, 2, alice));
+        zone.AddCommand(new PlayerCommand<InviteToTrade>(alice, 1, new InviteToTrade(bruna)));
+        zone.AddCommand(new PlayerCommand<ConfirmTrade>(bruna, 2, new ConfirmTrade(alice, -1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 100);
         Assert.Empty(zone.Events<CommandRejectedEvent>().ToArray());
 
@@ -258,7 +259,7 @@ public sealed class FightRulesTests
             write.Value = write.Value with { FightUntilTick = 350 };
         }
 
-        zone.AddCommand(new TradeConfirmCommand(alice, 3, bruna));
+        zone.AddCommand(new PlayerCommand<ConfirmTrade>(alice, 3, new ConfirmTrade(bruna, -1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 101);
 
         var refused = Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());

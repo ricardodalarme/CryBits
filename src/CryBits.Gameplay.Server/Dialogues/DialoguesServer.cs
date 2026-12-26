@@ -11,8 +11,6 @@ public sealed class DialoguesServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
-            .ReceiveCommand<ChooseDialogue, DialogueChooseCommand>(static c =>
-                new DialogueChooseCommand(c.Actor, c.Sequence, c.Command.Node, c.Command.Choice))
             .SendEvent<DialogueShownEvent>(static (in DialogueShownEvent f, IEventViewer viewer) => f.Entity == viewer.Player && viewer.Sees(f.Entity))
             .SendEvent<DialogueClosedEvent>(static (in DialogueClosedEvent f, IEventViewer viewer) => f.Entity == viewer.Player && viewer.Sees(f.Entity));
     }

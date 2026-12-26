@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Trade;
@@ -23,7 +24,7 @@ public sealed class ItemHistoryTests
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Gold, 50)),
             session: new ShopSession(InventoryTestKit.Market, Open: true));
 
-        zone.AddCommand(new ShopBuyCommand(player, 1, InventoryTestKit.Market, InventoryTestKit.Elixir, 2));
+        zone.AddCommand(new PlayerCommand<BuyItem>(player, 1, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 2)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         var key = zone.World.Entities.Key(player);
@@ -58,11 +59,11 @@ public sealed class ItemHistoryTests
         var a = zone.AddPlayer(1, inventoryA);
         var b = zone.AddPlayer(2, inventoryB);
 
-        zone.AddCommand(new TradeInviteCommand(a, 1, b));
-        zone.AddCommand(new TradeOfferCommand(a, 2, b, 0, 10));
-        zone.AddCommand(new TradeOfferCommand(b, 3, a, 0, 1));
-        zone.AddCommand(new TradeConfirmCommand(a, 4, b));
-        zone.AddCommand(new TradeConfirmCommand(b, 5, a));
+        zone.AddCommand(new PlayerCommand<InviteToTrade>(a, 1, new InviteToTrade(b)));
+        zone.AddCommand(new PlayerCommand<OfferTrade>(a, 2, new OfferTrade(b, 0, 10)));
+        zone.AddCommand(new PlayerCommand<OfferTrade>(b, 3, new OfferTrade(a, 0, 1)));
+        zone.AddCommand(new PlayerCommand<ConfirmTrade>(a, 4, new ConfirmTrade(b, -1)));
+        zone.AddCommand(new PlayerCommand<ConfirmTrade>(b, 5, new ConfirmTrade(a, -1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         var keyA = zone.World.Entities.Key(a);
@@ -107,12 +108,12 @@ public sealed class ItemHistoryTests
         var dropper = zone.AddPlayer(1, DomainTestKit.Inventory((InventoryTestKit.Sword, 1)));
         var picker = zone.AddPlayer(2);
 
-        zone.AddCommand(new DropItemCommand(dropper, 1, 0, 1));
+        zone.AddCommand(new PlayerCommand<DropItem>(dropper, 1, new DropItem(0, 1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
         var ground = Assert.Single(zone.Events<ItemDroppedEvent>().ToArray()).GroundItem;
         var groundKey = zone.World.Entities.Key(ground);
 
-        zone.AddCommand(new PickupItemCommand(picker, 2, ground));
+        zone.AddCommand(new PlayerCommand<PickUpItem>(picker, 2, new PickUpItem(ground)));
         zone.RunPhase(SystemPhase.GlobalDomain, 2);
 
         var dropperKey = zone.World.Entities.Key(dropper);

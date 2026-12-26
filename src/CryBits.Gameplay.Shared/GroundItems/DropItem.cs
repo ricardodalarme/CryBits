@@ -1,3 +1,5 @@
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 
 namespace CryBits.Gameplay.Shared.GroundItems;
@@ -6,4 +8,12 @@ namespace CryBits.Gameplay.Shared.GroundItems;
 /// <param name="InventorySlot">The inventory slot.</param>
 /// <param name="Amount">The amount.</param>
 [Command("rpg.drop_item")]
-public readonly partial record struct DropItem(int InventorySlot, int Amount);
+public readonly partial record struct DropItem(int InventorySlot, int Amount) : ICheckedCommand
+{
+    /// <inheritdoc />
+    public void Check()
+    {
+        CommandGuard.Slot(InventorySlot, InventoryState.Capacity, nameof(InventorySlot));
+        CommandGuard.Amount(Amount, nameof(Amount));
+    }
+}

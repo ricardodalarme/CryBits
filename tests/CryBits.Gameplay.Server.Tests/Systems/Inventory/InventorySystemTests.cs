@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Inventory;
@@ -49,7 +50,7 @@ public sealed class InventorySystemTests
             mp: 10,
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 2)));
 
-        zone.AddCommand(new UseItemCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<UseItem>(player, 1, new UseItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         var inventory = zone.World.Read<InventoryState>(player);
@@ -79,7 +80,7 @@ public sealed class InventorySystemTests
             mp: 48,
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
 
-        zone.AddCommand(new UseItemCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<UseItem>(player, 1, new UseItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.Equal(new VitalPools(100, 50, 100, 50), zone.World.Read<VitalPools>(player));
@@ -97,7 +98,7 @@ public sealed class InventorySystemTests
             mp: 10,
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
 
-        zone.AddCommand(new UseItemCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<UseItem>(player, 1, new UseItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
         zone.RunPhase(SystemPhase.PostSimulation, 1);
 
@@ -115,7 +116,7 @@ public sealed class InventorySystemTests
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 1)));
 
-        zone.AddCommand(new UseItemCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<UseItem>(player, 1, new UseItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.True(zone.World.Read<InventoryState>(player).GetSlot(0).IsEmpty);
@@ -133,7 +134,7 @@ public sealed class InventorySystemTests
         var zone = Zone();
         var player = zone.AddPlayer(1, new TilePosition(1, 1));
 
-        zone.AddCommand(new UseItemCommand(player, 1, 3));
+        zone.AddCommand(new PlayerCommand<UseItem>(player, 1, new UseItem(3)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.InvalidState);
@@ -150,7 +151,7 @@ public sealed class InventorySystemTests
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Rock, 2)));
 
-        zone.AddCommand(new UseItemCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<UseItem>(player, 1, new UseItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.InvalidState);
@@ -168,7 +169,7 @@ public sealed class InventorySystemTests
             hp: 0,
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
 
-        zone.AddCommand(new UseItemCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<UseItem>(player, 1, new UseItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.InvalidState);
@@ -185,7 +186,7 @@ public sealed class InventorySystemTests
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
 
-        zone.AddCommand(new UseItemCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<UseItem>(player, 1, new UseItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.ReservationConflict);
@@ -205,8 +206,8 @@ public sealed class InventorySystemTests
             mp: 0,
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 3)));
 
-        zone.AddCommand(new UseItemCommand(player, 1, 0));
-        zone.AddCommand(new UseItemCommand(player, 2, 0));
+        zone.AddCommand(new PlayerCommand<UseItem>(player, 1, new UseItem(0)));
+        zone.AddCommand(new PlayerCommand<UseItem>(player, 2, new UseItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.Equal(1, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
@@ -227,7 +228,7 @@ public sealed class InventorySystemTests
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
 
-        zone.AddCommand(new MoveItemCommand(player, 1, 0, 30, 1));
+        zone.AddCommand(new PlayerCommand<MoveItem>(player, 1, new MoveItem(0, 30, 1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.InvalidState);

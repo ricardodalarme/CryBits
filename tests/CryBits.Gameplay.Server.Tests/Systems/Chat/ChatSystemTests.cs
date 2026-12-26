@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Contracts.Common;
@@ -367,12 +368,7 @@ internal sealed class ChatZone
         string target = "")
     {
         Boundary.Commands.Add(
-            new ChatCommand(
-                player,
-                sequence,
-                channel,
-                FixedString256.From(message),
-                FixedString64.From(target)));
+            new PlayerCommand<SendChat>(player, sequence, new SendChat(channel, message, target)));
     }
 
     /// <summary>Runs the simulation phase at tick one.</summary>

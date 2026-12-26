@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Death;
@@ -34,7 +35,7 @@ public sealed class GroundItemSystemTests
         var zone = new GroundZone(GroundItemTestKit.NewContent());
         var player = zone.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 3)));
 
-        zone.AddCommand(new DropItemCommand(player, 1, 0, 2));
+        zone.AddCommand(new PlayerCommand<DropItem>(player, 1, new DropItem(0, 2)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         Assert.Equal(1, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
@@ -61,7 +62,7 @@ public sealed class GroundItemSystemTests
         var player = zone.AddPlayer(1, Tile);
         var ground = zone.AddGroundItem(2, Tile, GroundItemTestKit.Rock, 3);
 
-        zone.AddCommand(new PickupItemCommand(player, 1, ground));
+        zone.AddCommand(new PlayerCommand<PickUpItem>(player, 1, new PickUpItem(ground)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         Assert.Equal(3, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
@@ -83,7 +84,7 @@ public sealed class GroundItemSystemTests
         var ground = zone.AddGroundItem(2, new TilePosition(6, 6), GroundItemTestKit.Rock, 2);
         var before = zone.World.Read<InventoryState>(player);
 
-        zone.AddCommand(new PickupItemCommand(player, 1, ground));
+        zone.AddCommand(new PlayerCommand<PickUpItem>(player, 1, new PickUpItem(ground)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         AssertRejected(zone, CommandRejectionReason.OutOfRangeTarget);
@@ -104,7 +105,7 @@ public sealed class GroundItemSystemTests
         var ground = zone.AddGroundItem(2, Tile, GroundItemTestKit.Rock, 1);
         var before = zone.World.Read<InventoryState>(player);
 
-        zone.AddCommand(new PickupItemCommand(player, 1, ground));
+        zone.AddCommand(new PlayerCommand<PickUpItem>(player, 1, new PickUpItem(ground)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         AssertRejected(zone, CommandRejectionReason.InventoryFull);
@@ -120,7 +121,7 @@ public sealed class GroundItemSystemTests
         var zone = new GroundZone(GroundItemTestKit.NewContent(), custody: custody);
         var player = zone.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 3)));
 
-        zone.AddCommand(new DropItemCommand(player, 1, 0, 2));
+        zone.AddCommand(new PlayerCommand<DropItem>(player, 1, new DropItem(0, 2)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         AssertRejected(zone, CommandRejectionReason.InvalidState);
@@ -144,7 +145,7 @@ public sealed class GroundItemSystemTests
         var owner = zone.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 3)));
         var picker = zone.AddPlayer(2, Tile);
 
-        zone.AddCommand(new DropItemCommand(owner, 1, 0, 2));
+        zone.AddCommand(new PlayerCommand<DropItem>(owner, 1, new DropItem(0, 2)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
         var ground = SingleGround(zone);
         var drop = Assert.Single(custody.Drops);
@@ -152,7 +153,7 @@ public sealed class GroundItemSystemTests
         Assert.Equal(zone.World.Entities.Key(ground), drop.GroundItem);
         Assert.Equal(1, drop.OwnerInventory.GetSlot(0).Amount);
 
-        zone.AddCommand(new PickupItemCommand(picker, 2, ground));
+        zone.AddCommand(new PlayerCommand<PickUpItem>(picker, 2, new PickUpItem(ground)));
         zone.RunPhase(SystemPhase.GlobalDomain, 2);
 
         var pickup = Assert.Single(custody.Pickups);
@@ -173,12 +174,12 @@ public sealed class GroundItemSystemTests
         var owner = zone.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 3)));
         var picker = zone.AddPlayer(2, Tile);
 
-        zone.AddCommand(new DropItemCommand(owner, 1, 0, 2));
+        zone.AddCommand(new PlayerCommand<DropItem>(owner, 1, new DropItem(0, 2)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
         var ground = SingleGround(zone);
 
-        zone.AddCommand(new DropItemCommand(owner, 2, 0, 1));
-        zone.AddCommand(new PickupItemCommand(picker, 3, ground));
+        zone.AddCommand(new PlayerCommand<DropItem>(owner, 2, new DropItem(0, 1)));
+        zone.AddCommand(new PlayerCommand<PickUpItem>(picker, 3, new PickUpItem(ground)));
         zone.RunPhase(SystemPhase.GlobalDomain, 2);
 
         Assert.Equal(2, custody.Drops.Count);
@@ -195,7 +196,7 @@ public sealed class GroundItemSystemTests
         var zone = new GroundZone(GroundItemTestKit.NewContent(), despawnTicks: 5, custody: custody);
         var owner = zone.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 2)));
 
-        zone.AddCommand(new DropItemCommand(owner, 1, 0, 1));
+        zone.AddCommand(new PlayerCommand<DropItem>(owner, 1, new DropItem(0, 1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
         var groundKey = zone.World.Entities.Key(SingleGround(zone));
 
@@ -228,7 +229,7 @@ public sealed class GroundItemSystemTests
         var zone = new GroundZone(GroundItemTestKit.NewContent(), custody: custody);
         var owner = zone.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 4)));
 
-        zone.AddCommand(new DropItemCommand(owner, 1, 0, 2));
+        zone.AddCommand(new PlayerCommand<DropItem>(owner, 1, new DropItem(0, 2)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         var drop = Assert.Single(custody.Drops);
@@ -275,7 +276,7 @@ public sealed class GroundItemSystemTests
             GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 2)));
         var ground = zone.AddGroundItem(2, Tile, GroundItemTestKit.Rock, 4);
 
-        zone.AddCommand(new PickupItemCommand(player, 1, ground));
+        zone.AddCommand(new PlayerCommand<PickUpItem>(player, 1, new PickUpItem(ground)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         var inventory = zone.World.Read<InventoryState>(player);
@@ -292,7 +293,7 @@ public sealed class GroundItemSystemTests
         var zone = new GroundZone(GroundItemTestKit.NewContent());
         var player = zone.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 1)));
 
-        zone.AddCommand(new DropItemCommand(player, 1, 0, 2));
+        zone.AddCommand(new PlayerCommand<DropItem>(player, 1, new DropItem(0, 2)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         AssertRejected(zone, CommandRejectionReason.InvalidState);
@@ -307,7 +308,7 @@ public sealed class GroundItemSystemTests
         var zone = new GroundZone(GroundItemTestKit.NewContent(), new StubReservations(0));
         var player = zone.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 1)));
 
-        zone.AddCommand(new DropItemCommand(player, 1, 0, 1));
+        zone.AddCommand(new PlayerCommand<DropItem>(player, 1, new DropItem(0, 1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         AssertRejected(zone, CommandRejectionReason.ReservationConflict);
@@ -326,11 +327,11 @@ public sealed class GroundItemSystemTests
             GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 1)),
             new ShopSession(GroundItemTestKit.Market, Open: true));
 
-        zone.AddCommand(new DropItemCommand(player, 1, 0, 1));
+        zone.AddCommand(new PlayerCommand<DropItem>(player, 1, new DropItem(0, 1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
         Assert.Equal(0, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
 
-        zone.AddCommand(new PickupItemCommand(player, 2, SingleGround(zone)));
+        zone.AddCommand(new PlayerCommand<PickUpItem>(player, 2, new PickUpItem(SingleGround(zone))));
         zone.RunPhase(SystemPhase.GlobalDomain, 2);
 
         Assert.Equal(1, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
@@ -400,8 +401,8 @@ public sealed class GroundItemSystemTests
         var player = zone.AddPlayer(1, Tile);
         var ground = zone.AddGroundItem(2, Tile, GroundItemTestKit.Rock, 2);
 
-        zone.AddCommand(new PickupItemCommand(player, 1, ground));
-        zone.AddCommand(new PickupItemCommand(player, 2, ground));
+        zone.AddCommand(new PlayerCommand<PickUpItem>(player, 1, new PickUpItem(ground)));
+        zone.AddCommand(new PlayerCommand<PickUpItem>(player, 2, new PickUpItem(ground)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         Assert.Equal(2, Total(zone, GroundItemTestKit.Rock));
@@ -420,8 +421,8 @@ public sealed class GroundItemSystemTests
         var second = zone.AddPlayer(2, new TilePosition(2, 3));
         var ground = zone.AddGroundItem(3, Tile, GroundItemTestKit.Rock, 2);
 
-        zone.AddCommand(new PickupItemCommand(first, 1, ground));
-        zone.AddCommand(new PickupItemCommand(second, 2, ground));
+        zone.AddCommand(new PlayerCommand<PickUpItem>(first, 1, new PickUpItem(ground)));
+        zone.AddCommand(new PlayerCommand<PickUpItem>(second, 2, new PickUpItem(ground)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         Assert.Equal(2, Total(zone, GroundItemTestKit.Rock));
@@ -444,8 +445,8 @@ public sealed class GroundItemSystemTests
             Tile,
             GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 1), (GroundItemTestKit.Elixir, 1)));
 
-        zone.AddCommand(new DropItemCommand(player, 1, 0, 1));
-        zone.AddCommand(new DropItemCommand(player, 2, 1, 1));
+        zone.AddCommand(new PlayerCommand<DropItem>(player, 1, new DropItem(0, 1)));
+        zone.AddCommand(new PlayerCommand<DropItem>(player, 2, new DropItem(1, 1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         var grounds = Grounds(zone);
@@ -460,7 +461,7 @@ public sealed class GroundItemSystemTests
         var zone = new GroundZone(GroundItemTestKit.NewContent(), despawnTicks: 0);
         var player = zone.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 1)));
 
-        zone.AddCommand(new DropItemCommand(player, 1, 0, 1));
+        zone.AddCommand(new PlayerCommand<DropItem>(player, 1, new DropItem(0, 1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         var ground = SingleGround(zone);
@@ -540,12 +541,12 @@ public sealed class GroundItemSystemTests
     {
         var first = new GroundZone(GroundItemTestKit.NewContent());
         var firstPlayer = first.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 1)));
-        first.AddCommand(new DropItemCommand(firstPlayer, 1, 0, 1));
+        first.AddCommand(new PlayerCommand<DropItem>(firstPlayer, 1, new DropItem(0, 1)));
         first.RunPhase(SystemPhase.GlobalDomain, 3);
 
         var second = new GroundZone(GroundItemTestKit.NewContent());
         var secondPlayer = second.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 1)));
-        second.AddCommand(new DropItemCommand(secondPlayer, 1, 0, 1));
+        second.AddCommand(new PlayerCommand<DropItem>(secondPlayer, 1, new DropItem(0, 1)));
         second.RunPhase(SystemPhase.GlobalDomain, 3);
 
         var firstGround = SingleGround(first);
@@ -700,13 +701,13 @@ public sealed class GroundItemSystemTests
 
         // The stacks lie on one tile: reaching for another's takes one's own.
         var brunas = loot.Single(stack => zone.World.Read<GroundItem>(stack).Owner == keys[1]);
-        zone.AddCommand(new PickupItemCommand(alice, 1, brunas));
+        zone.AddCommand(new PlayerCommand<PickUpItem>(alice, 1, new PickUpItem(brunas)));
         zone.RunPhase(SystemPhase.GlobalDomain, 10);
         Assert.True(zone.World.Entities.IsAlive(brunas));
         Assert.Equal(1, Held(zone, alice, GroundItemTestKit.Rock));
 
         // With nothing of her own left, she is told it is not hers, and so is a party member of the owner.
-        zone.AddCommand(new PickupItemCommand(alice, 2, brunas));
+        zone.AddCommand(new PlayerCommand<PickUpItem>(alice, 2, new PickUpItem(brunas)));
         zone.RunPhase(SystemPhase.GlobalDomain, 11);
         AssertRejected(zone, CommandRejectionReason.NotYourLoot);
     }
@@ -786,13 +787,13 @@ public sealed class GroundItemSystemTests
         Assert.Equal(1 + (30 * 30), stack.OwnedUntilTick);
 
         // Bruna cannot take Alice's loot before the 30-second protection ends.
-        zone.AddCommand(new PickupItemCommand(bruna, 1, loot));
+        zone.AddCommand(new PlayerCommand<PickUpItem>(bruna, 1, new PickUpItem(loot)));
         zone.RunPhase(SystemPhase.GlobalDomain, 900);
         AssertRejected(zone, CommandRejectionReason.NotYourLoot);
         Assert.True(zone.World.Entities.IsAlive(loot));
 
         // Once 30 seconds have passed, Bruna can pick it up.
-        zone.AddCommand(new PickupItemCommand(bruna, 2, loot));
+        zone.AddCommand(new PlayerCommand<PickUpItem>(bruna, 2, new PickUpItem(loot)));
         zone.RunPhase(SystemPhase.GlobalDomain, 901);
         Assert.False(zone.World.Entities.IsAlive(loot));
         Assert.Equal(2, Held(zone, bruna, GroundItemTestKit.Rock));
@@ -823,7 +824,7 @@ public sealed class GroundItemSystemTests
         zone.RunPhase(SystemPhase.GlobalDomain, 2);
 
         var loot = SingleGround(zone);
-        zone.AddCommand(new PickupItemCommand(bruna, 1, loot));
+        zone.AddCommand(new PlayerCommand<PickUpItem>(bruna, 1, new PickUpItem(loot)));
         zone.RunPhase(SystemPhase.GlobalDomain, 10);
 
         Assert.False(zone.World.Entities.IsAlive(loot));
@@ -840,16 +841,16 @@ public sealed class GroundItemSystemTests
         var alice = zone.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Rock, 2)));
         var bruna = zone.AddPlayer(2, Tile);
 
-        zone.AddCommand(new DropItemCommand(alice, 1, 0, 1));
+        zone.AddCommand(new PlayerCommand<DropItem>(alice, 1, new DropItem(0, 1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         var drop = SingleGround(zone);
-        zone.AddCommand(new PickupItemCommand(bruna, 1, drop));
+        zone.AddCommand(new PlayerCommand<PickUpItem>(bruna, 1, new PickUpItem(drop)));
         zone.RunPhase(SystemPhase.GlobalDomain, 100);
         AssertRejected(zone, CommandRejectionReason.NotYourLoot);
 
         // Alice can take her own drop immediately.
-        zone.AddCommand(new PickupItemCommand(alice, 2, drop));
+        zone.AddCommand(new PlayerCommand<PickUpItem>(alice, 2, new PickUpItem(drop)));
         zone.RunPhase(SystemPhase.GlobalDomain, 101);
         Assert.False(zone.World.Entities.IsAlive(drop));
         Assert.Equal(2, Held(zone, alice, GroundItemTestKit.Rock));
@@ -871,19 +872,19 @@ public sealed class GroundItemSystemTests
                 (GroundItemTestKit.Rock, 5)));
 
         // Drop cheap gold (price 1), expensive elixir (price 10), medium rock (price 5).
-        zone.AddCommand(new DropItemCommand(player, 1, 0, 1));
+        zone.AddCommand(new PlayerCommand<DropItem>(player, 1, new DropItem(0, 1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
-        zone.AddCommand(new DropItemCommand(player, 2, 1, 1));
+        zone.AddCommand(new PlayerCommand<DropItem>(player, 2, new DropItem(1, 1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 2);
 
-        zone.AddCommand(new DropItemCommand(player, 3, 2, 1));
+        zone.AddCommand(new PlayerCommand<DropItem>(player, 3, new DropItem(2, 1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 3);
 
         Assert.Equal(3, Grounds(zone).Length);
 
         // Dropping a fourth stack must evict the cheapest stack (Gold, price 1) and keep Elixir and Rock.
-        zone.AddCommand(new DropItemCommand(player, 4, 0, 2));
+        zone.AddCommand(new PlayerCommand<DropItem>(player, 4, new DropItem(0, 2)));
         zone.RunPhase(SystemPhase.GlobalDomain, 4);
 
         var remaining = Grounds(zone);
@@ -905,11 +906,11 @@ public sealed class GroundItemSystemTests
         var alice = zone.AddPlayer(1, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Gold, 1)));
         var bruna = zone.AddPlayer(2, Tile, GroundItemTestKit.Inventory((GroundItemTestKit.Elixir, 5)));
 
-        zone.AddCommand(new DropItemCommand(alice, 1, 0, 1));
+        zone.AddCommand(new PlayerCommand<DropItem>(alice, 1, new DropItem(0, 1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
         for (var tick = 2; tick <= 6; tick++)
         {
-            zone.AddCommand(new DropItemCommand(bruna, (uint)tick, 0, 1));
+            zone.AddCommand(new PlayerCommand<DropItem>(bruna, (uint)tick, new DropItem(0, 1)));
             zone.RunPhase(SystemPhase.GlobalDomain, tick);
         }
 

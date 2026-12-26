@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Equipment;
@@ -44,7 +45,7 @@ public sealed class TradeSystemTests
         var partner = zone.AddPlayer(2);
         Reserve(zone, actor, partner, slot: 0, amount: 1, inventory);
 
-        zone.AddCommand(new DropItemCommand(actor, 1, 0, 1));
+        zone.AddCommand(new PlayerCommand<DropItem>(actor, 1, new DropItem(0, 1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         Assert.Equal(CommandRejectionReason.ReservationConflict, SingleRejection(zone));
@@ -60,13 +61,13 @@ public sealed class TradeSystemTests
         zone.World.Add(keeper, zone.World.Read<Position>(actor));
         zone.World.Add(keeper, new NpcState(InventoryTestKit.Merchant, EntityHandle.None, -1, 0));
 
-        zone.AddCommand(new ShopSellCommand(actor, 2, InventoryTestKit.Market, InventoryTestKit.Sword, 1));
+        zone.AddCommand(new PlayerCommand<SellItem>(actor, 2, new SellItem(InventoryTestKit.Market, InventoryTestKit.Sword, 1)));
         zone.RunPhase(SystemPhase.Simulation, 2);
 
         Assert.Equal(CommandRejectionReason.ReservationConflict, SingleRejection(zone));
         Assert.Equal(1, zone.World.Read<InventoryState>(actor).GetSlot(0).Amount);
 
-        zone.AddCommand(new EquipCommand(actor, 3, 0));
+        zone.AddCommand(new PlayerCommand<EquipItem>(actor, 3, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 3);
 
         Assert.Equal(CommandRejectionReason.ReservationConflict, SingleRejection(zone));
@@ -74,7 +75,7 @@ public sealed class TradeSystemTests
         Assert.True(zone.World.Read<EquipmentState>(actor).Get(EquipmentSlot.Weapon).IsEmpty);
 
         ReserveSlot(zone, actor, partner, slot: 1, amount: 1);
-        zone.AddCommand(new UseItemCommand(actor, 4, 1));
+        zone.AddCommand(new PlayerCommand<UseItem>(actor, 4, new UseItem(1)));
         zone.RunPhase(SystemPhase.Simulation, 4);
 
         Assert.Equal(CommandRejectionReason.ReservationConflict, SingleRejection(zone));
@@ -91,10 +92,10 @@ public sealed class TradeSystemTests
         var a = zone.AddPlayer(1, inventoryA);
         var b = zone.AddPlayer(2, inventoryB);
 
-        zone.AddCommand(new TradeInviteCommand(a, 1, b));
-        zone.AddCommand(new TradeOfferCommand(a, 2, b, 0, 10));
-        zone.AddCommand(new TradeOfferCommand(b, 3, a, 0, 1));
-        zone.AddCommand(new TradeConfirmCommand(a, 4, b));
+        zone.AddCommand(new PlayerCommand<InviteToTrade>(a, 1, new InviteToTrade(b)));
+        zone.AddCommand(new PlayerCommand<OfferTrade>(a, 2, new OfferTrade(b, 0, 10)));
+        zone.AddCommand(new PlayerCommand<OfferTrade>(b, 3, new OfferTrade(a, 0, 1)));
+        zone.AddCommand(new PlayerCommand<ConfirmTrade>(a, 4, new ConfirmTrade(b, -1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         // One confirmation is not enough.
@@ -102,7 +103,7 @@ public sealed class TradeSystemTests
         Assert.Empty(zone.Events<TradeCommittedEvent>().ToArray());
         Assert.Equal(10, zone.World.Read<InventoryState>(a).GetSlot(0).Amount);
 
-        zone.AddCommand(new TradeConfirmCommand(b, 5, a));
+        zone.AddCommand(new PlayerCommand<ConfirmTrade>(b, 5, new ConfirmTrade(a, -1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 2);
 
         var committed = zone.Events<TradeCommittedEvent>().ToArray();
@@ -130,11 +131,11 @@ public sealed class TradeSystemTests
         var a = zone.AddPlayer(1, inventoryA);
         var b = zone.AddPlayer(2, inventoryB);
 
-        zone.AddCommand(new TradeInviteCommand(a, 1, b));
-        zone.AddCommand(new TradeOfferCommand(a, 2, b, 0, 10));
-        zone.AddCommand(new TradeOfferCommand(b, 3, a, 0, 1));
-        zone.AddCommand(new TradeConfirmCommand(a, 4, b));
-        zone.AddCommand(new TradeConfirmCommand(b, 5, a));
+        zone.AddCommand(new PlayerCommand<InviteToTrade>(a, 1, new InviteToTrade(b)));
+        zone.AddCommand(new PlayerCommand<OfferTrade>(a, 2, new OfferTrade(b, 0, 10)));
+        zone.AddCommand(new PlayerCommand<OfferTrade>(b, 3, new OfferTrade(a, 0, 1)));
+        zone.AddCommand(new PlayerCommand<ConfirmTrade>(a, 4, new ConfirmTrade(b, -1)));
+        zone.AddCommand(new PlayerCommand<ConfirmTrade>(b, 5, new ConfirmTrade(a, -1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         Assert.Empty(zone.Events<TradeCommittedEvent>().ToArray());
@@ -167,10 +168,10 @@ public sealed class TradeSystemTests
         var a = zone.AddPlayer(1, inventoryA);
         var b = zone.AddPlayer(2, inventoryB);
 
-        zone.AddCommand(new TradeInviteCommand(a, 1, b));
-        zone.AddCommand(new TradeOfferCommand(a, 2, b, 0, 5));
-        zone.AddCommand(new TradeOfferCommand(b, 3, a, 0, 1));
-        zone.AddCommand(new TradeConfirmCommand(a, 4, b));
+        zone.AddCommand(new PlayerCommand<InviteToTrade>(a, 1, new InviteToTrade(b)));
+        zone.AddCommand(new PlayerCommand<OfferTrade>(a, 2, new OfferTrade(b, 0, 5)));
+        zone.AddCommand(new PlayerCommand<OfferTrade>(b, 3, new OfferTrade(a, 0, 1)));
+        zone.AddCommand(new PlayerCommand<ConfirmTrade>(a, 4, new ConfirmTrade(b, -1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         var updates = zone.Events<TradeUpdatedEvent>().ToArray();
@@ -199,7 +200,7 @@ public sealed class TradeSystemTests
         Assert.Equal(1, updates[^1].OfferCountA);
         Assert.Equal(1, updates[^1].OfferCountB);
 
-        zone.AddCommand(new TradeCancelCommand(a, 5, b));
+        zone.AddCommand(new PlayerCommand<CancelTrade>(a, 5, new CancelTrade(b)));
         zone.RunPhase(SystemPhase.GlobalDomain, 2);
 
         var cancelled = Assert.Single(zone.Events<TradeUpdatedEvent>().ToArray());
@@ -216,7 +217,7 @@ public sealed class TradeSystemTests
         var a = zone.AddPlayer(1, DomainTestKit.Inventory((InventoryTestKit.Gold, 10)));
         var b = zone.AddPlayer(2);
 
-        zone.AddCommand(new TradeInviteCommand(a, 1, b));
+        zone.AddCommand(new PlayerCommand<InviteToTrade>(a, 1, new InviteToTrade(b)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
         Assert.Equal(TradeChangeKind.Invited, Assert.Single(zone.Events<TradeUpdatedEvent>().ToArray()).Change);
 
@@ -225,7 +226,7 @@ public sealed class TradeSystemTests
         Assert.Equal(TradeChangeKind.Expired, expired.Change);
         Assert.Equal(TradeState.Cancelled, SessionState(zone, a));
 
-        zone.AddCommand(new TradeInviteCommand(a, 2, b));
+        zone.AddCommand(new PlayerCommand<InviteToTrade>(a, 2, new InviteToTrade(b)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1000);
         Assert.Equal(TradeChangeKind.Invited, Assert.Single(zone.Events<TradeUpdatedEvent>().ToArray()).Change);
 
@@ -256,14 +257,14 @@ public sealed class TradeSystemTests
         var a = zone.AddPlayer(1, inventoryA);
         var b = zone.AddPlayer(2, inventoryB);
 
-        zone.AddCommand(new TradeInviteCommand(a, 1, b));
-        zone.AddCommand(new TradeOfferCommand(a, 2, b, 0, 5));
+        zone.AddCommand(new PlayerCommand<InviteToTrade>(a, 1, new InviteToTrade(b)));
+        zone.AddCommand(new PlayerCommand<OfferTrade>(a, 2, new OfferTrade(b, 0, 5)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         // The confirm is queued before the newer offer in the same tick, but the system applies offers
         // first. The confirmation names the version it saw (1), so it cannot confirm the new version (2).
-        zone.AddCommand(new TradeConfirmCommand(a, 3, b, 1));
-        zone.AddCommand(new TradeOfferCommand(b, 4, a, 1, 1));
+        zone.AddCommand(new PlayerCommand<ConfirmTrade>(a, 3, new ConfirmTrade(b, 1)));
+        zone.AddCommand(new PlayerCommand<OfferTrade>(b, 4, new OfferTrade(a, 1, 1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 2);
 
         Assert.Equal(CommandRejectionReason.InvalidState, SingleRejection(zone));
@@ -284,15 +285,15 @@ public sealed class TradeSystemTests
         var a = zone.AddPlayer(1, inventoryA);
         var b = zone.AddPlayer(2, inventoryB);
 
-        zone.AddCommand(new TradeInviteCommand(a, 1, b));
-        zone.AddCommand(new TradeOfferCommand(a, 2, b, 0, 10));
-        zone.AddCommand(new TradeOfferCommand(b, 3, a, 0, 1));
+        zone.AddCommand(new PlayerCommand<InviteToTrade>(a, 1, new InviteToTrade(b)));
+        zone.AddCommand(new PlayerCommand<OfferTrade>(a, 2, new OfferTrade(b, 0, 10)));
+        zone.AddCommand(new PlayerCommand<OfferTrade>(b, 3, new OfferTrade(a, 0, 1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
         Assert.True(zone.Trade.TryGetSession(zone.World.Entities.Key(a), out var offered));
         Assert.Equal(2, offered.Version);
 
-        zone.AddCommand(new TradeConfirmCommand(a, 4, b, offered.Version));
-        zone.AddCommand(new TradeConfirmCommand(b, 5, a, offered.Version));
+        zone.AddCommand(new PlayerCommand<ConfirmTrade>(a, 4, new ConfirmTrade(b, offered.Version)));
+        zone.AddCommand(new PlayerCommand<ConfirmTrade>(b, 5, new ConfirmTrade(a, offered.Version)));
         zone.RunPhase(SystemPhase.GlobalDomain, 2);
 
         Assert.Empty(zone.Events<CommandRejectedEvent>().ToArray());
@@ -321,11 +322,11 @@ public sealed class TradeSystemTests
         var a = zone.AddPlayer(1, inventoryA);
         var b = zone.AddPlayer(2, inventoryB);
 
-        zone.AddCommand(new TradeInviteCommand(a, 1, b));
-        zone.AddCommand(new TradeOfferCommand(a, 2, b, 0, 10));
-        zone.AddCommand(new TradeOfferCommand(b, 3, a, 0, 1));
-        zone.AddCommand(new TradeConfirmCommand(a, 4, b));
-        zone.AddCommand(new TradeConfirmCommand(b, 5, a));
+        zone.AddCommand(new PlayerCommand<InviteToTrade>(a, 1, new InviteToTrade(b)));
+        zone.AddCommand(new PlayerCommand<OfferTrade>(a, 2, new OfferTrade(b, 0, 10)));
+        zone.AddCommand(new PlayerCommand<OfferTrade>(b, 3, new OfferTrade(a, 0, 1)));
+        zone.AddCommand(new PlayerCommand<ConfirmTrade>(a, 4, new ConfirmTrade(b, -1)));
+        zone.AddCommand(new PlayerCommand<ConfirmTrade>(b, 5, new ConfirmTrade(a, -1)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
         Assert.Equal(
@@ -375,11 +376,11 @@ public sealed class TradeSystemTests
         var b = zone.AddPlayer(2);
         var c = zone.AddPlayer(3);
 
-        zone.AddCommand(new TradeInviteCommand(a, 1, b));
+        zone.AddCommand(new PlayerCommand<InviteToTrade>(a, 1, new InviteToTrade(b)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
         Assert.Equal(TradeState.Inviting, SessionState(zone, a));
 
-        zone.AddCommand(new TradeInviteCommand(a, 2, c));
+        zone.AddCommand(new PlayerCommand<InviteToTrade>(a, 2, new InviteToTrade(c)));
         zone.RunPhase(SystemPhase.GlobalDomain, 2);
 
         Assert.Equal(CommandRejectionReason.InvalidState, SingleRejection(zone));
@@ -424,7 +425,7 @@ public sealed class TradeSystemTests
         world.Add(ground, new Position(DomainTestKit.Map, tile.ToWorldCenter(), Direction.Down));
         world.Add(ground, new GroundItem(InventoryTestKit.Gold, 1, 0));
 
-        boundary.Commands.Add(new PickupItemCommand(player, 1, ground));
+        boundary.Commands.Add(new PlayerCommand<PickUpItem>(player, 1, new PickUpItem(ground)));
 
         var context = new SystemContext(
             world,
@@ -463,7 +464,7 @@ public sealed class TradeSystemTests
         // A context without an event sink must not drain the registry into nothing.
         var sinkless = SystemGraph.Build(world.Components, descriptors);
         var commands = new CommandBuffer();
-        commands.Add(new TradeInviteCommand(a, 1, b));
+        commands.Add(new PlayerCommand<InviteToTrade>(a, 1, new InviteToTrade(b)));
         var sinklessContext = new SystemContext(
             world,
             content,

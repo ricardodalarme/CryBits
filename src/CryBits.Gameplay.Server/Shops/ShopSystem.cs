@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Inventory;
@@ -134,13 +135,13 @@ public sealed class ShopSystem : ISystem
 
         // Buys are resolved before sells in one tick. Cross-type command order is the scheduler's
         // responsibility and this fixed order makes a same-tick buy-then-sell round trip deterministic.
-        var buys = commands.Get<ShopBuyCommand>();
+        var buys = commands.Get<PlayerCommand<BuyItem>>();
         for (var index = 0; index < buys.Length; index++)
         {
             Buy(context, buys[index]);
         }
 
-        var sells = commands.Get<ShopSellCommand>();
+        var sells = commands.Get<PlayerCommand<SellItem>>();
         for (var index = 0; index < sells.Length; index++)
         {
             Sell(context, sells[index]);
@@ -399,7 +400,7 @@ public sealed class ShopSystem : ISystem
     }
 
     /// <summary>Resolves one purchase as an atomic currency-to-item transfer.</summary>
-    private void Buy(in SystemContext context, in ShopBuyCommand command)
+    private void Buy(in SystemContext context, in PlayerCommand<BuyItem> command)
     {
         var world = context.World;
 
@@ -415,7 +416,7 @@ public sealed class ShopSystem : ISystem
             return;
         }
 
-        if (!TryGetOpenShop(context, world, command.Actor, command.Shop, out var shop))
+        if (!TryGetOpenShop(context, world, command.Actor, command.Command.Shop, out var shop))
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
@@ -439,13 +440,13 @@ public sealed class ShopSystem : ISystem
             }
         }
 
-        if (!TryFindItem(shop, command.Item, out var entry) || entry.BuyPrice < 0)
+        if (!TryFindItem(shop, command.Command.Item, out var entry) || entry.BuyPrice < 0)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
         }
 
-        var total = TotalPrice(entry.BuyPrice, command.Amount);
+        var total = TotalPrice(entry.BuyPrice, command.Command.Amount);
         var owner = world.Entities.Key(command.Actor);
         var inventory = world.Read<InventoryState>(command.Actor);
         var next = inventory;
@@ -483,8 +484,8 @@ public sealed class ShopSystem : ISystem
         var addition = InventoryOperations.TryAdd(
             context.Content,
             next,
-            command.Item,
-            command.Amount,
+            command.Command.Item,
+            command.Command.Amount,
             _reservations,
             owner,
             out next);
@@ -505,11 +506,11 @@ public sealed class ShopSystem : ISystem
             in context, _history, command.Actor, inventory, next, ItemHistoryReason.Shop);
 
         context.Events?.Emit(
-            new ShopPurchaseEvent(command.Actor, command.Item, command.Amount, total, context.Tick.Tick));
+            new ShopPurchaseEvent(command.Actor, command.Command.Item, command.Command.Amount, total, context.Tick.Tick));
     }
 
     /// <summary>Resolves one sale as an atomic item-to-currency transfer.</summary>
-    private void Sell(in SystemContext context, in ShopSellCommand command)
+    private void Sell(in SystemContext context, in PlayerCommand<SellItem> command)
     {
         var world = context.World;
 
@@ -525,20 +526,20 @@ public sealed class ShopSystem : ISystem
             return;
         }
 
-        if (!TryGetOpenShop(context, world, command.Actor, command.Shop, out var shop))
+        if (!TryGetOpenShop(context, world, command.Actor, command.Command.Shop, out var shop))
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
         }
 
-        if (!TryFindItem(shop, command.Item, out var entry) || entry.SellPrice <= 0)
+        if (!TryFindItem(shop, command.Command.Item, out var entry) || entry.SellPrice <= 0)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
         }
 
         if (!InventoryOperations.TryResolveCurrency(context.Content, out var currency)
-            || currency.Equals(command.Item))
+            || currency.Equals(command.Command.Item))
         {
             // Selling the currency itself for currency would let a price above one mint money, and a
             // catalog without exactly one currency item has no medium of exchange to pay with.
@@ -546,15 +547,15 @@ public sealed class ShopSystem : ISystem
             return;
         }
 
-        var total = TotalPrice(entry.SellPrice, command.Amount);
+        var total = TotalPrice(entry.SellPrice, command.Command.Amount);
         var owner = world.Entities.Key(command.Actor);
         var inventory = world.Read<InventoryState>(command.Actor);
 
         var removal = InventoryOperations.TryRemove(
             context.Content,
             inventory,
-            command.Item,
-            command.Amount,
+            command.Command.Item,
+            command.Command.Amount,
             _reservations,
             owner,
             out var next);
@@ -565,7 +566,7 @@ public sealed class ShopSystem : ISystem
                 context,
                 command.Actor,
                 command.Sequence,
-                removal == InventoryFailure.NotEnoughItems && IsItemReserved(inventory, command.Item, owner)
+                removal == InventoryFailure.NotEnoughItems && IsItemReserved(inventory, command.Command.Item, owner)
                     ? CommandRejectionReason.ReservationConflict
                     : SellFailure(removal));
             return;
@@ -596,7 +597,7 @@ public sealed class ShopSystem : ISystem
             in context, _history, command.Actor, inventory, next, ItemHistoryReason.Shop);
 
         context.Events?.Emit(
-            new ShopSaleEvent(command.Actor, command.Item, command.Amount, total, context.Tick.Tick));
+            new ShopSaleEvent(command.Actor, command.Command.Item, command.Command.Amount, total, context.Tick.Tick));
     }
 
     /// <summary>Reads and validates the open session and resolves the shop definition.</summary>

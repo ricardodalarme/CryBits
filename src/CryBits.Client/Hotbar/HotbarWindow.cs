@@ -191,7 +191,7 @@ public sealed class HotbarWindow : ClientWindow
             return false;
         }
 
-        return BindHotbar(drop.FromIndex, BindHotbarCommand.Clear, HotbarSlot.Empty);
+        return BindHotbar(drop.FromIndex, CryBits.Gameplay.Shared.Hotbar.BindHotbar.Clear, HotbarSlot.Empty);
     }
 
     private bool BindFromSpellBook(ItemGridDrop drop)
@@ -250,7 +250,7 @@ public sealed class HotbarWindow : ClientWindow
     {
         if (binding.IsEmpty)
         {
-            return () => Context.Session.Commands.BindHotbarAsync(hotbarSlot, BindHotbarCommand.Clear);
+            return () => Context.Session.Commands.BindHotbarAsync(hotbarSlot, CryBits.Gameplay.Shared.Hotbar.BindHotbar.Clear);
         }
 
         if (binding.Type == SlotType.Spell)
@@ -294,7 +294,7 @@ public sealed class HotbarWindow : ClientWindow
             return false;
         }
 
-        return BindHotbar(hotbarSlot, BindHotbarCommand.Clear, HotbarSlot.Empty);
+        return BindHotbar(hotbarSlot, CryBits.Gameplay.Shared.Hotbar.BindHotbar.Clear, HotbarSlot.Empty);
     }
 
     /// <summary>Triggers one hotbar binding, as a number key or gamepad does.</summary>

@@ -12,12 +12,6 @@ public sealed class EventsServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
-            .ReceiveCommand<Interact, InteractCommand>(static c =>
-                new InteractCommand(c.Actor, c.Sequence, c.Command.Target))
-            .ReceiveCommand<UseEvent, EventInteractCommand>(static c =>
-                new EventInteractCommand(c.Actor, c.Sequence, c.Command.Placement))
-            .ReceiveCommand<AnswerEvent, EventAnswerCommand>(static c =>
-                new EventAnswerCommand(c.Actor, c.Sequence, c.Command.Step, c.Command.Choice))
             .SendEvent<EventCueEvent, EventShown>(ShowCue);
     }
 

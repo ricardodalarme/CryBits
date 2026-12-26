@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Equipment;
@@ -50,7 +51,7 @@ public sealed class LevelingSystem : ISystem
     {
         if (context.Commands is { } commands)
         {
-            var allocations = commands.Get<AllocateStatCommand>();
+            var allocations = commands.Get<PlayerCommand<AllocateStat>>();
             for (var i = 0; i < allocations.Length; i++)
             {
                 Allocate(context, allocations[i]);
@@ -68,7 +69,7 @@ public sealed class LevelingSystem : ISystem
     }
 
     /// <summary>Spends one stat point of a living player and recomputes the derived vitals.</summary>
-    private static void Allocate(in SystemContext context, in AllocateStatCommand command)
+    private static void Allocate(in SystemContext context, in PlayerCommand<AllocateStat> command)
     {
         var world = context.World;
         var handle = command.Actor;
@@ -92,14 +93,14 @@ public sealed class LevelingSystem : ISystem
             return;
         }
 
-        if (command.StatKey is { } statKey)
+        if (command.Command.Stat is { Length: > 0 } statKey)
         {
             AllocateNamed(context, world, handle, command, progression, vitals, statKey);
             return;
         }
 
         var spent = progression with { StatPoints = progression.StatPoints - 1 };
-        spent = command.Attribute switch
+        spent = command.Command.Attribute switch
         {
             AttributeKind.Strength => spent with { Strength = DerivedVitals.SaturatingAdd(spent.Strength, 1) },
             AttributeKind.Endurance => spent with { Endurance = DerivedVitals.SaturatingAdd(spent.Endurance, 1) },
@@ -121,7 +122,7 @@ public sealed class LevelingSystem : ISystem
         in SystemContext context,
         World world,
         CryBits.Core.Ids.EntityHandle handle,
-        in AllocateStatCommand command,
+        in PlayerCommand<AllocateStat> command,
         in ProgressionState progression,
         in VitalPools vitals,
         string statKey)

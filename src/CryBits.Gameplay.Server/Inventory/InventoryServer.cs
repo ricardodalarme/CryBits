@@ -11,10 +11,6 @@ public sealed class InventoryServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
-            .ReceiveCommand<UseItem, UseItemCommand>(static c =>
-                new UseItemCommand(c.Actor, c.Sequence, c.Command.InventorySlot))
-            .ReceiveCommand<MoveItem, MoveItemCommand>(static c =>
-                new MoveItemCommand(c.Actor, c.Sequence, c.Command.FromSlot, c.Command.ToSlot, c.Command.Amount))
             .SendEvent<ItemUsedEvent>(static (in ItemUsedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity));
     }
 }

@@ -36,7 +36,7 @@ public sealed class CommandValidationBoundaryTests
     public void A_range_failure_reports_out_of_range()
     {
         var exception = Assert.Throws<CommandValidationException>(
-            () => new UseItemCommand(Actor, 5, -1));
+            () => new UseItem(-1).Check());
 
         var rejection = CommandValidation.ToRejection(exception, Actor, sequence: 5, Tick);
 

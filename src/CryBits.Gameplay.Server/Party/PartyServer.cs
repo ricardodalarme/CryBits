@@ -12,12 +12,6 @@ public sealed class PartyServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
-            .ReceiveCommand<InviteToParty, PartyInviteCommand>(static c =>
-                new PartyInviteCommand(c.Actor, c.Sequence, c.Command.Target))
-            .ReceiveCommand<AcceptParty, PartyAcceptCommand>(static c =>
-                new PartyAcceptCommand(c.Actor, c.Sequence, c.Command.Leader))
-            .ReceiveCommand<LeaveParty, PartyLeaveCommand>(static c =>
-                new PartyLeaveCommand(c.Actor, c.Sequence))
             .SendEvent<PartyChangedEvent>(static (in PartyChangedEvent f, IEventViewer viewer) => true)
             .SendEvent<PartyRosterEvent, PartyRosterNotice>(ShowRoster);
     }

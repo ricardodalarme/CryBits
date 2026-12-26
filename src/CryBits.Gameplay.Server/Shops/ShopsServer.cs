@@ -11,10 +11,6 @@ public sealed class ShopsServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
-            .ReceiveCommand<BuyItem, ShopBuyCommand>(static c =>
-                new ShopBuyCommand(c.Actor, c.Sequence, c.Command.Shop, c.Command.Item, c.Command.Amount))
-            .ReceiveCommand<SellItem, ShopSellCommand>(static c =>
-                new ShopSellCommand(c.Actor, c.Sequence, c.Command.Shop, c.Command.Item, c.Command.Amount))
             .SendEvent<ShopOpenedEvent>(static (in ShopOpenedEvent f, IEventViewer viewer) => f.Entity == viewer.Player && viewer.Sees(f.Entity))
             .SendEvent<ShopClosedEvent>(static (in ShopClosedEvent f, IEventViewer viewer) => f.Entity == viewer.Player && viewer.Sees(f.Entity))
             .SendEvent<ShopPurchaseEvent>(static (in ShopPurchaseEvent f, IEventViewer viewer) => viewer.Sees(f.Entity))

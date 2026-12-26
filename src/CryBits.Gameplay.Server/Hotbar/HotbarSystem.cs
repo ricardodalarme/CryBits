@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Hotbar;
@@ -22,7 +23,7 @@ namespace CryBits.Gameplay.Server.Hotbar;
 /// </para>
 /// <para>
 /// Using a binding never mutates the inventory or the equipment here. An inventory binding is translated
-/// into a <see cref="UseItemCommand"/> and an equipment binding into an <see cref="UnequipCommand"/>, both
+/// into a <see cref="UseItem"/> and an equipment binding into an <see cref="UnequipItem"/>, both
 /// with the original client sequence. The commands are appended to the tick's command buffer before the
 /// inventory and equipment systems run, because the graph orders this system before
 /// <c>InventorySystem</c>. That is the same-tick route the contract requires; there is no
@@ -34,7 +35,7 @@ namespace CryBits.Gameplay.Server.Hotbar;
 /// </para>
 /// <para>
 /// Assignment and removal are exposed as static helpers instead of commands because W3-B froze the
-/// command set before this package and defines only <see cref="UseHotbarCommand"/>. A later package adds
+/// command set before this package and defines only <see cref="UseHotbar"/>. A later package adds
 /// the wire command and calls these helpers; nothing is invented in the contract surface here. Both
 /// helpers mutate the world through a scoped write and are tick-thread-only: they must be called from an
 /// ingress or lifecycle system that runs inside the scheduler, never from a transport callback. W7-D is
@@ -69,13 +70,13 @@ public sealed class HotbarSystem : ISystem
             return;
         }
 
-        var binds = commands.Get<BindHotbarCommand>();
+        var binds = commands.Get<PlayerCommand<BindHotbar>>();
         for (var index = 0; index < binds.Length; index++)
         {
             Bind(context, binds[index]);
         }
 
-        var uses = commands.Get<UseHotbarCommand>();
+        var uses = commands.Get<PlayerCommand<UseHotbar>>();
         for (var index = 0; index < uses.Length; index++)
         {
             Use(context, uses[index]);
@@ -196,14 +197,14 @@ public sealed class HotbarSystem : ISystem
     }
 
     /// <summary>Binds or clears one position on the player's request.</summary>
-    private static void Bind(in SystemContext context, in BindHotbarCommand command)
+    private static void Bind(in SystemContext context, in PlayerCommand<BindHotbar> command)
     {
         var world = context.World;
         CommandRejectionReason reason;
 
-        if (command.InventorySlot == BindHotbarCommand.Clear)
+        if (command.Command.InventorySlot == BindHotbar.Clear)
         {
-            if (!TryUnassign(world, command.Actor, command.HotbarSlot, out reason))
+            if (!TryUnassign(world, command.Actor, command.Command.HotbarSlot, out reason))
             {
                 Reject(context, command.Actor, command.Sequence, reason);
             }
@@ -212,17 +213,17 @@ public sealed class HotbarSystem : ISystem
         }
 
         var item = world.Entities.IsAlive(command.Actor) && world.Has<InventoryState>(command.Actor)
-            ? world.Read<InventoryState>(command.Actor).GetSlot(command.InventorySlot).Item
+            ? world.Read<InventoryState>(command.Actor).GetSlot(command.Command.InventorySlot).Item
             : default;
 
-        if (!TryAssign(world, command.Actor, command.HotbarSlot, item, SlotType.Inventory, out reason))
+        if (!TryAssign(world, command.Actor, command.Command.HotbarSlot, item, SlotType.Inventory, out reason))
         {
             Reject(context, command.Actor, command.Sequence, reason);
         }
     }
 
     /// <summary>Resolves one binding and appends the matching use or unequip request.</summary>
-    private static void Use(in SystemContext context, in UseHotbarCommand command)
+    private static void Use(in SystemContext context, in PlayerCommand<UseHotbar> command)
     {
         var world = context.World;
 
@@ -241,13 +242,13 @@ public sealed class HotbarSystem : ISystem
             return;
         }
 
-        if ((uint)command.HotbarSlot >= context.Content.Rules.Sizes.HotbarSlots)
+        if ((uint)command.Command.HotbarSlot >= context.Content.Rules.Sizes.HotbarSlots)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.OutOfRange);
             return;
         }
 
-        var binding = world.Read<HotbarState>(command.Actor).Get(command.HotbarSlot);
+        var binding = world.Read<HotbarState>(command.Actor).Get(command.Command.HotbarSlot);
         if (binding.IsEmpty)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
@@ -272,7 +273,7 @@ public sealed class HotbarSystem : ISystem
                         return;
                     }
 
-                    commands.Add(new UseItemCommand(command.Actor, command.Sequence, inventorySlot));
+                    commands.Add(new PlayerCommand<UseItem>(command.Actor, command.Sequence, new UseItem(inventorySlot)));
                     return;
                 }
 
@@ -285,7 +286,7 @@ public sealed class HotbarSystem : ISystem
                         return;
                     }
 
-                    commands.Add(new UnequipCommand(command.Actor, command.Sequence, equipmentSlot.Value));
+                    commands.Add(new PlayerCommand<UnequipItem>(command.Actor, command.Sequence, new UnequipItem(equipmentSlot.Value, UnequipItem.NoSlotIndex)));
                     return;
                 }
 

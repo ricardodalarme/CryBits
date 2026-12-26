@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Effects;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Gameplay.Shared.Combat;
@@ -212,7 +213,7 @@ public sealed class EffectSystemTests
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 2)));
 
-        zone.AddCommand(new UseItemCommand(player, 7, 0));
+        zone.AddCommand(new PlayerCommand<UseItem>(player, 7, new UseItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.Equal(2, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
@@ -239,7 +240,7 @@ public sealed class EffectSystemTests
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 2)));
 
-        zone.AddCommand(new UseItemCommand(player, 7, 0));
+        zone.AddCommand(new PlayerCommand<UseItem>(player, 7, new UseItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         var inventory = zone.World.Read<InventoryState>(player);
@@ -270,8 +271,8 @@ public sealed class EffectSystemTests
             inventory: full,
             session: new ShopSession(InventoryTestKit.Market, Open: true));
 
-        zone.AddCommand(new UseItemCommand(player, 7, 0));
-        zone.AddCommand(new ShopBuyCommand(player, 8, InventoryTestKit.Market, InventoryTestKit.Elixir, 1));
+        zone.AddCommand(new PlayerCommand<UseItem>(player, 7, new UseItem(0)));
+        zone.AddCommand(new PlayerCommand<BuyItem>(player, 8, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.Equal(full, zone.World.Read<InventoryState>(player));
@@ -313,7 +314,7 @@ public sealed class EffectSystemTests
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
 
-        zone.AddCommand(new UseItemCommand(player, 7, 0));
+        zone.AddCommand(new PlayerCommand<UseItem>(player, 7, new UseItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.Equal(1, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);

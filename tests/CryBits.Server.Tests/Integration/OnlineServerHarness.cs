@@ -57,7 +57,7 @@ internal sealed class AttackCommandProbeSystem : ISystem
             return;
         }
 
-        foreach (var command in context.Commands.Get<AttackCommand>())
+        foreach (var command in context.Commands.Get<PlayerCommand<Attack>>())
         {
             Attacked.Add(command.Actor);
         }

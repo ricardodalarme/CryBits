@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Gameplay.Shared.Inventory;
@@ -111,8 +112,8 @@ public sealed class DialogueEffectTests
         var first = Talk(zone, 1);
         var second = Talk(zone, 3);
 
-        zone.AddCommand(new DialogueChooseCommand(first, 1, DialogueQuestTestKit.GreetNode, 0));
-        zone.AddCommand(new DialogueChooseCommand(second, 2, DialogueQuestTestKit.GreetNode, 0));
+        zone.AddCommand(new PlayerCommand<ChooseDialogue>(first, 1, new ChooseDialogue(DialogueQuestTestKit.GreetNode, 0)));
+        zone.AddCommand(new PlayerCommand<ChooseDialogue>(second, 2, new ChooseDialogue(DialogueQuestTestKit.GreetNode, 0)));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         var given = new[] { first, second }.Count(
@@ -153,14 +154,14 @@ public sealed class DialogueEffectTests
     {
         var player = zone.AddPlayer(key, new TilePosition(1, 1), inventory);
         var npc = zone.AddNpc(key + 1, new TilePosition(2, 1), DialogueQuestTestKit.Speaker);
-        zone.AddCommand(new InteractCommand(player, 1, npc));
+        zone.AddCommand(new PlayerCommand<Interact>(player, 1, new Interact(npc)));
         zone.RunPhase(SystemPhase.Simulation, key);
         return player;
     }
 
     private static void Choose(DialogueQuestZone zone, EntityHandle player, uint sequence)
     {
-        zone.AddCommand(new DialogueChooseCommand(player, sequence, DialogueQuestTestKit.GreetNode, 0));
+        zone.AddCommand(new PlayerCommand<ChooseDialogue>(player, sequence, new ChooseDialogue(DialogueQuestTestKit.GreetNode, 0)));
         zone.RunPhase(SystemPhase.Simulation, 100);
     }
 }

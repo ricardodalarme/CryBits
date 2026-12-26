@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Inventory;
@@ -210,7 +211,7 @@ internal sealed class MoveAction : ScenarioCommandAction
     }
 }
 
-/// <summary>Enqueues an <see cref="AttackCommand"/> for scenario keys.</summary>
+/// <summary>Enqueues an <see cref="Attack"/> for scenario keys.</summary>
 internal sealed class AttackAction : ScenarioCommandAction
 {
     private readonly EntityKey _actor;
@@ -230,10 +231,10 @@ internal sealed class AttackAction : ScenarioCommandAction
 
     /// <inheritdoc />
     protected override void Append(HarnessWorld world) =>
-        world.Enqueue(new AttackCommand(world.FindHandle(_actor), _sequence, world.FindHandle(_target)));
+        world.Enqueue(new PlayerCommand<Attack>(world.FindHandle(_actor), _sequence, new Attack(world.FindHandle(_target))));
 }
 
-/// <summary>Enqueues a <see cref="DropItemCommand"/> for a scenario key.</summary>
+/// <summary>Enqueues a <see cref="DropItem"/> for a scenario key.</summary>
 internal sealed class DropAction : ScenarioCommandAction
 {
     private readonly EntityKey _actor;
@@ -255,7 +256,7 @@ internal sealed class DropAction : ScenarioCommandAction
 
     /// <inheritdoc />
     protected override void Append(HarnessWorld world) =>
-        world.Enqueue(new DropItemCommand(world.FindHandle(_actor), _sequence, _slot, _amount));
+        world.Enqueue(new PlayerCommand<DropItem>(world.FindHandle(_actor), _sequence, new DropItem(_slot, _amount)));
 }
 
 /// <summary>Resolves the nearest ground stack of an item and enqueues a pickup for it.</summary>
@@ -327,11 +328,11 @@ internal sealed class PickupAction : ScenarioCommandAction
                     $"The scenario schedules a pickup of {_item} for {_actor} at tick {Tick.Value}, but no ground stack of that item is within one tile."));
         }
 
-        world.Enqueue(new PickupItemCommand(actor, _sequence, best));
+        world.Enqueue(new PlayerCommand<PickUpItem>(actor, _sequence, new PickUpItem(best)));
     }
 }
 
-/// <summary>Enqueues a <see cref="UseItemCommand"/> for a scenario key.</summary>
+/// <summary>Enqueues a <see cref="UseItem"/> for a scenario key.</summary>
 /// <remarks>
 /// A consumable use is the fixture's only real experience producer: the inventory system emits the award in
 /// the simulation phase and the leveling system consumes it in the post-simulation phase of the same tick, so
@@ -356,10 +357,10 @@ internal sealed class UseItemAction : ScenarioCommandAction
 
     /// <inheritdoc />
     protected override void Append(HarnessWorld world) =>
-        world.Enqueue(new UseItemCommand(world.FindHandle(_actor), _sequence, _inventorySlot));
+        world.Enqueue(new PlayerCommand<UseItem>(world.FindHandle(_actor), _sequence, new UseItem(_inventorySlot)));
 }
 
-/// <summary>Enqueues a <see cref="PartyInviteCommand"/> for scenario keys.</summary>
+/// <summary>Enqueues a <see cref="InviteToParty"/> for scenario keys.</summary>
 internal sealed class PartyInviteAction : ScenarioCommandAction
 {
     private readonly EntityKey _actor;
@@ -379,10 +380,10 @@ internal sealed class PartyInviteAction : ScenarioCommandAction
 
     /// <inheritdoc />
     protected override void Append(HarnessWorld world) =>
-        world.Enqueue(new PartyInviteCommand(world.FindHandle(_actor), _sequence, world.FindHandle(_target)));
+        world.Enqueue(new PlayerCommand<InviteToParty>(world.FindHandle(_actor), _sequence, new InviteToParty(world.FindHandle(_target))));
 }
 
-/// <summary>Enqueues a <see cref="PartyAcceptCommand"/> for scenario keys.</summary>
+/// <summary>Enqueues a <see cref="AcceptParty"/> for scenario keys.</summary>
 internal sealed class PartyAcceptAction : ScenarioCommandAction
 {
     private readonly EntityKey _actor;
@@ -402,10 +403,10 @@ internal sealed class PartyAcceptAction : ScenarioCommandAction
 
     /// <inheritdoc />
     protected override void Append(HarnessWorld world) =>
-        world.Enqueue(new PartyAcceptCommand(world.FindHandle(_actor), _sequence, world.FindHandle(_leader)));
+        world.Enqueue(new PlayerCommand<AcceptParty>(world.FindHandle(_actor), _sequence, new AcceptParty(world.FindHandle(_leader))));
 }
 
-/// <summary>Enqueues a <see cref="PartyLeaveCommand"/> for a scenario key.</summary>
+/// <summary>Enqueues a <see cref="LeaveParty"/> for a scenario key.</summary>
 internal sealed class PartyLeaveAction : ScenarioCommandAction
 {
     private readonly EntityKey _actor;
@@ -423,10 +424,10 @@ internal sealed class PartyLeaveAction : ScenarioCommandAction
 
     /// <inheritdoc />
     protected override void Append(HarnessWorld world) =>
-        world.Enqueue(new PartyLeaveCommand(world.FindHandle(_actor), _sequence));
+        world.Enqueue(new PlayerCommand<LeaveParty>(world.FindHandle(_actor), _sequence, new LeaveParty()));
 }
 
-/// <summary>Enqueues a <see cref="AllocateStatCommand"/> for a scenario key.</summary>
+/// <summary>Enqueues a <see cref="AllocateStat"/> for a scenario key.</summary>
 internal sealed class AllocateStatAction : ScenarioCommandAction
 {
     private readonly EntityKey _actor;
@@ -446,10 +447,10 @@ internal sealed class AllocateStatAction : ScenarioCommandAction
 
     /// <inheritdoc />
     protected override void Append(HarnessWorld world) =>
-        world.Enqueue(new AllocateStatCommand(world.FindHandle(_actor), _sequence, _attribute));
+        world.Enqueue(new PlayerCommand<AllocateStat>(world.FindHandle(_actor), _sequence, new AllocateStat(_attribute, string.Empty)));
 }
 
-/// <summary>Enqueues a <see cref="TradeInviteCommand"/> for scenario keys.</summary>
+/// <summary>Enqueues a <see cref="InviteToTrade"/> for scenario keys.</summary>
 internal sealed class TradeInviteAction : ScenarioCommandAction
 {
     private readonly EntityKey _actor;
@@ -469,10 +470,10 @@ internal sealed class TradeInviteAction : ScenarioCommandAction
 
     /// <inheritdoc />
     protected override void Append(HarnessWorld world) =>
-        world.Enqueue(new TradeInviteCommand(world.FindHandle(_actor), _sequence, world.FindHandle(_target)));
+        world.Enqueue(new PlayerCommand<InviteToTrade>(world.FindHandle(_actor), _sequence, new InviteToTrade(world.FindHandle(_target))));
 }
 
-/// <summary>Enqueues a <see cref="TradeOfferCommand"/> for scenario keys.</summary>
+/// <summary>Enqueues a <see cref="OfferTrade"/> for scenario keys.</summary>
 internal sealed class TradeOfferAction : ScenarioCommandAction
 {
     private readonly EntityKey _actor;
@@ -496,15 +497,10 @@ internal sealed class TradeOfferAction : ScenarioCommandAction
 
     /// <inheritdoc />
     protected override void Append(HarnessWorld world) =>
-        world.Enqueue(new TradeOfferCommand(
-            world.FindHandle(_actor),
-            _sequence,
-            world.FindHandle(_target),
-            _slot,
-            _amount));
+        world.Enqueue(new PlayerCommand<OfferTrade>(world.FindHandle(_actor), _sequence, new OfferTrade(world.FindHandle(_target), _slot, _amount)));
 }
 
-/// <summary>Enqueues a <see cref="TradeConfirmCommand"/> for scenario keys.</summary>
+/// <summary>Enqueues a <see cref="ConfirmTrade"/> for scenario keys.</summary>
 internal sealed class TradeConfirmAction : ScenarioCommandAction
 {
     private readonly EntityKey _actor;
@@ -524,10 +520,10 @@ internal sealed class TradeConfirmAction : ScenarioCommandAction
 
     /// <inheritdoc />
     protected override void Append(HarnessWorld world) =>
-        world.Enqueue(new TradeConfirmCommand(world.FindHandle(_actor), _sequence, world.FindHandle(_target)));
+        world.Enqueue(new PlayerCommand<ConfirmTrade>(world.FindHandle(_actor), _sequence, new ConfirmTrade(world.FindHandle(_target), -1)));
 }
 
-/// <summary>Enqueues a <see cref="TradeCancelCommand"/> for scenario keys.</summary>
+/// <summary>Enqueues a <see cref="CancelTrade"/> for scenario keys.</summary>
 internal sealed class TradeCancelAction : ScenarioCommandAction
 {
     private readonly EntityKey _actor;
@@ -547,5 +543,5 @@ internal sealed class TradeCancelAction : ScenarioCommandAction
 
     /// <inheritdoc />
     protected override void Append(HarnessWorld world) =>
-        world.Enqueue(new TradeCancelCommand(world.FindHandle(_actor), _sequence, world.FindHandle(_target)));
+        world.Enqueue(new PlayerCommand<CancelTrade>(world.FindHandle(_actor), _sequence, new CancelTrade(world.FindHandle(_target))));
 }

@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Equipment;
@@ -28,7 +29,7 @@ namespace CryBits.Gameplay.Server.Inventory;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The system resolves <see cref="UseItemCommand"/> requests against the entity's own components. Every
+/// The system resolves <see cref="UseItem"/> requests against the entity's own components. Every
 /// mutation is computed completely before a single write scope commits it, so a rejected command leaves the
 /// inventory, the vitals, and the currency exactly as they were. Each accepted command performs at most
 /// one write scope per touched component and never settles across ticks.
@@ -47,7 +48,7 @@ namespace CryBits.Gameplay.Server.Inventory;
 /// <see cref="Progression"/> directly.
 /// </para>
 /// <para>
-/// An equipment item is not consumed here. The system forwards an <see cref="EquipCommand"/> with the
+/// An equipment item is not consumed here. The system forwards an <see cref="EquipItem"/> with the
 /// same client sequence to the command buffer, and
 /// <see cref="Equipment.EquipmentSystem"/> resolves it later in the same phase because the graph orders
 /// it after this system. That is the same-tick route the equipment contract requires, and it keeps the
@@ -128,13 +129,13 @@ public sealed class InventorySystem : ISystem
             return;
         }
 
-        var moves = commands.Get<MoveItemCommand>();
+        var moves = commands.Get<PlayerCommand<MoveItem>>();
         for (var index = 0; index < moves.Length; index++)
         {
             MoveItem(context, moves[index]);
         }
 
-        var uses = commands.Get<UseItemCommand>();
+        var uses = commands.Get<PlayerCommand<UseItem>>();
         for (var index = 0; index < uses.Length; index++)
         {
             UseItem(context, uses[index]);
@@ -145,7 +146,7 @@ public sealed class InventorySystem : ISystem
     }
 
     /// <summary>Moves, merges, swaps, or splits stacks without ever changing how many units exist.</summary>
-    private void MoveItem(in SystemContext context, in MoveItemCommand command)
+    private void MoveItem(in SystemContext context, in PlayerCommand<MoveItem> command)
     {
         if (!TryGetActor(context.World, command.Actor, out var world, out var reason))
         {
@@ -166,29 +167,29 @@ public sealed class InventorySystem : ISystem
         }
 
         var owner = world.Entities.Key(command.Actor);
-        if (InventoryOperations.IsReserved(_reservations, owner, command.From)
-            || InventoryOperations.IsReserved(_reservations, owner, command.To))
+        if (InventoryOperations.IsReserved(_reservations, owner, command.Command.FromSlot)
+            || InventoryOperations.IsReserved(_reservations, owner, command.Command.ToSlot))
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.ReservationConflict);
             return;
         }
 
         var inventory = world.Read<InventoryState>(command.Actor);
-        var source = inventory.GetSlot(command.From);
-        if (source.IsEmpty || command.From == command.To)
+        var source = inventory.GetSlot(command.Command.FromSlot);
+        if (source.IsEmpty || command.Command.FromSlot == command.Command.ToSlot)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
         }
 
-        if (command.To >= context.Content.Rules.Sizes.BagSlots)
+        if (command.Command.ToSlot >= context.Content.Rules.Sizes.BagSlots)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
         }
 
-        var target = inventory.GetSlot(command.To);
-        var amount = Math.Min(command.Amount, source.Amount);
+        var target = inventory.GetSlot(command.Command.ToSlot);
+        var amount = Math.Min(command.Command.Amount, source.Amount);
         var room = 0;
         if (!target.IsEmpty
             && target.Item == source.Item
@@ -202,14 +203,14 @@ public sealed class InventorySystem : ISystem
         if (target.IsEmpty || room > 0)
         {
             var moved = target.IsEmpty ? amount : Math.Min(amount, room);
-            next = inventory.WithSlot(command.To, new ItemStack(source.Item, target.IsEmpty ? moved : target.Amount + moved));
+            next = inventory.WithSlot(command.Command.ToSlot, new ItemStack(source.Item, target.IsEmpty ? moved : target.Amount + moved));
             next = moved == source.Amount
-                ? next.ClearSlot(command.From)
-                : next.WithAmount(command.From, source.Amount - moved);
+                ? next.ClearSlot(command.Command.FromSlot)
+                : next.WithAmount(command.Command.FromSlot, source.Amount - moved);
         }
         else if (amount == source.Amount)
         {
-            next = inventory.WithSlot(command.To, source).WithSlot(command.From, target);
+            next = inventory.WithSlot(command.Command.ToSlot, source).WithSlot(command.Command.FromSlot, target);
         }
         else
         {
@@ -226,7 +227,7 @@ public sealed class InventorySystem : ISystem
     }
 
     /// <summary>Resolves one use request: consume a consumable or route equipment to the equipment system.</summary>
-    private void UseItem(in SystemContext context, in UseItemCommand command)
+    private void UseItem(in SystemContext context, in PlayerCommand<UseItem> command)
     {
         if (!TryGetActor(context.World, command.Actor, out var world, out var reason))
         {
@@ -247,13 +248,13 @@ public sealed class InventorySystem : ISystem
         }
 
         var inventory = world.Read<InventoryState>(command.Actor);
-        if ((uint)command.InventorySlot >= InventoryState.Capacity)
+        if ((uint)command.Command.InventorySlot >= InventoryState.Capacity)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.OutOfRange);
             return;
         }
 
-        var stack = inventory.GetSlot(command.InventorySlot);
+        var stack = inventory.GetSlot(command.Command.InventorySlot);
         if (stack.IsEmpty)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
@@ -299,7 +300,7 @@ public sealed class InventorySystem : ISystem
     private void Consume(
         in SystemContext context,
         World world,
-        in UseItemCommand command,
+        in PlayerCommand<UseItem> command,
         in InventoryState inventory,
         in ItemStack stack,
         ItemDefinition definition)
@@ -332,9 +333,9 @@ public sealed class InventorySystem : ISystem
         }
 
         var owner = world.Entities.Key(command.Actor);
-        var reserved = InventoryOperations.IsReserved(_reservations, owner, command.InventorySlot);
+        var reserved = InventoryOperations.IsReserved(_reservations, owner, command.Command.InventorySlot);
 
-        if (InventoryOperations.TryRemoveAt(inventory, command.InventorySlot, 1, reserved, out var updatedInventory)
+        if (InventoryOperations.TryRemoveAt(inventory, command.Command.InventorySlot, 1, reserved, out var updatedInventory)
             != InventoryFailure.None)
         {
             Reject(
@@ -368,10 +369,10 @@ public sealed class InventorySystem : ISystem
             // An item that also pays experience did something, so it is spent whatever its effects do.
             var spent = experience > 0
                 ? default
-                : new Requests.ConsumedItem(stack.Item, command.InventorySlot, command.Sequence);
-            if (!spent.Item.IsEmpty && updatedInventory.GetSlot(command.InventorySlot).IsEmpty)
+                : new Requests.ConsumedItem(stack.Item, command.Command.InventorySlot, command.Sequence);
+            if (!spent.Item.IsEmpty && updatedInventory.GetSlot(command.Command.InventorySlot).IsEmpty)
             {
-                (_reservations as ISlotHolds)?.Hold(owner, command.InventorySlot);
+                (_reservations as ISlotHolds)?.Hold(owner, command.Command.InventorySlot);
             }
 
             var action = new Requests.EffectAction(
@@ -391,7 +392,7 @@ public sealed class InventorySystem : ISystem
         }
 
         var tick = context.Tick.Tick;
-        events.Emit(new ItemUsedEvent(command.Actor, command.InventorySlot, tick));
+        events.Emit(new ItemUsedEvent(command.Actor, command.Command.InventorySlot, tick));
 
         if (experience > 0)
         {
@@ -400,7 +401,7 @@ public sealed class InventorySystem : ISystem
     }
 
     /// <summary>Forwards an equip request so the equipment system resolves it in the same phase.</summary>
-    private static void ForwardEquip(in SystemContext context, in UseItemCommand command)
+    private static void ForwardEquip(in SystemContext context, in PlayerCommand<UseItem> command)
     {
         var commands = context.Commands;
         if (commands is null)
@@ -408,7 +409,7 @@ public sealed class InventorySystem : ISystem
             return;
         }
 
-        commands.Add(new EquipCommand(command.Actor, command.Sequence, command.InventorySlot));
+        commands.Add(new PlayerCommand<EquipItem>(command.Actor, command.Sequence, new EquipItem(command.Command.InventorySlot)));
     }
 
     /// <summary>Validates that the actor is alive, placed, and able to act.</summary>

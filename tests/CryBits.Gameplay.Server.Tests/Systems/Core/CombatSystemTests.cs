@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Death;
@@ -31,7 +32,7 @@ public sealed class CombatSystemTests
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
 
-        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         var vitals = zone.World.Read<VitalPools>(target);
@@ -59,7 +60,7 @@ public sealed class CombatSystemTests
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
 
-        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         Assert.Equal(9, zone.Events<DamageDealtEvent>()[0].Amount);
@@ -100,7 +101,7 @@ public sealed class CombatSystemTests
         variables.SetNumber(CryBits.Content.Definitions.VariableScope.Character, attackerKey.Value, "bonus", 4);
         variables.SetNumber(CryBits.Content.Definitions.VariableScope.World, Guid.Empty, "event_buff", 7);
 
-        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         // base(10) + var.bonus(4) + world.event_buff(7) + party.size(2) * 3 = 27
@@ -172,8 +173,8 @@ public sealed class CombatSystemTests
             for (var tick = 1; tick <= 8; tick++)
             {
                 zone.World.Write<VitalPools>(target).Value = new VitalPools(20, 0, 20, 0);
-                zone.AddCommand(new AttackCommand(first, (uint)tick, target));
-                zone.AddCommand(new AttackCommand(second, (uint)tick, target));
+                zone.AddCommand(new PlayerCommand<Attack>(first, (uint)tick, new Attack(target)));
+                zone.AddCommand(new PlayerCommand<Attack>(second, (uint)tick, new Attack(target)));
                 zone.RunPhase(SystemPhase.Simulation, tick * 2);
                 foreach (var hit in zone.Events<DamageDealtEvent>().ToArray())
                 {
@@ -198,7 +199,7 @@ public sealed class CombatSystemTests
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, from);
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
 
-        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         return zone.Events<DamageDealtEvent>()[0];
@@ -212,7 +213,7 @@ public sealed class CombatSystemTests
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
 
-        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         Assert.Equal(2, zone.World.Read<VitalPools>(target).Hp);
@@ -230,7 +231,7 @@ public sealed class CombatSystemTests
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
 
-        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         var damage = zone.Events<DamageDealtEvent>();
@@ -248,7 +249,7 @@ public sealed class CombatSystemTests
 
         zone.World.Add(target, new ProgressionState(0, 1, 0, 0, 5, 0, 0, 0));
 
-        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         Assert.Equal(19, zone.World.Read<VitalPools>(target).Hp);
@@ -263,7 +264,7 @@ public sealed class CombatSystemTests
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1), hp: 5);
 
-        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         Assert.Equal(0, zone.World.Read<VitalPools>(target).Hp);
@@ -277,11 +278,11 @@ public sealed class CombatSystemTests
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
 
-        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 5);
         var afterFirst = zone.World.Read<AttackState>(attacker);
 
-        zone.AddCommand(new AttackCommand(attacker, 2, target));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 2, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 6);
 
         Assert.Equal(8, zone.World.Read<VitalPools>(target).Hp);
@@ -299,7 +300,7 @@ public sealed class CombatSystemTests
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1), hp: 0);
 
-        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         var rejected = zone.Events<CommandRejectedEvent>();
@@ -316,7 +317,7 @@ public sealed class CombatSystemTests
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(5, 1));
 
-        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         var rejected = zone.Events<CommandRejectedEvent>();
@@ -332,7 +333,7 @@ public sealed class CombatSystemTests
         var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
 
-        zone.AddCommand(new AttackCommand(attacker, 1, attacker));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(attacker)));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         var rejected = zone.Events<CommandRejectedEvent>();
@@ -349,7 +350,7 @@ public sealed class CombatSystemTests
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1), hp: 5);
 
-        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         Assert.Equal(0, zone.World.Read<VitalPools>(target).Hp);
@@ -365,7 +366,7 @@ public sealed class CombatSystemTests
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(5, 1));
 
-        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         var combat = zone.World.Read<AttackState>(attacker);
@@ -373,7 +374,7 @@ public sealed class CombatSystemTests
         Assert.Equal(23, combat.CooldownTicks);
         Assert.False(combat.HasTarget);
 
-        zone.AddCommand(new AttackCommand(attacker, 2, target));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 2, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 30);
 
         Assert.Equal(combat, zone.World.Read<AttackState>(attacker));
@@ -387,7 +388,7 @@ public sealed class CombatSystemTests
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1), hp: 0);
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
 
-        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         var rejected = zone.Events<CommandRejectedEvent>();
@@ -409,8 +410,8 @@ public sealed class CombatSystemTests
         var firstCritical = expected.NextBool(500, 1000);
         var secondCritical = expected.NextBool(500, 1000);
 
-        zone.AddCommand(new AttackCommand(first, 1, target));
-        zone.AddCommand(new AttackCommand(second, 2, target));
+        zone.AddCommand(new PlayerCommand<Attack>(first, 1, new Attack(target)));
+        zone.AddCommand(new PlayerCommand<Attack>(second, 2, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         var damage = zone.Events<DamageDealtEvent>();
@@ -428,7 +429,7 @@ public sealed class CombatSystemTests
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
 
-        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         // Base damage 10 + class base strength 2 - NPC endurance 2 = 10.
@@ -444,7 +445,7 @@ public sealed class CombatSystemTests
         var attacker = CoreSystemTestKit.AddNpc(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddPlayer(zone, 2, new TilePosition(2, 1));
 
-        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         Assert.Equal(11, zone.Events<DamageDealtEvent>()[0].Amount);
@@ -460,7 +461,7 @@ public sealed class CombatSystemTests
         var ahead = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 3));
         var behind = CoreSystemTestKit.AddNpc(zone, 3, new TilePosition(2, 1));
 
-        zone.AddCommand(new AttackCommand(attacker, 1, EntityHandle.None));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(EntityHandle.None)));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         Assert.True(zone.World.Read<VitalPools>(ahead).Hp < 20);
@@ -478,7 +479,7 @@ public sealed class CombatSystemTests
         var behind = CoreSystemTestKit.AddNpc(zone, 4, new TilePosition(2, 1));
         var behindSide = CoreSystemTestKit.AddNpc(zone, 5, new TilePosition(3, 1));
 
-        zone.AddCommand(new AttackCommand(attacker, 1, EntityHandle.None));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(EntityHandle.None)));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         Assert.True(zone.World.Read<VitalPools>(front).Hp < 20);
@@ -502,8 +503,8 @@ public sealed class CombatSystemTests
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(2, 2));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 4));
 
-        zone.AddCommand(new AttackCommand(attacker, 1, target));
-        zone.AddCommand(new AttackCommand(attacker, 2, EntityHandle.None));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(target)));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 2, new Attack(EntityHandle.None)));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         Assert.Equal(20, zone.World.Read<VitalPools>(target).Hp);
@@ -523,7 +524,7 @@ public sealed class CombatSystemTests
             write.Value = write.Value with { Map = CoreSystemTestKit.WarpMap };
         }
 
-        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         Assert.Equal(20, zone.World.Read<VitalPools>(target).Hp);
@@ -597,7 +598,7 @@ public sealed class CombatSystemTests
         zone.World.Add(attacker, EquipmentState.Empty.With(EquipmentSlot.Weapon, new ItemStack(weapon, 1)));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
 
-        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, 5);
 
         Assert.Equal(0, zone.World.Read<VitalPools>(target).Hp);

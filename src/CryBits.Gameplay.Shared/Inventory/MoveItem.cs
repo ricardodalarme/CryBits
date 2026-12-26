@@ -1,3 +1,4 @@
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 
 namespace CryBits.Gameplay.Shared.Inventory;
@@ -7,4 +8,13 @@ namespace CryBits.Gameplay.Shared.Inventory;
 /// <param name="ToSlot">The to slot.</param>
 /// <param name="Amount">The amount.</param>
 [Command("rpg.move_item")]
-public readonly partial record struct MoveItem(int FromSlot, int ToSlot, int Amount);
+public readonly partial record struct MoveItem(int FromSlot, int ToSlot, int Amount) : ICheckedCommand
+{
+    /// <inheritdoc />
+    public void Check()
+    {
+        CommandGuard.Slot(FromSlot, InventoryState.Capacity, nameof(FromSlot));
+        CommandGuard.Slot(ToSlot, InventoryState.Capacity, nameof(ToSlot));
+        CommandGuard.Amount(Amount, nameof(Amount));
+    }
+}

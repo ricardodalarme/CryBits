@@ -2,7 +2,6 @@ using CryBits.Contracts.Modules;
 using System.Collections.Immutable;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Buffers;
 
 namespace CryBits.Simulation.Modules;
 
@@ -10,7 +9,6 @@ namespace CryBits.Simulation.Modules;
 public sealed class ServerModel
 {
     private readonly ImmutableArray<SystemRegistration> _systems;
-    private readonly Dictionary<Type, object> _receivers;
     private readonly Dictionary<Type, IServerRegistry> _registries;
     private readonly ImmutableArray<Action<IEventDeliveryVisitor>> _deliveries;
 
@@ -18,28 +16,8 @@ public sealed class ServerModel
         GameModel game,
         ImmutableArray<SystemRegistration> systems,
         Dictionary<Type, IServerRegistry> registries,
-        Dictionary<Type, object> receivers,
         ImmutableArray<Action<IEventDeliveryVisitor>> deliveries) =>
-        (Game, _systems, _registries, _receivers, _deliveries) =
-            (game, systems, registries, receivers, deliveries);
-
-    /// <summary>Appends a received command in the form its feature's system reads.</summary>
-    /// <typeparam name="T">The command type.</typeparam>
-    /// <param name="command">The decoded command.</param>
-    /// <param name="destination">The zone's command buffer.</param>
-    public void Receive<T>(in PlayerCommand<T> command, CommandBuffer destination)
-        where T : struct
-    {
-        ArgumentNullException.ThrowIfNull(destination);
-        if (_receivers.TryGetValue(typeof(T), out var receiver))
-        {
-            ((Action<PlayerCommand<T>, CommandBuffer>)receiver)(command, destination);
-        }
-        else
-        {
-            destination.Add(command);
-        }
-    }
+        (Game, _systems, _registries, _deliveries) = (game, systems, registries, deliveries);
 
     /// <summary>Visits the events that have their own audience rules.</summary>
     public void VisitDeliveries(IEventDeliveryVisitor visitor)

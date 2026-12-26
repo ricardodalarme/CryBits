@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Contracts.Common;
@@ -16,7 +17,7 @@ namespace CryBits.Gameplay.Server.Chat;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The system consumes <see cref="ChatCommand"/> requests in buffer order and emits exactly one
+/// The system consumes <see cref="SendChat"/> requests in buffer order and emits exactly one
 /// <see cref="ChatMessageEvent"/> per accepted message. It writes no component, persists nothing, and
 /// never touches the world; a line such as "/sit" that names an animation of the sender's own pictures is
 /// left to the <see cref="EmoteSystem"/> and not said.
@@ -97,7 +98,7 @@ public sealed class ChatSystem : ISystem
             return;
         }
 
-        var pending = commands.Get<ChatCommand>();
+        var pending = commands.Get<PlayerCommand<SendChat>>();
         var world = context.World;
         _acceptedSenders.Clear();
 
@@ -113,7 +114,7 @@ public sealed class ChatSystem : ISystem
 
             // A command of the game is run by the event system, also for a player who may not speak. It
             // counts toward the sender's limit, which the event system applies to commands itself.
-            if (command.Channel != ChatChannel.System && IsGameCommand(context, command.Message))
+            if (command.Command.Channel != ChatChannel.System && IsGameCommand(context, FixedString256.From(command.Command.Message)))
             {
                 _acceptedSenders.Add(command.Actor);
                 continue;
@@ -126,7 +127,7 @@ public sealed class ChatSystem : ISystem
                 continue;
             }
 
-            if (command.Channel == ChatChannel.System)
+            if (command.Command.Channel == ChatChannel.System)
             {
                 Reject(context, command.Actor, command.Sequence, CommandRejectionReason.Unauthorized);
                 continue;
@@ -138,7 +139,7 @@ public sealed class ChatSystem : ISystem
                 continue;
             }
 
-            if (!TrySanitize(command.Message, out var message))
+            if (!TrySanitize(FixedString256.From(command.Command.Message), out var message))
             {
                 Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidMessage);
                 continue;
@@ -156,12 +157,12 @@ public sealed class ChatSystem : ISystem
                 continue;
             }
 
-            var target = command.Channel == ChatChannel.Private
+            var target = command.Command.Channel == ChatChannel.Private
                 ? world.Entities.Key(resolvedTarget)
                 : EntityKey.Empty;
 
             context.Events?.Emit(
-                new ChatMessageEvent(command.Actor, command.Channel, message, context.Tick.Tick, target));
+                new ChatMessageEvent(command.Actor, command.Command.Channel, message, context.Tick.Tick, target));
             _acceptedSenders.Add(command.Actor);
         }
     }
@@ -224,18 +225,18 @@ public sealed class ChatSystem : ISystem
     private bool TryValidateAudience(
         World world,
         EntityKey sender,
-        in ChatCommand command,
+        in PlayerCommand<SendChat> command,
         out EntityHandle recipient,
         out CommandRejectionReason reason)
     {
         recipient = EntityHandle.None;
         reason = CommandRejectionReason.InvalidState;
 
-        switch (command.Channel)
+        switch (command.Command.Channel)
         {
             case ChatChannel.Private:
-                if (command.TargetName.IsEmpty
-                    || !TryResolvePlayer(world, command.TargetName, out recipient))
+                if (FixedString64.From(command.Command.TargetName).IsEmpty
+                    || !TryResolvePlayer(world, FixedString64.From(command.Command.TargetName), out recipient))
                 {
                     reason = CommandRejectionReason.UnknownTarget;
                     return false;
@@ -245,7 +246,7 @@ public sealed class ChatSystem : ISystem
 
             case ChatChannel.Party:
             case ChatChannel.Trade:
-                if (_routing is not null && !_routing.CanRoute(sender, command.Channel))
+                if (_routing is not null && !_routing.CanRoute(sender, command.Command.Channel))
                 {
                     reason = CommandRejectionReason.Unauthorized;
                     return false;

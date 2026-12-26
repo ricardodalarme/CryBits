@@ -11,8 +11,6 @@ public sealed class CombatServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
-            .ReceiveCommand<Attack, AttackCommand>(static c =>
-                new AttackCommand(c.Actor, c.Sequence, c.Command.Target))
             .SendEvent<DamageDealtEvent>(static (in DamageDealtEvent f, IEventViewer viewer) => viewer.Sees(f.Attacker) && viewer.Sees(f.Victim));
     }
 }

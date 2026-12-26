@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Equipment;
@@ -20,7 +21,7 @@ namespace CryBits.Gameplay.Server.Equipment;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The system resolves <see cref="EquipCommand"/> and <see cref="UnequipCommand"/> requests. Equipping
+/// The system resolves <see cref="EquipItem"/> and <see cref="UnequipItem"/> requests. Equipping
 /// validates the source slot, the item identity, the item kind, the authored class requirement, and the
 /// trade reservation, then builds the complete next inventory and equipment values before it writes
 /// either one. The previously worn item returns to the emptied source slot, so the swap is atomic: a
@@ -87,13 +88,13 @@ public sealed class EquipmentSystem : ISystem
             return;
         }
 
-        var equips = commands.Get<EquipCommand>();
+        var equips = commands.Get<PlayerCommand<EquipItem>>();
         for (var index = 0; index < equips.Length; index++)
         {
             Equip(context, equips[index]);
         }
 
-        var unequips = commands.Get<UnequipCommand>();
+        var unequips = commands.Get<PlayerCommand<UnequipItem>>();
         for (var index = 0; index < unequips.Length; index++)
         {
             Unequip(context, unequips[index]);
@@ -101,7 +102,7 @@ public sealed class EquipmentSystem : ISystem
     }
 
     /// <summary>Resolves one equip request as an atomic inventory-to-equipment swap.</summary>
-    private void Equip(in SystemContext context, in EquipCommand command)
+    private void Equip(in SystemContext context, in PlayerCommand<EquipItem> command)
     {
         var world = context.World;
 
@@ -124,14 +125,14 @@ public sealed class EquipmentSystem : ISystem
             return;
         }
 
-        if ((uint)command.InventorySlot >= InventoryState.Capacity)
+        if ((uint)command.Command.InventorySlot >= InventoryState.Capacity)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.OutOfRange);
             return;
         }
 
         var inventory = world.Read<InventoryState>(command.Actor);
-        var stack = inventory.GetSlot(command.InventorySlot);
+        var stack = inventory.GetSlot(command.Command.InventorySlot);
 
         if (stack.IsEmpty)
         {
@@ -165,7 +166,7 @@ public sealed class EquipmentSystem : ISystem
         }
 
         var owner = world.Entities.Key(command.Actor);
-        if (InventoryOperations.IsReserved(_reservations, owner, command.InventorySlot))
+        if (InventoryOperations.IsReserved(_reservations, owner, command.Command.InventorySlot))
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.ReservationConflict);
             return;
@@ -184,8 +185,8 @@ public sealed class EquipmentSystem : ISystem
         var previous = equipment.Get(destination);
 
         var nextInventory = stack.Amount == 1
-            ? inventory.ClearSlot(command.InventorySlot)
-            : inventory.WithAmount(command.InventorySlot, stack.Amount - 1);
+            ? inventory.ClearSlot(command.Command.InventorySlot)
+            : inventory.WithAmount(command.Command.InventorySlot, stack.Amount - 1);
         var nextEquipment = equipment.With(destination, new ItemStack(stack.Item, 1));
         if (BreaksRequirement(context.Content, profile, progression, equipment, nextEquipment))
         {
@@ -197,7 +198,7 @@ public sealed class EquipmentSystem : ISystem
         {
             if (stack.Amount == 1)
             {
-                nextInventory = nextInventory.WithSlot(command.InventorySlot, previous);
+                nextInventory = nextInventory.WithSlot(command.Command.InventorySlot, previous);
             }
             else
             {
@@ -396,7 +397,7 @@ public sealed class EquipmentSystem : ISystem
             : EquipmentSlot.Accessory;
 
     /// <summary>Resolves one unequip request, returning the worn stack to the first free slot.</summary>
-    private void Unequip(in SystemContext context, in UnequipCommand command)
+    private void Unequip(in SystemContext context, in PlayerCommand<UnequipItem> command)
     {
         var world = context.World;
 
@@ -419,9 +420,9 @@ public sealed class EquipmentSystem : ISystem
             return;
         }
 
-        var slotIndex = command.SlotIndex == UnequipCommand.NoSlotIndex
-            ? (int)command.Slot
-            : command.SlotIndex;
+        var slotIndex = command.Command.SlotIndex == UnequipItem.NoSlotIndex
+            ? (int)command.Command.Slot
+            : command.Command.SlotIndex;
         if ((uint)slotIndex >= EquipmentState.Capacity)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.OutOfRange);

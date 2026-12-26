@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Maps;
@@ -83,7 +84,7 @@ public sealed class ShopSystemTests
         var player = zone.AddPlayer(1, new TilePosition(1, 1));
         var npc = zone.AddNpc(2, new TilePosition(2, 1), InventoryTestKit.Merchant);
 
-        zone.AddCommand(new InteractCommand(player, 1, npc));
+        zone.AddCommand(new PlayerCommand<Interact>(player, 1, new Interact(npc)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.Equal(InventoryTestKit.Market, Assert.Single(zone.Events<ShopOpenedEvent>().ToArray()).Shop);
@@ -108,11 +109,11 @@ public sealed class ShopSystemTests
         var far = zone.AddNpc(2, new TilePosition(6, 6), InventoryTestKit.Merchant);
         var plain = zone.AddNpc(3, new TilePosition(2, 1), InventoryTestKit.PlainNpc);
 
-        zone.AddCommand(new InteractCommand(player, 1, far));
+        zone.AddCommand(new PlayerCommand<Interact>(player, 1, new Interact(far)));
         zone.RunPhase(SystemPhase.Simulation, 1);
         AssertRejected(zone, CommandRejectionReason.OutOfRangeTarget);
 
-        zone.AddCommand(new InteractCommand(player, 2, plain));
+        zone.AddCommand(new PlayerCommand<Interact>(player, 2, new Interact(plain)));
         zone.RunPhase(SystemPhase.Simulation, 2);
         AssertRejected(zone, CommandRejectionReason.InvalidState);
         Assert.False(zone.World.Read<ShopSession>(player).IsOpen);
@@ -129,7 +130,7 @@ public sealed class ShopSystemTests
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Gold, 50)),
             session: new ShopSession(InventoryTestKit.Market, Open: true));
 
-        zone.AddCommand(new ShopBuyCommand(player, 1, InventoryTestKit.Market, InventoryTestKit.Elixir, 2));
+        zone.AddCommand(new PlayerCommand<BuyItem>(player, 1, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 2)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         var inventory = zone.World.Read<InventoryState>(player);
@@ -154,7 +155,7 @@ public sealed class ShopSystemTests
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Gold, 50)),
             session: new ShopSession(InventoryTestKit.Market, Open: true));
 
-        zone.AddCommand(new ShopBuyCommand(player, 1, InventoryTestKit.Market, InventoryTestKit.Rock, 7));
+        zone.AddCommand(new PlayerCommand<BuyItem>(player, 1, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Rock, 7)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         var inventory = zone.World.Read<InventoryState>(player);
@@ -176,7 +177,7 @@ public sealed class ShopSystemTests
                 (InventoryTestKit.Rock, 4)),
             session: new ShopSession(InventoryTestKit.Market, Open: true));
 
-        zone.AddCommand(new ShopBuyCommand(player, 1, InventoryTestKit.Market, InventoryTestKit.Rock, 3));
+        zone.AddCommand(new PlayerCommand<BuyItem>(player, 1, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Rock, 3)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         var inventory = zone.World.Read<InventoryState>(player);
@@ -197,7 +198,7 @@ public sealed class ShopSystemTests
             inventory: inventory,
             session: new ShopSession(InventoryTestKit.Market, Open: true));
 
-        zone.AddCommand(new ShopBuyCommand(player, 1, InventoryTestKit.Market, InventoryTestKit.Elixir, 1));
+        zone.AddCommand(new PlayerCommand<BuyItem>(player, 1, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.NotEnoughCurrency);
@@ -219,7 +220,7 @@ public sealed class ShopSystemTests
             inventory: inventory,
             session: new ShopSession(InventoryTestKit.Market, Open: true));
 
-        zone.AddCommand(new ShopBuyCommand(player, 1, InventoryTestKit.Market, InventoryTestKit.Elixir, 1));
+        zone.AddCommand(new PlayerCommand<BuyItem>(player, 1, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.InventoryFull);
@@ -238,7 +239,7 @@ public sealed class ShopSystemTests
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Gold, 100)),
             session: new ShopSession(InventoryTestKit.Market, Open: true));
 
-        zone.AddCommand(new ShopBuyCommand(player, 1, InventoryTestKit.Market, InventoryTestKit.Plate, 1));
+        zone.AddCommand(new PlayerCommand<BuyItem>(player, 1, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Plate, 1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.InvalidState);
@@ -255,7 +256,7 @@ public sealed class ShopSystemTests
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Gold, 100)));
 
-        zone.AddCommand(new ShopBuyCommand(player, 1, InventoryTestKit.Market, InventoryTestKit.Elixir, 1));
+        zone.AddCommand(new PlayerCommand<BuyItem>(player, 1, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.InvalidState);
@@ -274,7 +275,7 @@ public sealed class ShopSystemTests
             session: new ShopSession(InventoryTestKit.Market, Open: true));
 
         var otherShop = new ContentId<ShopDefinition>(Guid.Parse("20000000-0000-4000-8000-000000000099"));
-        zone.AddCommand(new ShopBuyCommand(player, 1, otherShop, InventoryTestKit.Elixir, 1));
+        zone.AddCommand(new PlayerCommand<BuyItem>(player, 1, new BuyItem(otherShop, InventoryTestKit.Elixir, 1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.InvalidState);
@@ -292,7 +293,7 @@ public sealed class ShopSystemTests
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Gold, 50)),
             session: new ShopSession(InventoryTestKit.Market, Open: true));
 
-        zone.AddCommand(new ShopBuyCommand(player, 1, InventoryTestKit.Market, InventoryTestKit.Elixir, 1));
+        zone.AddCommand(new PlayerCommand<BuyItem>(player, 1, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.InvalidState);
@@ -310,7 +311,7 @@ public sealed class ShopSystemTests
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Gold, 50)),
             session: new ShopSession(InventoryTestKit.Market, Open: true));
 
-        zone.AddCommand(new ShopBuyCommand(player, 1, InventoryTestKit.Market, InventoryTestKit.Elixir, 1));
+        zone.AddCommand(new PlayerCommand<BuyItem>(player, 1, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.InvalidState);
@@ -327,7 +328,7 @@ public sealed class ShopSystemTests
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Gold, 50)),
             session: new ShopSession(InventoryTestKit.Market, Open: true));
 
-        zone.AddCommand(new ShopBuyCommand(player, 1, InventoryTestKit.Market, InventoryTestKit.Elixir, 1));
+        zone.AddCommand(new PlayerCommand<BuyItem>(player, 1, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.ReservationConflict);
@@ -345,7 +346,7 @@ public sealed class ShopSystemTests
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 3)),
             session: new ShopSession(InventoryTestKit.Market, Open: true));
 
-        zone.AddCommand(new ShopSellCommand(player, 1, InventoryTestKit.Market, InventoryTestKit.Elixir, 2));
+        zone.AddCommand(new PlayerCommand<SellItem>(player, 1, new SellItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 2)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         var inventory = zone.World.Read<InventoryState>(player);
@@ -369,7 +370,7 @@ public sealed class ShopSystemTests
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Plate, 1)),
             session: new ShopSession(InventoryTestKit.Market, Open: true));
 
-        zone.AddCommand(new ShopSellCommand(player, 1, InventoryTestKit.Market, InventoryTestKit.Plate, 1));
+        zone.AddCommand(new PlayerCommand<SellItem>(player, 1, new SellItem(InventoryTestKit.Market, InventoryTestKit.Plate, 1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.InvalidState);
@@ -388,7 +389,7 @@ public sealed class ShopSystemTests
             inventory: inventory,
             session: new ShopSession(InventoryTestKit.Market, Open: true));
 
-        zone.AddCommand(new ShopSellCommand(player, 1, InventoryTestKit.Market, InventoryTestKit.Elixir, 2));
+        zone.AddCommand(new PlayerCommand<SellItem>(player, 1, new SellItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 2)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.InvalidState);
@@ -408,7 +409,7 @@ public sealed class ShopSystemTests
             inventory: inventory,
             session: new ShopSession(InventoryTestKit.Market, Open: true));
 
-        zone.AddCommand(new ShopSellCommand(player, 1, InventoryTestKit.Market, InventoryTestKit.Gold, 1));
+        zone.AddCommand(new PlayerCommand<SellItem>(player, 1, new SellItem(InventoryTestKit.Market, InventoryTestKit.Gold, 1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.InvalidState);
@@ -426,7 +427,7 @@ public sealed class ShopSystemTests
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 2)),
             session: new ShopSession(InventoryTestKit.Market, Open: true));
 
-        zone.AddCommand(new ShopSellCommand(player, 1, InventoryTestKit.Market, InventoryTestKit.Elixir, 1));
+        zone.AddCommand(new PlayerCommand<SellItem>(player, 1, new SellItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.ReservationConflict);
@@ -445,7 +446,7 @@ public sealed class ShopSystemTests
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Gold, 50)),
             session: new ShopSession(InventoryTestKit.Market, Open: true));
 
-        zone.AddCommand(new ShopBuyCommand(player, 1, InventoryTestKit.Market, InventoryTestKit.Elixir, 1));
+        zone.AddCommand(new PlayerCommand<BuyItem>(player, 1, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.InvalidState);
@@ -491,7 +492,7 @@ public sealed class ShopSystemTests
         ShopSystem.Close(zone.World, player);
         Assert.False(zone.World.Read<ShopSession>(player).IsOpen);
 
-        zone.AddCommand(new ShopBuyCommand(player, 1, InventoryTestKit.Market, InventoryTestKit.Elixir, 1));
+        zone.AddCommand(new PlayerCommand<BuyItem>(player, 1, new BuyItem(InventoryTestKit.Market, InventoryTestKit.Elixir, 1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.InvalidState);

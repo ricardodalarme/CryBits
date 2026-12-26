@@ -1,5 +1,3 @@
-using CryBits.Contracts.Common;
-using CryBits.Core.Collections;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Simulation.Modules;
 
@@ -13,16 +11,8 @@ public sealed class ChatServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
-            .ReceiveCommand<SendChat, ChatCommand>(static c =>
-                new ChatCommand(c.Actor, c.Sequence, Sendable(c.Command.Channel), FixedString256.From(c.Command.Message), FixedString64.From(c.Command.TargetName)))
             .SendEvent<ChatMessageEvent, ChatLine>(ShowChat);
     }
-
-    // A client never writes the system channel.
-    private static ChatChannel Sendable(ChatChannel channel) => channel == ChatChannel.System
-        ? throw new CommandValidationException(
-            CommandRejectionReason.Unauthorized, "The system chat channel is written by the server only.")
-        : channel;
 
     // A private, party or trade line never turns into a broadcast. Until the fact names the members of a
     // party or a trade, only its sender hears it.

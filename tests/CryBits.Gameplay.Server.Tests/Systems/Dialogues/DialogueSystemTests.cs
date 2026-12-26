@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Gameplay.Shared.Inventory;
@@ -30,12 +31,12 @@ public sealed class DialogueSystemTests
 
         // The NPC stands to the right of the player, who looks away from it.
         zone.Face(player, new TilePosition(0, 1));
-        zone.AddCommand(new InteractCommand(player, 1, speaker));
+        zone.AddCommand(new PlayerCommand<Interact>(player, 1, new Interact(speaker)));
         zone.RunPhase(SystemPhase.Simulation, 1);
         Assert.False(zone.World.Read<DialogueSession>(player).IsOpen);
 
         zone.Face(player, new TilePosition(2, 1));
-        zone.AddCommand(new InteractCommand(player, 2, speaker));
+        zone.AddCommand(new PlayerCommand<Interact>(player, 2, new Interact(speaker)));
         zone.RunPhase(SystemPhase.Simulation, 2);
         Assert.True(zone.World.Read<DialogueSession>(player).IsOpen);
     }
@@ -266,7 +267,7 @@ public sealed class DialogueSystemTests
         var speaker = zone.AddNpc(2, new TilePosition(2, 1), DialogueQuestTestKit.Speaker);
         Interact(zone, player, speaker, tick: 1);
 
-        zone.AddCommand(new DialogueChooseCommand(player, 2, DialogueQuestTestKit.GreetNode, DialogueChooseCommand.Leave));
+        zone.AddCommand(new PlayerCommand<ChooseDialogue>(player, 2, new ChooseDialogue(DialogueQuestTestKit.GreetNode, ChooseDialogue.Leave)));
         zone.RunPhase(SystemPhase.Simulation, 2);
 
         var closed = Assert.Single(zone.Events<DialogueClosedEvent>().ToArray());
@@ -293,7 +294,7 @@ public sealed class DialogueSystemTests
                 0);
         }
 
-        zone.AddCommand(new DialogueChooseCommand(player, 2, 0, DialogueChooseCommand.Leave));
+        zone.AddCommand(new PlayerCommand<ChooseDialogue>(player, 2, new ChooseDialogue(0, ChooseDialogue.Leave)));
         zone.RunPhase(SystemPhase.Simulation, 2);
 
         Assert.Empty(zone.Events<CommandRejectedEvent>().ToArray());
@@ -401,11 +402,11 @@ public sealed class DialogueSystemTests
         var zone = new DialogueQuestZone(DialogueQuestTestKit.NewContent());
         var player = zone.AddPlayer(1, new TilePosition(1, 1));
 
-        zone.AddCommand(new DialogueChooseCommand(player, 1, 0, DialogueChooseCommand.Leave));
+        zone.AddCommand(new PlayerCommand<ChooseDialogue>(player, 1, new ChooseDialogue(0, ChooseDialogue.Leave)));
         zone.RunPhase(SystemPhase.Simulation, 1);
         AssertRejected(zone, CommandRejectionReason.InvalidState);
 
-        zone.AddCommand(new DialogueChooseCommand(player, 2, 0, 0));
+        zone.AddCommand(new PlayerCommand<ChooseDialogue>(player, 2, new ChooseDialogue(0, 0)));
         zone.RunPhase(SystemPhase.Simulation, 2);
         AssertRejected(zone, CommandRejectionReason.InvalidState);
         Assert.Empty(zone.Events<DialogueClosedEvent>().ToArray());
@@ -496,7 +497,7 @@ public sealed class DialogueSystemTests
         EntityHandle target,
         long tick)
     {
-        zone.AddCommand(new InteractCommand(actor, 1, target));
+        zone.AddCommand(new PlayerCommand<Interact>(actor, 1, new Interact(target)));
         zone.RunPhase(SystemPhase.Simulation, tick);
     }
 
@@ -507,7 +508,7 @@ public sealed class DialogueSystemTests
         int choice,
         long tick)
     {
-        zone.AddCommand(new DialogueChooseCommand(actor, (uint)tick, node, choice));
+        zone.AddCommand(new PlayerCommand<ChooseDialogue>(actor, (uint)tick, new ChooseDialogue(node, choice)));
         zone.RunPhase(SystemPhase.Simulation, tick);
     }
 

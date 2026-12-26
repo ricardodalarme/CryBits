@@ -29,30 +29,7 @@ public sealed class ServerBuilder : GamePartBuilder
     private readonly List<SystemRegistration> _systems = [];
     private readonly Dictionary<Type, IServerRegistry> _registries = [];
     private readonly List<(string First, string Then)> _orders = [];
-    private readonly Dictionary<Type, (string Module, object Receive)> _receivers = [];
     private readonly List<(string Module, Type Sent, Action<IEventDeliveryVisitor> Visit)> _deliveries = [];
-
-    /// <summary>
-    /// Turns a command into the form a system reads, instead of <see cref="PlayerCommand{T}"/>. A
-    /// <see cref="CryBits.Contracts.Common.CommandValidationException"/> or an argument error it throws
-    /// refuses the command.
-    /// </summary>
-    /// <typeparam name="TWire">The registered command.</typeparam>
-    /// <typeparam name="TCommand">What the system reads from the command buffer.</typeparam>
-    public ServerBuilder ReceiveCommand<TWire, TCommand>(Func<PlayerCommand<TWire>, TCommand> receive)
-        where TWire : struct
-        where TCommand : struct
-    {
-        ArgumentNullException.ThrowIfNull(receive);
-        Action<PlayerCommand<TWire>, CommandBuffer> append = (command, buffer) => buffer.Add(receive(command));
-        var owner = Game.CurrentModule?.Name ?? "(program)";
-        if (!_receivers.TryAdd(typeof(TWire), (owner, append)))
-        {
-            throw new ModuleException($"{owner}: {typeof(TWire).Name} already has a receiver.");
-        }
-
-        return this;
-    }
 
     /// <summary>
     /// Says what clients are sent for a component, when that takes content or other components. One view per
@@ -217,15 +194,6 @@ public sealed class ServerBuilder : GamePartBuilder
             }
         }
 
-        foreach (var (type, receiver) in _receivers)
-        {
-            if (!model.Commands.Contains(type))
-            {
-                throw new ModuleException(
-                    $"{receiver.Module}: {type.Name} is received but no module registers it with AddCommand.");
-            }
-        }
-
         foreach (var delivery in _deliveries)
         {
             if (!model.Events.Contains(delivery.Sent))
@@ -247,7 +215,6 @@ public sealed class ServerBuilder : GamePartBuilder
                     .OrderBy(s => s.Name, StringComparer.Ordinal),
             ],
             new Dictionary<Type, IServerRegistry>(_registries),
-            _receivers.ToDictionary(r => r.Key, r => r.Value.Receive),
             [.. _deliveries.Select(d => d.Visit)]);
 
         // Fails at startup, not on the first zone. Systems that need services are checked with the first zone.
@@ -259,8 +226,7 @@ public sealed class ServerBuilder : GamePartBuilder
         // The built-in commands are handled by the built-in gameplay, which a test world may leave out.
         foreach (var command in model.Commands.Names.Where(n => !ModuleNames.IsReserved(n)))
         {
-            if (!handled.Any(type => model.Commands.NameOf(type) == command)
-                && !_receivers.Keys.Any(type => model.Commands.NameOf(type) == command))
+            if (!handled.Any(type => model.Commands.NameOf(type) == command))
             {
                 model.Warn($"No system declares [Handles] for the command '{command}', so sending it does nothing.");
             }

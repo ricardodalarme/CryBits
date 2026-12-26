@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Chat;
@@ -36,7 +37,7 @@ namespace CryBits.Gameplay.Server.GroundItems;
 /// <remarks>
 /// <para>
 /// The system runs in <see cref="SystemPhase.GlobalDomain"/>. It consumes the
-/// <see cref="DropItemCommand"/> and <see cref="PickupItemCommand"/> requests left in the command
+/// <see cref="DropItem"/> and <see cref="PickUpItem"/> requests left in the command
 /// buffer, rolls the loot of every <see cref="EntityDiedEvent"/> the post-simulation phase emitted, and
 /// expires the stacks whose <see cref="GroundItem.DespawnTick"/> has arrived. Running after
 /// <see cref="Death.DeathSystem"/> lets one system own every stack that enters or leaves the ground in a
@@ -156,13 +157,13 @@ public sealed class GroundItemSystem : ISystem
 
         if (context.Commands is { } commands)
         {
-            var drops = commands.Get<DropItemCommand>();
+            var drops = commands.Get<PlayerCommand<DropItem>>();
             for (var index = 0; index < drops.Length; index++)
             {
                 Drop(context, world, drops[index], tick, ref spawnIndex);
             }
 
-            var pickups = commands.Get<PickupItemCommand>();
+            var pickups = commands.Get<PlayerCommand<PickUpItem>>();
             for (var index = 0; index < pickups.Length; index++)
             {
                 Pickup(context, world, pickups[index], tick);
@@ -177,7 +178,7 @@ public sealed class GroundItemSystem : ISystem
     private void Drop(
         in SystemContext context,
         World world,
-        in DropItemCommand command,
+        in PlayerCommand<DropItem> command,
         long tick,
         ref int spawnIndex)
     {
@@ -193,15 +194,15 @@ public sealed class GroundItemSystem : ISystem
             return;
         }
 
-        if ((uint)command.InventorySlot >= InventoryState.Capacity || command.Amount <= 0)
+        if ((uint)command.Command.InventorySlot >= InventoryState.Capacity || command.Command.Amount <= 0)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.OutOfRange);
             return;
         }
 
         var inventory = world.Read<InventoryState>(command.Actor);
-        var stack = inventory.GetSlot(command.InventorySlot);
-        if (stack.IsEmpty || stack.Amount < command.Amount)
+        var stack = inventory.GetSlot(command.Command.InventorySlot);
+        if (stack.IsEmpty || stack.Amount < command.Command.Amount)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
@@ -214,9 +215,9 @@ public sealed class GroundItemSystem : ISystem
         }
 
         var owner = world.Entities.Key(command.Actor);
-        var reserved = InventoryOperations.IsReserved(_reservations, owner, command.InventorySlot);
+        var reserved = InventoryOperations.IsReserved(_reservations, owner, command.Command.InventorySlot);
 
-        if (InventoryOperations.TryRemoveAt(inventory, command.InventorySlot, command.Amount, reserved, out var updated)
+        if (InventoryOperations.TryRemoveAt(inventory, command.Command.InventorySlot, command.Command.Amount, reserved, out var updated)
             != InventoryFailure.None)
         {
             Reject(
@@ -236,9 +237,9 @@ public sealed class GroundItemSystem : ISystem
                 context.Random.Zone,
                 groundKey,
                 owner,
-                command.InventorySlot,
+                command.Command.InventorySlot,
                 stack.Item,
-                command.Amount,
+                command.Command.Amount,
                 context.Tick.Tick,
                 updated)
             {
@@ -270,7 +271,7 @@ public sealed class GroundItemSystem : ISystem
             world,
             groundKey,
             stack.Item,
-            command.Amount,
+            command.Command.Amount,
             position.Map,
             position.Tile,
             tick,
@@ -285,7 +286,7 @@ public sealed class GroundItemSystem : ISystem
             ItemHistoryKind.Moved,
             ItemHistoryReason.Drop,
             stack.Item,
-            command.Amount,
+            command.Command.Amount,
             ItemHistoryFacts.Total(inventory, stack.Item),
             ItemHistoryFacts.Total(updated, stack.Item),
             groundKey: groundKey);
@@ -297,7 +298,7 @@ public sealed class GroundItemSystem : ISystem
     private void Pickup(
         in SystemContext context,
         World world,
-        in PickupItemCommand command,
+        in PlayerCommand<PickUpItem> command,
         long tick)
     {
         if (!TryGetActor(world, command.Actor, out var reason))
@@ -312,17 +313,17 @@ public sealed class GroundItemSystem : ISystem
             return;
         }
 
-        if (!world.Entities.IsAlive(command.GroundItem)
-            || !world.Has<GroundItem>(command.GroundItem)
-            || !world.Has<Position>(command.GroundItem))
+        if (!world.Entities.IsAlive(command.Command.GroundItem)
+            || !world.Has<GroundItem>(command.Command.GroundItem)
+            || !world.Has<Position>(command.Command.GroundItem))
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.UnknownTarget);
             return;
         }
 
-        var item = OwnOnSameTile(world, command.Actor, command.GroundItem, tick);
+        var item = OwnOnSameTile(world, command.Actor, command.Command.GroundItem, tick);
         var actorPosition = world.Read<Position>(command.Actor);
-        var groundPosition = world.Read<Position>(command.GroundItem);
+        var groundPosition = world.Read<Position>(command.Command.GroundItem);
 
         if (actorPosition.Map != groundPosition.Map
             || ChebyshevDistance(actorPosition.Tile, groundPosition.Tile) > PickupRangeTiles)

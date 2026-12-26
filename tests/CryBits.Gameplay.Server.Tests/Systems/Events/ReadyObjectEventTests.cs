@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Events;
 using CryBits.Gameplay.Shared.Maps;
 using CryBits.Contracts.Movement;
@@ -70,8 +71,8 @@ public sealed class ReadyObjectEventTests
 
         zone.Face(alice, new TilePosition(3, 2));
         zone.Face(bob, new TilePosition(3, 2));
-        zone.AddCommand(new EventInteractCommand(alice, 1, 1));
-        zone.AddCommand(new EventInteractCommand(bob, 1, 1));
+        zone.AddCommand(new PlayerCommand<UseEvent>(alice, 1, new UseEvent(1)));
+        zone.AddCommand(new PlayerCommand<UseEvent>(bob, 1, new UseEvent(1)));
         Step(zone, 10, 8);
 
         var total = DialogueQuestTestKit.Quantity(zone, alice, DialogueQuestTestKit.Gold) + DialogueQuestTestKit.Quantity(zone, bob, DialogueQuestTestKit.Gold);
@@ -256,13 +257,13 @@ public sealed class ReadyObjectEventTests
     {
         var map = zone.Content.Maps.Items[0].Definition;
         zone.Face(player, map.Events[placement].Position);
-        zone.AddCommand(new EventInteractCommand(player, 1, placement));
+        zone.AddCommand(new PlayerCommand<UseEvent>(player, 1, new UseEvent(placement)));
         Step(zone, startTick, 2);
 
         for (var i = 0; i < 4 && zone.World.Read<EventViews>(player).Prompt.IsOpen; i++)
         {
             var prompt = zone.World.Read<EventViews>(player).Prompt;
-            zone.AddCommand(new EventAnswerCommand(player, 1, prompt.Step, EventAnswerCommand.Continue));
+            zone.AddCommand(new PlayerCommand<AnswerEvent>(player, 1, new AnswerEvent(prompt.Step, AnswerEvent.Continue)));
             Step(zone, startTick + 2 + i, 2);
         }
     }

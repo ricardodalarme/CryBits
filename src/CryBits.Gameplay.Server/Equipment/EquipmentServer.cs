@@ -13,9 +13,6 @@ public sealed class EquipmentServer : IServerModule
         ArgumentNullException.ThrowIfNull(server);
         server
             .View<EquipmentState>(VisibleEquipment)
-            .ReceiveCommand<EquipItem, EquipCommand>(static c =>
-                new EquipCommand(c.Actor, c.Sequence, c.Command.InventorySlot))
-            .ReceiveCommand<UnequipItem, UnequipCommand>(Unequip)
             .SendEvent<ItemEquippedEvent>(static (in ItemEquippedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity))
             .SendEvent<ItemUnequippedEvent>(static (in ItemUnequippedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity));
     }
@@ -40,9 +37,4 @@ public sealed class EquipmentServer : IServerModule
 
         return visible;
     }
-
-    private static UnequipCommand Unequip(PlayerCommand<UnequipItem> c) =>
-        c.Command.SlotIndex == UnequipCommand.NoSlotIndex
-            ? new UnequipCommand(c.Actor, c.Sequence, c.Command.Slot)
-            : new UnequipCommand(c.Actor, c.Sequence, c.Command.SlotIndex);
 }

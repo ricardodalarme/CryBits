@@ -1,3 +1,5 @@
+using CryBits.Core.Collections;
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Server.Chat;
@@ -20,9 +22,9 @@ public sealed partial class EventSystem
     private static string CooldownKey(Guid definition) =>
         string.Create(CultureInfo.InvariantCulture, $"rpg.cd.{definition:N}");
 
-    private void Typed(in SystemContext context, in ChatCommand command, EntityKey key)
+    private void Typed(in SystemContext context, in PlayerCommand<SendChat> command, EntityKey key)
     {
-        if (!ChatSystem.TrySanitize(command.Message, out var line)
+        if (!ChatSystem.TrySanitize(FixedString256.From(command.Command.Message), out var line)
             || !SlashLine.TryRead(line.ToString() ?? string.Empty, out var name, out var rest))
         {
             return;

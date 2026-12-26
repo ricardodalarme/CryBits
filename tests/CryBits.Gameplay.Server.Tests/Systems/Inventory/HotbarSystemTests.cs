@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Hotbar;
@@ -25,15 +26,15 @@ public sealed class HotbarSystemTests
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 2)));
 
-        zone.AddCommand(new BindHotbarCommand(player, 1, 3, 0));
+        zone.AddCommand(new PlayerCommand<BindHotbar>(player, 1, new BindHotbar(3, 0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
         Assert.Equal(InventoryTestKit.Elixir, zone.World.Read<HotbarState>(player).Get(3).Item);
 
-        zone.AddCommand(new BindHotbarCommand(player, 2, 3, BindHotbarCommand.Clear));
+        zone.AddCommand(new PlayerCommand<BindHotbar>(player, 2, new BindHotbar(3, BindHotbar.Clear)));
         zone.RunPhase(SystemPhase.Simulation, 2);
         Assert.True(zone.World.Read<HotbarState>(player).Get(3).IsEmpty);
 
-        zone.AddCommand(new BindHotbarCommand(player, 3, 3, 9));
+        zone.AddCommand(new PlayerCommand<BindHotbar>(player, 3, new BindHotbar(3, 9)));
         zone.RunPhase(SystemPhase.Simulation, 3);
         Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());
     }
@@ -59,7 +60,7 @@ public sealed class HotbarSystemTests
             out var assignReason));
         Assert.Equal(CommandRejectionReason.InvalidState, assignReason);
 
-        zone.AddCommand(new UseHotbarCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<UseHotbar>(player, 1, new UseHotbar(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.True(zone.World.Read<InventoryState>(player).GetSlot(1).IsEmpty);
@@ -90,7 +91,7 @@ public sealed class HotbarSystemTests
             SlotType.Equipment,
             out _));
 
-        zone.AddCommand(new UseHotbarCommand(player, 1, 3));
+        zone.AddCommand(new PlayerCommand<UseHotbar>(player, 1, new UseHotbar(3)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.True(zone.World.Read<EquipmentState>(player).Get(EquipmentSlot.Weapon).IsEmpty);
@@ -110,7 +111,7 @@ public sealed class HotbarSystemTests
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
 
-        zone.AddCommand(new UseHotbarCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<UseHotbar>(player, 1, new UseHotbar(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.InvalidState);
@@ -140,7 +141,7 @@ public sealed class HotbarSystemTests
             write.Value = InventoryState.Empty;
         }
 
-        zone.AddCommand(new UseHotbarCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<UseHotbar>(player, 1, new UseHotbar(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.InvalidState);
@@ -268,7 +269,7 @@ public sealed class HotbarSystemTests
             SlotType.Inventory,
             out _));
 
-        zone.AddCommand(new UseHotbarCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<UseHotbar>(player, 1, new UseHotbar(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.ReservationConflict);
@@ -286,7 +287,7 @@ public sealed class HotbarSystemTests
             hp: 0,
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Elixir, 1)));
 
-        zone.AddCommand(new UseHotbarCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<UseHotbar>(player, 1, new UseHotbar(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.InvalidState);

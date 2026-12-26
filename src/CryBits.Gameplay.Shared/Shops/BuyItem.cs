@@ -1,3 +1,4 @@
+using CryBits.Contracts.Common;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
@@ -9,4 +10,13 @@ namespace CryBits.Gameplay.Shared.Shops;
 /// <param name="Item">The item.</param>
 /// <param name="Amount">The amount.</param>
 [Command("rpg.shop_buy")]
-public readonly partial record struct BuyItem(ContentId<ShopDefinition> Shop, ContentId<ItemDefinition> Item, int Amount);
+public readonly partial record struct BuyItem(ContentId<ShopDefinition> Shop, ContentId<ItemDefinition> Item, int Amount) : ICheckedCommand
+{
+    /// <inheritdoc />
+    public void Check()
+    {
+        CommandGuard.NonEmpty(Shop, nameof(Shop));
+        CommandGuard.NonEmpty(Item, nameof(Item));
+        CommandGuard.Amount(Amount, nameof(Amount));
+    }
+}

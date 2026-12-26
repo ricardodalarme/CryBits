@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
@@ -56,12 +57,12 @@ public sealed class GameWorldTests
         var b = GameWorldTestKit.AddPlayer(
             plan.Zone, 2, DomainTestKit.Map, new TilePosition(3, 1), DomainTestKit.Inventory((InventoryTestKit.Sword, 1)));
         var trade = new Trade(game, ledger, layout, a, b);
-        game.Submit(Zone, new TradeInviteCommand(a, 1, b));
-        game.Submit(Zone, new TradeOfferCommand(a, 2, b, 0, 10));
-        game.Submit(Zone, new TradeOfferCommand(b, 3, a, 0, 1));
+        game.Submit(Zone, new PlayerCommand<InviteToTrade>(a, 1, new InviteToTrade(b)));
+        game.Submit(Zone, new PlayerCommand<OfferTrade>(a, 2, new OfferTrade(b, 0, 10)));
+        game.Submit(Zone, new PlayerCommand<OfferTrade>(b, 3, new OfferTrade(a, 0, 1)));
         Assert.Empty(trade.Step(1));
-        game.Submit(Zone, new TradeConfirmCommand(a, 4, b));
-        game.Submit(Zone, new TradeConfirmCommand(b, 5, a));
+        game.Submit(Zone, new PlayerCommand<ConfirmTrade>(a, 4, new ConfirmTrade(b, -1)));
+        game.Submit(Zone, new PlayerCommand<ConfirmTrade>(b, 5, new ConfirmTrade(a, -1)));
         return trade;
     }
 

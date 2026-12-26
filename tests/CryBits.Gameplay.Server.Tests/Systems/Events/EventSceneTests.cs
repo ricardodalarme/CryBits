@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Effects;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
@@ -90,7 +91,7 @@ public sealed class EventSceneTests
         game.Run(30);
         Assert.Equal(from.Y + (2 * WorldUnits.PerTile), game.Position(npc).Y);
 
-        game.World.AddCommand(new EventAnswerCommand(player, 1, game.Prompt(player).Step, EventAnswerCommand.Continue));
+        game.World.AddCommand(new PlayerCommand<AnswerEvent>(player, 1, new AnswerEvent(game.Prompt(player).Step, AnswerEvent.Continue)));
         game.Run(90);
 
         Assert.False(game.Prompt(player).IsOpen);
@@ -538,13 +539,13 @@ public sealed class EventSceneTests
         {
             var map = World.Content.Maps.Items.Single(one => one.Definition.Id == World.World.Read<Position>(player).Map);
             World.Face(player, map.Definition.Events[0].Position);
-            World.AddCommand(new EventInteractCommand(player, 1, 0));
+            World.AddCommand(new PlayerCommand<UseEvent>(player, 1, new UseEvent(0)));
             Run(1);
         }
 
         public void Continue(EntityHandle player)
         {
-            World.AddCommand(new EventAnswerCommand(player, 2, Prompt(player).Step, EventAnswerCommand.Continue));
+            World.AddCommand(new PlayerCommand<AnswerEvent>(player, 2, new AnswerEvent(Prompt(player).Step, AnswerEvent.Continue)));
             Run(1);
         }
 

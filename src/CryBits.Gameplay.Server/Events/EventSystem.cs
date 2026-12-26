@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Effects;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
@@ -229,7 +230,7 @@ public sealed partial class EventSystem : ISystem
 
         if (map.Events.IsEmpty && views.Count == 0 && !views.Prompt.IsOpen && !HasRun(key)
             && !EventTriggers.TryPeek(_variables, key, out _)
-            && (context.Commands is not { } typed || typed.Get<ChatCommand>().IsEmpty))
+            && (context.Commands is not { } typed || typed.Get<PlayerCommand<SendChat>>().IsEmpty))
         {
             return;
         }
@@ -256,7 +257,7 @@ public sealed partial class EventSystem : ISystem
 
         if (context.Commands is { } commands)
         {
-            var interactions = commands.Get<EventInteractCommand>();
+            var interactions = commands.Get<PlayerCommand<UseEvent>>();
             for (var index = 0; index < interactions.Length; index++)
             {
                 if (interactions[index].Actor == actor)
@@ -265,7 +266,7 @@ public sealed partial class EventSystem : ISystem
                 }
             }
 
-            var answers = commands.Get<EventAnswerCommand>();
+            var answers = commands.Get<PlayerCommand<AnswerEvent>>();
             for (var index = 0; index < answers.Length; index++)
             {
                 if (answers[index].Actor == actor)
@@ -277,14 +278,14 @@ public sealed partial class EventSystem : ISystem
 
         if (context.Commands is { } chat)
         {
-            var lines = chat.Get<ChatCommand>();
+            var lines = chat.Get<PlayerCommand<SendChat>>();
             var admitted = 0;
             for (var index = 0; index < lines.Length; index++)
             {
-                if (lines[index].Actor == actor && lines[index].Channel != ChatChannel.System)
+                if (lines[index].Actor == actor && lines[index].Command.Channel != ChatChannel.System)
                 {
                     // The chat's limit holds for commands too.
-                    if (!ChatSystem.TrySanitize(lines[index].Message, out var line)
+                    if (!ChatSystem.TrySanitize(FixedString256.From(lines[index].Command.Message), out var line)
                         || !SlashLine.IsCommand(context.Content, line.ToString() ?? string.Empty))
                     {
                         continue;
@@ -417,21 +418,21 @@ public sealed partial class EventSystem : ISystem
 
     private void Interact(
         in SystemContext context,
-        in EventInteractCommand command,
+        in PlayerCommand<UseEvent> command,
         EntityKey key,
         MapDefinition map,
         EventViews views,
         Session session)
     {
         var actor = command.Actor;
-        var page = views.PageOf(command.Placement);
-        if (page < 0 || command.Placement >= map.Events.Length)
+        var page = views.PageOf(command.Command.Placement);
+        if (page < 0 || command.Command.Placement >= map.Events.Length)
         {
             Reject(context, actor, command.Sequence, CommandRejectionReason.UnknownTarget);
             return;
         }
 
-        var placement = map.Events[command.Placement];
+        var placement = map.Events[command.Command.Placement];
         if (!context.Content.Definitions.Events.TryGet(placement.Event, out var definition)
             || page >= definition.Pages.Length
             || (definition.Pages[page].Trigger != EventTrigger.Talk && !TryParked(key, placement, definition, out _))
@@ -593,17 +594,17 @@ public sealed partial class EventSystem : ISystem
 
     private void Answer(
         in SystemContext context,
-        in EventAnswerCommand command,
+        in PlayerCommand<AnswerEvent> command,
         EntityKey key,
         Session session,
         ref EventViews views)
     {
         var actor = command.Actor;
         if (!views.Prompt.IsOpen
-            || command.Step != views.Prompt.Step
+            || command.Command.Step != views.Prompt.Step
             || !TryRun(key, out var run)
             || !TryProgram(context, run, out var program)
-            || run.Step != command.Step
+            || run.Step != command.Command.Step
             || run.Step >= program.Length)
         {
             Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
@@ -614,12 +615,12 @@ public sealed partial class EventSystem : ISystem
         int next;
         switch (step.Command)
         {
-            case SayCommand when command.Choice == EventAnswerCommand.Continue:
+            case SayCommand when command.Command.Choice == AnswerEvent.Continue:
                 next = run.Step + 1;
                 break;
-            case ChoicesCommand when (uint)command.Choice < (uint)step.Targets.Length
-                && (views.Prompt.Choices & (1 << command.Choice)) != 0:
-                next = step.Targets[command.Choice];
+            case ChoicesCommand when (uint)command.Command.Choice < (uint)step.Targets.Length
+                && (views.Prompt.Choices & (1 << command.Command.Choice)) != 0:
+                next = step.Targets[command.Command.Choice];
                 break;
             default:
                 Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);

@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Inventory;
@@ -141,8 +142,8 @@ public sealed class CustomEquipmentTests
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((Ring, 1), (SecondRing, 1)));
 
-        zone.AddCommand(new EquipCommand(player, 1, 0));
-        zone.AddCommand(new EquipCommand(player, 2, 1));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 2, new EquipItem(1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         var equipment = zone.World.Read<EquipmentState>(player);
@@ -161,9 +162,9 @@ public sealed class CustomEquipmentTests
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((Ring, 1), (SecondRing, 2)));
 
-        zone.AddCommand(new EquipCommand(player, 1, 0));
-        zone.AddCommand(new EquipCommand(player, 2, 1));
-        zone.AddCommand(new EquipCommand(player, 3, 1));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 2, new EquipItem(1)));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 3, new EquipItem(1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         var equipment = zone.World.Read<EquipmentState>(player);
@@ -193,7 +194,7 @@ public sealed class CustomEquipmentTests
             1,
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((Ring, 1)));
-        zone.AddCommand(new EquipCommand(low, 1, 0));
+        zone.AddCommand(new PlayerCommand<EquipItem>(low, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
         Assert.True(zone.World.Read<EquipmentState>(low).Get(6).IsEmpty);
 
@@ -202,7 +203,7 @@ public sealed class CustomEquipmentTests
             new TilePosition(2, 2),
             inventory: InventoryTestKit.Inventory((Ring, 1)),
             level: 5);
-        zone.AddCommand(new EquipCommand(high, 2, 0));
+        zone.AddCommand(new PlayerCommand<EquipItem>(high, 2, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 2);
         Assert.Equal(new ItemStack(Ring, 1), zone.World.Read<EquipmentState>(high).Get(6));
     }
@@ -216,7 +217,7 @@ public sealed class CustomEquipmentTests
             1,
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((Ring, 1)));
-        zone.AddCommand(new EquipCommand(low, 1, 0));
+        zone.AddCommand(new PlayerCommand<EquipItem>(low, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
         Assert.True(zone.World.Read<EquipmentState>(low).Get(6).IsEmpty);
 
@@ -229,9 +230,9 @@ public sealed class CustomEquipmentTests
             write.Value = write.Value with { StatPoints = 1 };
         }
 
-        zone.AddCommand(new AllocateStatCommand(ready, 1, "luck"));
+        zone.AddCommand(new PlayerCommand<AllocateStat>(ready, 1, new AllocateStat(AttributeKind.Strength, "luck")));
         zone.RunPhase(SystemPhase.PostSimulation, 2);
-        zone.AddCommand(new EquipCommand(ready, 2, 0));
+        zone.AddCommand(new PlayerCommand<EquipItem>(ready, 2, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 3);
         Assert.Equal(new ItemStack(Ring, 1), zone.World.Read<EquipmentState>(ready).Get(6));
     }
@@ -244,15 +245,15 @@ public sealed class CustomEquipmentTests
             1,
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((Charm, 1), (Ring, 1), (PlainShield, 1)));
-        zone.AddCommand(new EquipCommand(player, 1, 0));
-        zone.AddCommand(new EquipCommand(player, 2, 1));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 2, new EquipItem(1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
         var worn = zone.World.Read<EquipmentState>(player);
         var shieldSlot = (int)EquipmentSlot.Shield;
         Assert.Equal(new ItemStack(Ring, 1), worn.Get(6));
 
-        zone.AddCommand(new UnequipCommand(player, 3, shieldSlot));
-        zone.AddCommand(new EquipCommand(player, 4, 2));
+        zone.AddCommand(new PlayerCommand<UnequipItem>(player, 3, new UnequipItem(EquipmentSlot.Weapon, shieldSlot)));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 4, new EquipItem(2)));
         zone.RunPhase(SystemPhase.Simulation, 2);
 
         Assert.Equal(worn, zone.World.Read<EquipmentState>(player));
@@ -260,8 +261,8 @@ public sealed class CustomEquipmentTests
             [CommandRejectionReason.RequirementNotMet, CommandRejectionReason.RequirementNotMet],
             zone.Events<CommandRejectedEvent>().ToArray().Select(static rejected => rejected.Reason));
 
-        zone.AddCommand(new UnequipCommand(player, 5, 6));
-        zone.AddCommand(new UnequipCommand(player, 6, shieldSlot));
+        zone.AddCommand(new PlayerCommand<UnequipItem>(player, 5, new UnequipItem(EquipmentSlot.Weapon, 6)));
+        zone.AddCommand(new PlayerCommand<UnequipItem>(player, 6, new UnequipItem(EquipmentSlot.Weapon, shieldSlot)));
         zone.RunPhase(SystemPhase.Simulation, 3);
 
         Assert.True(zone.World.Read<EquipmentState>(player).Get(shieldSlot).IsEmpty);
@@ -278,7 +279,7 @@ public sealed class CustomEquipmentTests
             write.Value = EquipmentState.Empty.With(6, new ItemStack(SecondRing, 1)).With(7, new ItemStack(SecondRing, 1));
         }
 
-        zone.AddCommand(new EquipCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.Equal(new ItemStack(SecondRing, 1), zone.World.Read<EquipmentState>(player).Get(6));
@@ -295,7 +296,7 @@ public sealed class CustomEquipmentTests
             write.Value = write.Value with { StatPoints = 1 };
         }
 
-        zone.AddCommand(new AllocateStatCommand(player, 1, "luck"));
+        zone.AddCommand(new PlayerCommand<AllocateStat>(player, 1, new AllocateStat(AttributeKind.Strength, "luck")));
         zone.RunPhase(SystemPhase.PostSimulation, 1);
 
         var progression = zone.World.Read<ProgressionState>(player);
@@ -312,9 +313,9 @@ public sealed class CustomEquipmentTests
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((Ring, 1), (SecondRing, 1)));
 
-        zone.AddCommand(new EquipCommand(player, 1, 0));
-        zone.AddCommand(new EquipCommand(player, 2, 1));
-        zone.AddCommand(new UnequipCommand(player, 3, 7));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 2, new EquipItem(1)));
+        zone.AddCommand(new PlayerCommand<UnequipItem>(player, 3, new UnequipItem(EquipmentSlot.Weapon, 7)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         var equipment = zone.World.Read<EquipmentState>(player);
@@ -332,7 +333,7 @@ public sealed class CustomEquipmentTests
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((Ring, 1)));
 
-        zone.AddCommand(new EquipCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.Equal(new ItemStack(Ring, 1), zone.World.Read<EquipmentState>(player).Get(6));
@@ -347,7 +348,7 @@ public sealed class CustomEquipmentTests
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((Ring, 1)));
 
-        zone.AddCommand(new EquipCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.True(zone.World.Read<EquipmentState>(player).Get(6).IsEmpty);
@@ -376,11 +377,11 @@ public sealed class CustomEquipmentTests
             write.Value = write.Value with { StatPoints = 1 };
         }
 
-        zone.AddCommand(new EquipCommand(first, 1, 0));
-        zone.AddCommand(new EquipCommand(second, 2, 0));
+        zone.AddCommand(new PlayerCommand<EquipItem>(first, 1, new EquipItem(0)));
+        zone.AddCommand(new PlayerCommand<EquipItem>(second, 2, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
-        zone.AddCommand(new AllocateStatCommand(first, 3, "luck"));
-        zone.AddCommand(new AllocateStatCommand(second, 4, "luck"));
+        zone.AddCommand(new PlayerCommand<AllocateStat>(first, 3, new AllocateStat(AttributeKind.Strength, "luck")));
+        zone.AddCommand(new PlayerCommand<AllocateStat>(second, 4, new AllocateStat(AttributeKind.Strength, "luck")));
         zone.RunPhase(SystemPhase.PostSimulation, 1);
 
         Assert.Equal(new ItemStack(Ring, 1), zone.World.Read<EquipmentState>(first).Get(6));
@@ -406,10 +407,10 @@ public sealed class CustomEquipmentTests
                 write.Value = write.Value with { StatPoints = 2 };
             }
 
-            zone.AddCommand(new EquipCommand(player, 1, 0));
-            zone.AddCommand(new EquipCommand(player, 2, 1));
+            zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
+            zone.AddCommand(new PlayerCommand<EquipItem>(player, 2, new EquipItem(1)));
             zone.RunPhase(SystemPhase.Simulation, 1);
-            zone.AddCommand(new AllocateStatCommand(player, 3, "luck"));
+            zone.AddCommand(new PlayerCommand<AllocateStat>(player, 3, new AllocateStat(AttributeKind.Strength, "luck")));
             zone.RunPhase(SystemPhase.PostSimulation, 1);
             return TestStateHasher.Hash(zone.World);
         }

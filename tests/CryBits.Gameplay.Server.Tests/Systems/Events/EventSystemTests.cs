@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Contracts.Movement;
@@ -124,14 +125,14 @@ public sealed class EventSystemTests
         var second = game.Join(2);
 
         game.Face(first, Shared);
-        game.World.AddCommand(new EventInteractCommand(first, 1, Shared));
+        game.World.AddCommand(new PlayerCommand<UseEvent>(first, 1, new UseEvent(Shared)));
         if (ticksLater > 0)
         {
             game.Run(ticksLater);
         }
 
         game.Face(second, Shared);
-        game.World.AddCommand(new EventInteractCommand(second, 1, Shared));
+        game.World.AddCommand(new PlayerCommand<UseEvent>(second, 1, new UseEvent(Shared)));
         game.Run(12);
 
         Assert.Equal(10, game.Gold(first) + game.Gold(second));
@@ -147,10 +148,10 @@ public sealed class EventSystemTests
 
         var second = game.Join(2);
         game.Use(second, Shared);
-        game.Answer(second, 0, EventAnswerCommand.Continue);
+        game.Answer(second, 0, AnswerEvent.Continue);
         game.Run(8);
 
-        game.Answer(first, 0, EventAnswerCommand.Continue);
+        game.Answer(first, 0, AnswerEvent.Continue);
         game.Run(8);
 
         Assert.Equal(10, game.Gold(second));
@@ -185,7 +186,7 @@ public sealed class EventSystemTests
 
         game.Run(12);
         Assert.Equal(7, game.Gold(player));
-        game.Answer(player, game.World.World.Read<EventViews>(player).Prompt.Step, EventAnswerCommand.Continue);
+        game.Answer(player, game.World.World.Read<EventViews>(player).Prompt.Step, AnswerEvent.Continue);
         game.Run(8);
 
         player = game.Relog(1, player);
@@ -230,7 +231,7 @@ public sealed class EventSystemTests
             write.Value = write.Value with { Facing = Direction.Down };
         }
 
-        game.World.AddCommand(new EventInteractCommand(player, 1, Chest));
+        game.World.AddCommand(new PlayerCommand<UseEvent>(player, 1, new UseEvent(Chest)));
 
         Assert.Equal(CommandRejectionReason.OutOfRangeTarget, game.Run(1));
         Assert.Equal(0, game.Gold(player));
@@ -245,11 +246,11 @@ public sealed class EventSystemTests
         game.World.MoveTo(player, new TilePosition(7, 7));
         Assert.Equal(CommandRejectionReason.OutOfRangeTarget, game.Use(player, Chest));
         Assert.Equal(CommandRejectionReason.UnknownTarget, game.Use(player, 40));
-        Assert.Equal(CommandRejectionReason.InvalidState, game.Answer(player, 0, EventAnswerCommand.Continue));
+        Assert.Equal(CommandRejectionReason.InvalidState, game.Answer(player, 0, AnswerEvent.Continue));
 
         game.World.MoveTo(player, new TilePosition(3, 4));
         Assert.Null(game.Use(player, Chest));
-        Assert.Equal(CommandRejectionReason.InvalidState, game.Answer(player, 3, EventAnswerCommand.Continue));
+        Assert.Equal(CommandRejectionReason.InvalidState, game.Answer(player, 3, AnswerEvent.Continue));
         Assert.Equal(CommandRejectionReason.InvalidState, game.Answer(player, 0, 0));
         Assert.Equal(CommandRejectionReason.InvalidState, game.Use(player, Lever));
         Assert.Equal(0, game.Gold(player));
@@ -316,13 +317,13 @@ public sealed class EventSystemTests
         public CommandRejectionReason? Use(EntityHandle player, int placement)
         {
             Face(player, placement);
-            World.AddCommand(new EventInteractCommand(player, 1, placement));
+            World.AddCommand(new PlayerCommand<UseEvent>(player, 1, new UseEvent(placement)));
             return Run(1);
         }
 
         public CommandRejectionReason? Answer(EntityHandle player, int step, int choice)
         {
-            World.AddCommand(new EventAnswerCommand(player, 1, step, choice));
+            World.AddCommand(new PlayerCommand<AnswerEvent>(player, 1, new AnswerEvent(step, choice)));
             return Run(1);
         }
 
@@ -332,7 +333,7 @@ public sealed class EventSystemTests
             var prompt = World.World.Read<EventViews>(player).Prompt;
             if (prompt.IsOpen)
             {
-                Answer(player, prompt.Step, prompt.Choices == 0 ? EventAnswerCommand.Continue : 0);
+                Answer(player, prompt.Step, prompt.Choices == 0 ? AnswerEvent.Continue : 0);
             }
             else
             {

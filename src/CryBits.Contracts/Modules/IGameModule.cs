@@ -23,6 +23,16 @@ public interface IGameModule
 public readonly record struct PlayerCommand<T>(EntityHandle Actor, uint Sequence, T Command)
     where T : struct;
 
+/// <summary>
+/// A command that knows which values no client may send. Ingress calls it once, after it checked the actor and
+/// the sequence and before any system sees the command.
+/// </summary>
+public interface ICheckedCommand
+{
+    /// <summary>Throws <see cref="CryBits.Contracts.Common.CommandValidationException"/> to refuse the command.</summary>
+    void Check();
+}
+
 /// <summary>The audience values a <c>ModuleEvent</c> envelope can name.</summary>
 /// <remarks>Wire data: append only and never renumber an existing value.</remarks>
 public static class ModuleEventAudience

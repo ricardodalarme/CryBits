@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Party;
 using CryBits.Gameplay.Server.Party;
@@ -19,11 +20,11 @@ public sealed class PartySystemTests
         var leader = zone.AddPlayer(1);
         var target = zone.AddPlayer(2);
 
-        zone.AddCommand(new PartyInviteCommand(leader, 1, target));
+        zone.AddCommand(new PlayerCommand<InviteToParty>(leader, 1, new InviteToParty(target)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
         Assert.Equal(1, zone.Party.PendingInviteCount);
 
-        zone.AddCommand(new PartyLeaveCommand(target, 2));
+        zone.AddCommand(new PlayerCommand<LeaveParty>(target, 2, new LeaveParty()));
         zone.RunPhase(SystemPhase.GlobalDomain, 2);
 
         Assert.Empty(zone.Events<CommandRejectedEvent>().ToArray());
@@ -42,10 +43,10 @@ public sealed class PartySystemTests
         var leader = zone.AddPlayer(1);
         var target = zone.AddPlayer(2);
 
-        zone.AddCommand(new PartyInviteCommand(leader, 1, target));
+        zone.AddCommand(new PlayerCommand<InviteToParty>(leader, 1, new InviteToParty(target)));
         zone.RunPhase(SystemPhase.GlobalDomain, 1);
 
-        zone.AddCommand(new PartyLeaveCommand(target, 2));
+        zone.AddCommand(new PlayerCommand<LeaveParty>(target, 2, new LeaveParty()));
         zone.RunPhase(SystemPhase.GlobalDomain, 1 + PartyRules.Default.InviteExpiryTicks);
 
         var rejection = Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());

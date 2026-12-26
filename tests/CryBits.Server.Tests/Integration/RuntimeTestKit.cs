@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
@@ -192,15 +193,15 @@ internal sealed class ChatFactProbeSystem : ISystem
             return;
         }
 
-        foreach (var command in commands.Get<ChatCommand>())
+        foreach (var command in commands.Get<PlayerCommand<SendChat>>())
         {
-            var target = command.Channel == ChatChannel.Private
-                && TryResolve(context.World, command.TargetName, out var recipient)
+            var target = command.Command.Channel == ChatChannel.Private
+                && TryResolve(context.World, FixedString64.From(command.Command.TargetName), out var recipient)
                     ? recipient
                     : EntityKey.Empty;
 
             context.Events?.Emit(
-                new ChatMessageEvent(command.Actor, command.Channel, command.Message, context.Tick.Tick, target));
+                new ChatMessageEvent(command.Actor, command.Command.Channel, FixedString256.From(command.Command.Message), context.Tick.Tick, target));
         }
     }
 

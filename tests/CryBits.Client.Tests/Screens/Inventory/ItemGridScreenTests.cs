@@ -265,7 +265,7 @@ public sealed class ItemGridScreenTests
         fixture.Screens.Bindings.Lists[HotbarWindow.HotbarGrid]()[2].Activate();
         FakeClientConnection.SentFrame clear = await fixture.SingleSentAsync<BindHotbar>(skip: 1);
         var decodedClear = clear.Payload;
-        Assert.Equal(BindHotbarCommand.Clear, ModuleFrames.ReadCommand<BindHotbar>(decodedClear).InventorySlot);
+        Assert.Equal(BindHotbar.Clear, ModuleFrames.ReadCommand<BindHotbar>(decodedClear).InventorySlot);
         Assert.True(fixture.Screens.Bindings.Flags["hotbar.waiting"]());
 
         await fixture.EnqueueSnapshotAsync(

@@ -6,4 +6,8 @@ namespace CryBits.Gameplay.Shared.Dialogues;
 /// <param name="Node">The node.</param>
 /// <param name="Choice">The choice.</param>
 [Command("rpg.dialogue_choose")]
-public readonly partial record struct ChooseDialogue(int Node, int Choice);
+public readonly partial record struct ChooseDialogue(int Node, int Choice)
+{
+    /// <summary>The choice that ends the conversation.</summary>
+    public const int Leave = -1;
+}

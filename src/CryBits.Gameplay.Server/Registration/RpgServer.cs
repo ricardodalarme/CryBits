@@ -341,13 +341,11 @@ public sealed class RpgServer : IServerModule
         server.Game.AddServer<EquipmentServer>();
         server.Game.AddServer<EventsServer>();
         server.Game.AddServer<GroundItemsServer>();
-        server.Game.AddServer<HotbarServer>();
         server.Game.AddServer<InventoryServer>();
         server.Game.AddServer<PartyServer>();
         server.Game.AddServer<ProgressionServer>();
         server.Game.AddServer<ShopsServer>();
         server.Game.AddServer<SpawningServer>();
-        server.Game.AddServer<StatusesServer>();
         server.Game.AddServer<TradeServer>();
 
         IEnumerable<Action<ServerBuilder>> ordered = _order is null ? registrations : _order(registrations);

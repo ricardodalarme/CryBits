@@ -107,7 +107,7 @@ public sealed class CustomEffectRoundTripTests
         world.Add(player, InventoryState.Empty.WithSlot(0, new ItemStack(SampleItem, 1)));
 
         var commands = new CommandBuffer();
-        commands.Add(new UseItemCommand(player, 1, 0));
+        commands.Add(new PlayerCommand<UseItem>(player, 1, new UseItem(0)));
         var events = new EventBuffer();
         events.BeginPhase();
         var context = new SystemContext(

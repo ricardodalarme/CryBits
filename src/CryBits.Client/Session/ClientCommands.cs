@@ -276,7 +276,7 @@ public sealed class ClientCommands : ICommandSink
 
     /// <summary>Takes off the item of one equipment slot.</summary>
     public Task<ClientCommandResult> UnequipAsync(EquipmentSlot slot, CancellationToken cancellationToken = default) =>
-        SendModuleCommandAsync(new UnequipItem(slot, UnequipCommand.NoSlotIndex), cancellationToken);
+        SendModuleCommandAsync(new UnequipItem(slot, UnequipItem.NoSlotIndex), cancellationToken);
 
     /// <summary>Takes off the item of one absolute equipment slot index, including content-defined slots.</summary>
     /// <param name="slotIndex">The zero-based absolute slot index.</param>
@@ -333,13 +333,13 @@ public sealed class ClientCommands : ICommandSink
     /// <param name="target">The other participant.</param>
     /// <param name="offerVersion">
     /// The offer version from the last trade update the client applied, or
-    /// <see cref="TradeConfirmCommand.CurrentOfferVersion"/> to confirm the current version.
+    /// <see cref="ConfirmTrade.CurrentOfferVersion"/> to confirm the current version.
     /// </param>
     /// <param name="cancellationToken">Cancels the send.</param>
     /// <returns>Success when the request was sent. The server answers with a trade event or a refusal.</returns>
     public Task<ClientCommandResult> TradeConfirmAsync(
         EntityKey target,
-        int offerVersion = TradeConfirmCommand.CurrentOfferVersion,
+        int offerVersion = ConfirmTrade.CurrentOfferVersion,
         CancellationToken cancellationToken = default) =>
         SendTargetAsync(target, handle => new ConfirmTrade(handle, offerVersion), cancellationToken);
 
@@ -350,7 +350,7 @@ public sealed class ClientCommands : ICommandSink
     public Task<ClientCommandResult> TradeCancelAsync(EntityKey target, CancellationToken cancellationToken = default) =>
         SendTargetAsync(target, static handle => new CancelTrade(handle), cancellationToken);
 
-    /// <summary>Answers the open conversation node, or leaves it with <see cref="DialogueChooseCommand.Leave"/>.</summary>
+    /// <summary>Answers the open conversation node, or leaves it with <see cref="ChooseDialogue.Leave"/>.</summary>
     public Task<ClientCommandResult> ChooseDialogueAsync(
         int node,
         int choice,

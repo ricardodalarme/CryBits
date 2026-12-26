@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Combat;
@@ -34,7 +35,7 @@ namespace CryBits.Gameplay.Server.Combat;
 /// </summary>
 /// <remarks>
 /// <para>
-/// The system resolves <see cref="AttackCommand"/> requests with the integer tunables of
+/// The system resolves <see cref="Attack"/> requests with the integer tunables of
 /// <see cref="CryBits.Content.Rules.CombatRules"/> and a named <see cref="RandomStream.Combat"/> draw.
 /// Damage is <c>max(1, base + strength - endurance defence)</c>, multiplied by the critical multiplier
 /// on a critical hit. Every value is an <see cref="int"/> or a widened <see cref="long"/> during the
@@ -121,7 +122,7 @@ public sealed class CombatSystem : ISystem
 
         if (context.Commands is { } commands)
         {
-            var pending = commands.Get<AttackCommand>();
+            var pending = commands.Get<PlayerCommand<Attack>>();
             for (var i = 0; i < pending.Length; i++)
             {
                 var command = pending[i];
@@ -131,7 +132,7 @@ public sealed class CombatSystem : ISystem
                     continue;
                 }
 
-                Swing(context, world, command.Actor, command.Target, rules, ref random);
+                Swing(context, world, command.Actor, command.Command.Target, rules, ref random);
             }
         }
 
@@ -139,7 +140,7 @@ public sealed class CombatSystem : ISystem
         {
             var target = world.Read<NpcState>(npc).Target;
             if (!target.IsNone
-                && TryValidate(context, world, new AttackCommand(npc, NpcSequence, target), rules, out _))
+                && TryValidate(context, world, new PlayerCommand<Attack>(npc, NpcSequence, new Attack(target)), rules, out _))
             {
                 Swing(context, world, npc, target, rules, ref random);
             }
@@ -150,14 +151,14 @@ public sealed class CombatSystem : ISystem
     private bool TryValidate(
         in SystemContext context,
         World world,
-        in AttackCommand command,
+        in PlayerCommand<Attack> command,
         in CryBits.Content.Rules.CombatRules rules,
         out CommandRejectionReason reason)
     {
         reason = CommandRejectionReason.InvalidState;
 
         if (!world.Entities.IsAlive(command.Actor)
-            || (!command.Target.IsNone && !world.Entities.IsAlive(command.Target)))
+            || (!command.Command.Target.IsNone && !world.Entities.IsAlive(command.Command.Target)))
         {
             reason = CommandRejectionReason.UnknownTarget;
             return false;
@@ -182,33 +183,33 @@ public sealed class CombatSystem : ISystem
             return false;
         }
 
-        if (!command.Target.IsNone)
+        if (!command.Command.Target.IsNone)
         {
-            if (StatusRules.HasRestriction(context.Content, world, command.Target, StatusRestriction.Untargetable))
+            if (StatusRules.HasRestriction(context.Content, world, command.Command.Target, StatusRestriction.Untargetable))
             {
                 reason = CommandRejectionReason.NotVisible;
                 return false;
             }
-            if (!world.Has<Position>(command.Target) || !world.Has<VitalPools>(command.Target))
+            if (!world.Has<Position>(command.Command.Target) || !world.Has<VitalPools>(command.Command.Target))
             {
                 reason = CommandRejectionReason.UnknownTarget;
                 return false;
             }
 
-            if (command.Actor == command.Target || world.Read<VitalPools>(command.Target).IsDead)
+            if (command.Actor == command.Command.Target || world.Read<VitalPools>(command.Command.Target).IsDead)
             {
                 return false;
             }
 
             if (!FightRules.MayHurt(
-                context.Content, world, context.Tick, command.Actor, command.Target, _parties, out var refusal))
+                context.Content, world, context.Tick, command.Actor, command.Command.Target, _parties, out var refusal))
             {
                 reason = refusal;
                 return false;
             }
 
             var attackerPosition = world.Read<Position>(command.Actor);
-            var targetPosition = world.Read<Position>(command.Target);
+            var targetPosition = world.Read<Position>(command.Command.Target);
             if (attackerPosition.Map != targetPosition.Map)
             {
                 reason = CommandRejectionReason.NotVisible;

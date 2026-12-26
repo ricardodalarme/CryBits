@@ -156,7 +156,7 @@ public sealed class DialogueState(ScreenContext context) : ScreenPart(context)
 
         if (_eventOpen && _dialogueChoices.Count == 0)
         {
-            SendEventAnswer(EventAnswerCommand.Continue);
+            SendEventAnswer(AnswerEvent.Continue);
             return;
         }
 
@@ -191,7 +191,7 @@ public sealed class DialogueState(ScreenContext context) : ScreenPart(context)
             // An event is left by answering it: a question has to be answered.
             if (_dialogueChoices.Count == 0)
             {
-                SendEventAnswer(EventAnswerCommand.Continue);
+                SendEventAnswer(AnswerEvent.Continue);
             }
 
             return;
@@ -220,7 +220,7 @@ public sealed class DialogueState(ScreenContext context) : ScreenPart(context)
             return;
         }
 
-        SendDialogueChoice(_dialogueNode, DialogueChooseCommand.Leave);
+        SendDialogueChoice(_dialogueNode, ChooseDialogue.Leave);
     }
 
     private void Show(in ClientEvent raised)

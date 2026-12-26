@@ -11,14 +11,6 @@ public sealed class TradeServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
-            .ReceiveCommand<InviteToTrade, TradeInviteCommand>(static c =>
-                new TradeInviteCommand(c.Actor, c.Sequence, c.Command.Target))
-            .ReceiveCommand<OfferTrade, TradeOfferCommand>(static c =>
-                new TradeOfferCommand(c.Actor, c.Sequence, c.Command.Target, c.Command.InventorySlot, c.Command.Amount))
-            .ReceiveCommand<ConfirmTrade, TradeConfirmCommand>(static c =>
-                new TradeConfirmCommand(c.Actor, c.Sequence, c.Command.Target, c.Command.Version))
-            .ReceiveCommand<CancelTrade, TradeCancelCommand>(static c =>
-                new TradeCancelCommand(c.Actor, c.Sequence, c.Command.Target))
             .SendEvent<TradeUpdatedEvent, TradeUpdatedEvent>(ShowTrade)
             .SendEvent<TradeCommittedEvent>(static (in TradeCommittedEvent f, IEventViewer viewer) =>
                 (viewer.Is(f.ParticipantA) || viewer.Is(f.ParticipantB)) && viewer.Sees(f.A) && viewer.Sees(f.B));

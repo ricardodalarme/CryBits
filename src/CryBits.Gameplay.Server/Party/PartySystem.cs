@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
@@ -86,19 +87,19 @@ public sealed class PartySystem : ISystem
             return;
         }
 
-        var invites = commands.Get<PartyInviteCommand>();
+        var invites = commands.Get<PlayerCommand<InviteToParty>>();
         for (var index = 0; index < invites.Length; index++)
         {
             Invite(context, invites[index], tick);
         }
 
-        var accepts = commands.Get<PartyAcceptCommand>();
+        var accepts = commands.Get<PlayerCommand<AcceptParty>>();
         for (var index = 0; index < accepts.Length; index++)
         {
             Accept(context, accepts[index], tick);
         }
 
-        var leaves = commands.Get<PartyLeaveCommand>();
+        var leaves = commands.Get<PlayerCommand<LeaveParty>>();
         for (var index = 0; index < leaves.Length; index++)
         {
             Leave(context, leaves[index], tick);
@@ -106,12 +107,12 @@ public sealed class PartySystem : ISystem
     }
 
     /// <summary>Applies one invite request.</summary>
-    private void Invite(in SystemContext context, in PartyInviteCommand command, Tick tick)
+    private void Invite(in SystemContext context, in PlayerCommand<InviteToParty> command, Tick tick)
     {
         var world = context.World;
 
         if (!TryResolvePlayer(context, command.Actor, out var actorKey, out var reason)
-            || !TryResolvePlayer(context, command.Target, out var targetKey, out reason))
+            || !TryResolvePlayer(context, command.Command.Target, out var targetKey, out reason))
         {
             Reject(context, command.Actor, command.Sequence, reason, tick);
             return;
@@ -127,10 +128,10 @@ public sealed class PartySystem : ISystem
     }
 
     /// <summary>Applies one accept request.</summary>
-    private void Accept(in SystemContext context, in PartyAcceptCommand command, Tick tick)
+    private void Accept(in SystemContext context, in PlayerCommand<AcceptParty> command, Tick tick)
     {
         if (!TryResolvePlayer(context, command.Actor, out var actorKey, out var reason)
-            || !TryResolvePlayer(context, command.Leader, out var leaderKey, out reason))
+            || !TryResolvePlayer(context, command.Command.Leader, out var leaderKey, out reason))
         {
             Reject(context, command.Actor, command.Sequence, reason, tick);
             return;
@@ -146,7 +147,7 @@ public sealed class PartySystem : ISystem
     }
 
     /// <summary>Applies one leave request.</summary>
-    private void Leave(in SystemContext context, in PartyLeaveCommand command, Tick tick)
+    private void Leave(in SystemContext context, in PlayerCommand<LeaveParty> command, Tick tick)
     {
         if (!TryResolvePlayer(context, command.Actor, out var actorKey, out var reason))
         {

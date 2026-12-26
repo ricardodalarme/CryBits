@@ -211,7 +211,7 @@ public sealed class DialogueScreenTests
         var decoded = frame.Payload;
         var choose = ModuleFrames.ReadCommand<ChooseDialogue>(decoded);
         Assert.Equal(0, choose.Node);
-        Assert.Equal(DialogueChooseCommand.Leave, choose.Choice);
+        Assert.Equal(ChooseDialogue.Leave, choose.Choice);
         Assert.True(fixture.Screens.Game.Dialogue.Waiting);
     }
 

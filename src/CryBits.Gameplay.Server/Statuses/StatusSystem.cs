@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement;
@@ -18,7 +19,7 @@ using CryBits.Simulation.Scheduling;
 namespace CryBits.Gameplay.Server.Statuses;
 
 /// <summary>
-/// Deterministic per-tick status effect system: processes <see cref="CancelStatusCommand"/>,
+/// Deterministic per-tick status effect system: processes <see cref="CancelStatus"/>,
 /// expires timed statuses, fires periodic damage/healing pulses, and cleans up expired DR windows.
 /// </summary>
 [System(
@@ -67,7 +68,7 @@ public sealed class StatusSystem : ISystem
             return;
         }
 
-        var commands = context.Commands.Get<CancelStatusCommand>();
+        var commands = context.Commands.Get<PlayerCommand<CancelStatus>>();
         for (var i = 0; i < commands.Length; i++)
         {
             var cmd = commands[i];
@@ -77,7 +78,7 @@ public sealed class StatusSystem : ISystem
                 continue;
             }
 
-            if (!context.Content.Definitions.Statuses.TryGet(cmd.StatusId, out var def)
+            if (!context.Content.Definitions.Statuses.TryGet(cmd.Command.Status, out var def)
                 || def.Polarity != StatusPolarity.Positive)
             {
                 context.Events?.Emit(new CommandRejectedEvent(cmd.Actor, cmd.Sequence, CommandRejectionReason.InvalidState, context.Tick.Tick));
@@ -85,7 +86,7 @@ public sealed class StatusSystem : ISystem
             }
 
             var statuses = world.Read<ActiveStatuses>(cmd.Actor);
-            var slotIndex = statuses.FindByStatus(cmd.StatusId);
+            var slotIndex = statuses.FindByStatus(cmd.Command.Status);
             if (slotIndex < 0)
             {
                 context.Events?.Emit(new CommandRejectedEvent(cmd.Actor, cmd.Sequence, CommandRejectionReason.InvalidState, context.Tick.Tick));

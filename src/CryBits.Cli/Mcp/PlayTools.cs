@@ -330,7 +330,7 @@ public sealed class PlayTools(PlaySession game)
 
             if (leave)
             {
-                return (who.DialogueNode, DialogueChooseCommand.Leave);
+                return (who.DialogueNode, ChooseDialogue.Leave);
             }
 
             IReadOnlyList<DialogueChoiceOption> choices = who.Screens.Game.Dialogue.Choices;

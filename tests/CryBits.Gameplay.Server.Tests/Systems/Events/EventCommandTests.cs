@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Contracts.Common;
 using CryBits.Content.Definitions;
@@ -164,7 +165,7 @@ public sealed partial class EventTriggerTests
     {
         public void Type(EntityHandle player, string line)
         {
-            World.AddCommand(new ChatCommand(player, 7, ChatChannel.Local, FixedString256.From(line), default));
+            World.AddCommand(new PlayerCommand<SendChat>(player, 7, new SendChat(ChatChannel.Local, line, string.Empty)));
             World.RunPhase(SystemPhase.Simulation, ++_tick);
         }
 
@@ -172,8 +173,7 @@ public sealed partial class EventTriggerTests
         {
             for (var index = 0; index < times; index++)
             {
-                World.AddCommand(new ChatCommand(
-                    player, (uint)index + 1, ChatChannel.Local, FixedString256.From(line), default));
+                World.AddCommand(new PlayerCommand<SendChat>(player, (uint)index + 1, new SendChat(ChatChannel.Local, line, string.Empty)));
             }
 
             World.RunPhase(SystemPhase.Simulation, ++_tick);

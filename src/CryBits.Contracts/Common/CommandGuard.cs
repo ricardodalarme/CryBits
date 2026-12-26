@@ -5,7 +5,7 @@ using CryBits.Core.Math;
 namespace CryBits.Contracts.Common;
 
 /// <summary>
-/// Argument validation shared by the command contracts, built-in and of games. Call it from a command's constructor.
+/// Argument validation shared by the command contracts, built-in and of games. Call it from <see cref="CryBits.Contracts.Modules.ICheckedCommand.Check"/>.
 /// </summary>
 /// <remarks>
 /// <para>

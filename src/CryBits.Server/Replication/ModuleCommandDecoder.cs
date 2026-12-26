@@ -26,7 +26,6 @@ public sealed class ModuleCommandDecoder : IContractVisitor
 
     private readonly Dictionary<ushort, Decode> _commands = [];
     private readonly Dictionary<ushort, CommandPolicy> _policies = [];
-    private readonly ServerModel? _server;
 
     /// <summary>Builds the decoder from every command the game registers.</summary>
     /// <param name="model">The frozen game model.</param>
@@ -34,7 +33,6 @@ public sealed class ModuleCommandDecoder : IContractVisitor
     public ModuleCommandDecoder(GameModel model)
     {
         ArgumentNullException.ThrowIfNull(model);
-        _server = model.FindPart<ServerModel>();
         model.VisitCommands(this);
     }
 
@@ -123,22 +121,21 @@ public sealed class ModuleCommandDecoder : IContractVisitor
                 return false;
             }
 
-            var received = new PlayerCommand<T>(actor, sequence, command);
+            CommandGuard.Sequence(sequence);
+            CommandGuard.Required(actor, nameof(actor));
             try
             {
-                if (_server is null)
+                if (command is ICheckedCommand checkedCommand)
                 {
-                    destination.Add(received);
-                }
-                else
-                {
-                    _server.Receive(received, destination);
+                    checkedCommand.Check();
                 }
             }
             catch (ArgumentException exception)
             {
                 throw new CommandValidationException(CommandRejectionReason.OutOfRange, exception.Message);
             }
+
+            destination.Add(new PlayerCommand<T>(actor, sequence, command));
 
             return true;
         };

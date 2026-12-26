@@ -6,4 +6,8 @@ namespace CryBits.Gameplay.Shared.Events;
 /// <param name="Step">The step.</param>
 /// <param name="Choice">The choice.</param>
 [Command("rpg.event_answer")]
-public readonly partial record struct AnswerEvent(int Step, int Choice);
+public readonly partial record struct AnswerEvent(int Step, int Choice)
+{
+    /// <summary>The choice that only reads on.</summary>
+    public const int Continue = -1;
+}

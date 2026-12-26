@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
 using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Inventory;
@@ -79,19 +80,19 @@ public sealed class TradeConservationTests
                     switch (step.Act)
                     {
                         case Act.Invite:
-                            zone.AddCommand(new TradeInviteCommand(player, sequence, other));
+                            zone.AddCommand(new PlayerCommand<InviteToTrade>(player, sequence, new InviteToTrade(other)));
                             break;
                         case Act.Offer:
-                            zone.AddCommand(new TradeOfferCommand(player, sequence, other, step.Slot, step.Amount));
+                            zone.AddCommand(new PlayerCommand<OfferTrade>(player, sequence, new OfferTrade(other, step.Slot, step.Amount)));
                             break;
                         case Act.Confirm:
-                            zone.AddCommand(new TradeConfirmCommand(player, sequence, other));
+                            zone.AddCommand(new PlayerCommand<ConfirmTrade>(player, sequence, new ConfirmTrade(other, -1)));
                             break;
                         case Act.Cancel:
-                            zone.AddCommand(new TradeCancelCommand(player, sequence, other));
+                            zone.AddCommand(new PlayerCommand<CancelTrade>(player, sequence, new CancelTrade(other)));
                             break;
                         case Act.Drop:
-                            zone.AddCommand(new DropItemCommand(player, sequence, step.Slot, step.Amount));
+                            zone.AddCommand(new PlayerCommand<DropItem>(player, sequence, new DropItem(step.Slot, step.Amount)));
                             break;
                         default:
                             zone.RunPhase(SystemPhase.GlobalDomain, tick++);

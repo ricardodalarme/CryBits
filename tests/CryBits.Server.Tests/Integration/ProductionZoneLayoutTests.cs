@@ -190,7 +190,7 @@ public sealed class ProductionZoneLayoutTests
 
         // The attack lands in one tick; both players are adjacent, so the range check accepts it.
         int before = zone.World.Read<VitalPools>(victim).Hp;
-        plan.Boundary.Commands.Add(new AttackCommand(attacker, 2, victim));
+        plan.Boundary.Commands.Add(new PlayerCommand<Attack>(attacker, 2, new Attack(victim)));
         var damage = new List<int>();
         clock.Run(plan, zone, 1, plan.EventBatch!, damage);
 
@@ -436,7 +436,7 @@ public sealed class ProductionZoneLayoutTests
         }
 
         var boundary = new BuffersPhaseBoundary(zone.World);
-        boundary.Commands.Add(new DropItemCommand(player, 1, 0, 1));
+        boundary.Commands.Add(new PlayerCommand<DropItem>(player, 1, new DropItem(0, 1)));
         zone.BeginTick(new Tick(1), content);
         var context = new SystemContext(
             zone.World,
@@ -480,27 +480,12 @@ public sealed class ProductionZoneLayoutTests
         Assert.True(layout.Trades[0].TryInvite(tick, leaderKey, leader, memberKey, member, out var tradeFailure), tradeFailure.ToString());
 
         // A party member may address the party channel; the trader may address the trade channel.
-        Assert.Single(ExecuteChat(zone, content, chat, new ChatCommand(
-            leader,
-            1,
-            CryBits.Gameplay.Shared.Chat.ChatChannel.Party,
-            CryBits.Core.Collections.FixedString256.From("party up"),
-            default)));
+        Assert.Single(ExecuteChat(zone, content, chat, new PlayerCommand<SendChat>(leader, 1, new SendChat(CryBits.Gameplay.Shared.Chat.ChatChannel.Party, CryBits.Core.Collections.FixedString256.From("party up").ToString(), string.Empty))));
 
-        Assert.Single(ExecuteChat(zone, content, chat, new ChatCommand(
-            leader,
-            2,
-            CryBits.Gameplay.Shared.Chat.ChatChannel.Trade,
-            CryBits.Core.Collections.FixedString256.From("deal?"),
-            default)));
+        Assert.Single(ExecuteChat(zone, content, chat, new PlayerCommand<SendChat>(leader, 2, new SendChat(CryBits.Gameplay.Shared.Chat.ChatChannel.Trade, CryBits.Core.Collections.FixedString256.From("deal?").ToString(), string.Empty))));
 
         // An outsider addresses neither audience: the command is rejected, not emitted.
-        Assert.Empty(ExecuteChat(zone, content, chat, new ChatCommand(
-            outsider,
-            3,
-            CryBits.Gameplay.Shared.Chat.ChatChannel.Party,
-            CryBits.Core.Collections.FixedString256.From("let me in"),
-            default)));
+        Assert.Empty(ExecuteChat(zone, content, chat, new PlayerCommand<SendChat>(outsider, 3, new SendChat(CryBits.Gameplay.Shared.Chat.ChatChannel.Party, CryBits.Core.Collections.FixedString256.From("let me in").ToString(), string.Empty))));
 
         Assert.True(outsiderKey.IsEmpty == false);
     }
@@ -640,13 +625,13 @@ public sealed class ProductionZoneLayoutTests
             SetInventory(zone, b, item, 8);
 
             var clock = new TestClock(content);
-            plan.Boundary.Commands.Add(new TradeInviteCommand(a, 1, b));
+            plan.Boundary.Commands.Add(new PlayerCommand<InviteToTrade>(a, 1, new InviteToTrade(b)));
             clock.Run(plan, zone, 1);
-            plan.Boundary.Commands.Add(new TradeOfferCommand(a, 2, b, 0, 3));
-            plan.Boundary.Commands.Add(new TradeOfferCommand(b, 3, a, 0, 1));
+            plan.Boundary.Commands.Add(new PlayerCommand<OfferTrade>(a, 2, new OfferTrade(b, 0, 3)));
+            plan.Boundary.Commands.Add(new PlayerCommand<OfferTrade>(b, 3, new OfferTrade(a, 0, 1)));
             clock.Run(plan, zone, 1);
-            plan.Boundary.Commands.Add(new TradeConfirmCommand(a, 4, b));
-            plan.Boundary.Commands.Add(new TradeConfirmCommand(b, 5, a));
+            plan.Boundary.Commands.Add(new PlayerCommand<ConfirmTrade>(a, 4, new ConfirmTrade(b, -1)));
+            plan.Boundary.Commands.Add(new PlayerCommand<ConfirmTrade>(b, 5, new ConfirmTrade(a, -1)));
             clock.Run(plan, zone, 1);
             Assert.Equal(6, ItemHistoryFacts.Total(zone.World.Read<InventoryState>(a), item));
             Assert.Equal(10, ItemHistoryFacts.Total(zone.World.Read<InventoryState>(b), item));
@@ -781,12 +766,12 @@ public sealed class ProductionZoneLayoutTests
             profile.Value = new PlayerProfile(FixedString64.From("Aria"), loaded.State.ClassId, 0);
         }
 
-        plan.Boundary.Commands.Add(new EquipCommand(player, 1, 0));
+        plan.Boundary.Commands.Add(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         clock.Run(plan, zone, 1);
         CharacterRecord worn = Project(loaded, sink.Last);
         Assert.Equal(ring, Assert.Single(worn.State.CustomEquipment).Item);
 
-        plan.Boundary.Commands.Add(new UnequipCommand(player, 2, EquipmentSlotCatalog.BuiltInCapacity));
+        plan.Boundary.Commands.Add(new PlayerCommand<UnequipItem>(player, 2, new UnequipItem(EquipmentSlot.Weapon, EquipmentSlotCatalog.BuiltInCapacity)));
         clock.Run(plan, zone, 1);
         CharacterRecord removed = Project(worn, sink.Last);
 
@@ -818,7 +803,7 @@ public sealed class ProductionZoneLayoutTests
         ZoneState zone,
         ContentSnapshot content,
         ChatSystem chat,
-        ChatCommand command)
+        PlayerCommand<SendChat> command)
     {
         var boundary = new BuffersPhaseBoundary(zone.World);
         boundary.Commands.Add(command);

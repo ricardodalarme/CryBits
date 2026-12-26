@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Effects;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Contracts.Common;
@@ -184,7 +185,7 @@ public sealed class WeaponAttackTests
 
     private static void Attack(CoreZone zone, EntityHandle attacker, EntityHandle target, long tick)
     {
-        zone.AddCommand(new AttackCommand(attacker, 1, target));
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(target)));
         zone.RunPhase(SystemPhase.Simulation, tick);
     }
 

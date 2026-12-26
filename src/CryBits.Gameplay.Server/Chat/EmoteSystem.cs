@@ -1,3 +1,5 @@
+using CryBits.Core.Collections;
+using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Gameplay.Shared.Spells;
@@ -28,13 +30,13 @@ public sealed class EmoteSystem : ISystem
     public void Execute(in SystemContext context)
     {
         var world = context.World;
-        var pending = context.Commands is { } commands ? commands.Get<ChatCommand>() : [];
+        var pending = context.Commands is { } commands ? commands.Get<PlayerCommand<SendChat>>() : [];
         for (var index = 0; index < pending.Length; index++)
         {
             var command = pending[index];
             if (world.Entities.IsAlive(command.Actor)
                 && world.Has<PlayerProfile>(command.Actor)
-                && ChatSystem.TrySanitize(command.Message, out var said)
+                && ChatSystem.TrySanitize(FixedString256.From(command.Command.Message), out var said)
                 && said.ToString() is { } line
                 && !SlashLine.IsCommand(context.Content, line)
                 && Emotes.Named(context.Content, world, command.Actor, line) is { } name)

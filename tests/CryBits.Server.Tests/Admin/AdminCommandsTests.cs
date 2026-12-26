@@ -822,12 +822,10 @@ public sealed class AdminCommandsTests
         EntityHandle player = ReplicationTestKit.NewPlayer(zone, 10, 10, "Alice", key);
         var boundary = new BuffersPhaseBoundary(zone.World);
         boundary.Commands.Add(
-            new CryBits.Gameplay.Shared.Chat.ChatCommand(
+            new CryBits.Contracts.Modules.PlayerCommand<CryBits.Gameplay.Shared.Chat.SendChat>(
                 player,
                 1,
-                CryBits.Gameplay.Shared.Chat.ChatChannel.Global,
-                CryBits.Core.Collections.FixedString256.From("hello"),
-                default));
+                new CryBits.Gameplay.Shared.Chat.SendChat(CryBits.Gameplay.Shared.Chat.ChatChannel.Global, "hello", string.Empty)));
         zone.BeginTick(new CryBits.Core.Time.Tick(1), content);
         var context = new SystemContext(
             zone.World,

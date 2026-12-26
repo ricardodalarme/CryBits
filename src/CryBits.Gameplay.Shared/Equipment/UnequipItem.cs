@@ -1,3 +1,4 @@
+using CryBits.Contracts.Common;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 
@@ -7,4 +8,21 @@ namespace CryBits.Gameplay.Shared.Equipment;
 /// <param name="Slot">The slot.</param>
 /// <param name="SlotIndex">The slot index.</param>
 [Command("rpg.unequip")]
-public readonly partial record struct UnequipItem(EquipmentSlot Slot, int SlotIndex);
+public readonly partial record struct UnequipItem(EquipmentSlot Slot, int SlotIndex) : ICheckedCommand
+{
+    /// <summary>The slot index that means "use <see cref="Slot"/>".</summary>
+    public const int NoSlotIndex = -1;
+
+    /// <inheritdoc />
+    public void Check()
+    {
+        if (SlotIndex == NoSlotIndex)
+        {
+            CommandGuard.Defined(Slot, nameof(Slot));
+        }
+        else
+        {
+            CommandGuard.Slot(SlotIndex, EquipmentState.Capacity, nameof(SlotIndex));
+        }
+    }
+}

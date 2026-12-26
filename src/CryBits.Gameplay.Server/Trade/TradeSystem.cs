@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement;
@@ -126,7 +127,7 @@ public sealed class TradeSystem : ISystem
             return;
         }
 
-        var invites = commands.Get<TradeInviteCommand>();
+        var invites = commands.Get<PlayerCommand<InviteToTrade>>();
         for (var index = 0; index < invites.Length; index++)
         {
             Invite(context, invites[index], tick);
@@ -134,7 +135,7 @@ public sealed class TradeSystem : ISystem
 
         EmitPendingChanges(context);
 
-        var offers = commands.Get<TradeOfferCommand>();
+        var offers = commands.Get<PlayerCommand<OfferTrade>>();
         for (var index = 0; index < offers.Length; index++)
         {
             Offer(context, offers[index], tick);
@@ -142,7 +143,7 @@ public sealed class TradeSystem : ISystem
 
         EmitPendingChanges(context);
 
-        var cancels = commands.Get<TradeCancelCommand>();
+        var cancels = commands.Get<PlayerCommand<CancelTrade>>();
         for (var index = 0; index < cancels.Length; index++)
         {
             Cancel(context, cancels[index], tick);
@@ -153,7 +154,7 @@ public sealed class TradeSystem : ISystem
         // Confirmations are applied last so a same-tick offer is part of the version the both-confirmed
         // commit validates. Cross-type order is fixed here, not inherited from declaration order in the
         // buffer.
-        var confirms = commands.Get<TradeConfirmCommand>();
+        var confirms = commands.Get<PlayerCommand<ConfirmTrade>>();
         for (var index = 0; index < confirms.Length; index++)
         {
             Confirm(context, confirms[index], tick);
@@ -163,10 +164,10 @@ public sealed class TradeSystem : ISystem
     }
 
     /// <summary>Applies one invite request.</summary>
-    private void Invite(in SystemContext context, in TradeInviteCommand command, Tick tick)
+    private void Invite(in SystemContext context, in PlayerCommand<InviteToTrade> command, Tick tick)
     {
         if (!TryResolvePlayer(context, command.Actor, out var actorKey, out var reason)
-            || !TryResolvePlayer(context, command.Target, out var targetKey, out reason))
+            || !TryResolvePlayer(context, command.Command.Target, out var targetKey, out reason))
         {
             Reject(context, command.Actor, command.Sequence, reason, tick);
             return;
@@ -174,7 +175,7 @@ public sealed class TradeSystem : ISystem
 
         if (!context.Content.Rules.FairPlay.TradeInCombat
             && (FightRules.InCombat(context.World, context.Tick, command.Actor)
-                || FightRules.InCombat(context.World, context.Tick, command.Target)))
+                || FightRules.InCombat(context.World, context.Tick, command.Command.Target)))
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InCombat, tick);
             return;
@@ -185,7 +186,7 @@ public sealed class TradeSystem : ISystem
                 actorKey,
                 command.Actor,
                 targetKey,
-                command.Target,
+                command.Command.Target,
                 out var failure))
         {
             Reject(context, command.Actor, command.Sequence, Map(failure), tick);
@@ -193,10 +194,10 @@ public sealed class TradeSystem : ISystem
     }
 
     /// <summary>Applies one offer request against the actor's current inventory.</summary>
-    private void Offer(in SystemContext context, in TradeOfferCommand command, Tick tick)
+    private void Offer(in SystemContext context, in PlayerCommand<OfferTrade> command, Tick tick)
     {
         if (!TryResolvePlayer(context, command.Actor, out var actorKey, out var reason)
-            || !TryResolvePlayer(context, command.Target, out var targetKey, out reason))
+            || !TryResolvePlayer(context, command.Command.Target, out var targetKey, out reason))
         {
             Reject(context, command.Actor, command.Sequence, reason, tick);
             return;
@@ -215,8 +216,8 @@ public sealed class TradeSystem : ISystem
                 actorKey,
                 targetKey,
                 inventory,
-                command.InventorySlot,
-                command.Amount,
+                command.Command.InventorySlot,
+                command.Command.Amount,
                 out var failure))
         {
             Reject(context, command.Actor, command.Sequence, Map(failure), tick);
@@ -224,10 +225,10 @@ public sealed class TradeSystem : ISystem
     }
 
     /// <summary>Applies one confirmation and commits when both sides confirmed the same version.</summary>
-    private void Confirm(in SystemContext context, in TradeConfirmCommand command, Tick tick)
+    private void Confirm(in SystemContext context, in PlayerCommand<ConfirmTrade> command, Tick tick)
     {
         if (!TryResolvePlayer(context, command.Actor, out var actorKey, out var reason)
-            || !TryResolvePlayer(context, command.Target, out var targetKey, out reason))
+            || !TryResolvePlayer(context, command.Command.Target, out var targetKey, out reason))
         {
             Reject(context, command.Actor, command.Sequence, reason, tick);
             return;
@@ -235,13 +236,13 @@ public sealed class TradeSystem : ISystem
 
         if (!context.Content.Rules.FairPlay.TradeInCombat
             && (FightRules.InCombat(context.World, context.Tick, command.Actor)
-                || FightRules.InCombat(context.World, context.Tick, command.Target)))
+                || FightRules.InCombat(context.World, context.Tick, command.Command.Target)))
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InCombat, tick);
             return;
         }
 
-        if (!_registry.TryConfirm(tick, actorKey, targetKey, command.OfferVersion, out var failure))
+        if (!_registry.TryConfirm(tick, actorKey, targetKey, command.Command.Version, out var failure))
         {
             Reject(context, command.Actor, command.Sequence, Map(failure), tick);
             return;
@@ -296,10 +297,10 @@ public sealed class TradeSystem : ISystem
     }
 
     /// <summary>Applies one cancellation request.</summary>
-    private void Cancel(in SystemContext context, in TradeCancelCommand command, Tick tick)
+    private void Cancel(in SystemContext context, in PlayerCommand<CancelTrade> command, Tick tick)
     {
         if (!TryResolvePlayer(context, command.Actor, out var actorKey, out var reason)
-            || !TryResolvePlayer(context, command.Target, out var targetKey, out reason))
+            || !TryResolvePlayer(context, command.Command.Target, out var targetKey, out reason))
         {
             Reject(context, command.Actor, command.Sequence, reason, tick);
             return;

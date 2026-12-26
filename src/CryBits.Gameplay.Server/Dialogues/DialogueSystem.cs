@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement;
@@ -33,7 +34,7 @@ using CryBits.Simulation.Scheduling;
 namespace CryBits.Gameplay.Server.Dialogues;
 
 /// <summary>
-/// Talks: an <see cref="InteractCommand"/> makes an NPC speak and a <see cref="DialogueChooseCommand"/> answers it.
+/// Talks: an <see cref="Interact"/> makes an NPC speak and a <see cref="ChooseDialogue"/> answers it.
 /// </summary>
 /// <remarks>
 /// An answer can accept a quest, hand one in or open the shop. A hand-in takes the items, gives the reward
@@ -113,24 +114,24 @@ public sealed class DialogueSystem : ISystem
             return;
         }
 
-        var interactions = commands.Get<InteractCommand>();
+        var interactions = commands.Get<PlayerCommand<Interact>>();
         for (var index = 0; index < interactions.Length; index++)
         {
             Interact(context, interactions[index]);
         }
 
-        var answers = commands.Get<DialogueChooseCommand>();
+        var answers = commands.Get<PlayerCommand<ChooseDialogue>>();
         for (var index = 0; index < answers.Length; index++)
         {
             Choose(context, answers[index]);
         }
     }
 
-    private void Interact(in SystemContext context, in InteractCommand command)
+    private void Interact(in SystemContext context, in PlayerCommand<Interact> command)
     {
         var world = context.World;
         var actor = command.Actor;
-        var npc = command.Target;
+        var npc = command.Command.Target;
         if (!world.Entities.IsAlive(actor) || !world.Entities.IsAlive(npc))
         {
             Reject(context, actor, command.Sequence, CommandRejectionReason.UnknownTarget);
@@ -195,7 +196,7 @@ public sealed class DialogueSystem : ISystem
         }
     }
 
-    private void Choose(in SystemContext context, in DialogueChooseCommand command)
+    private void Choose(in SystemContext context, in PlayerCommand<ChooseDialogue> command)
     {
         var world = context.World;
         var actor = command.Actor;
@@ -207,7 +208,7 @@ public sealed class DialogueSystem : ISystem
             return;
         }
 
-        if (command.Choice == DialogueChooseCommand.Leave)
+        if (command.Command.Choice == ChooseDialogue.Leave)
         {
             Close(context, actor);
             return;
@@ -219,20 +220,20 @@ public sealed class DialogueSystem : ISystem
             return;
         }
 
-        if (command.Node != session.Node
+        if (command.Command.Node != session.Node
             || (uint)session.Node >= (uint)dialogue.Nodes.Length
-            || (uint)command.Choice >= (uint)dialogue.Nodes[session.Node].Choices.Length
+            || (uint)command.Command.Choice >= (uint)dialogue.Nodes[session.Node].Choices.Length
             || !ChoiceHolds(
                 context,
                 actor,
-                dialogue.Nodes[session.Node].Choices[command.Choice],
-                ChoiceSeed(session.Roll, command.Choice)))
+                dialogue.Nodes[session.Node].Choices[command.Command.Choice],
+                ChoiceSeed(session.Roll, command.Command.Choice)))
         {
             Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidState);
             return;
         }
 
-        var choice = dialogue.Nodes[session.Node].Choices[command.Choice];
+        var choice = dialogue.Nodes[session.Node].Choices[command.Command.Choice];
         if (!TryPrepareChoice(
                 context,
                 actor,
@@ -256,7 +257,7 @@ public sealed class DialogueSystem : ISystem
             var action = new EffectAction(
                 command.Sequence,
                 ConditionGate.Volatile(choice.Conditions),
-                ChoiceSeed(session.Roll, command.Choice));
+                ChoiceSeed(session.Roll, command.Command.Choice));
             for (var effectIndex = 0; effectIndex < choice.Effects.Length; effectIndex++)
             {
                 commandBuffer.Add(new EffectRequest(actor, actor, choice.Effects[effectIndex], Action: action));

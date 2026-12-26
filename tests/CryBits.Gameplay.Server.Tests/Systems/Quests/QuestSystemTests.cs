@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Death;
 using CryBits.Gameplay.Shared.Dialogues;
@@ -382,13 +383,13 @@ public sealed class QuestSystemTests
 
     private static void Interact(DialogueQuestZone zone, EntityHandle actor, EntityHandle target, long tick)
     {
-        zone.AddCommand(new InteractCommand(actor, 1, target));
+        zone.AddCommand(new PlayerCommand<Interact>(actor, 1, new Interact(target)));
         zone.RunPhase(SystemPhase.Simulation, tick);
     }
 
     private static void Choose(DialogueQuestZone zone, EntityHandle actor, int node, int choice, long tick)
     {
-        zone.AddCommand(new DialogueChooseCommand(actor, (uint)tick, node, choice));
+        zone.AddCommand(new PlayerCommand<ChooseDialogue>(actor, (uint)tick, new ChooseDialogue(node, choice)));
         zone.RunPhase(SystemPhase.Simulation, tick);
     }
 
@@ -424,9 +425,9 @@ public sealed class QuestSystemTests
 
         var speaker = zone.AddNpc(10, new TilePosition(1, 2), DialogueQuestTestKit.Speaker);
         zone.Face(player, new TilePosition(1, 2));
-        zone.AddCommand(new InteractCommand(player, 1, speaker));
+        zone.AddCommand(new PlayerCommand<Interact>(player, 1, new Interact(speaker)));
         zone.RunPhase(SystemPhase.Simulation, 1);
-        zone.AddCommand(new InteractCommand(player, 2, speaker));
+        zone.AddCommand(new PlayerCommand<Interact>(player, 2, new Interact(speaker)));
         zone.RunPhase(SystemPhase.Simulation, 2);
         var key = zone.World.Entities.Key(player);
         zone.Variables.SetNumber(VariableScope.Character, key.Value, "bridge.planks", 5);

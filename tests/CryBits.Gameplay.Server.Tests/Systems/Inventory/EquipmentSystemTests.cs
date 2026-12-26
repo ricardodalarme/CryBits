@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Inventory;
@@ -23,7 +24,7 @@ public sealed class EquipmentSystemTests
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 1)));
 
-        zone.AddCommand(new EquipCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.True(zone.World.Read<InventoryState>(player).GetSlot(0).IsEmpty);
@@ -49,7 +50,7 @@ public sealed class EquipmentSystemTests
                 EquipmentSlot.Weapon,
                 new ItemStack(InventoryTestKit.MageStaff, 1)));
 
-        zone.AddCommand(new EquipCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.Equal(
@@ -73,7 +74,7 @@ public sealed class EquipmentSystemTests
                 EquipmentSlot.Weapon,
                 new ItemStack(InventoryTestKit.MageStaff, 1)));
 
-        zone.AddCommand(new EquipCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         var inventory = zone.World.Read<InventoryState>(player);
@@ -97,7 +98,7 @@ public sealed class EquipmentSystemTests
                 EquipmentSlot.Weapon,
                 new ItemStack(InventoryTestKit.MageStaff, 1)));
 
-        zone.AddCommand(new EquipCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.InventoryFull);
@@ -118,7 +119,7 @@ public sealed class EquipmentSystemTests
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((InventoryTestKit.MageStaff, 1)));
 
-        zone.AddCommand(new EquipCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.Unauthorized);
@@ -136,7 +137,7 @@ public sealed class EquipmentSystemTests
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Rock, 1)));
 
-        zone.AddCommand(new EquipCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.InvalidState);
@@ -153,7 +154,7 @@ public sealed class EquipmentSystemTests
             new TilePosition(1, 1),
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 1)));
 
-        zone.AddCommand(new EquipCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.ReservationConflict);
@@ -171,7 +172,7 @@ public sealed class EquipmentSystemTests
             hp: 0,
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 1)));
 
-        zone.AddCommand(new EquipCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.InvalidState);
@@ -190,7 +191,7 @@ public sealed class EquipmentSystemTests
             mp: 50,
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 1)));
 
-        zone.AddCommand(new EquipCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         // Class base 100/50, class endurance 4, intelligence 3, sword endurance +3.
@@ -209,7 +210,7 @@ public sealed class EquipmentSystemTests
             mp: 50,
             inventory: InventoryTestKit.Inventory((InventoryTestKit.CursedCharm, 1)));
 
-        zone.AddCommand(new EquipCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         // 100 base + 4 class endurance - 10 charm endurance = 94.
@@ -228,7 +229,7 @@ public sealed class EquipmentSystemTests
             mp: 50,
             inventory: InventoryTestKit.Inventory((InventoryTestKit.Sword, 1)));
 
-        zone.AddCommand(new EquipCommand(player, 1, 0));
+        zone.AddCommand(new PlayerCommand<EquipItem>(player, 1, new EquipItem(0)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         Assert.Equal(new VitalPools(50, 50, 107, 53), zone.World.Read<VitalPools>(player));
@@ -247,7 +248,7 @@ public sealed class EquipmentSystemTests
                 EquipmentSlot.Weapon,
                 new ItemStack(InventoryTestKit.Sword, 1)));
 
-        zone.AddCommand(new UnequipCommand(player, 1, EquipmentSlot.Weapon));
+        zone.AddCommand(new PlayerCommand<UnequipItem>(player, 1, new UnequipItem(EquipmentSlot.Weapon, -1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         var inventory = zone.World.Read<InventoryState>(player);
@@ -274,7 +275,7 @@ public sealed class EquipmentSystemTests
                 EquipmentSlot.Weapon,
                 new ItemStack(InventoryTestKit.Sword, 1)));
 
-        zone.AddCommand(new UnequipCommand(player, 1, EquipmentSlot.Weapon));
+        zone.AddCommand(new PlayerCommand<UnequipItem>(player, 1, new UnequipItem(EquipmentSlot.Weapon, -1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.InventoryFull);
@@ -292,7 +293,7 @@ public sealed class EquipmentSystemTests
         var zone = Zone();
         var player = zone.AddPlayer(1, new TilePosition(1, 1));
 
-        zone.AddCommand(new UnequipCommand(player, 1, EquipmentSlot.Armor));
+        zone.AddCommand(new PlayerCommand<UnequipItem>(player, 1, new UnequipItem(EquipmentSlot.Armor, -1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         AssertRejected(zone, CommandRejectionReason.InvalidState);
@@ -314,7 +315,7 @@ public sealed class EquipmentSystemTests
                 EquipmentSlot.Weapon,
                 new ItemStack(InventoryTestKit.Sword, 1)));
 
-        zone.AddCommand(new UnequipCommand(player, 1, EquipmentSlot.Weapon));
+        zone.AddCommand(new PlayerCommand<UnequipItem>(player, 1, new UnequipItem(EquipmentSlot.Weapon, -1)));
         zone.RunPhase(SystemPhase.Simulation, 1);
 
         // 100 base + 4 class endurance, 50 base + 3 class intelligence; the current 107 clamps to 104.

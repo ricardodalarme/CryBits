@@ -136,7 +136,7 @@ public sealed class CustomVitalsSystemTests
         var target = zone.AddPlayer(2, new TilePosition(1, 2));
         zone.World.Add(target, new CustomVitals().With(0, 10, 100));
         var linger = CryBits.Gameplay.Server.Vitals.CustomVitalsSystem.CombatLingerSeconds * 30L;
-        zone.AddCommand(new CryBits.Gameplay.Shared.Combat.AttackCommand(attacker, 1, target));
+        zone.AddCommand(new CryBits.Contracts.Modules.PlayerCommand<CryBits.Gameplay.Shared.Combat.Attack>(attacker, 1, new CryBits.Gameplay.Shared.Combat.Attack(target)));
 
         zone.RunPhase(SystemPhase.Simulation, 100);
 

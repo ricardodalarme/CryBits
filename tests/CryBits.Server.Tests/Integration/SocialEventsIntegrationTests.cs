@@ -190,7 +190,7 @@ public sealed class SocialEventsIntegrationTests
         Queue(harness, aliceSession, 3, MessageIds.ModuleCommand, ModuleFrames.Command(
             OwnAlias(harness, aliceSession, alice).Value,
             3,
-            new ConfirmTrade(new EntityHandle(AliasOf(harness, aliceSession, bob).Value, 1), TradeConfirmCommand.CurrentOfferVersion)));
+            new ConfirmTrade(new EntityHandle(AliasOf(harness, aliceSession, bob).Value, 1), ConfirmTrade.CurrentOfferVersion)));
         Assert.Equal(1, harness.Tick().CommandsAccepted);
         TradeUpdatedEvent aliceConfirm = ModuleFrames.Read<TradeUpdatedEvent>(aliceSession.ControlFrames).Last();
         Assert.Equal(TradeChangeKind.Confirmed, aliceConfirm.Change);
@@ -205,7 +205,7 @@ public sealed class SocialEventsIntegrationTests
         Queue(harness, bobSession, 2, MessageIds.ModuleCommand, ModuleFrames.Command(
             OwnAlias(harness, bobSession, bob).Value,
             2,
-            new ConfirmTrade(new EntityHandle(AliasOf(harness, bobSession, alice).Value, 1), TradeConfirmCommand.CurrentOfferVersion)));
+            new ConfirmTrade(new EntityHandle(AliasOf(harness, bobSession, alice).Value, 1), ConfirmTrade.CurrentOfferVersion)));
         Assert.Equal(1, harness.Tick().CommandsAccepted);
 
         // The confirmed update must be framed before the commit fact, so the client applies it and then
@@ -281,12 +281,12 @@ public sealed class SocialEventsIntegrationTests
         Queue(harness, aliceSession, 4, MessageIds.ModuleCommand, ModuleFrames.Command(
             OwnAlias(harness, aliceSession, alice).Value,
             4,
-            new ConfirmTrade(new EntityHandle(AliasOf(harness, aliceSession, bob).Value, 1), TradeConfirmCommand.CurrentOfferVersion)));
+            new ConfirmTrade(new EntityHandle(AliasOf(harness, aliceSession, bob).Value, 1), ConfirmTrade.CurrentOfferVersion)));
         Assert.Equal(1, harness.Tick().CommandsAccepted);
         Queue(harness, bobSession, 3, MessageIds.ModuleCommand, ModuleFrames.Command(
             OwnAlias(harness, bobSession, bob).Value,
             3,
-            new ConfirmTrade(new EntityHandle(AliasOf(harness, bobSession, alice).Value, 1), TradeConfirmCommand.CurrentOfferVersion)));
+            new ConfirmTrade(new EntityHandle(AliasOf(harness, bobSession, alice).Value, 1), ConfirmTrade.CurrentOfferVersion)));
         Assert.Equal(1, harness.Tick().CommandsAccepted);
 
         // The participant sessions got their events; the bystander saw none of the addressed ones.

@@ -18,7 +18,6 @@ public sealed class ProgressionServer : IServerModule
             .View<ProgressionState>(Effective)
             // The stats a player sees include what is equipped, so new equipment is a new progression.
             .ResendWhenChanged<EquipmentState, ProgressionState>()
-            .ReceiveCommand<AllocateStat, AllocateStatCommand>(Allocate)
             .SendEvent<ExperienceAwardedEvent>(static (in ExperienceAwardedEvent f, IEventViewer viewer) => viewer.Sees(f.Entity))
             .SendEvent<LevelUpEvent>(static (in LevelUpEvent f, IEventViewer viewer) => viewer.Sees(f.Entity));
     }
@@ -53,9 +52,4 @@ public sealed class ProgressionServer : IServerModule
             }
             : progression;
     }
-
-    private static AllocateStatCommand Allocate(PlayerCommand<AllocateStat> c) =>
-        string.IsNullOrEmpty(c.Command.Stat)
-            ? new AllocateStatCommand(c.Actor, c.Sequence, c.Command.Attribute)
-            : new AllocateStatCommand(c.Actor, c.Sequence, c.Command.Stat);
 }
