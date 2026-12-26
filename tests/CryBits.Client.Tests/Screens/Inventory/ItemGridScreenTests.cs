@@ -581,8 +581,8 @@ public sealed class ItemGridScreenTests
                 cache: cache,
                 activeContent: active);
 
-            Assert.True((await session.LoginAsync("hero", "secret", TestContext.Current.CancellationToken)).Succeeded);
-            ClientCommandResult selected = await session.SelectCharacterAsync(
+            Assert.True((await session.Accounts.LoginAsync("hero", "secret", TestContext.Current.CancellationToken)).Succeeded);
+            ClientCommandResult selected = await session.Characters.SelectCharacterAsync(
                 Local.Value.ToString("D"),
                 TestContext.Current.CancellationToken);
             Assert.True(selected.Succeeded, selected.Error);
@@ -662,8 +662,8 @@ public sealed class ItemGridScreenTests
                 new ContentManifest(ClientContentFixture.Revision.Value, 1, ContentHash.FromUtf8("manifest"), HostTestKit.Zone));
 
             Assert.True((await _session.ReconnectAsync(ct)).Succeeded);
-            Assert.True((await _session.LoginAsync("hero", "secret", ct)).Succeeded);
-            ClientCommandResult selected = await _session.SelectCharacterAsync(Local.Value.ToString("D"), ct);
+            Assert.True((await _session.Accounts.LoginAsync("hero", "secret", ct)).Succeeded);
+            ClientCommandResult selected = await _session.Characters.SelectCharacterAsync(Local.Value.ToString("D"), ct);
             Assert.True(selected.Succeeded, selected.Error);
             Connection = next;
 

@@ -138,7 +138,7 @@ public sealed class EquipmentWindow : ClientWindow
 
         return _grids.Send(
             [ItemGridKind.Equipment, ItemGridKind.Inventory],
-            () => Context.Session.UnequipSlotAsync(index));
+            () => Context.Session.Commands.UnequipSlotAsync(index));
     }
 
     private bool UnequipSlot(EquipmentSlot place)
@@ -151,7 +151,7 @@ public sealed class EquipmentWindow : ClientWindow
 
         return _grids.Send(
             [ItemGridKind.Equipment, ItemGridKind.Inventory],
-            () => Context.Session.UnequipAsync(place));
+            () => Context.Session.Commands.UnequipAsync(place));
     }
 
     private string EmptyPlace(int index)

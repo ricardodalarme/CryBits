@@ -118,9 +118,9 @@ public sealed class ClientModuleTests
             new GameBuilder().Add<MiningShared>().AddClient<MiningClient>().Build());
         LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions(), host);
 
-        ((ICommandSink)session).Send(new Mine(EntityHandle.None));
+        ((ICommandSink)session.Commands).Send(new Mine(EntityHandle.None));
 
-        Assert.Equal(1, session.ModuleCommandFailures);
+        Assert.Equal(1, session.Commands.ModuleCommandFailures);
     }
 
     [Fact]

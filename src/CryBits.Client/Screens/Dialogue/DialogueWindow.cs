@@ -381,7 +381,7 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
 
         _dialogueWaiting = true;
         var step = _event.PromptStep;
-        _ = Context.Requests.Run(() => CompleteAsync(() => Context.Session.AnswerEventAsync(step, choice)));
+        _ = Context.Requests.Run(() => CompleteAsync(() => Context.Session.Commands.AnswerEventAsync(step, choice)));
     }
 
     private void CloseDialogue()
@@ -405,7 +405,7 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
         }
 
         _dialogueWaiting = true;
-        _ = Context.Requests.Run(() => CompleteAsync(() => Context.Session.ChooseDialogueAsync(node, choice)));
+        _ = Context.Requests.Run(() => CompleteAsync(() => Context.Session.Commands.ChooseDialogueAsync(node, choice)));
     }
 
     private async Task CompleteAsync(Func<Task<ClientCommandResult>> send)

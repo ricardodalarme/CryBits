@@ -207,7 +207,7 @@ public sealed class HotbarWindow : ClientWindow
         return !EffectiveHotbarSlot(drop.ToIndex).Equals(bound)
             && _grids.Send(
                 [ItemGridKind.Hotbar],
-                () => Context.Session.BindSpellAsync(drop.ToIndex, spell),
+                () => Context.Session.Commands.BindSpellAsync(drop.ToIndex, spell),
                 onSent: () => _pending[drop.ToIndex] = bound);
     }
 
@@ -247,12 +247,12 @@ public sealed class HotbarWindow : ClientWindow
     {
         if (binding.IsEmpty)
         {
-            return () => Context.Session.BindHotbarAsync(hotbarSlot, BindHotbarCommand.Clear);
+            return () => Context.Session.Commands.BindHotbarAsync(hotbarSlot, BindHotbarCommand.Clear);
         }
 
         if (binding.Type == HotbarSlotType.Spell)
         {
-            return () => Context.Session.BindSpellAsync(hotbarSlot, new ContentId<SpellDefinition>(binding.Item.Value));
+            return () => Context.Session.Commands.BindSpellAsync(hotbarSlot, new ContentId<SpellDefinition>(binding.Item.Value));
         }
 
         // The server binds an item from the bag slot that holds it.
@@ -262,7 +262,7 @@ public sealed class HotbarWindow : ClientWindow
             if (!inventory[index].IsEmpty && inventory[index].Item == binding.Item)
             {
                 var found = index;
-                return () => Context.Session.BindHotbarAsync(hotbarSlot, found);
+                return () => Context.Session.Commands.BindHotbarAsync(hotbarSlot, found);
             }
         }
 
@@ -278,7 +278,7 @@ public sealed class HotbarWindow : ClientWindow
 
         return _grids.Send(
             [ItemGridKind.Hotbar],
-            () => Context.Session.BindHotbarAsync(hotbarSlot, inventorySlot),
+            () => Context.Session.Commands.BindHotbarAsync(hotbarSlot, inventorySlot),
             onSent: () => _pending[hotbarSlot] = bound);
     }
 
@@ -318,6 +318,6 @@ public sealed class HotbarWindow : ClientWindow
             return true;
         }
 
-        return _grids.Send([ItemGridKind.Hotbar], () => Context.Session.UseHotbarAsync(slot));
+        return _grids.Send([ItemGridKind.Hotbar], () => Context.Session.Commands.UseHotbarAsync(slot));
     }
 }

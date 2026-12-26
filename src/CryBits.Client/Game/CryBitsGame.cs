@@ -209,8 +209,8 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
 
         if (_screens.Get<MenusWindow>().Screen == "Hud" && CurrentMap() is { } sky)
         {
-            _world.ClockOffset = _graph.Session.ClockOffset;
-            _world.TickRate = _graph.Session.TickRate;
+            _world.ClockOffset = _graph.Session.Link.ClockOffset;
+            _world.TickRate = _graph.Session.Link.TickRate;
             _world.UpdateSky(gameTime.ElapsedGameTime.TotalSeconds, sky, _graph.Runtime.ServerTick);
             _screens.Get<HudWindow>().TellTime(_world.MinuteOfDay);
         }

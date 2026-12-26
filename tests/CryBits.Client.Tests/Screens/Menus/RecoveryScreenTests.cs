@@ -199,7 +199,7 @@ public sealed class RecoveryScreenTests
         connection.Enqueue(MessageIds.AccountActionResult, MessageChannel.Control, new AccountActionResult(0));
 
         LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions(), factory);
-        Assert.True((await session.LoginAsync("hero", "old-password", TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True((await session.Accounts.LoginAsync("hero", "old-password", TestContext.Current.CancellationToken)).Succeeded);
         ScreenList screens = Screens(session);
         screens.Get<MenusWindow>().ChangePasswordInputs = () => ("old-password", "new-password", "new-password");
         screens.Bindings.Actions["client.show_account"]();
@@ -229,7 +229,7 @@ public sealed class RecoveryScreenTests
         connection.Enqueue(MessageIds.AccountActionResult, MessageChannel.Control, new AccountActionResult(0));
 
         LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions(), factory);
-        Assert.True((await session.LoginAsync("hero", "secret-password", TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True((await session.Accounts.LoginAsync("hero", "secret-password", TestContext.Current.CancellationToken)).Succeeded);
         ScreenList screens = Screens(session);
         screens.Get<MenusWindow>().DeleteAccountPassword = () => "secret-password";
         screens.Bindings.Actions["client.show_account"]();

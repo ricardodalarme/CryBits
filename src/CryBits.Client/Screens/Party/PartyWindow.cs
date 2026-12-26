@@ -111,7 +111,7 @@ public sealed class PartyWindow(ScreenContext context) : ClientWindow(context)
         _ = Context.Requests.Run(() => CompletePartyCommandAsync(
             PartyPending.Invite,
             target,
-            () => Context.Session.PartyInviteAsync(target)));
+            () => Context.Session.Commands.PartyInviteAsync(target)));
         return true;
     }
 
@@ -140,7 +140,7 @@ public sealed class PartyWindow(ScreenContext context) : ClientWindow(context)
         _ = Context.Requests.Run(() => CompletePartyCommandAsync(
             PartyPending.Accept,
             leader,
-            () => Context.Session.PartyAcceptAsync(leader)));
+            () => Context.Session.Commands.PartyAcceptAsync(leader)));
         return true;
     }
 
@@ -170,7 +170,7 @@ public sealed class PartyWindow(ScreenContext context) : ClientWindow(context)
         _ = Context.Requests.Run(() => CompletePartyCommandAsync(
             PartyPending.Leave,
             EntityKey.Empty,
-            () => Context.Session.PartyLeaveAsync()));
+            () => Context.Session.Commands.PartyLeaveAsync()));
         return true;
     }
 
@@ -193,7 +193,7 @@ public sealed class PartyWindow(ScreenContext context) : ClientWindow(context)
         _ = Context.Requests.Run(() => CompletePartyCommandAsync(
             PartyPending.Decline,
             leader,
-            () => Context.Session.PartyLeaveAsync()));
+            () => Context.Session.Commands.PartyLeaveAsync()));
         return true;
     }
 

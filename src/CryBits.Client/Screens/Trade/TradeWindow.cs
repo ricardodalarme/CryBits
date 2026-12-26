@@ -163,7 +163,7 @@ public sealed class TradeWindow(ScreenContext context) : ClientWindow(context)
         _ = Context.Requests.Run(() => CompleteTradeCommandAsync(
             TradePending.Invite,
             target,
-            () => Context.Session.TradeInviteAsync(target)));
+            () => Context.Session.Commands.TradeInviteAsync(target)));
         return true;
     }
 
@@ -230,7 +230,7 @@ public sealed class TradeWindow(ScreenContext context) : ClientWindow(context)
         _ = Context.Requests.Run(() => CompleteTradeCommandAsync(
             TradePending.Offer,
             target,
-            () => Context.Session.TradeOfferAsync(target, inventorySlot, amount)));
+            () => Context.Session.Commands.TradeOfferAsync(target, inventorySlot, amount)));
         return true;
     }
 
@@ -263,7 +263,7 @@ public sealed class TradeWindow(ScreenContext context) : ClientWindow(context)
         _ = Context.Requests.Run(() => CompleteTradeCommandAsync(
             TradePending.Confirm,
             target,
-            () => Context.Session.TradeConfirmAsync(target, offerVersion)));
+            () => Context.Session.Commands.TradeConfirmAsync(target, offerVersion)));
         return true;
     }
 
@@ -295,7 +295,7 @@ public sealed class TradeWindow(ScreenContext context) : ClientWindow(context)
         _ = Context.Requests.Run(() => CompleteTradeCommandAsync(
             TradePending.Cancel,
             target,
-            () => Context.Session.TradeCancelAsync(target)));
+            () => Context.Session.Commands.TradeCancelAsync(target)));
         return true;
     }
 

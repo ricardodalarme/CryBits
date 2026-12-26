@@ -85,7 +85,7 @@ public sealed class PredictionWiringTests
         await using SessionFixture fixture = await SessionFixture.StartAsync();
         await fixture.WaitForLocalPlayerAsync();
 
-        ClientCommandResult sent = await fixture.Session.SendMoveAsync(
+        ClientCommandResult sent = await fixture.Session.Commands.SendMoveAsync(
             Heading.Right,
             run: false,
             TestContext.Current.CancellationToken);
@@ -115,7 +115,7 @@ public sealed class PredictionWiringTests
         await fixture.WaitForLocalPlayerAsync();
         ClientEventReader events = fixture.Runtime.Events.Subscribe();
 
-        Assert.True((await fixture.Session.SendMoveAsync(Heading.Right, run: false, TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True((await fixture.Session.Commands.SendMoveAsync(Heading.Right, run: false, TestContext.Current.CancellationToken)).Succeeded);
 
         // The server confirms sequence 1 at the predicted position.
         WorldPosition predicted = fixture.StartWorld with { X = fixture.StartWorld.X + 64 };
@@ -134,7 +134,7 @@ public sealed class PredictionWiringTests
         Assert.Equal(1u, fixture.Runtime.Prediction.LastAckedSequence);
 
         // The next input is predicted and then refused; it is retired and the picture returns to the server.
-        Assert.True((await fixture.Session.SendMoveAsync(Heading.Right, run: false, TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True((await fixture.Session.Commands.SendMoveAsync(Heading.Right, run: false, TestContext.Current.CancellationToken)).Succeeded);
         Assert.Single(fixture.Runtime.Prediction.Unacked);
         fixture.EnqueueRaw(
             ChannelKind.Control,
@@ -235,8 +235,8 @@ public sealed class PredictionWiringTests
                 cache: cache,
                 activeContent: active);
 
-            Assert.True((await session.LoginAsync("hero", "secret", TestContext.Current.CancellationToken)).Succeeded);
-            ClientCommandResult selected = await session.SelectCharacterAsync(
+            Assert.True((await session.Accounts.LoginAsync("hero", "secret", TestContext.Current.CancellationToken)).Succeeded);
+            ClientCommandResult selected = await session.Characters.SelectCharacterAsync(
                 characterId.ToString("D"),
                 TestContext.Current.CancellationToken);
             Assert.True(selected.Succeeded, selected.Error);

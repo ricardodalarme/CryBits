@@ -88,7 +88,7 @@ public sealed class ScreenList
     /// <summary>Applies completed requests on this thread and collects what happened since the last frame.</summary>
     public void Update()
     {
-        long snapshots = _session.SnapshotCount;
+        long snapshots = _session.Replication.SnapshotCount;
         var eventsRead = false;
         _context.Requests.Apply();
         foreach (ScreenPart part in _parts)

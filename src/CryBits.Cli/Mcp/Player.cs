@@ -137,18 +137,18 @@ public sealed class Player : IAsyncDisposable
         {
             if (register)
             {
-                Check(await player.Session.RegisterAsync(player.Account, Password, cancellationToken).ConfigureAwait(false));
+                Check(await player.Session.Accounts.RegisterAsync(player.Account, Password, cancellationToken).ConfigureAwait(false));
             }
 
-            Check(await player.Session.LoginAsync(player.Account, Password, cancellationToken).ConfigureAwait(false));
-            CharacterListResult list = await player.Session.ListCharactersAsync(cancellationToken).ConfigureAwait(false);
+            Check(await player.Session.Accounts.LoginAsync(player.Account, Password, cancellationToken).ConfigureAwait(false));
+            CharacterListResult list = await player.Session.Characters.ListCharactersAsync(cancellationToken).ConfigureAwait(false);
             if (list.Characters.Count == 0)
             {
-                Check(await player.Session.CreateCharacterAsync(name, cancellationToken).ConfigureAwait(false));
-                list = await player.Session.ListCharactersAsync(cancellationToken).ConfigureAwait(false);
+                Check(await player.Session.Characters.CreateCharacterAsync(name, cancellationToken).ConfigureAwait(false));
+                list = await player.Session.Characters.ListCharactersAsync(cancellationToken).ConfigureAwait(false);
             }
 
-            Check(await player.Session.SelectCharacterAsync((list.Characters.FirstOrDefault(c => c.Name == name) ?? list.Characters[0]).Id, cancellationToken).ConfigureAwait(false));
+            Check(await player.Session.Characters.SelectCharacterAsync((list.Characters.FirstOrDefault(c => c.Name == name) ?? list.Characters[0]).Id, cancellationToken).ConfigureAwait(false));
             return player;
         }
         catch

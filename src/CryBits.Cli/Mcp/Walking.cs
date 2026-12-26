@@ -145,10 +145,10 @@ public static class Walking
             return;
         }
 
-        await game.SendAsync(() => player.Session.SendMoveAsync(heading, run: false, cancellationToken)).ConfigureAwait(false);
+        await game.SendAsync(() => player.Session.Commands.SendMoveAsync(heading, run: false, cancellationToken)).ConfigureAwait(false);
         await PlaySession.UntilAsync(
             () => game.With(() => player.Self!.Position.Facing == heading.Facing), 1, cancellationToken).ConfigureAwait(false);
-        await game.SendAsync(() => player.Session.SendMoveAsync(Heading.None, run: false, cancellationToken)).ConfigureAwait(false);
+        await game.SendAsync(() => player.Session.Commands.SendMoveAsync(Heading.None, run: false, cancellationToken)).ConfigureAwait(false);
     }
 
     /// <summary>Walks until the player is within <paramref name="reach"/> world units of the goal.</summary>
@@ -274,7 +274,7 @@ public static class Walking
                 }
 
                 var heading = Heading.FromVector(aim.X - here.X, aim.Y - here.Y);
-                await game.SendAsync(() => player.Session.SendMoveAsync(heading, run, cancellationToken)).ConfigureAwait(false);
+                await game.SendAsync(() => player.Session.Commands.SendMoveAsync(heading, run, cancellationToken)).ConfigureAwait(false);
                 await Task.Delay(33, cancellationToken).ConfigureAwait(false);
             }
         }
@@ -283,7 +283,7 @@ public static class Walking
             // The server keeps walking until told to stand.
             if (game.With(() => player.Self is not null))
             {
-                await game.SendAsync(() => player.Session.SendMoveAsync(Heading.None, run: false, CancellationToken.None)).ConfigureAwait(false);
+                await game.SendAsync(() => player.Session.Commands.SendMoveAsync(Heading.None, run: false, CancellationToken.None)).ConfigureAwait(false);
                 await PlaySession.UntilAsync(
                     () => game.With(() => player.Self is not { Movement: { Moving: true } }),
                     0.5,

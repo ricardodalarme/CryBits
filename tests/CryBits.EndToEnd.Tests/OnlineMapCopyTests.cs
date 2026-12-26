@@ -61,13 +61,13 @@ public sealed partial class OnlineTwoPlayerTests
                 int Pump() => alice.Pump() + bruno.Pump() + carla.Pump();
                 await WaitUntilAsync(() => Sees(alice, bruno) && Sees(bruno, alice) && Sees(carla, alice), Pump, ct);
 
-                await alice.PartyInviteAsync(bruno.LocalPlayer.Key, ct);
+                await alice.Commands.PartyInviteAsync(bruno.LocalPlayer.Key, ct);
                 await Task.Delay(200, ct);
                 Pump();
-                await bruno.PartyAcceptAsync(alice.LocalPlayer.Key, ct);
+                await bruno.Commands.PartyAcceptAsync(alice.LocalPlayer.Key, ct);
                 await Task.Delay(200, ct);
                 Pump();
-                Guid village = alice.Zone;
+                Guid village = alice.Replication.Zone;
 
                 await WalkIntoCaveAsync(alice, Pump, ct);
                 await WalkIntoCaveAsync(bruno, Pump, ct);
@@ -77,10 +77,10 @@ public sealed partial class OnlineTwoPlayerTests
                     () => Sees(alice, bruno) && Sees(bruno, alice) && !Sees(carla, alice) && !Sees(alice, carla),
                     Pump,
                     ct);
-                Assert.Equal(alice.Zone, bruno.Zone);
-                Assert.NotEqual(alice.Zone, carla.Zone);
-                Assert.NotEqual(village, alice.Zone);
-                Guid copy = alice.Zone;
+                Assert.Equal(alice.Replication.Zone, bruno.Replication.Zone);
+                Assert.NotEqual(alice.Replication.Zone, carla.Replication.Zone);
+                Assert.NotEqual(village, alice.Replication.Zone);
+                Guid copy = alice.Replication.Zone;
 
                 // Bruno's connection goes and he comes back: still the party's copy.
                 await bruno.DisposeAsync();
@@ -88,7 +88,7 @@ public sealed partial class OnlineTwoPlayerTests
                 await ReturnAsync(again, "bruno_account", ct);
                 int PumpAgain() => alice.Pump() + again.Pump() + carla.Pump();
                 await WaitUntilAsync(() => Sees(alice, again) && Sees(again, alice), PumpAgain, ct);
-                Assert.Equal(copy, again.Zone);
+                Assert.Equal(copy, again.Replication.Zone);
                 Assert.Equal(CaveMap, again.Runtime.Synchronizer.World.CurrentMap);
 
                 // A trade is open between them when the party breaks up.
@@ -108,7 +108,7 @@ public sealed partial class OnlineTwoPlayerTests
                     ct);
 
                 // Leaving the party sends him out to a door of the cave. A party of one ends, so Alice goes too.
-                await again.PartyLeaveAsync(ct);
+                await again.Commands.PartyLeaveAsync(ct);
                 await WaitUntilAsync(
                     () => again.Runtime.Synchronizer.World.CurrentMap == WildsMap
                         && alice.Runtime.Synchronizer.World.CurrentMap == WildsMap,
@@ -143,9 +143,9 @@ public sealed partial class OnlineTwoPlayerTests
     private static async Task ReturnAsync(LiveClientSession client, string account, CancellationToken ct)
     {
         // The old session may still be closing, so the first tries can find the character in use.
-        AssertOk(await client.LoginAsync(account, "password-1", ct));
-        var character = Assert.Single((await client.ListCharactersAsync(ct)).Characters);
-        AssertOk(await client.SelectCharacterAsync(character.Id, ct));
+        AssertOk(await client.Accounts.LoginAsync(account, "password-1", ct));
+        var character = Assert.Single((await client.Characters.ListCharactersAsync(ct)).Characters);
+        AssertOk(await client.Characters.SelectCharacterAsync(character.Id, ct));
     }
 
     private static async Task WalkIntoCaveAsync(LiveClientSession client, Func<int> pump, CancellationToken ct)

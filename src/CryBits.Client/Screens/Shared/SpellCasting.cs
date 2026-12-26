@@ -22,7 +22,7 @@ public sealed class SpellCasting(ScreenContext context)
     public void Cast(ContentId<SpellDefinition> spell)
     {
         var target = _target.Key;
-        Context.Requests.Send(() => Context.Session.CastSpellAsync(spell, target));
+        Context.Requests.Send(() => Context.Session.Commands.CastSpellAsync(spell, target));
     }
 
     /// <summary>The hotbar cell of a bound spell.</summary>
@@ -79,7 +79,7 @@ public sealed class SpellCasting(ScreenContext context)
         Context.Content.Definitions.Spells.TryGet(id, out var spell) ? spell : null;
 
     /// <summary>The server ticks of one second.</summary>
-    public int TickRate => Math.Max(1, Context.Session.TickRate);
+    public int TickRate => Math.Max(1, Context.Session.Link.TickRate);
 
     /// <summary>The whole seconds until a known spell is ready.</summary>
     public int CooldownSeconds(ContentId<SpellDefinition> id)

@@ -11,7 +11,7 @@ public sealed class ServerErrorTests
     public async Task The_reason_for_a_closing_session_is_kept_until_the_client_disconnects()
     {
         await using var fixture = await SocialScreenFixture.StartAsync(secondPlayer: false);
-        Assert.Null(fixture.Session.ServerError);
+        Assert.Null(fixture.Session.Messages.ServerError);
 
         fixture.Connection.Enqueue(
             MessageIds.ProtocolError,
@@ -19,11 +19,11 @@ public sealed class ServerErrorTests
             new ProtocolError((ushort)ProtocolErrorCode.Internal, "This area had an error and restarted."));
         await fixture.Connection.CloseAsync(CryBits.Networking.Abstractions.TransportCloseReason.Normal);
         await fixture.PumpUntilAsync(
-            () => !fixture.Session.IsActive && fixture.Session.ServerError is not null,
+            () => !fixture.Session.IsActive && fixture.Session.Messages.ServerError is not null,
             "the reason never arrived");
 
-        Assert.Equal(ProtocolErrorCode.Internal, fixture.Session.ServerError);
+        Assert.Equal(ProtocolErrorCode.Internal, fixture.Session.Messages.ServerError);
         await fixture.Session.DisconnectAsync(TestContext.Current.CancellationToken);
-        Assert.Null(fixture.Session.ServerError);
+        Assert.Null(fixture.Session.Messages.ServerError);
     }
 }

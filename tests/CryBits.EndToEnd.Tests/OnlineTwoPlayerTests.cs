@@ -66,10 +66,10 @@ public sealed partial class OnlineTwoPlayerTests
         await JoinAsync(second, "second_player", "Bruno", ct);
         await WaitUntilAsync(() => Sees(first, second) && Sees(second, first), () => first.Pump() + second.Pump(), ct);
         MapId village = first.Runtime.Synchronizer.World.CurrentMap;
-        Guid villageZone = first.Zone;
+        Guid villageZone = first.Replication.Zone;
 
         await EnterWildsAsync(first, village, ct);
-        Assert.NotEqual(villageZone, first.Zone);
+        Assert.NotEqual(villageZone, first.Replication.Zone);
         await WaitUntilAsync(() => !Sees(second, first), () => first.Pump() + second.Pump(), ct);
 
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
@@ -82,7 +82,7 @@ public sealed partial class OnlineTwoPlayerTests
             first.Pump();
         }
 
-        Assert.Equal(villageZone, first.Zone);
+        Assert.Equal(villageZone, first.Replication.Zone);
         await WaitUntilAsync(() => Sees(first, second) && Sees(second, first), () => first.Pump() + second.Pump(), ct);
     }
 
@@ -165,7 +165,7 @@ public sealed partial class OnlineTwoPlayerTests
                 }
                 else if (ticks % 6 == 0)
                 {
-                    await client.AttackAsync(spider.Key, ct);
+                    await client.Commands.AttackAsync(spider.Key, ct);
                 }
             }
 
@@ -192,7 +192,7 @@ public sealed partial class OnlineTwoPlayerTests
                     }
                     else if (ticks % 6 == 0)
                     {
-                        await client.PickUpAsync(drop.Key, ct);
+                        await client.Commands.PickUpAsync(drop.Key, ct);
                     }
                 }
             }
@@ -383,7 +383,7 @@ public sealed partial class OnlineTwoPlayerTests
                     var (keeper, dialogue) = await TalkToShopkeeperAsync(client, events, ct);
                     Assert.Equal(0b101111, dialogue.Detail);
                     var before = Count(client, potion);
-                    await client.ChooseDialogueAsync(dialogue.Amount, 2, ct);
+                    await client.Commands.ChooseDialogueAsync(dialogue.Amount, 2, ct);
                     await WaitUntilAsync(() => Count(client, potion) == before + 2, client.Pump, ct);
                     AssertOk(await client.DisconnectAsync(ct));
                 }
@@ -436,7 +436,7 @@ public sealed partial class OnlineTwoPlayerTests
 
                     await WalkToAsync(client, new TilePosition(15, 21), ct);
                     await FaceAsync(client, new TilePosition(15, 22).ToWorldCenter(), ct);
-                    await client.UseEventAsync(lever, ct);
+                    await client.Commands.UseEventAsync(lever, ct);
                     await WaitUntilAsync(() => PageOf(client, gate) == 1, client.Pump, ct);
                     await WaitUntilAsync(() => PageOf(other, gate) == 1, other.Pump, ct);
                     AssertOk(await client.DisconnectAsync(ct));
@@ -494,21 +494,21 @@ public sealed partial class OnlineTwoPlayerTests
 
     private static async Task UseAsync(LiveClientSession client, int placement, CancellationToken ct)
     {
-        await client.UseEventAsync(placement, ct);
+        await client.Commands.UseEventAsync(placement, ct);
         await WaitUntilAsync(() => Self(client).Events.Asks, client.Pump, ct);
     }
 
     private static async Task AnswerAsync(LiveClientSession client, CancellationToken ct)
     {
-        await client.AnswerEventAsync(Self(client).Events.PromptStep, -1, ct);
+        await client.Commands.AnswerEventAsync(Self(client).Events.PromptStep, -1, ct);
         await WaitUntilAsync(() => !Self(client).Events.Asks, client.Pump, ct);
     }
 
     private static async Task LogInAndSelectAsync(LiveClientSession client, string account, CancellationToken ct)
     {
-        AssertOk(await client.LoginAsync(account, "password-1", ct));
-        var character = Assert.Single((await client.ListCharactersAsync(ct)).Characters);
-        AssertOk(await client.SelectCharacterAsync(character.Id, ct));
+        AssertOk(await client.Accounts.LoginAsync(account, "password-1", ct));
+        var character = Assert.Single((await client.Characters.ListCharactersAsync(ct)).Characters);
+        AssertOk(await client.Characters.SelectCharacterAsync(character.Id, ct));
     }
 
     private static async Task<(ReplicaEntity Keeper, ClientEvent Dialogue)> TalkToShopkeeperAsync(
@@ -532,7 +532,7 @@ public sealed partial class OnlineTwoPlayerTests
         }
 
         await FaceAsync(client, keeper.Position.World, ct);
-        await client.InteractAsync(keeper.Key, ct);
+        await client.Commands.InteractAsync(keeper.Key, ct);
         return (keeper, await NextAsync(client, events, ClientEventKind.DialogueShown, ct));
     }
 
@@ -561,34 +561,34 @@ public sealed partial class OnlineTwoPlayerTests
         }
 
         await FaceAsync(client, keeper.Position.World, ct);
-        await client.InteractAsync(keeper.Key, ct);
+        await client.Commands.InteractAsync(keeper.Key, ct);
         ClientEvent dialogue = await NextAsync(client, events, ClientEventKind.DialogueShown, ct);
         Assert.Equal(0, dialogue.Amount);
         Assert.Equal(0b101111, dialogue.Detail);
 
         // The merchant offers Trade, Ask about the ring, a newcomer gift and Goodbye; Trade opens the shop.
-        await client.ChooseDialogueAsync(dialogue.Amount, 0, ct);
+        await client.Commands.ChooseDialogueAsync(dialogue.Amount, 0, ct);
         ContentId<ShopDefinition> shop = (await NextAsync(client, events, ClientEventKind.ShopOpened, ct)).ShopId;
         var potion = new ContentId<ItemDefinition>(Guid.Parse("3f3fbc82-1cc1-57c1-8981-958a3893510d"));
         var gold = new ContentId<ItemDefinition>(Guid.Parse("eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3"));
         var potions = Count(client, potion);
         Assert.Equal(50, Count(client, gold));
 
-        await client.BuyAsync(shop, potion, 1, ct);
+        await client.Commands.BuyAsync(shop, potion, 1, ct);
         await WaitUntilAsync(() => Count(client, potion) == potions + 1, client.Pump, ct);
         await WaitUntilAsync(() => Count(client, gold) == 35, client.Pump, ct);
 
         // Bind the potion to the hotbar and move its stack to a later slot.
         var from = SlotOf(client, potion);
-        await client.BindHotbarAsync(0, from, ct);
-        await client.MoveItemAsync(from, 20, int.MaxValue, ct);
+        await client.Commands.BindHotbarAsync(0, from, ct);
+        await client.Commands.MoveItemAsync(from, 20, int.MaxValue, ct);
         await WaitUntilAsync(() => SlotOf(client, potion) == 20, client.Pump, ct);
 
-        await client.SellAsync(shop, potion, 1, ct);
+        await client.Commands.SellAsync(shop, potion, 1, ct);
         await WaitUntilAsync(() => Count(client, potion) == potions, client.Pump, ct);
         await WaitUntilAsync(() => Count(client, gold) == 42, client.Pump, ct);
 
-        await client.BuyAsync(shop, potion, 10, ct);
+        await client.Commands.BuyAsync(shop, potion, 10, ct);
         ClientEvent refused = await NextAsync(client, events, ClientEventKind.CommandRejected, ct);
         Assert.Equal((int)CommandRejectionReason.NotEnoughCurrency, refused.Detail);
 
@@ -621,8 +621,8 @@ public sealed partial class OnlineTwoPlayerTests
             new GameLoader(Path.Combine(server.Game, GameContent.BundleName), cache),
             cache);
 
-        ClientCommandResult registered = await client.RegisterAsync("first_player", "password-1", ct);
-        ClientCommandResult loggedIn = await client.LoginAsync("first_player", "password-1", ct);
+        ClientCommandResult registered = await client.Accounts.RegisterAsync("first_player", "password-1", ct);
+        ClientCommandResult loggedIn = await client.Accounts.LoginAsync("first_player", "password-1", ct);
 
         Assert.True(registered.Succeeded, registered.Error);
         Assert.True(loggedIn.Succeeded, loggedIn.Error);
@@ -694,24 +694,24 @@ public sealed partial class OnlineTwoPlayerTests
         await using var server = await Server.StartAsync(ct);
         await using LiveClientSession client = server.Client();
 
-        ClientCommandResult registered = await client.RegisterAsync("hero", "password-1", ct);
+        ClientCommandResult registered = await client.Accounts.RegisterAsync("hero", "password-1", ct);
         AssertOk(registered);
         Assert.False(string.IsNullOrWhiteSpace(registered.RecoveryCode));
 
-        ClientCommandResult wrong = await client.LoginAsync("hero", "wrong-password", ct);
+        ClientCommandResult wrong = await client.Accounts.LoginAsync("hero", "wrong-password", ct);
         Assert.False(wrong.Succeeded);
         Assert.Contains("incorrect", wrong.Error, StringComparison.OrdinalIgnoreCase);
 
-        AssertOk(await client.LoginAsync("hero", "password-1", ct));
-        ClientCommandResult changed = await client.ChangePasswordAsync("password-1", "password-2", ct);
+        AssertOk(await client.Accounts.LoginAsync("hero", "password-1", ct));
+        ClientCommandResult changed = await client.Accounts.ChangePasswordAsync("password-1", "password-2", ct);
         AssertOk(changed);
         Assert.Equal(CryBits.Client.Connection.ClientSessionState.Disconnected, client.Session.State);
 
-        Assert.False((await client.LoginAsync("hero", "password-1", ct)).Succeeded);
-        AssertOk(await client.LoginAsync("hero", "password-2", ct));
+        Assert.False((await client.Accounts.LoginAsync("hero", "password-1", ct)).Succeeded);
+        AssertOk(await client.Accounts.LoginAsync("hero", "password-2", ct));
         AssertOk(await client.DisconnectAsync(ct));
 
-        ClientPasswordResetRequest resetRequest = await client.RequestPasswordResetAsync(
+        ClientPasswordResetRequest resetRequest = await client.Accounts.RequestPasswordResetAsync(
             "hero",
             registered.RecoveryCode,
             ct);
@@ -719,17 +719,17 @@ public sealed partial class OnlineTwoPlayerTests
         Assert.False(string.IsNullOrWhiteSpace(resetRequest.ResetToken));
         Assert.False(string.IsNullOrWhiteSpace(resetRequest.NewRecoveryCode));
 
-        AssertOk(await client.ResetPasswordAsync("hero", resetRequest.ResetToken!, "password-3", ct));
-        AssertOk(await client.LoginAsync("hero", "password-3", ct));
+        AssertOk(await client.Accounts.ResetPasswordAsync("hero", resetRequest.ResetToken!, "password-3", ct));
+        AssertOk(await client.Accounts.LoginAsync("hero", "password-3", ct));
         AssertOk(await client.DisconnectAsync(ct));
 
-        ClientPasswordResetRequest deleteRequest = await client.RequestPasswordResetAsync(
+        ClientPasswordResetRequest deleteRequest = await client.Accounts.RequestPasswordResetAsync(
             "hero",
             resetRequest.NewRecoveryCode,
             ct);
         Assert.True(deleteRequest.Succeeded, deleteRequest.Error);
-        AssertOk(await client.DeleteAccountWithTokenAsync("hero", deleteRequest.ResetToken!, ct));
-        Assert.False((await client.LoginAsync("hero", "password-3", ct)).Succeeded);
+        AssertOk(await client.Accounts.DeleteAccountWithTokenAsync("hero", deleteRequest.ResetToken!, ct));
+        Assert.False((await client.Accounts.LoginAsync("hero", "password-3", ct)).Succeeded);
     }
 
     [Fact]
@@ -748,7 +748,7 @@ public sealed partial class OnlineTwoPlayerTests
         await WaitUntilAsync(() => Sees(first, second) && Sees(second, first), () => first.Pump() + second.Pump(), ct);
 
         ClientEventReader events = second.Runtime.Events.Subscribe();
-        AssertOk(await first.SendChatAsync("TopSecretChatNine", ct));
+        AssertOk(await first.Commands.SendChatAsync("TopSecretChatNine", ct));
         var sawChat = false;
         await WaitUntilAsync(
             () =>
@@ -894,15 +894,15 @@ public sealed partial class OnlineTwoPlayerTests
         Heading heading = Math.Abs(x) > Math.Abs(y)
             ? (x < 0 ? Heading.Left : Heading.Right)
             : (y < 0 ? Heading.Up : Heading.Down);
-        await client.SendMoveAsync(heading, run: false, ct);
+        await client.Commands.SendMoveAsync(heading, run: false, ct);
         await WaitUntilAsync(() => Self(client).Position.Facing == heading.Facing, client.Pump, ct);
-        await client.SendMoveAsync(Heading.None, run: false, ct);
+        await client.Commands.SendMoveAsync(Heading.None, run: false, ct);
     }
 
     private static Task<ClientCommandResult> StepAsync(LiveClientSession client, WorldPosition to, CancellationToken ct)
     {
         WorldPosition from = Self(client).Position.World;
-        return client.SendMoveAsync(Heading.FromVector(to.X - from.X, to.Y - from.Y), run: true, ct);
+        return client.Commands.SendMoveAsync(Heading.FromVector(to.X - from.X, to.Y - from.Y), run: true, ct);
     }
 
     private static async Task TickAsync(LiveClientSession first, LiveClientSession second, CancellationToken ct)
@@ -936,15 +936,15 @@ public sealed partial class OnlineTwoPlayerTests
         await using LiveClientSession client = server.Client();
         await using LiveClientSession other = server.Client();
 
-        ClientCommandResult created = await client.RegisterAsync("new_hero", "password-1", ct);
+        ClientCommandResult created = await client.Accounts.RegisterAsync("new_hero", "password-1", ct);
 
         AssertOk(created);
         Assert.False(string.IsNullOrWhiteSpace(created.RecoveryCode));
         Assert.Contains("-", created.RecoveryCode, StringComparison.Ordinal);
-        var duplicate = await other.RegisterAsync("NEW_HERO", "password-2", ct);
+        var duplicate = await other.Accounts.RegisterAsync("NEW_HERO", "password-2", ct);
         Assert.Contains("taken", duplicate.Error, StringComparison.Ordinal);
         Assert.Null(duplicate.RecoveryCode);
-        AssertOk(await client.LoginAsync("new_hero", "password-1", ct));
+        AssertOk(await client.Accounts.LoginAsync("new_hero", "password-1", ct));
     }
 
     [Fact]
@@ -954,10 +954,10 @@ public sealed partial class OnlineTwoPlayerTests
         await using var server = await Server.StartAsync(ct);
         await using LiveClientSession client = server.Client();
 
-        Assert.Contains("too short", (await client.RegisterAsync("ab", "password-1", ct)).Error, StringComparison.Ordinal);
-        Assert.Contains("reserved", (await client.RegisterAsync("admin", "password-1", ct)).Error, StringComparison.Ordinal);
-        Assert.Contains("look like", (await client.RegisterAsync("adm1n", "password-1", ct)).Error, StringComparison.Ordinal);
-        Assert.Contains("letters, digits", (await client.RegisterAsync("bad name", "password-1", ct)).Error, StringComparison.Ordinal);
+        Assert.Contains("too short", (await client.Accounts.RegisterAsync("ab", "password-1", ct)).Error, StringComparison.Ordinal);
+        Assert.Contains("reserved", (await client.Accounts.RegisterAsync("admin", "password-1", ct)).Error, StringComparison.Ordinal);
+        Assert.Contains("look like", (await client.Accounts.RegisterAsync("adm1n", "password-1", ct)).Error, StringComparison.Ordinal);
+        Assert.Contains("letters, digits", (await client.Accounts.RegisterAsync("bad name", "password-1", ct)).Error, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -967,7 +967,7 @@ public sealed partial class OnlineTwoPlayerTests
         await using var server = await Server.StartAsync(ct, openRegistration: false);
         await using LiveClientSession client = server.Client();
 
-        var result = await client.RegisterAsync("hero", "password-1", ct);
+        var result = await client.Accounts.RegisterAsync("hero", "password-1", ct);
 
         Assert.False(result.Succeeded);
         Assert.Contains("does not accept", result.Error, StringComparison.Ordinal);
@@ -982,10 +982,10 @@ public sealed partial class OnlineTwoPlayerTests
 
         for (var index = 0; index < 10; index++)
         {
-            AssertOk(await client.RegisterAsync($"hero{index}", "password-1", ct));
+            AssertOk(await client.Accounts.RegisterAsync($"hero{index}", "password-1", ct));
         }
 
-        var limited = await client.RegisterAsync("hero_extra", "password-1", ct);
+        var limited = await client.Accounts.RegisterAsync("hero_extra", "password-1", ct);
 
         Assert.False(limited.Succeeded);
         Assert.Contains("Too many attempts", limited.Error, StringComparison.Ordinal);
@@ -999,24 +999,24 @@ public sealed partial class OnlineTwoPlayerTests
         await using LiveClientSession first = server.Client();
         await using LiveClientSession second = server.Client();
 
-        AssertOk(await first.RegisterAsync("hero", "password-1", ct));
-        Assert.Contains("taken", (await second.RegisterAsync("HERO", "password-2", ct)).Error, StringComparison.Ordinal);
-        Assert.Contains("password", (await second.RegisterAsync("other", "short", ct)).Error, StringComparison.Ordinal);
+        AssertOk(await first.Accounts.RegisterAsync("hero", "password-1", ct));
+        Assert.Contains("taken", (await second.Accounts.RegisterAsync("HERO", "password-2", ct)).Error, StringComparison.Ordinal);
+        Assert.Contains("password", (await second.Accounts.RegisterAsync("other", "short", ct)).Error, StringComparison.Ordinal);
 
         // A wrong password must not leave the client unable to try again.
-        Assert.False((await first.LoginAsync("hero", "password-9", ct)).Succeeded);
-        AssertOk(await first.LoginAsync("hero", "password-1", ct));
+        Assert.False((await first.Accounts.LoginAsync("hero", "password-9", ct)).Succeeded);
+        AssertOk(await first.Accounts.LoginAsync("hero", "password-1", ct));
 
-        AssertOk(await second.RegisterAsync("other", "password-2", ct));
-        AssertOk(await second.LoginAsync("other", "password-2", ct));
+        AssertOk(await second.Accounts.RegisterAsync("other", "password-2", ct));
+        AssertOk(await second.Accounts.LoginAsync("other", "password-2", ct));
 
-        AssertOk(await first.CreateCharacterAsync("Alice", ct));
-        Assert.Contains("taken", (await second.CreateCharacterAsync("alice", ct)).Error, StringComparison.Ordinal);
+        AssertOk(await first.Characters.CreateCharacterAsync("Alice", ct));
+        Assert.Contains("taken", (await second.Characters.CreateCharacterAsync("alice", ct)).Error, StringComparison.Ordinal);
 
-        var created = Assert.Single((await first.ListCharactersAsync(ct)).Characters);
-        AssertOk(await first.DeleteCharacterAsync(created.Id, ct));
-        Assert.Empty((await first.ListCharactersAsync(ct)).Characters);
-        AssertOk(await second.CreateCharacterAsync("alice", ct));
+        var created = Assert.Single((await first.Characters.ListCharactersAsync(ct)).Characters);
+        AssertOk(await first.Characters.DeleteCharacterAsync(created.Id, ct));
+        Assert.Empty((await first.Characters.ListCharactersAsync(ct)).Characters);
+        AssertOk(await second.Characters.CreateCharacterAsync("alice", ct));
     }
 
     [Theory]
@@ -1097,13 +1097,13 @@ public sealed partial class OnlineTwoPlayerTests
                 }
 
                 await FaceAsync(alice, keeper.Position.World, shopDeadline.Token);
-                await alice.InteractAsync(keeper.Key, shopDeadline.Token);
+                await alice.Commands.InteractAsync(keeper.Key, shopDeadline.Token);
                 ClientEvent dialogue = await NextAsync(alice, events, ClientEventKind.DialogueShown, shopDeadline.Token);
-                await alice.ChooseDialogueAsync(dialogue.Amount, 0, shopDeadline.Token);
+                await alice.Commands.ChooseDialogueAsync(dialogue.Amount, 0, shopDeadline.Token);
                 ContentId<ShopDefinition> shop = (await NextAsync(alice, events, ClientEventKind.ShopOpened, shopDeadline.Token)).ShopId;
                 int potionsBefore = Count(alice, potion);
                 int goldBefore = Count(alice, gold);
-                await alice.BuyAsync(shop, potion, 1, shopDeadline.Token);
+                await alice.Commands.BuyAsync(shop, potion, 1, shopDeadline.Token);
                 await WaitUntilAsync(
                     () => Count(alice, potion) == potionsBefore + 1 && Count(alice, gold) < goldBefore,
                     alice.Pump,
@@ -1145,7 +1145,7 @@ public sealed partial class OnlineTwoPlayerTests
                         }
                         else if (ticks % 6 == 0)
                         {
-                            await client.AttackAsync(enemy.Key, fightDeadline.Token);
+                            await client.Commands.AttackAsync(enemy.Key, fightDeadline.Token);
                         }
                     }
 
@@ -1217,7 +1217,7 @@ public sealed partial class OnlineTwoPlayerTests
                         }
                         else if (ticks % 6 == 0)
                         {
-                            await client.PickUpAsync(drop.Key, lootDeadline.Token);
+                            await client.Commands.PickUpAsync(drop.Key, lootDeadline.Token);
                         }
                     }
 
@@ -1339,10 +1339,10 @@ public sealed partial class OnlineTwoPlayerTests
 
     private static async Task ReturnAsync(LiveClientSession client, string account, string character, CancellationToken ct)
     {
-        AssertOk(await client.LoginAsync(account, "password-1", ct));
-        var characters = (await client.ListCharactersAsync(ct)).Characters;
+        AssertOk(await client.Accounts.LoginAsync(account, "password-1", ct));
+        var characters = (await client.Characters.ListCharactersAsync(ct)).Characters;
         var chosen = Assert.Single(characters, candidate => string.Equals(candidate.Name, character, StringComparison.OrdinalIgnoreCase));
-        AssertOk(await client.SelectCharacterAsync(chosen.Id, ct));
+        AssertOk(await client.Characters.SelectCharacterAsync(chosen.Id, ct));
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(30));
         while (!client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out _))
@@ -1383,7 +1383,7 @@ public sealed partial class OnlineTwoPlayerTests
             WorldPosition from = self.Position.World;
             if (Math.Abs(from.Y - approach.Y) < 200)
             {
-                await client.SendMoveAsync(Heading.FromVector(east ? 1 : -1, 0), run: true, ct);
+                await client.Commands.SendMoveAsync(Heading.FromVector(east ? 1 : -1, 0), run: true, ct);
             }
             else
             {
@@ -1453,11 +1453,11 @@ public sealed partial class OnlineTwoPlayerTests
 
     private static async Task JoinAsync(LiveClientSession client, string account, string character, CancellationToken ct)
     {
-        AssertOk(await client.RegisterAsync(account, "password-1", ct));
-        AssertOk(await client.LoginAsync(account, "password-1", ct));
-        AssertOk(await client.CreateCharacterAsync(character, ct));
-        var created = Assert.Single((await client.ListCharactersAsync(ct)).Characters);
-        AssertOk(await client.SelectCharacterAsync(created.Id, ct));
+        AssertOk(await client.Accounts.RegisterAsync(account, "password-1", ct));
+        AssertOk(await client.Accounts.LoginAsync(account, "password-1", ct));
+        AssertOk(await client.Characters.CreateCharacterAsync(character, ct));
+        var created = Assert.Single((await client.Characters.ListCharactersAsync(ct)).Characters);
+        AssertOk(await client.Characters.SelectCharacterAsync(created.Id, ct));
     }
 
     private static async Task PumpUntilAsync(

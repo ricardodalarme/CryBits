@@ -124,7 +124,7 @@ public sealed class InventoryWindow : ClientWindow
         {
             _grids.Send(
                 [ItemGridKind.Inventory, ItemGridKind.Shop],
-                () => Context.Session.SellAsync(shop, slot.Item, 1));
+                () => Context.Session.Commands.SellAsync(shop, slot.Item, 1));
         }
         else if (Context.Content.Definitions.Items.TryGet(slot.Item, out var item) && item.EquipSlot is not null)
         {
@@ -134,7 +134,7 @@ public sealed class InventoryWindow : ClientWindow
         {
             _grids.Send(
                 [ItemGridKind.Inventory],
-                () => Context.Session.UseItemAsync(index));
+                () => Context.Session.Commands.UseItemAsync(index));
         }
     }
 
@@ -155,7 +155,7 @@ public sealed class InventoryWindow : ClientWindow
 
         return _grids.Send(
             [ItemGridKind.Inventory],
-            () => Context.Session.DropItemAsync(slot, amount));
+            () => Context.Session.Commands.DropItemAsync(slot, amount));
     }
 
     private bool MoveInventory(ItemGridDrop drop)
@@ -175,7 +175,7 @@ public sealed class InventoryWindow : ClientWindow
         int amount = drop.Split ? Math.Max(1, slot.Amount / 2) : slot.Amount;
         return _grids.Send(
             [ItemGridKind.Inventory],
-            () => Context.Session.MoveItemAsync(drop.FromIndex, drop.ToIndex, amount));
+            () => Context.Session.Commands.MoveItemAsync(drop.FromIndex, drop.ToIndex, amount));
     }
 
     // Money is the currency item in the bag.

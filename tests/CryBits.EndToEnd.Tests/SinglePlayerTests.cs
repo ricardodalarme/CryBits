@@ -58,11 +58,11 @@ public sealed class SinglePlayerTests
                 new GameLoader(Path.Combine(game, GameContent.BundleName), cache),
                 cache);
 
-            Assert.True((await client.RegisterAsync("hero", "password-1", ct)).Succeeded);
-            Assert.True((await client.LoginAsync("hero", "password-1", ct)).Succeeded);
-            Assert.True((await client.CreateCharacterAsync("Alice", ct)).Succeeded);
-            var created = Assert.Single((await client.ListCharactersAsync(ct)).Characters);
-            Assert.True((await client.SelectCharacterAsync(created.Id, ct)).Succeeded);
+            Assert.True((await client.Accounts.RegisterAsync("hero", "password-1", ct)).Succeeded);
+            Assert.True((await client.Accounts.LoginAsync("hero", "password-1", ct)).Succeeded);
+            Assert.True((await client.Characters.CreateCharacterAsync("Alice", ct)).Succeeded);
+            var created = Assert.Single((await client.Characters.ListCharactersAsync(ct)).Characters);
+            Assert.True((await client.Characters.SelectCharacterAsync(created.Id, ct)).Succeeded);
 
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
             deadline.CancelAfter(TimeSpan.FromSeconds(30));
@@ -78,7 +78,7 @@ public sealed class SinglePlayerTests
             moving.CancelAfter(TimeSpan.FromSeconds(10));
             while (Self(client).Position.Tile == start)
             {
-                await client.SendMoveAsync(CryBits.Contracts.Movement.Free.Heading.FromVector(0, 1024 * 4), run: false, moving.Token);
+                await client.Commands.SendMoveAsync(CryBits.Contracts.Movement.Free.Heading.FromVector(0, 1024 * 4), run: false, moving.Token);
                 await Task.Delay(33, moving.Token);
                 client.Pump();
             }
@@ -195,11 +195,11 @@ public sealed class SinglePlayerTests
             TilePosition moved;
             LocalServer server = LocalServer.Start(options, ct);
             LiveClientSession client = Connect(server, game);
-            AssertOk(await client.RegisterAsync("hero", "password-1", ct));
-            AssertOk(await client.LoginAsync("hero", "password-1", ct));
-            AssertOk(await client.CreateCharacterAsync("Alice", ct));
-            var created = Assert.Single((await client.ListCharactersAsync(ct)).Characters);
-            AssertOk(await client.SelectCharacterAsync(created.Id, ct));
+            AssertOk(await client.Accounts.RegisterAsync("hero", "password-1", ct));
+            AssertOk(await client.Accounts.LoginAsync("hero", "password-1", ct));
+            AssertOk(await client.Characters.CreateCharacterAsync("Alice", ct));
+            var created = Assert.Single((await client.Characters.ListCharactersAsync(ct)).Characters);
+            AssertOk(await client.Characters.SelectCharacterAsync(created.Id, ct));
             using (var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct))
             {
                 deadline.CancelAfter(TimeSpan.FromSeconds(30));
@@ -212,7 +212,7 @@ public sealed class SinglePlayerTests
                 TilePosition start = Self(client).Position.Tile;
                 while (Self(client).Position.Tile == start)
                 {
-                    await client.SendMoveAsync(
+                    await client.Commands.SendMoveAsync(
                         CryBits.Contracts.Movement.Free.Heading.FromVector(0, 1024 * 4),
                         run: false,
                         deadline.Token);
@@ -232,10 +232,10 @@ public sealed class SinglePlayerTests
             LiveClientSession returned = Connect(reopened, game);
             await using (returned)
             {
-                AssertOk(await returned.LoginAsync("hero", "password-1", ct));
-                var characters = (await returned.ListCharactersAsync(ct)).Characters;
+                AssertOk(await returned.Accounts.LoginAsync("hero", "password-1", ct));
+                var characters = (await returned.Characters.ListCharactersAsync(ct)).Characters;
                 var chosen = Assert.Single(characters);
-                AssertOk(await returned.SelectCharacterAsync(chosen.Id, ct));
+                AssertOk(await returned.Characters.SelectCharacterAsync(chosen.Id, ct));
                 using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
                 deadline.CancelAfter(TimeSpan.FromSeconds(30));
                 while (!returned.Runtime.Synchronizer.World.TryGet(returned.LocalPlayer.Key, out _))

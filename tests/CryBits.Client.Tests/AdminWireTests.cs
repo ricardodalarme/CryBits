@@ -71,12 +71,12 @@ public sealed class AdminWireTests
             cache: cache,
             activeContent: active);
 
-        Assert.True((await session.LoginAsync("hero", "secret", ct)).Succeeded);
-        ClientCommandResult selected = await session.SelectCharacterAsync(characterId.ToString("D"), ct);
+        Assert.True((await session.Accounts.LoginAsync("hero", "secret", ct)).Succeeded);
+        ClientCommandResult selected = await session.Characters.SelectCharacterAsync(characterId.ToString("D"), ct);
         Assert.True(selected.Succeeded, selected.Error);
 
         var map = Guid.Parse("44444444-4444-4444-8444-444444444444");
-        ClientCommandResult sent = await session.SendAdminCommandAsync(
+        ClientCommandResult sent = await session.Commands.SendAdminCommandAsync(
             AdminActionKind.Teleport,
             "Alice",
             string.Empty,

@@ -137,8 +137,8 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
             cache: cache,
             activeContent: active);
 
-        Assert.True((await session.LoginAsync("hero", "secret", TestContext.Current.CancellationToken)).Succeeded);
-        ClientCommandResult selected = await session.SelectCharacterAsync(
+        Assert.True((await session.Accounts.LoginAsync("hero", "secret", TestContext.Current.CancellationToken)).Succeeded);
+        ClientCommandResult selected = await session.Characters.SelectCharacterAsync(
             Local.Value.ToString("D"),
             TestContext.Current.CancellationToken);
         Assert.True(selected.Succeeded, selected.Error);

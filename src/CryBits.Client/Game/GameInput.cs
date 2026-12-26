@@ -118,7 +118,7 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
         }
 
         _moving = heading != Heading.None;
-        _ = _graph.Session.SendMoveAsync(heading, run);
+        _ = _graph.Session.Commands.SendMoveAsync(heading, run);
     }
 
     public void Stand()
@@ -126,7 +126,7 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
         if (_moving)
         {
             _moving = false;
-            _ = _graph.Session.SendMoveAsync(Heading.None, run: false);
+            _ = _graph.Session.Commands.SendMoveAsync(Heading.None, run: false);
         }
     }
 
@@ -173,7 +173,7 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
                 }
 
                 var aimed = foe?.Key ?? EntityKey.Empty;
-                _screens.Context.Requests.Send(() => _graph.Session.AttackAsync(aimed));
+                _screens.Context.Requests.Send(() => _graph.Session.Commands.AttackAsync(aimed));
                 if (repeats)
                 {
                     Swing();
@@ -183,7 +183,7 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
 
         if (_keys.WasPressed(InputAction.Pickup) && Nearest(EntityKind.GroundItem) is { } loot)
         {
-            _screens.Context.Requests.Send(() => _graph.Session.PickUpAsync(loot.Key));
+            _screens.Context.Requests.Send(() => _graph.Session.Commands.PickUpAsync(loot.Key));
         }
 
         bool interactConsumed = RunModuleBindings();
@@ -289,11 +289,11 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
         var npc = Nearest(entity => TalkFacing.Faces(from, facing, entity.Position.World), EntityKind.Npc);
         if (NearestEvent(from, facing) is { } use && (npc is null || use.Distance <= DistanceSquared(npc)))
         {
-            _screens.Context.Requests.Send(() => _graph.Session.UseEventAsync(use.Placement));
+            _screens.Context.Requests.Send(() => _graph.Session.Commands.UseEventAsync(use.Placement));
         }
         else if (npc is not null)
         {
-            _screens.Context.Requests.Send(() => _graph.Session.InteractAsync(npc.Key));
+            _screens.Context.Requests.Send(() => _graph.Session.Commands.InteractAsync(npc.Key));
         }
     }
 
@@ -316,7 +316,7 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
         {
             if (TryKey(binding.Key, out Keys key)
                 && _keys.Pressed(key)
-                && binding.TryRun(in context, _graph.Session))
+                && binding.TryRun(in context, _graph.Session.Commands))
             {
                 consumedInteract |= key == Keys.E;
             }

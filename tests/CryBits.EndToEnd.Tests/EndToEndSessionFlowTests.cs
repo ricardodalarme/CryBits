@@ -61,21 +61,21 @@ public sealed class EndToEndSessionFlowTests
         LiveClientSession session = HostTestKit.Session(options, factory, loader, cache, active);
 
         // 1. Login advances to character select and exposes the character list.
-        ClientCommandResult login = await session.LoginAsync("hero", "secret", ct);
+        ClientCommandResult login = await session.Accounts.LoginAsync("hero", "secret", ct);
         Assert.True(login.Succeeded, login.Error);
         Assert.Equal(CryBits.Client.Connection.ClientSessionState.CharacterSelect, session.Session.State);
-        CharacterListResult characters = await session.ListCharactersAsync(ct);
+        CharacterListResult characters = await session.Characters.ListCharactersAsync(ct);
         Assert.True(characters.Succeeded);
         Assert.Single(characters.Characters);
         Assert.Equal(CharacterId.ToString("D"), characters.Characters[0].Id);
 
         // 2. Selecting activates the announced revision and enters the zone.
-        ClientCommandResult selected = await session.SelectCharacterAsync(CharacterId.ToString("D"), ct);
+        ClientCommandResult selected = await session.Characters.SelectCharacterAsync(CharacterId.ToString("D"), ct);
         Assert.True(selected.Succeeded, selected.Error);
         Assert.Equal(CryBits.Client.Connection.ClientSessionState.Active, session.Session.State);
         Assert.Equal(Revision, cache.ActiveRevision);
         Assert.Equal(Revision, active.Revision);
-        Assert.Equal(Revision, session.ContentRevision);
+        Assert.Equal(Revision, session.Characters.ContentRevision);
         Assert.Contains(connection.Sends, frame => frame.MessageId == MessageIds.SelectCharacter);
         Assert.Contains(connection.Sends, frame => frame.MessageId == MessageIds.ZoneReady);
 
@@ -103,9 +103,9 @@ public sealed class EndToEndSessionFlowTests
         Assert.Equal(2, session.Runtime.Synchronizer.World.Count);
 
         // 4. Move, attack, and pickup travel as one monotonic command sequence on framed messages.
-        await session.SendCommandFrameAsync(MoveFrame(playerAlias, 1, Direction.Right), ct);
-        await session.SendCommandFrameAsync(AttackFrame(playerAlias, 2, playerAlias), ct);
-        await session.SendCommandFrameAsync(PickupFrame(playerAlias, 3, groundAlias), ct);
+        await session.Commands.SendCommandFrameAsync(MoveFrame(playerAlias, 1, Direction.Right), ct);
+        await session.Commands.SendCommandFrameAsync(AttackFrame(playerAlias, 2, playerAlias), ct);
+        await session.Commands.SendCommandFrameAsync(PickupFrame(playerAlias, 3, groundAlias), ct);
 
         AssertCommand(connection, 1, MessageIds.Move);
         AssertCommand(connection, 2, MessageIds.Attack);
@@ -153,17 +153,17 @@ public sealed class EndToEndSessionFlowTests
         // The pickup fact is ignored by the UI event mapping without being counted as a decode failure.
         connection.Enqueue(MessageIds.ItemPickedUp, MessageChannel.Control, new ItemPickedUp(playerAlias, groundAlias, 2));
         session.Pump();
-        Assert.Equal(0, session.DecodeFailures);
+        Assert.Equal(0, session.Decoder.Failures);
 
         // 5. Level-up is published as an immutable event keyed by the durable player identity.
         ClientEventReader reader = session.Runtime.Events.Subscribe();
-        long eventsBefore = session.EventCount;
+        long eventsBefore = session.Messages.EventCount;
         connection.Enqueue(MessageIds.LevelUp, MessageChannel.Control, new LevelUp(playerAlias, 5, 3));
         await WaitUntilAsync(
             () =>
             {
                 session.Pump();
-                return session.EventCount > eventsBefore;
+                return session.Messages.EventCount > eventsBefore;
             },
             "the level-up fact was never published");
 
@@ -197,11 +197,11 @@ public sealed class EndToEndSessionFlowTests
         Assert.True(reconnected.Succeeded, reconnected.Error);
         Assert.Equal(CryBits.Client.Connection.ClientSessionState.Authenticating, session.Session.State);
         Assert.Equal(0, session.Runtime.Synchronizer.World.Count);
-        Assert.Equal(ContentRevision.Empty, session.ContentRevision);
+        Assert.Equal(ContentRevision.Empty, session.Characters.ContentRevision);
 
-        ClientCommandResult loggedInAgain = await session.LoginAsync("hero", "secret", ct);
+        ClientCommandResult loggedInAgain = await session.Accounts.LoginAsync("hero", "secret", ct);
         Assert.True(loggedInAgain.Succeeded, loggedInAgain.Error);
-        ClientCommandResult selectedAgain = await session.SelectCharacterAsync(CharacterId.ToString("D"), ct);
+        ClientCommandResult selectedAgain = await session.Characters.SelectCharacterAsync(CharacterId.ToString("D"), ct);
         Assert.True(selectedAgain.Succeeded, selectedAgain.Error);
         Assert.Equal(CryBits.Client.Connection.ClientSessionState.Active, session.Session.State);
 
@@ -222,7 +222,7 @@ public sealed class EndToEndSessionFlowTests
 
         Assert.False(session.Runtime.Synchronizer.World.TryGet(playerKey, out _));
         Assert.Equal(2, session.Runtime.Synchronizer.World.Count);
-        Assert.Equal(0, session.DecodeFailures);
+        Assert.Equal(0, session.Decoder.Failures);
 
         await session.DisposeAsync();
     }

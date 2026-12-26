@@ -195,7 +195,7 @@ public sealed class CharacterWindow(ScreenContext context) : ClientWindow(contex
             for (var index = 0; index < count; index++)
             {
                 var statKey = key;
-                Context.Requests.Send(() => Context.Session.AllocateNamedStatAsync(statKey));
+                Context.Requests.Send(() => Context.Session.Commands.AllocateNamedStatAsync(statKey));
             }
         }
     }
@@ -346,7 +346,7 @@ public sealed class CharacterWindow(ScreenContext context) : ClientWindow(contex
     private void Stat(InterfaceBindings b, string name, AttributeKind kind, Func<ProgressionView, int> read)
     {
         b.Values["player." + name] = () => StatWithSources(name, kind, read);
-        b.Actions["rpg.spend_" + name] = () => Context.Requests.Send(() => Context.Session.AllocateStatAsync(kind));
+        b.Actions["rpg.spend_" + name] = () => Context.Requests.Send(() => Context.Session.Commands.AllocateStatAsync(kind));
     }
 
     private string StatWithSources(string name, AttributeKind kind, Func<ProgressionView, int> read)

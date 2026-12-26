@@ -57,12 +57,12 @@ public sealed partial class OnlineTwoPlayerTests
         Assert.Contains(latest.Marks, mark => npcs.Get(new ContentId<NpcDefinition>(mark.Subject)).Shop is not null);
 
         // Strangers are never marked; a party member is.
-        await first.PartyInviteAsync(second.LocalPlayer.Key, ct);
+        await first.Commands.PartyInviteAsync(second.LocalPlayer.Key, ct);
         await WaitUntilAsync(
             () => secondHeard.TryRead(out ClientEvent invited) && invited.Kind == ClientEventKind.Party,
             () => second.Pump(),
             ct);
-        await second.PartyAcceptAsync(first.LocalPlayer.Key, ct);
+        await second.Commands.PartyAcceptAsync(first.LocalPlayer.Key, ct);
         await WaitUntilAsync(
             () => latest.Marks.Any(static mark => mark.Kind == MapMarkKind.Party),
             () => second.Pump() + Hear(first, firstHeard),
@@ -128,10 +128,10 @@ public sealed partial class OnlineTwoPlayerTests
             await JoinAsync(alice, "alice_account", "Alice", ct);
             await JoinAsync(bruno, "bruno_account", "Bruno", ct);
             await WaitUntilAsync(() => Sees(alice, bruno) && Sees(bruno, alice), Pump, ct);
-            await alice.PartyInviteAsync(bruno.LocalPlayer.Key, ct);
+            await alice.Commands.PartyInviteAsync(bruno.LocalPlayer.Key, ct);
             await Task.Delay(200, ct);
             Pump();
-            await bruno.PartyAcceptAsync(alice.LocalPlayer.Key, ct);
+            await bruno.Commands.PartyAcceptAsync(alice.LocalPlayer.Key, ct);
             await Task.Delay(200, ct);
             Pump();
 
@@ -142,10 +142,10 @@ public sealed partial class OnlineTwoPlayerTests
                 () => latest.Map == CaveMap && latest.Marks.Any(static mark => mark.Kind == MapMarkKind.Party),
                 Pump,
                 ct);
-            Guid shared = alice.Zone;
+            Guid shared = alice.Replication.Zone;
 
             // Leaving the party sends both outside, where there is nothing to mark either.
-            await alice.PartyLeaveAsync(ct);
+            await alice.Commands.PartyLeaveAsync(ct);
             await WaitUntilAsync(() => latest.Map == WildsMap && latest.Marks.IsEmpty, Pump, ct);
 
             // Back through the door, into a copy of the same cave that is hers alone.
@@ -164,7 +164,7 @@ public sealed partial class OnlineTwoPlayerTests
             }
 
             await WaitUntilAsync(() => latest.Map == CaveMap && latest.Marks.IsEmpty, Pump, deadline.Token);
-            Assert.NotEqual(shared, alice.Zone);
+            Assert.NotEqual(shared, alice.Replication.Zone);
         }
         finally
         {
@@ -195,9 +195,9 @@ public sealed partial class OnlineTwoPlayerTests
                 Guid village = alice.Runtime.Synchronizer.World.CurrentMap.Value;
 
                 // A note for a map she is not on is refused.
-                AssertOk(await alice.SendModuleCommandAsync(
+                AssertOk(await alice.Commands.SendModuleCommandAsync(
                     new SetMapNote(WildsMap.Value, at.X, at.Y, "Elsewhere", Remove: false), ct));
-                AssertOk(await alice.SendModuleCommandAsync(
+                AssertOk(await alice.Commands.SendModuleCommandAsync(
                     new SetMapNote(village, at.X, at.Y, "Good\nherbs", Remove: false), ct));
                 await WaitUntilAsync(() => mine.Note is "Goodherbs", Pump, ct);
                 Assert.Null(his.Note);
@@ -210,7 +210,7 @@ public sealed partial class OnlineTwoPlayerTests
                 await ReturnAsync(alice, "alice_account", ct);
                 await WaitUntilAsync(() => mine.Note is "Goodherbs", mine.Pump, ct);
 
-                AssertOk(await alice.SendModuleCommandAsync(
+                AssertOk(await alice.Commands.SendModuleCommandAsync(
                     new SetMapNote(mine.Latest.Map.Value, at.X, at.Y, string.Empty, Remove: true), ct));
                 await WaitUntilAsync(() => mine.Note is null, mine.Pump, ct);
 

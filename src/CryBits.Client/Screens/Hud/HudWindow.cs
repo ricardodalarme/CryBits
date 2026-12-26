@@ -25,7 +25,7 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
     private int? _minute;
 
     /// <summary>Sends a chat line.</summary>
-    public void Say(string text) => Context.Requests.Send(() => Context.Session.SendChatAsync(text));
+    public void Say(string text) => Context.Requests.Send(() => Context.Session.Commands.SendChatAsync(text));
 
     /// <inheritdoc />
     public override bool ReadCapturedKeys(ScreenKeys keys)

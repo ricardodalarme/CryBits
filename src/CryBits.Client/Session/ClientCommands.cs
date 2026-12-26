@@ -1,23 +1,56 @@
 using CryBits.Client.Commands;
+using CryBits.Client.Connection;
 using CryBits.Client.Events;
+using CryBits.Client.Modules;
+using CryBits.Client.Startup;
 using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
-using CryBits.Rendering.Views;
-using CryBits.Contracts;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Movement.Free;
+using CryBits.Core.Collections;
+using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
+using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
+using CryBits.Rendering.Views;
+using System.Buffers;
+using System.Text;
 
 namespace CryBits.Client.Session;
 
 /// <summary>
-/// The gameplay requests of the local player that protocol v1 already carries. The server decides every
-/// one of them; the next snapshot or event shows the result.
+/// The requests of the local player: movement, gameplay, chat, administration and module commands. The server
+/// decides every one of them; the next snapshot or event shows the result.
 /// </summary>
-public sealed partial class LiveClientSession
+public sealed class ClientCommands : ICommandSink
 {
+    private readonly ClientLink _link;
+    private readonly ClientSession _session;
+    private readonly ClientRuntime _runtime;
+    private readonly ClientUiLocalPlayer _localPlayer;
+    private readonly ClientModuleHost _modules;
+    private readonly MoveInputHistory _moves;
+    private readonly FrameSequence _commandSequences = new(initialSequence: 1);
+
+    internal ClientCommands(
+        ClientLink link,
+        ClientSession session,
+        ClientRuntime runtime,
+        ClientUiLocalPlayer localPlayer,
+        ClientModuleHost modules,
+        MoveInputHistory moves)
+    {
+        _link = link;
+        _session = session;
+        _runtime = runtime;
+        _localPlayer = localPlayer;
+        _modules = modules;
+        _moves = moves;
+    }
+
+    /// <summary>The number of module commands that could not be encoded or sent.</summary>
+    public long ModuleCommandFailures { get; private set; }
+
     /// <summary>Sends the movement input of one tick.</summary>
     /// <param name="heading">The direction to walk, or <see cref="Heading.None"/> to stand.</param>
     /// <param name="run">Whether to run.</param>
@@ -33,7 +66,7 @@ public sealed partial class LiveClientSession
             return ClientCommandResult.Fail("The session has no placed local player yet.");
         }
 
-        if (!_session.CanSendCommands || _connection is null)
+        if (!_session.CanSendCommands || _link.Connection is null)
         {
             return ClientCommandResult.Fail("The session is not live.");
         }
@@ -57,40 +90,153 @@ public sealed partial class LiveClientSession
         }
 
         _runtime.Prediction?.Predict(PendingCommand.Move(sequence, heading, mode));
-        byte[] frame = framed.WrittenSpan.ToArray();
-        _recentMoveFrames.Add((sequence, frame));
-        _recentMoveFrames.RemoveAll(entry => !IsNewerSequence(entry.Sequence, _lastMoveAckSequence));
-        while (_recentMoveFrames.Count > MaxRedundantMoveInputs)
-        {
-            _recentMoveFrames.RemoveAt(0);
-        }
-
-        int total = 0;
-        for (var index = 0; index < _recentMoveFrames.Count; index++)
-        {
-            total += _recentMoveFrames[index].Frame.Length;
-        }
-
-        var bundle = new byte[total];
-        int offset = 0;
-        for (var index = 0; index < _recentMoveFrames.Count; index++)
-        {
-            byte[] copy = _recentMoveFrames[index].Frame;
-            copy.CopyTo(bundle, offset);
-            offset += copy.Length;
-        }
+        byte[] bundle = _moves.Add(sequence, framed.WrittenSpan.ToArray());
 
         try
         {
-            await _connection.SendFramedAsync(ChannelKind.Movement, bundle, cancellationToken).ConfigureAwait(false);
+            await _link.Connection.SendFramedAsync(ChannelKind.Movement, bundle, cancellationToken).ConfigureAwait(false);
             return ClientCommandResult.Ok();
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
-            _recentMoveFrames.RemoveAll(entry => entry.Sequence == sequence);
+            _moves.Remove(sequence);
             _runtime.Prediction?.Reject(sequence);
             return ClientCommandResult.Fail("The move could not be sent: " + exception.Message);
         }
+    }
+
+    /// <summary>Sends a chat line to nearby players.</summary>
+    public async Task<ClientCommandResult> SendChatAsync(
+        string message,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_session.CanSendCommands || _link.Connection is null)
+        {
+            return ClientCommandResult.Fail("The session is not live.");
+        }
+
+        if (string.IsNullOrWhiteSpace(message))
+        {
+            return ClientCommandResult.Fail("A message is required.");
+        }
+
+        // The wire and the simulation hold 256 bytes; sending more would cut the line without a word.
+        if (Encoding.UTF8.GetByteCount(message) > FixedString256.Capacity)
+        {
+            return ClientCommandResult.Fail("That message is too long.");
+        }
+
+        return await SendCommandAsync(
+            (actor, sequence) => new ChatCommand(
+                actor,
+                sequence,
+                CryBits.Contracts.Commands.ChatChannel.Local,
+                FixedString256.From(message),
+                default),
+            "chat message",
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Sends an administrative command to the server; its authorization check decides the result.</summary>
+    public async Task<ClientCommandResult> SendAdminCommandAsync(
+        AdminActionKind action,
+        string target = "",
+        string text = "",
+        Guid map = default,
+        int x = 0,
+        int y = 0,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_session.CanSendCommands || _link.Connection is null)
+        {
+            return ClientCommandResult.Fail("The session is not live.");
+        }
+
+        if (Encoding.UTF8.GetByteCount(target ?? string.Empty) > 128
+            || Encoding.UTF8.GetByteCount(text ?? string.Empty) > 256)
+        {
+            return ClientCommandResult.Fail("The administrative command text is too long.");
+        }
+
+        try
+        {
+            await _link.SendAsync(
+                    MessageIds.AdminCommandRequest,
+                    new AdminCommandRequest(
+                        action,
+                        target ?? string.Empty,
+                        text ?? string.Empty,
+                        map,
+                        x,
+                        y),
+                    cancellationToken)
+                .ConfigureAwait(false);
+            return ClientCommandResult.Ok();
+        }
+        catch (ClientProtocolException exception)
+        {
+            return ClientCommandResult.Fail(exception.Message);
+        }
+    }
+
+    /// <summary>Asks the server to spend one unspent stat point on an attribute of the local player.</summary>
+    /// <param name="attribute">The attribute that receives the point.</param>
+    /// <param name="cancellationToken">A token that cancels the send.</param>
+    /// <returns>
+    /// Success when the request was sent. The server decides whether a point is spent; the next snapshot
+    /// carries the result.
+    /// </returns>
+    public async Task<ClientCommandResult> AllocateStatAsync(
+        AttributeKind attribute,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_session.CanSendCommands || _link.Connection is null)
+        {
+            return ClientCommandResult.Fail("The session is not live.");
+        }
+
+        return await SendCommandAsync(
+            (actor, sequence) => new AllocateStatCommand(actor, sequence, attribute),
+            "stat allocation",
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Spends one stat point on a content-defined stat.</summary>
+    /// <param name="statKey">The stable key of the stat, such as <c>luck</c>.</param>
+    /// <param name="cancellationToken">Cancels the send.</param>
+    /// <returns>Success when the request was sent.</returns>
+    public async Task<ClientCommandResult> AllocateNamedStatAsync(
+        string statKey,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_session.CanSendCommands || _link.Connection is null)
+        {
+            return ClientCommandResult.Fail("The session is not live.");
+        }
+
+        return await SendCommandAsync(
+            (actor, sequence) => new AllocateStatCommand(actor, sequence, statKey),
+            "stat allocation",
+            cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>Requests cancellation of one of the local player's own positive active statuses.</summary>
+    /// <param name="statusId">The status definition identity to cancel.</param>
+    /// <param name="cancellationToken">Cancels the send.</param>
+    /// <returns>Success when the request was sent.</returns>
+    public async Task<ClientCommandResult> CancelStatusAsync(
+        ContentId<StatusDefinition> statusId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_session.CanSendCommands || _link.Connection is null)
+        {
+            return ClientCommandResult.Fail("The session is not live.");
+        }
+
+        return await SendCommandAsync(
+            (actor, sequence) => new CancelStatusCommand(actor, sequence, statusId),
+            "status cancellation",
+            cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>Attacks another entity, or with an empty key swings the way the character faces.</summary>
@@ -109,6 +255,27 @@ public sealed partial class LiveClientSession
         target.IsEmpty || !_runtime.Synchronizer.World.TryGet(target, out _)
             ? SendAsync((actor, sequence) => new CastSpellCommand(actor, sequence, spellId, EntityHandle.None), "spell cast", cancellationToken)
             : SendTargetAsync(target, (actor, sequence, handle) => new CastSpellCommand(actor, sequence, spellId, handle), "spell cast", cancellationToken);
+
+    /// <summary>Requests that a known spell be put on a hotbar position.</summary>
+    /// <param name="hotbarSlot">The hotbar position.</param>
+    /// <param name="spellId">The spell.</param>
+    /// <param name="cancellationToken">Cancels the send.</param>
+    /// <returns>Success when the request was sent.</returns>
+    public async Task<ClientCommandResult> BindSpellAsync(
+        int hotbarSlot,
+        ContentId<SpellDefinition> spellId,
+        CancellationToken cancellationToken = default)
+    {
+        if (!_session.CanSendCommands || _link.Connection is null)
+        {
+            return ClientCommandResult.Fail("The session is not live.");
+        }
+
+        return await SendCommandAsync(
+            (actor, sequence) => new BindSpellCommand(actor, sequence, hotbarSlot, spellId),
+            "spell binding",
+            cancellationToken).ConfigureAwait(false);
+    }
 
     /// <summary>Picks up an item lying on the ground.</summary>
     public Task<ClientCommandResult> PickUpAsync(EntityKey groundItem, CancellationToken cancellationToken = default) =>
@@ -282,12 +449,98 @@ public sealed partial class LiveClientSession
         CancellationToken cancellationToken = default) =>
         SendAsync((actor, sequence) => new ShopSellCommand(actor, sequence, shop, item, amount), "sale", cancellationToken);
 
+    /// <summary>Sends one module command of the local player.</summary>
+    /// <typeparam name="T">The module command type.</typeparam>
+    /// <param name="command">The command value; entity handles name session aliases.</param>
+    /// <param name="cancellationToken">Cancels the send.</param>
+    /// <returns>Success when the command was framed and sent.</returns>
+    public async Task<ClientCommandResult> SendModuleCommandAsync<T>(
+        T command,
+        CancellationToken cancellationToken = default)
+        where T : struct
+    {
+        try
+        {
+            if (!_session.CanSendCommands || _link.Connection is null)
+            {
+                return ClientCommandResult.Fail("The session is not live.");
+            }
+
+            if (_localPlayer.Key.IsEmpty
+                || !_runtime.Synchronizer.World.TryGet(_localPlayer.Key, out ReplicaEntity? local))
+            {
+                return ClientCommandResult.Fail("The session has no placed local player yet.");
+            }
+
+            if (!_modules.Commands.TryEncode(typeof(T), command, out ushort contract, out byte[] payload))
+            {
+                return ClientCommandResult.Fail("The module command could not be encoded.");
+            }
+
+            uint sequence = _commandSequences.Next(MessageChannel.Commands);
+            var message = new ModuleCommand(local.WireId.Value, sequence, contract, payload);
+            var body = new ArrayBufferWriter<byte>(64);
+            if (!MessageRegistry.TryWrite(MessageIds.ModuleCommand, message, body))
+            {
+                return ClientCommandResult.Fail("The module command could not be written.");
+            }
+
+            if (body.WrittenCount > FrameCodec.GetMaxPayloadLength(MessageChannel.Commands))
+            {
+                return ClientCommandResult.Fail("The module command is too large to send.");
+            }
+
+            var framed = new ArrayBufferWriter<byte>(FrameCodec.StreamHeaderLength + body.WrittenCount);
+            FrameCodec.Write(
+                framed,
+                FrameCodec.CreateHeader(
+                    MessageIds.ModuleCommand,
+                    FrameFlags.None,
+                    MessageChannel.Commands,
+                    sequence,
+                    body.WrittenSpan),
+                body.WrittenSpan);
+
+            await _link.Connection.SendFramedAsync(ChannelKind.Commands, framed.WrittenMemory, cancellationToken)
+                .ConfigureAwait(false);
+            return ClientCommandResult.Ok();
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException and not OperationCanceledException)
+        {
+            return ClientCommandResult.Fail("The module command could not be sent: " + exception.Message);
+        }
+    }
+
+    /// <inheritdoc />
+    void ICommandSink.Send<T>(in T command) => _ = SendModuleCommandObservedAsync(command);
+
+    private async Task SendModuleCommandObservedAsync<T>(T command)
+        where T : struct
+    {
+        ClientCommandResult result;
+        try
+        {
+            result = await SendModuleCommandAsync(command).ConfigureAwait(false);
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            result = ClientCommandResult.Fail(exception.Message);
+        }
+
+        if (!result.Succeeded)
+        {
+            ModuleCommandFailures++;
+            System.Diagnostics.Debug.WriteLine(
+                "A module command failed: " + (result.Error ?? "unknown error"));
+        }
+    }
+
     private Task<ClientCommandResult> SendAsync(
         Func<EntityHandle, uint, object> create,
         string name,
         CancellationToken cancellationToken,
         Func<uint, PendingCommand>? predicted = null) =>
-        !_session.CanSendCommands || _connection is null
+        !_session.CanSendCommands || _link.Connection is null
             ? Task.FromResult(ClientCommandResult.Fail("The session is not live."))
             : SendCommandAsync(create, name, cancellationToken, predicted: predicted);
 
@@ -305,7 +558,7 @@ public sealed partial class LiveClientSession
         // The command types name targets by local handle; the encoder turns it back into the wire alias.
         var handle = new EntityHandle(1, 1);
         WireEntityId alias = entity.WireId;
-        return !_session.CanSendCommands || _connection is null
+        return !_session.CanSendCommands || _link.Connection is null
             ? Task.FromResult(ClientCommandResult.Fail("The session is not live."))
             : SendCommandAsync(
                 (actor, sequence) => create(actor, sequence, handle),
@@ -316,5 +569,75 @@ public sealed partial class LiveClientSession
                     id = alias;
                     return wanted == handle;
                 });
+    }
+
+    /// <summary>Frames one command of the local player and sends it on the command channel.</summary>
+    private async Task<ClientCommandResult> SendCommandAsync(
+        Func<EntityHandle, uint, object> create,
+        string name,
+        CancellationToken cancellationToken,
+        WireEntityLookup? targets = null,
+        Func<uint, PendingCommand>? predicted = null)
+    {
+        if (_localPlayer.Key.IsEmpty)
+        {
+            return ClientCommandResult.Fail("The session has no placed local player yet.");
+        }
+
+        if (!_runtime.Synchronizer.World.TryGet(_localPlayer.Key, out ReplicaEntity? local))
+        {
+            return ClientCommandResult.Fail("The local player is not in the replica yet.");
+        }
+
+        // One sequence authority for every command: the payload sequence and the frame sequence come from
+        // the same allocator, so the server can never see two different numbers for one request.
+        uint sequence = _commandSequences.Next(MessageChannel.Commands);
+        var actor = new EntityHandle(0, 0);
+        var encoder = new ClientCommandEncoder(actor, local.WireId, targets);
+
+        var payload = new ArrayBufferWriter<byte>(64);
+        if (!encoder.TryEncode(create(actor, sequence), payload, out CommandEncodeError error))
+        {
+            return ClientCommandResult.Fail($"The {name} could not be encoded: " + error.Detail);
+        }
+
+        // Apply the predicted effect before awaiting the transport, so the character moves in the frame
+        // the key was read. A failed send retires the pending command again.
+        PendingCommand? pending = predicted?.Invoke(sequence);
+        if (pending is { } pendingCommand)
+        {
+            _runtime.Prediction?.Predict(pendingCommand);
+        }
+
+        try
+        {
+            await _link.Connection!.SendFramedAsync(ChannelKind.Commands, payload.WrittenMemory, cancellationToken)
+                .ConfigureAwait(false);
+            return ClientCommandResult.Ok();
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            if (pending is { } failedCommand)
+            {
+                _runtime.Prediction?.Reject(failedCommand.Sequence);
+            }
+
+            return ClientCommandResult.Fail($"The {name} could not be sent: " + exception.Message);
+        }
+    }
+
+    /// <summary>Sends one already-framed gameplay command.</summary>
+    /// <param name="framedPayload">The complete W5-C frame produced by the command encoder.</param>
+    /// <param name="ct">Cancels the send.</param>
+    /// <returns>A task that completes when the frame is queued.</returns>
+    /// <exception cref="InvalidOperationException">The session is not live.</exception>
+    public ValueTask SendCommandFrameAsync(ReadOnlyMemory<byte> framedPayload, CancellationToken ct)
+    {
+        if (!_session.CanSendCommands || _link.Connection is null)
+        {
+            throw new InvalidOperationException("The session is not active; commands cannot be sent.");
+        }
+
+        return _link.Connection.SendFramedAsync(ChannelKind.Commands, framedPayload, ct);
     }
 }

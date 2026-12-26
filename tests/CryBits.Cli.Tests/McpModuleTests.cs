@@ -65,7 +65,7 @@ public sealed class McpModuleTests
                 player.Pump(static (_, happened) => happened.Kind == ClientEventKind.Chat ? happened.Message : null);
                 if (player.World.Entities.FirstOrDefault(e => e.Npc == MiningContent.NodeDefinition) is { } node)
                 {
-                    await player.Session.SendModuleCommandAsync(new Mine(new EntityHandle(node.WireId.Value, 1)), ct);
+                    await player.Session.Commands.SendModuleCommandAsync(new Mine(new EntityHandle(node.WireId.Value, 1)), ct);
                 }
 
                 await Task.Delay(100, ct);

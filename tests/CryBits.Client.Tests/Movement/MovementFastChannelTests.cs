@@ -60,8 +60,8 @@ public sealed class MovementFastChannelTests
             cache: cache,
             activeContent: active);
 
-        Assert.True((await session.LoginAsync("hero", "secret", TestContext.Current.CancellationToken)).Succeeded);
-        Assert.True((await session.SelectCharacterAsync(Local.Value.ToString("D"), TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True((await session.Accounts.LoginAsync("hero", "secret", TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True((await session.Characters.SelectCharacterAsync(Local.Value.ToString("D"), TestContext.Current.CancellationToken)).Succeeded);
         connection.EnqueueRaw(
             ChannelKind.Snapshots,
             0,
@@ -75,7 +75,7 @@ public sealed class MovementFastChannelTests
         await WaitUntilAsync(() => runtime.Prediction is not null, session);
         Assert.IsType<PredictionQueue>(runtime.Prediction);
 
-        Assert.True((await session.SendMoveAsync(Heading.Right, run: false, TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True((await session.Commands.SendMoveAsync(Heading.Right, run: false, TestContext.Current.CancellationToken)).Succeeded);
         (ChannelKind Channel, byte[] Payload) first = Assert.Single(
             connection.RawSends,
             send => send.Channel == ChannelKind.Movement);
@@ -85,7 +85,7 @@ public sealed class MovementFastChannelTests
         Assert.Equal(Heading.Right.Value, only.Heading);
 
         // The first input is still unconfirmed: the next packet repeats it with the new input.
-        Assert.True((await session.SendMoveAsync(Heading.Down, run: false, TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True((await session.Commands.SendMoveAsync(Heading.Down, run: false, TestContext.Current.CancellationToken)).Succeeded);
         (ChannelKind Channel, byte[] Payload) second = connection.RawSends
             .Last(send => send.Channel == ChannelKind.Movement);
         List<Move> secondMoves = DecodeMoves(second.Payload);
@@ -116,7 +116,7 @@ public sealed class MovementFastChannelTests
                 map: ClientContentFixture.Map));
         await WaitUntilAsync(() => runtime.Prediction!.LastAckedSequence == 1, session);
 
-        Assert.True((await session.SendMoveAsync(Heading.Left, run: false, TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True((await session.Commands.SendMoveAsync(Heading.Left, run: false, TestContext.Current.CancellationToken)).Succeeded);
         (ChannelKind Channel, byte[] Payload) third = connection.RawSends
             .Last(send => send.Channel == ChannelKind.Movement);
         List<Move> thirdMoves = DecodeMoves(third.Payload);
@@ -126,14 +126,14 @@ public sealed class MovementFastChannelTests
         // Only the newest four unconfirmed inputs are repeated, so a silent server cannot grow the packet.
         for (var i = 0; i < 3; i++)
         {
-            Assert.True((await session.SendMoveAsync(Heading.Left, run: false, TestContext.Current.CancellationToken)).Succeeded);
+            Assert.True((await session.Commands.SendMoveAsync(Heading.Left, run: false, TestContext.Current.CancellationToken)).Succeeded);
         }
 
         List<Move> capped = DecodeMoves(connection.RawSends.Last(send => send.Channel == ChannelKind.Movement).Payload);
         Assert.Equal([3u, 4u, 5u, 6u], capped.Select(static move => move.Sequence));
 
         // Actions keep using the reliable command channel, not the movement channel.
-        Assert.True((await session.UseItemAsync(0, TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True((await session.Commands.UseItemAsync(0, TestContext.Current.CancellationToken)).Succeeded);
         (ChannelKind Channel, byte[] Payload) action = connection.RawSends.Last();
         Assert.Equal(ChannelKind.Commands, action.Channel);
         FrameReadResult frame = FrameCodec.Read(new ReadOnlySequence<byte>(action.Payload));

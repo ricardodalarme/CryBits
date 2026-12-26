@@ -22,7 +22,7 @@ public sealed class RecoveryWireTests
             new PasswordResetRequested(0, "reset-token", "NEW1-NEW2-NEW3-NEW4"));
 
         LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions(), factory);
-        ClientPasswordResetRequest result = await session.RequestPasswordResetAsync(
+        ClientPasswordResetRequest result = await session.Accounts.RequestPasswordResetAsync(
             "hero",
             "ABCD-EFGH-JKMN-PQRS",
             ct);
@@ -53,7 +53,7 @@ public sealed class RecoveryWireTests
             new AccountActionResult((ushort)AccountError.ResetTokenExpired));
 
         LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions(), factory);
-        ClientCommandResult result = await session.ResetPasswordAsync("hero", "old-token", "new-password", ct);
+        ClientCommandResult result = await session.Accounts.ResetPasswordAsync("hero", "old-token", "new-password", ct);
 
         Assert.False(result.Succeeded);
         Assert.Contains("expired", result.Error, StringComparison.OrdinalIgnoreCase);
@@ -76,8 +76,8 @@ public sealed class RecoveryWireTests
             new AccountActionResult(0));
 
         LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions(), factory);
-        Assert.True((await session.LoginAsync("hero", "old-password", ct)).Succeeded);
-        ClientCommandResult result = await session.ChangePasswordAsync("old-password", "new-password", ct);
+        Assert.True((await session.Accounts.LoginAsync("hero", "old-password", ct)).Succeeded);
+        ClientCommandResult result = await session.Accounts.ChangePasswordAsync("old-password", "new-password", ct);
 
         Assert.True(result.Succeeded, result.Error);
         FakeClientConnection.SentFrame sent = Assert.Single(
@@ -103,7 +103,7 @@ public sealed class RecoveryWireTests
             new AccountActionResult((ushort)AccountError.InvalidResetToken));
 
         LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions(), factory);
-        ClientCommandResult result = await session.DeleteAccountWithTokenAsync("hero", "spent-token", ct);
+        ClientCommandResult result = await session.Accounts.DeleteAccountWithTokenAsync("hero", "spent-token", ct);
 
         Assert.False(result.Succeeded);
         FakeClientConnection.SentFrame sent = Assert.Single(

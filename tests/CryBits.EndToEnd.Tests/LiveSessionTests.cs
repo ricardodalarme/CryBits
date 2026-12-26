@@ -35,7 +35,7 @@ public sealed class LiveSessionTests
         connection.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHelloValue());
 
         LiveClientSession session = HostTestKit.Session(options, factory);
-        await session.ConnectAsync(TestContext.Current.CancellationToken);
+        await session.Link.ConnectAsync(TestContext.Current.CancellationToken);
 
         FakeClientConnection.SentFrame hello = Assert.Single(
             connection.Sends,
@@ -55,7 +55,7 @@ public sealed class LiveSessionTests
         connection.Enqueue(MessageIds.AuthResult, MessageChannel.Control, AuthResultValue());
 
         LiveClientSession session = HostTestKit.Session(options, factory);
-        ClientCommandResult result = await session.LoginAsync(
+        ClientCommandResult result = await session.Accounts.LoginAsync(
             "hero",
             "secret",
             TestContext.Current.CancellationToken);
@@ -63,7 +63,7 @@ public sealed class LiveSessionTests
         Assert.True(result.Succeeded, result.Error);
         Assert.Equal(CryBits.Client.Connection.ClientSessionState.CharacterSelect, session.Session.State);
 
-        CharacterListResult characters = await session.ListCharactersAsync(TestContext.Current.CancellationToken);
+        CharacterListResult characters = await session.Characters.ListCharactersAsync(TestContext.Current.CancellationToken);
         Assert.True(characters.Succeeded);
         Assert.Single(characters.Characters);
         Assert.Equal(CharacterId.ToString("D"), characters.Characters[0].Id);
@@ -88,15 +88,15 @@ public sealed class LiveSessionTests
             new ContentManifest(revision.Value, 1, ContentHash.FromUtf8("manifest"), HostTestKit.Zone));
 
         LiveClientSession session = HostTestKit.Session(options, factory, loader, cache, active);
-        await session.LoginAsync("hero", "secret", TestContext.Current.CancellationToken);
-        ClientCommandResult selected = await session.SelectCharacterAsync(
+        await session.Accounts.LoginAsync("hero", "secret", TestContext.Current.CancellationToken);
+        ClientCommandResult selected = await session.Characters.SelectCharacterAsync(
             CharacterId.ToString("D"),
             TestContext.Current.CancellationToken);
 
         Assert.True(selected.Succeeded, selected.Error);
         Assert.Equal(revision, cache.ActiveRevision);
         Assert.Equal(revision, active.Revision);
-        Assert.Equal(revision, session.ContentRevision);
+        Assert.Equal(revision, session.Characters.ContentRevision);
         Assert.NotNull(active.Snapshot);
     }
 
@@ -132,7 +132,7 @@ public sealed class LiveSessionTests
             () =>
             {
                 session.Pump();
-                return session.SnapshotCount > 0;
+                return session.Replication.SnapshotCount > 0;
             },
             "the keyframe response was never applied");
     }
@@ -148,7 +148,7 @@ public sealed class LiveSessionTests
         first.Enqueue(MessageIds.AuthResult, MessageChannel.Control, AuthResultValue());
 
         LiveClientSession session = HostTestKit.Session(options, factory);
-        Assert.True((await session.LoginAsync("hero", "secret", TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True((await session.Accounts.LoginAsync("hero", "secret", TestContext.Current.CancellationToken)).Succeeded);
 
         Assert.True((await session.DisconnectAsync(TestContext.Current.CancellationToken)).Succeeded);
 
@@ -156,7 +156,7 @@ public sealed class LiveSessionTests
         second.Enqueue(MessageIds.ServerHello, MessageChannel.Control, ServerHelloValue());
         second.Enqueue(MessageIds.AuthResult, MessageChannel.Control, AuthResultValue());
 
-        ClientCommandResult loggedInAgain = await session.LoginAsync(
+        ClientCommandResult loggedInAgain = await session.Accounts.LoginAsync(
             "hero",
             "secret",
             TestContext.Current.CancellationToken);
@@ -197,12 +197,12 @@ public sealed class LiveSessionTests
                 session.Pump();
                 return session.Runtime.Synchronizer.World.TryGet(key, out _);
             },
-            $"the local player never appeared in the replica (snapshots={session.SnapshotCount}, decode={session.DecodeFailures})");
+            $"the local player never appeared in the replica (snapshots={session.Replication.SnapshotCount}, decode={session.Decoder.Failures})");
 
         Assert.Equal(new EntityKey(CharacterId), session.LocalPlayer.Key);
 
-        Assert.True((await session.SendChatAsync("one", TestContext.Current.CancellationToken)).Succeeded);
-        Assert.True((await session.SendChatAsync("two", TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True((await session.Commands.SendChatAsync("one", TestContext.Current.CancellationToken)).Succeeded);
+        Assert.True((await session.Commands.SendChatAsync("two", TestContext.Current.CancellationToken)).Succeeded);
 
         FakeClientConnection.SentFrame[] chats = connection.Sends
             .Where(frame => frame.MessageId == MessageIds.Chat)
@@ -238,12 +238,12 @@ public sealed class LiveSessionTests
 
 
         await WaitUntilAsync(
-            () => session.HasPendingSnapshot && session.CoalescedSnapshots > 0,
+            () => session.Replication.HasPendingSnapshot && session.Replication.CoalescedSnapshots > 0,
             "the receive loop did not coalesce the snapshots");
 
         session.Pump();
-        Assert.Equal(1, session.SnapshotCount);
-        Assert.False(session.HasPendingSnapshot);
+        Assert.Equal(1, session.Replication.SnapshotCount);
+        Assert.False(session.Replication.HasPendingSnapshot);
     }
 
     [Fact]
@@ -265,7 +265,7 @@ public sealed class LiveSessionTests
             () =>
             {
                 session.Pump();
-                return session.EventCount > 0;
+                return session.Messages.EventCount > 0;
             },
             "the damage fact was never published");
 
@@ -335,7 +335,7 @@ public sealed class LiveSessionTests
         var closed = Assert.Single(events, static item => item.Kind == ClientEventKind.DialogueClosed);
         Assert.Equal(key, closed.Subject);
         Assert.Equal(13ul, closed.ServerTick);
-        Assert.Equal(0, session.DecodeFailures);
+        Assert.Equal(0, session.Decoder.Failures);
     }
 
     [Fact]
@@ -361,8 +361,8 @@ public sealed class LiveSessionTests
             MessageChannel.Control,
             new ContentManifest(loader.Revision.Value, 1, ContentHash.FromUtf8("manifest"), Guid.Empty));
 
-        await session.LoginAsync("hero", "secret", TestContext.Current.CancellationToken);
-        ClientCommandResult selected = await session.SelectCharacterAsync(
+        await session.Accounts.LoginAsync("hero", "secret", TestContext.Current.CancellationToken);
+        ClientCommandResult selected = await session.Characters.SelectCharacterAsync(
             CharacterId.ToString("D"),
             TestContext.Current.CancellationToken);
 

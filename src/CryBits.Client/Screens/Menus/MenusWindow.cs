@@ -368,7 +368,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         Run(async () =>
         {
             Status = Context.Texts.Local("ui.recover.requesting", "Checking the recovery code...");
-            ClientPasswordResetRequest request = await Context.Session.RequestPasswordResetAsync(
+            ClientPasswordResetRequest request = await Context.Session.Accounts.RequestPasswordResetAsync(
                 user,
                 code.Length == 0 ? null : code);
             if (!request.Succeeded)
@@ -386,7 +386,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
             }
 
             Status = Context.Texts.Local("ui.recover.resetting", "Setting the new password...");
-            ClientCommandResult reset = await Context.Session.ResetPasswordAsync(
+            ClientCommandResult reset = await Context.Session.Accounts.ResetPasswordAsync(
                 user,
                 request.ResetToken,
                 password);
@@ -430,7 +430,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         Run(async () =>
         {
             Status = Context.Texts.Local("ui.account.changing", "Changing the password...");
-            ClientCommandResult result = await Context.Session.ChangePasswordAsync(current, password);
+            ClientCommandResult result = await Context.Session.Accounts.ChangePasswordAsync(current, password);
             if (!result.Succeeded)
             {
                 Status = Context.Texts.Friendly(result.Error!);
@@ -464,7 +464,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         Run(async () =>
         {
             Status = Context.Texts.Local("ui.account.deleting", "Deleting the account...");
-            ClientCommandResult result = await Context.Session.DeleteAccountAsync(password);
+            ClientCommandResult result = await Context.Session.Accounts.DeleteAccountAsync(password);
             if (!result.Succeeded)
             {
                 Status = Context.Texts.Friendly(result.Error!);
@@ -495,7 +495,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         Run(async () =>
         {
             Status = Context.Texts.Local("ui.register.creating", "Creating the account...");
-            IClientSessionCommands commands = Context.Session;
+            ClientAccounts commands = Context.Session.Accounts;
             ClientCommandResult result = await commands.RegisterAsync(user, password, email);
             if (!result.Succeeded)
             {
@@ -543,7 +543,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
 
         Run(async () =>
         {
-            ClientCommandResult result = await Context.Session.CreateCharacterAsync(
+            ClientCommandResult result = await Context.Session.Characters.CreateCharacterAsync(
                 name,
                 _picker.Class?.Id.Value ?? Guid.Empty,
                 _picker.Look?.Id.Value ?? Guid.Empty);
@@ -578,7 +578,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
 
         Run(async () =>
         {
-            ClientCommandResult result = await Context.Session.DeleteCharacterAsync(chosen.Id);
+            ClientCommandResult result = await Context.Session.Characters.DeleteCharacterAsync(chosen.Id);
             _confirmDelete = null;
             Status = result.Succeeded
                 ? Context.Texts.Format("ui.characters.deleted", "{0} was deleted.", chosen.Name)
@@ -594,7 +594,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         {
             Run(async () =>
             {
-                bool failed = Context.Session.ServerError == ProtocolErrorCode.Internal;
+                bool failed = Context.Session.Messages.ServerError == ProtocolErrorCode.Internal;
                 await Context.Session.DisconnectAsync();
                 Open("Login");
                 Status = failed
@@ -614,7 +614,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         _party.Clear();
         MapMarkBook.Of(Context).Forget();
         Status = Context.Texts.Local("ui.login.signing_in", "Signing in...");
-        ClientCommandResult result = await Context.Session.LoginAsync(user, password);
+        ClientCommandResult result = await Context.Session.Accounts.LoginAsync(user, password);
         if (!result.Succeeded)
         {
             Status = Context.Texts.Friendly(result.Error!);
@@ -642,7 +642,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         }
 
         Status = Context.Texts.Local("ui.login.entering_world", "Entering the world...");
-        ClientCommandResult result = await Context.Session.SelectCharacterAsync(chosen.Id);
+        ClientCommandResult result = await Context.Session.Characters.SelectCharacterAsync(chosen.Id);
         if (!result.Succeeded)
         {
             Status = result.Error!;
@@ -663,7 +663,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
 
     private async Task RefreshCharactersAsync()
     {
-        CharacterListResult list = await Context.Session.ListCharactersAsync();
+        CharacterListResult list = await Context.Session.Characters.ListCharactersAsync();
         _characters = list.Characters;
         _character = Math.Clamp(_character, 0, Math.Max(0, _characters.Count - 1));
     }

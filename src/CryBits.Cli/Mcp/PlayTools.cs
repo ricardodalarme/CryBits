@@ -173,7 +173,7 @@ public sealed class PlayTools(PlaySession game)
 
     [McpServerTool(Name = "say"), Description("Say something to nearby players.")]
     public Task<string> Say(string player, string text, CancellationToken cancellationToken = default) =>
-        Act(player, who => who.Session.SendChatAsync(text, cancellationToken), cancellationToken, waitForEvent: true);
+        Act(player, who => who.Session.Commands.SendChatAsync(text, cancellationToken), cancellationToken, waitForEvent: true);
 
     /// <summary>Walks to an NPC and starts a conversation with it.</summary>
     /// <param name="player">The character name.</param>
@@ -201,7 +201,7 @@ public sealed class PlayTools(PlaySession game)
             await Walking.FaceAsync(game, who, Follow(who, npc), cancellationToken).ConfigureAwait(false);
             int before = game.With(() => who.InteractionChanges);
             int rejections = game.With(() => who.Rejections);
-            await game.SendAsync(() => who.Session.InteractAsync(npc.Key, cancellationToken)).ConfigureAwait(false);
+            await game.SendAsync(() => who.Session.Commands.InteractAsync(npc.Key, cancellationToken)).ConfigureAwait(false);
             answered = await PlaySession.UntilAsync(
                 () => game.With(() => who.InteractionChanges > before || who.Rejections > rejections),
                 3,
@@ -262,7 +262,7 @@ public sealed class PlayTools(PlaySession game)
         var walked = await Walking.ToAsync(game, who, () => found.Tile.ToWorldCenter(), Walking.Beside, run: false, 30, cancellationToken).ConfigureAwait(false);
         await Walking.FaceAsync(game, who, () => found.Tile.ToWorldCenter(), cancellationToken).ConfigureAwait(false);
         int rejections = game.With(() => who.Rejections);
-        await game.SendAsync(() => who.Session.UseEventAsync(found.Index, cancellationToken)).ConfigureAwait(false);
+        await game.SendAsync(() => who.Session.Commands.UseEventAsync(found.Index, cancellationToken)).ConfigureAwait(false);
         await PlaySession.UntilAsync(
             () => game.With(() => who.Screens.Get<DialogueWindow>().IsOpen || who.Rejections > rejections),
             1.5,
@@ -368,7 +368,7 @@ public sealed class PlayTools(PlaySession game)
 
         int before = game.With(() => who.InteractionChanges);
         int rejections = game.With(() => who.Rejections);
-        await game.SendAsync(() => who.Session.ChooseDialogueAsync(send.Node, send.Choice, cancellationToken)).ConfigureAwait(false);
+        await game.SendAsync(() => who.Session.Commands.ChooseDialogueAsync(send.Node, send.Choice, cancellationToken)).ConfigureAwait(false);
         await PlaySession.UntilAsync(
             () => game.With(() => who.InteractionChanges > before || who.Rejections > rejections),
             3,
@@ -419,7 +419,7 @@ public sealed class PlayTools(PlaySession game)
                 break;
             }
 
-            await game.SendAsync(() => who.Session.AttackAsync(enemy.Key, cancellationToken)).ConfigureAwait(false);
+            await game.SendAsync(() => who.Session.Commands.AttackAsync(enemy.Key, cancellationToken)).ConfigureAwait(false);
             done++;
             await Task.Delay(swingDelay, cancellationToken).ConfigureAwait(false);
         }
@@ -439,7 +439,7 @@ public sealed class PlayTools(PlaySession game)
         Player who = game.Find(player);
         ReplicaEntity item = await LookUpTargetAsync(who, target, EntityKind.GroundItem, cancellationToken).ConfigureAwait(false);
         string walked = await Walking.ToAsync(game, who, Follow(who, item), Walking.OnSpot, run: false, 20, cancellationToken).ConfigureAwait(false);
-        await game.SendAsync(() => who.Session.PickUpAsync(item.Key, cancellationToken)).ConfigureAwait(false);
+        await game.SendAsync(() => who.Session.Commands.PickUpAsync(item.Key, cancellationToken)).ConfigureAwait(false);
         bool gone = await PlaySession.UntilAsync(() => game.With(() => !who.World.TryGet(item.Key, out _)), 2, cancellationToken).ConfigureAwait(false);
         return game.With(() => $"{walked}, {(gone ? "picked up" : "the item is still there")}\n{Inventory(who)}");
     });
@@ -453,7 +453,7 @@ public sealed class PlayTools(PlaySession game)
             who.Self?.Inventory is { } inventory && slot < inventory.Slots.Length
                 ? inventory[slot].Amount
                 : 0);
-        await game.SendAsync(() => who.Session.DropItemAsync(slot, amount, cancellationToken)).ConfigureAwait(false);
+        await game.SendAsync(() => who.Session.Commands.DropItemAsync(slot, amount, cancellationToken)).ConfigureAwait(false);
         bool changed = await PlaySession.UntilAsync(
             () => game.With(() => who.Self?.Inventory is not { } inventory
                 || slot >= inventory.Slots.Length
@@ -475,7 +475,7 @@ public sealed class PlayTools(PlaySession game)
         ShopDefinition shop = game.With(() => game.ShopSelling(wanted));
         RequireOffer(shop, wanted, selling: false, item);
         await EnsureShopOpenAsync(who, shop, cancellationToken).ConfigureAwait(false);
-        return await Act(player, w => w.Session.BuyAsync(shop.Id, wanted.Id, amount, cancellationToken), cancellationToken, waitForEvent: true).ConfigureAwait(false);
+        return await Act(player, w => w.Session.Commands.BuyAsync(shop.Id, wanted.Id, amount, cancellationToken), cancellationToken, waitForEvent: true).ConfigureAwait(false);
     });
 
     [McpServerTool(Name = "sell"), Description("Sell an item from the inventory to a shop. When no shop is open, walks to the trader, talks and chooses the trade answer first.")]
@@ -486,12 +486,12 @@ public sealed class PlayTools(PlaySession game)
         ShopDefinition shop = game.With(() => game.ShopSelling(wanted));
         RequireOffer(shop, wanted, selling: true, item);
         await EnsureShopOpenAsync(who, shop, cancellationToken).ConfigureAwait(false);
-        return await Act(player, w => w.Session.SellAsync(shop.Id, wanted.Id, amount, cancellationToken), cancellationToken, waitForEvent: true).ConfigureAwait(false);
+        return await Act(player, w => w.Session.Commands.SellAsync(shop.Id, wanted.Id, amount, cancellationToken), cancellationToken, waitForEvent: true).ConfigureAwait(false);
     });
 
     [McpServerTool(Name = "use_item"), Description("Use an inventory item, such as a potion.")]
     public Task<string> UseItem(string player, string item, CancellationToken cancellationToken = default) =>
-        Act(player, who => who.Session.UseItemAsync(game.Slot(who, item), cancellationToken), cancellationToken);
+        Act(player, who => who.Session.Commands.UseItemAsync(game.Slot(who, item), cancellationToken), cancellationToken);
 
     [McpServerTool(Name = "cast"), Description("Cast a known spell, at a target (#id or part of a name) or with none. observe lists the spells and their cooldowns.")]
     public Task<string> Cast(string player, string spell, string target = "", CancellationToken cancellationToken = default) => Run(() =>
@@ -499,17 +499,17 @@ public sealed class PlayTools(PlaySession game)
         Player who = game.Find(player);
         var wanted = game.With(() => game.Spell(who, spell));
         var at = game.With(() => target.Length == 0 ? CryBits.Core.Ids.EntityKey.Empty : game.Target(who, target).Key);
-        return Act(player, w => w.Session.CastSpellAsync(wanted, at, cancellationToken), cancellationToken);
+        return Act(player, w => w.Session.Commands.CastSpellAsync(wanted, at, cancellationToken), cancellationToken);
     });
 
     [McpServerTool(Name = "equip"), Description("Equip an inventory item.")]
     public Task<string> Equip(string player, string item, CancellationToken cancellationToken = default) =>
-        Act(player, who => who.Session.EquipAsync(game.Slot(who, item), cancellationToken), cancellationToken);
+        Act(player, who => who.Session.Commands.EquipAsync(game.Slot(who, item), cancellationToken), cancellationToken);
 
     [McpServerTool(Name = "allocate_stat"), Description("Spend one stat point: strength, endurance, intelligence, agility or will.")]
     public Task<string> AllocateStat(string player, string attribute, CancellationToken cancellationToken = default) => Run(() =>
         Enum.TryParse(attribute, ignoreCase: true, out AttributeKind kind) && Enum.IsDefined(kind)
-            ? Act(player, who => who.Session.AllocateStatAsync(kind, cancellationToken), cancellationToken)
+            ? Act(player, who => who.Session.Commands.AllocateStatAsync(kind, cancellationToken), cancellationToken)
             : throw new InvalidOperationException("Unknown attribute."));
 
     /// <summary>Invites another nearby player into a party.</summary>
@@ -525,7 +525,7 @@ public sealed class PlayTools(PlaySession game)
     {
         Player who = game.Find(player);
         ReplicaEntity partner = await WaitForPlayerAsync(who, target, cancellationToken).ConfigureAwait(false);
-        return await Act(player, p => p.Session.PartyInviteAsync(partner.Key, cancellationToken), cancellationToken).ConfigureAwait(false);
+        return await Act(player, p => p.Session.Commands.PartyInviteAsync(partner.Key, cancellationToken), cancellationToken).ConfigureAwait(false);
     });
 
     /// <summary>Accepts the party invite of another player in view.</summary>
@@ -541,7 +541,7 @@ public sealed class PlayTools(PlaySession game)
     {
         Player who = game.Find(player);
         ReplicaEntity inviter = await WaitForPlayerAsync(who, leader, cancellationToken).ConfigureAwait(false);
-        return await Act(player, p => p.Session.PartyAcceptAsync(inviter.Key, cancellationToken), cancellationToken).ConfigureAwait(false);
+        return await Act(player, p => p.Session.Commands.PartyAcceptAsync(inviter.Key, cancellationToken), cancellationToken).ConfigureAwait(false);
     });
 
     /// <summary>Leaves the current party.</summary>
@@ -550,7 +550,7 @@ public sealed class PlayTools(PlaySession game)
     /// <returns>The player's state and messages.</returns>
     [McpServerTool(Name = "party_leave"), Description("Leave the current party.")]
     public Task<string> PartyLeave(string player, CancellationToken cancellationToken = default) => Run(() =>
-        Act(player, who => who.Session.PartyLeaveAsync(cancellationToken), cancellationToken));
+        Act(player, who => who.Session.Commands.PartyLeaveAsync(cancellationToken), cancellationToken));
 
     /// <summary>Invites another nearby player to trade.</summary>
     /// <param name="player">The player inviting.</param>
@@ -573,7 +573,7 @@ public sealed class PlayTools(PlaySession game)
 
         partner = await WaitForPlayerAsync(who, target, cancellationToken).ConfigureAwait(false);
         int rejections = game.With(() => who.Rejections);
-        await game.SendAsync(() => who.Session.TradeInviteAsync(partner.Key, cancellationToken)).ConfigureAwait(false);
+        await game.SendAsync(() => who.Session.Commands.TradeInviteAsync(partner.Key, cancellationToken)).ConfigureAwait(false);
         await PlaySession.UntilAsync(
             () => game.With(() => who.Screens.Get<TradeWindow>().IsOpen || who.Rejections > rejections),
             3,
@@ -604,7 +604,7 @@ public sealed class PlayTools(PlaySession game)
         int slot = game.With(() => game.Slot(who, item));
         int before = game.With(() => who.Screens.Get<TradeWindow>().TradeOffers.Count);
         int rejections = game.With(() => who.Rejections);
-        await game.SendAsync(() => who.Session.TradeOfferAsync(partner, slot, amount, cancellationToken)).ConfigureAwait(false);
+        await game.SendAsync(() => who.Session.Commands.TradeOfferAsync(partner, slot, amount, cancellationToken)).ConfigureAwait(false);
         await PlaySession.UntilAsync(
             () => game.With(() => who.Screens.Get<TradeWindow>().TradeOffers.Count > before || who.Rejections > rejections),
             3,
@@ -631,7 +631,7 @@ public sealed class PlayTools(PlaySession game)
         int version = game.With(() => who.Screens.Get<TradeWindow>().TradeVersion);
         int rejections = game.With(() => who.Rejections);
         bool completes = game.With(() => who.Screens.Get<TradeWindow>().TradePartnerConfirmed);
-        await game.SendAsync(() => who.Session.TradeConfirmAsync(partner, version, cancellationToken)).ConfigureAwait(false);
+        await game.SendAsync(() => who.Session.Commands.TradeConfirmAsync(partner, version, cancellationToken)).ConfigureAwait(false);
 
         // The second confirmation commits, so the answer waits until the window has closed.
         await PlaySession.UntilAsync(
@@ -661,7 +661,7 @@ public sealed class PlayTools(PlaySession game)
         }
 
         int rejections = game.With(() => who.Rejections);
-        await game.SendAsync(() => who.Session.TradeCancelAsync(partner, cancellationToken)).ConfigureAwait(false);
+        await game.SendAsync(() => who.Session.Commands.TradeCancelAsync(partner, cancellationToken)).ConfigureAwait(false);
         await PlaySession.UntilAsync(
             () => game.With(() =>
                 who.Rejections > rejections ||
@@ -839,7 +839,7 @@ public sealed class PlayTools(PlaySession game)
         await Walking.FaceAsync(game, who, Follow(who, keeper), cancellationToken).ConfigureAwait(false);
         int before = game.With(() => who.InteractionChanges);
         int rejections = game.With(() => who.Rejections);
-        await game.SendAsync(() => who.Session.InteractAsync(keeper.Key, cancellationToken)).ConfigureAwait(false);
+        await game.SendAsync(() => who.Session.Commands.InteractAsync(keeper.Key, cancellationToken)).ConfigureAwait(false);
         await PlaySession.UntilAsync(
             () => game.With(() => who.InteractionChanges > before || who.Rejections > rejections),
             3,
@@ -869,7 +869,7 @@ public sealed class PlayTools(PlaySession game)
         int node = game.With(() => who.DialogueNode);
         int shopBefore = game.With(() => who.InteractionChanges);
         int rejectBefore = game.With(() => who.Rejections);
-        await game.SendAsync(() => who.Session.ChooseDialogueAsync(node, opensShop.Value, cancellationToken)).ConfigureAwait(false);
+        await game.SendAsync(() => who.Session.Commands.ChooseDialogueAsync(node, opensShop.Value, cancellationToken)).ConfigureAwait(false);
         await PlaySession.UntilAsync(
             () => game.With(() => who.Screens.Get<ShopWindow>().Shop is not null || who.InteractionChanges > shopBefore || who.Rejections > rejectBefore),
             3,

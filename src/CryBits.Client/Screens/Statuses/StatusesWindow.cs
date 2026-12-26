@@ -87,7 +87,7 @@ public sealed class StatusesWindow(ScreenContext context) : ClientWindow(context
             rows.Add(new ListEntry(
                 Context.Texts.Text(def.Name),
                 canCancel
-                    ? () => Context.Requests.Send(() => Context.Session.CancelStatusAsync(statusId))
+                    ? () => Context.Requests.Send(() => Context.Session.Commands.CancelStatusAsync(statusId))
                     : static () => { },
                 Slot: new ItemSlot(icon, badge, tooltip, Accent: accent)));
         }

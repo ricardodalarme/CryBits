@@ -228,7 +228,7 @@ public sealed class MapMarkBook(ScreenContext context) : ScreenPart(context)
     }
 
     private void Send(SetMapNote note) =>
-        Context.Requests.Send(() => Context.Session.SendModuleCommandAsync(note));
+        Context.Requests.Send(() => Context.Session.Commands.SendModuleCommandAsync(note));
 
     private static MinimapMarkKind KindOf(NpcDefinition npc, string? quest) => quest switch
     {

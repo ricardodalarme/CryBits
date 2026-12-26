@@ -116,7 +116,7 @@ public sealed class ShopWindow : ClientWindow
 
         return _grids.Send(
             [ItemGridKind.Inventory, ItemGridKind.Shop],
-            () => Context.Session.SellAsync(shop, slot.Item, 1));
+            () => Context.Session.Commands.SellAsync(shop, slot.Item, 1));
     }
 
     private bool BuyByDrop(ItemGridDrop drop)
@@ -135,7 +135,7 @@ public sealed class ShopWindow : ClientWindow
         ContentId<ItemDefinition> item = shop.Items[drop.FromIndex].Item;
         return _grids.Send(
             [ItemGridKind.Shop, ItemGridKind.Inventory],
-            () => Context.Session.BuyAsync(id, item, 1));
+            () => Context.Session.Commands.BuyAsync(id, item, 1));
     }
 
     private bool BuyStock(ContentId<ShopDefinition> shop, ShopItem stock)
@@ -147,6 +147,6 @@ public sealed class ShopWindow : ClientWindow
 
         return _grids.Send(
             [ItemGridKind.Shop, ItemGridKind.Inventory],
-            () => Context.Session.BuyAsync(shop, stock.Item, 1));
+            () => Context.Session.Commands.BuyAsync(shop, stock.Item, 1));
     }
 }

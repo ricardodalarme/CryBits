@@ -113,7 +113,7 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context)
 
         return Send(
             [ItemGridKind.Inventory, ItemGridKind.Equipment],
-            () => Context.Session.EquipAsync(index));
+            () => Context.Session.Commands.EquipAsync(index));
     }
 
     /// <summary>Reads one bag slot, if the bag has it.</summary>
