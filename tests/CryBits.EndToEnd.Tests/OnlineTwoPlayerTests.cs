@@ -479,15 +479,54 @@ public sealed partial class OnlineTwoPlayerTests
     {
         await WaitUntilAsync(
             () => client.Runtime.Synchronizer.World.TryGet(client.LocalPlayer.Key, out _), client.Pump, ct);
+        WorldPosition goal = tile.ToWorldCenter();
+        await ApproachAsync(
+            client, goal, at => Math.Abs(at.X - goal.X) + Math.Abs(at.Y - goal.Y) <= 400, ct);
+    }
+
+    /// <summary>Walks until the character stands where <paramref name="arrived"/> says.</summary>
+    /// <remarks>
+    /// The replica lags behind the server, more on a busy machine, and a held heading carries the character
+    /// past a small target. So it runs only while far, then takes single steps and lets each one land.
+    /// </remarks>
+    private static async Task ApproachAsync(
+        LiveClientSession client,
+        WorldPosition goal,
+        Func<WorldPosition, bool> arrived,
+        CancellationToken ct)
+    {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(60));
-        WorldPosition goal = tile.ToWorldCenter();
-        while (Math.Abs(Self(client).Position.World.X - goal.X) + Math.Abs(Self(client).Position.World.Y - goal.Y) > 400)
+        while (true)
         {
-            await StepAsync(client, goal, deadline.Token);
-            await Task.Delay(33, deadline.Token);
+            WorldPosition from = Self(client).Position.World;
+            if (from.DistanceSquared(goal) > 3072L * 3072L)
+            {
+                await StepAsync(client, goal, deadline.Token);
+            }
+            else if (Self(client).Movement is { Moving: true })
+            {
+                await client.Commands.SendMoveAsync(Heading.None, run: false, deadline.Token);
+            }
+            else if (arrived(from))
+            {
+                return;
+            }
+            else
+            {
+                await TapAsync(client, Heading.FromVector(goal.X - from.X, goal.Y - from.Y), deadline.Token);
+            }
+
+            await Task.Delay(50, deadline.Token);
             client.Pump();
         }
+    }
+
+    /// <summary>One step, then stand.</summary>
+    private static async Task TapAsync(LiveClientSession client, Heading heading, CancellationToken ct)
+    {
+        await client.Commands.SendMoveAsync(heading, run: false, ct);
+        await client.Commands.SendMoveAsync(Heading.None, run: false, ct);
     }
 
     private static async Task UseAsync(LiveClientSession client, int placement, CancellationToken ct)
@@ -519,16 +558,9 @@ public sealed partial class OnlineTwoPlayerTests
                 && Nearest(client, EntityKind.Npc) is not null,
             client.Pump,
             ct);
-        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
-        deadline.CancelAfter(TimeSpan.FromSeconds(60));
         ReplicaEntity keeper = Nearest(client, EntityKind.Npc)!;
-        while (Distance(Self(client), keeper) > 1500)
-        {
-            await StepAsync(client, keeper.Position.World, deadline.Token);
-            await Task.Delay(33, deadline.Token);
-            client.Pump();
-        }
-
+        await ApproachAsync(
+            client, keeper.Position.World, at => at.DistanceSquared(keeper.Position.World) <= 1500L * 1500L, ct);
         await FaceAsync(client, keeper.Position.World, ct);
         await client.Commands.InteractAsync(keeper.Key, ct);
         return (keeper, await NextAsync(client, events, ClientEventKind.DialogueShown, ct));
@@ -551,13 +583,8 @@ public sealed partial class OnlineTwoPlayerTests
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(60));
         ReplicaEntity keeper = Nearest(client, EntityKind.Npc)!;
-        while (Distance(Self(client), keeper) > 1500)
-        {
-            await StepAsync(client, keeper.Position.World, deadline.Token);
-            await Task.Delay(33, deadline.Token);
-            client.Pump();
-        }
-
+        await ApproachAsync(
+            client, keeper.Position.World, at => at.DistanceSquared(keeper.Position.World) <= 1500L * 1500L, ct);
         await FaceAsync(client, keeper.Position.World, ct);
         await client.Commands.InteractAsync(keeper.Key, ct);
         ClientEvent dialogue = await NextAsync(client, events, ClientEventKind.DialogueShown, ct);
@@ -886,15 +913,25 @@ public sealed partial class OnlineTwoPlayerTests
     // The talk key uses only what the character faces.
     private static async Task FaceAsync(LiveClientSession client, WorldPosition target, CancellationToken ct)
     {
-        WorldPosition from = Self(client).Position.World;
-        int x = target.X - from.X;
-        int y = target.Y - from.Y;
-        Heading heading = Math.Abs(x) > Math.Abs(y)
-            ? (x < 0 ? Heading.Left : Heading.Right)
-            : (y < 0 ? Heading.Up : Heading.Down);
-        await client.Commands.SendMoveAsync(heading, run: false, ct);
-        await WaitUntilAsync(() => Self(client).Position.Facing == heading.Facing, client.Pump, ct);
-        await client.Commands.SendMoveAsync(Heading.None, run: false, ct);
+        using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        deadline.CancelAfter(TimeSpan.FromSeconds(20));
+        Heading heading;
+
+        // Moves are unreliable, so a lost one is sent again. Each one also moves a step, so the side to
+        // face is read again every time.
+        do
+        {
+            WorldPosition from = Self(client).Position.World;
+            int x = target.X - from.X;
+            int y = target.Y - from.Y;
+            heading = Math.Abs(x) > Math.Abs(y)
+                ? (x < 0 ? Heading.Left : Heading.Right)
+                : (y < 0 ? Heading.Up : Heading.Down);
+            await TapAsync(client, heading, deadline.Token);
+            await Task.Delay(100, deadline.Token);
+            client.Pump();
+        }
+        while (Self(client).Position.Facing != heading.Facing || Self(client).Movement is { Moving: true });
     }
 
     private static Task<ClientCommandResult> StepAsync(LiveClientSession client, WorldPosition to, CancellationToken ct)
@@ -1094,6 +1131,11 @@ public sealed partial class OnlineTwoPlayerTests
                     alice.Pump();
                 }
 
+                await ApproachAsync(
+                    alice,
+                    keeper.Position.World,
+                    at => at.DistanceSquared(keeper.Position.World) <= 1500L * 1500L,
+                    shopDeadline.Token);
                 await FaceAsync(alice, keeper.Position.World, shopDeadline.Token);
                 await alice.Commands.InteractAsync(keeper.Key, shopDeadline.Token);
                 ClientEvent dialogue = await NextAsync(alice, events, ClientEventKind.DialogueShown, shopDeadline.Token);
