@@ -27,6 +27,7 @@ public sealed class MapExplorer : ViewModelBase
     private readonly ObservableCollection<MapExplorerEntry> _filteredMaps = [];
     private MapExplorerEntry? _selectedMapEntry;
     private string _mapFilter = string.Empty;
+    private bool _replacingChoices;
 
     /// <summary>The map picker labels.</summary>
     public IReadOnlyList<string> Choices => _mapChoices;
@@ -74,7 +75,7 @@ public sealed class MapExplorer : ViewModelBase
     /// <summary>The selected map index.</summary>
     public int SelectedIndex
     {
-        get => _draft.IndexOfMap(_draft.SelectedMapId);
+        get => _replacingChoices ? -1 : _draft.IndexOfMap(_draft.SelectedMapId);
         set
         {
             if (value < 0 || value >= _draft.MapIds.Length || value == _draft.IndexOfMap(_draft.SelectedMapId))
@@ -219,13 +220,26 @@ public sealed class MapExplorer : ViewModelBase
 
     internal void Rebuild()
     {
-        _mapChoices.Clear();
+        string[] names = [.. _draft.Maps.Select(map => _draft.Text(map.Definition.Name))];
         _allMapEntries.Clear();
-        foreach (MapContent map in _draft.Maps)
+        foreach (var (map, name) in _draft.Maps.Zip(names))
         {
-            var name = _draft.Text(map.Definition.Name);
-            _mapChoices.Add(name);
             _allMapEntries.Add(new MapExplorerEntry(map.Definition.Id, name));
+        }
+
+        if (!names.SequenceEqual(_mapChoices, StringComparer.Ordinal))
+        {
+            // The picker drops its selection with its items, but the binding only pushes an index
+            // that differs from the last one it read, so it is shown "none" first.
+            _replacingChoices = true;
+            _mapChoices.Clear();
+            foreach (var name in names)
+            {
+                _mapChoices.Add(name);
+            }
+
+            OnPropertyChanged(nameof(SelectedIndex));
+            _replacingChoices = false;
         }
 
         OnPropertyChanged(nameof(SelectedIndex));

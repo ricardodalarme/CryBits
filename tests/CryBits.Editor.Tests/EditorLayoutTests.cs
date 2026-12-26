@@ -162,6 +162,32 @@ public sealed class EditorLayoutTests
         });
 
     [Fact]
+    public Task MapPicker_StillShowsTheMapAfterPickingOrRenamingOne() => AvaloniaTestHost.Run(() =>
+    {
+        var baseSnapshot = MapTestData.TwoMapBase();
+        using var session = new EditorWorkspaceSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
+        using var module = new MapEditorViewModel();
+        module.AttachSession(session);
+        var view = new MapModuleView { DataContext = module };
+        var window = new Window { Content = view, Width = 1440, Height = 900 };
+        window.Show();
+        AvaloniaTestHost.Pump();
+        var picker = Named<ComboBox>(view, "Map");
+
+        module.Explorer.SelectedEntry = module.Explorer.FilteredMaps[1];
+        AvaloniaTestHost.Pump();
+        Assert.Equal(1, picker.SelectedIndex);
+
+        picker.SelectedIndex = 0;
+        AvaloniaTestHost.Pump();
+        Assert.Equal(0, picker.SelectedIndex);
+        Assert.Equal(module.Explorer.FilteredMaps[0], module.Explorer.SelectedEntry);
+
+        window.Close();
+        AvaloniaTestHost.Pump();
+    });
+
+    [Fact]
     public Task ToolButtons_ChooseTheActiveToolAndKeepTheClickedToggleChecked() => AvaloniaTestHost.Run(() =>
     {
         var baseSnapshot = MapTestData.PaintableBase();
