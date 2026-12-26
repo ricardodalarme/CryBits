@@ -408,10 +408,10 @@ public sealed class EditorAgent
 
         var maps = _shell.MapModule;
         _shell.SelectedModule = maps;
-        maps.NewMapName = name.Trim();
-        maps.NewMapWidth = width;
-        maps.NewMapHeight = height;
-        if (!maps.CreateMap())
+        maps.Explorer.NewMapName = name.Trim();
+        maps.Explorer.NewMapWidth = width;
+        maps.Explorer.NewMapHeight = height;
+        if (!maps.Explorer.CreateMap())
         {
             throw new InvalidOperationException(maps.Status);
         }
@@ -447,14 +447,14 @@ public sealed class EditorAgent
 
         var maps = _shell.MapModule;
         _shell.SelectedModule = maps;
-        if (maps.Palette.Count == 0)
+        if (maps.Brush.Entries.Count == 0)
         {
             throw new InvalidOperationException("paint_tiles: the map has no tileset palette.");
         }
 
-        if (maps.SelectedPaletteIndex < 0)
+        if (maps.Brush.SelectedIndex < 0)
         {
-            maps.SelectedPaletteIndex = 0;
+            maps.Brush.SelectedIndex = 0;
         }
 
         if (layer >= 0 && layer < maps.LayerNames.Count)
@@ -462,14 +462,14 @@ public sealed class EditorAgent
             maps.ActiveLayerIndex = layer;
         }
 
-        maps.PaintSourceX = sourceX;
-        maps.PaintSourceY = sourceY;
+        maps.Brush.SourceX = sourceX;
+        maps.Brush.SourceY = sourceY;
         var painted = false;
         for (var ty = y; ty < y + height; ty++)
         {
             for (var tx = x; tx < x + width; tx++)
             {
-                if (maps.Paint(new TilePosition(tx, ty), continueStroke: painted))
+                if (maps.Tiles.Paint(new TilePosition(tx, ty), continueStroke: painted))
                 {
                     painted = true;
                 }

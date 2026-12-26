@@ -60,24 +60,24 @@ public sealed class EmptyFolderTests : IDisposable
         tilesets.NewImage = tilesets.Images.Single(static image => image.Label == "tiles-nature.png");
         Assert.True(tilesets.CreateTileset(), tilesets.Status);
 
-        maps.NewMapName = "First village";
-        maps.NewMapWidth = 20;
-        maps.NewMapHeight = 14;
-        Assert.True(maps.CreateMap(), maps.Status);
-        Assert.Equal("Meadow", Assert.Single(maps.Palette).DisplayText);
-        maps.PaintSourceX = 32;
+        maps.Explorer.NewMapName = "First village";
+        maps.Explorer.NewMapWidth = 20;
+        maps.Explorer.NewMapHeight = 14;
+        Assert.True(maps.Explorer.CreateMap(), maps.Status);
+        Assert.Equal("Meadow", Assert.Single(maps.Brush.Entries).DisplayText);
+        maps.Brush.SourceX = 32;
         for (var x = 0; x < 20; x++)
         {
             for (var y = 0; y < 14; y++)
             {
-                Assert.True(maps.Paint(new TilePosition(x, y), continueStroke: false), maps.Status);
+                Assert.True(maps.Tiles.Paint(new TilePosition(x, y), continueStroke: false), maps.Status);
             }
         }
 
         SetMapProperty(maps, "Darkness", 40);
         SetMapProperty(maps, "Indoors", true);
         shell.Undo();
-        Assert.False(maps.Map!.Definition.Environment.Indoors);
+        Assert.False(maps.Draft.Map!.Definition.Environment.Indoors);
         shell.Redo();
 
         definitions.SelectedKind = DefinitionEditorKind.Class;
@@ -127,7 +127,7 @@ public sealed class EmptyFolderTests : IDisposable
         Assert.Single(definitions.Definitions);
 
         maps.ActiveTool = MapToolKind.Npc;
-        Assert.True(maps.PlaceNpc(new TilePosition(8, 6), maps.SelectedNpc!.Value), maps.Status);
+        Assert.True(maps.Placements.PlaceNpc(new TilePosition(8, 6), maps.Npcs.Selected!.Value), maps.Status);
         await shell.SaveAsync(ct);
         Assert.True(shell.StatusMessage == "Saved.", $"{shell.StatusMessage} {string.Join(" | ", shell.Diagnostics.Select(static item => item.Message))}");
 
@@ -163,7 +163,7 @@ public sealed class EmptyFolderTests : IDisposable
 
     private static void SetMapProperty(MapEditorViewModel maps, string property, object? value)
     {
-        var adapter = maps.MapProperties!;
+        var adapter = maps.Properties.Adapter!;
         var descriptor = adapter.GetProperties()[property]!;
         descriptor.SetValue(adapter, value);
     }

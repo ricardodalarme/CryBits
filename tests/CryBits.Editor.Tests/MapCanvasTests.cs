@@ -130,18 +130,18 @@ public sealed class MapCanvasTests
         using var module = new MapEditorViewModel();
         module.AttachSession(session);
         var invalidations = 0;
-        module.FrameInvalidated += (_, _) => invalidations++;
+        module.Canvas.FrameInvalidated += (_, _) => invalidations++;
 
-        MapCanvasFrame first = module.BuildFrame(640, 480)!;
-        Assert.Same(first, module.BuildFrame(640, 480));
+        MapCanvasFrame first = module.Canvas.BuildFrame(640, 480)!;
+        Assert.Same(first, module.Canvas.BuildFrame(640, 480));
         Assert.Equal(0, invalidations);
 
-        module.PanByScreen(1, 0);
+        module.Canvas.PanByScreen(1, 0);
         Assert.Equal(1, invalidations);
 
-        MapCanvasFrame second = module.BuildFrame(640, 480)!;
+        MapCanvasFrame second = module.Canvas.BuildFrame(640, 480)!;
         Assert.NotSame(first, second);
-        Assert.Same(second, module.BuildFrame(640, 480));
+        Assert.Same(second, module.Canvas.BuildFrame(640, 480));
     }
 
     [Theory]

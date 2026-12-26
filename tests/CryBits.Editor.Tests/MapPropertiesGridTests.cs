@@ -61,56 +61,56 @@ public sealed class MapPropertiesGridTests : IDisposable
         var villageId = ProjectFolder.Open(_game).Snapshot.Maps.Items
             .Single(static map => map.Definition.Name.Value == "map.village.name")
             .Definition.Id;
-        maps.SelectMap(villageId);
+        maps.Draft.SelectMap(villageId);
         AvaloniaTestHost.Pump();
 
-        var original = maps.Map!.Definition;
-        var musicChoice = maps.MusicChoices.First(choice =>
+        var original = maps.Draft.Map!.Definition;
+        var musicChoice = maps.Properties.MusicChoices.First(choice =>
             choice.Id is not null && choice.Id != original.Environment.Music);
         var musicId = musicChoice.Id!.Value;
         var music = new ReferenceChoice(musicId.Value.ToString("D"), musicChoice.Label);
         Assert.NotEqual(musicId, original.Environment.Music);
 
         Set(maps, "Indoors", true);
-        Assert.True(maps.Map!.Definition.Environment.Indoors);
+        Assert.True(maps.Draft.Map!.Definition.Environment.Indoors);
         Assert.False(original.Environment.Indoors);
-        var afterWeather = maps.Map.Definition;
+        var afterWeather = maps.Draft.Map.Definition;
 
         Set(maps, "Darkness", 40);
-        Assert.Equal(40, maps.Map!.Definition.Environment.Darkness);
+        Assert.Equal(40, maps.Draft.Map!.Definition.Environment.Darkness);
         Assert.Equal(0, afterWeather.Environment.Darkness);
-        Assert.True(maps.Map.Definition.Environment.Indoors);
-        var afterLight = maps.Map.Definition;
+        Assert.True(maps.Draft.Map.Definition.Environment.Indoors);
+        var afterLight = maps.Draft.Map.Definition;
 
         Set(maps, "Music", music);
-        Assert.Equal(musicId, maps.Map!.Definition.Environment.Music);
+        Assert.Equal(musicId, maps.Draft.Map!.Definition.Environment.Music);
         Assert.Equal(original.Environment.Music, afterLight.Environment.Music);
-        Assert.Equal(40, maps.Map.Definition.Environment.Darkness);
-        Assert.NotSame(original, maps.Map.Definition);
+        Assert.Equal(40, maps.Draft.Map.Definition.Environment.Darkness);
+        Assert.NotSame(original, maps.Draft.Map.Definition);
 
         shell.Undo();
         AvaloniaTestHost.Pump();
-        Assert.Equal(original.Environment.Music, maps.Map!.Definition.Environment.Music);
-        Assert.Equal(40, maps.Map.Definition.Environment.Darkness);
-        Assert.True(maps.Map.Definition.Environment.Indoors);
+        Assert.Equal(original.Environment.Music, maps.Draft.Map!.Definition.Environment.Music);
+        Assert.Equal(40, maps.Draft.Map.Definition.Environment.Darkness);
+        Assert.True(maps.Draft.Map.Definition.Environment.Indoors);
 
         shell.Undo();
         AvaloniaTestHost.Pump();
-        Assert.Equal(0, maps.Map!.Definition.Environment.Darkness);
-        Assert.True(maps.Map.Definition.Environment.Indoors);
+        Assert.Equal(0, maps.Draft.Map!.Definition.Environment.Darkness);
+        Assert.True(maps.Draft.Map.Definition.Environment.Indoors);
 
         shell.Undo();
         AvaloniaTestHost.Pump();
-        Assert.False(maps.Map!.Definition.Environment.Indoors);
+        Assert.False(maps.Draft.Map!.Definition.Environment.Indoors);
         Assert.False(shell.IsDirty);
 
         shell.Redo();
         shell.Redo();
         shell.Redo();
         AvaloniaTestHost.Pump();
-        Assert.True(maps.Map!.Definition.Environment.Indoors);
-        Assert.Equal(40, maps.Map.Definition.Environment.Darkness);
-        Assert.Equal(musicId, maps.Map.Definition.Environment.Music);
+        Assert.True(maps.Draft.Map!.Definition.Environment.Indoors);
+        Assert.Equal(40, maps.Draft.Map.Definition.Environment.Darkness);
+        Assert.Equal(musicId, maps.Draft.Map.Definition.Environment.Music);
 
         await shell.SaveAsync(ct);
         Assert.Equal("Saved.", shell.StatusMessage);
@@ -119,18 +119,18 @@ public sealed class MapPropertiesGridTests : IDisposable
         Assert.Equal(40, saved.Definition.Environment.Darkness);
         Assert.Equal(musicId, saved.Definition.Environment.Music);
 
-        var pictureChoice = maps.FogChoices.First(static choice => choice.Id is not null);
+        var pictureChoice = maps.Properties.FogChoices.First(static choice => choice.Id is not null);
         var pictureId = pictureChoice.Id!.Value;
         Set(maps, "ShowMinimap", false);
         Set(maps, "MinimapPicture", new ReferenceChoice(pictureId.Value.ToString("D"), pictureChoice.Label));
-        Assert.False(maps.Map!.Definition.Minimap.Enabled);
-        Assert.Equal(pictureId, maps.Map.Definition.Minimap.Picture);
+        Assert.False(maps.Draft.Map!.Definition.Minimap.Enabled);
+        Assert.Equal(pictureId, maps.Draft.Map.Definition.Minimap.Picture);
 
         shell.Undo();
         shell.Undo();
         AvaloniaTestHost.Pump();
-        Assert.True(maps.Map!.Definition.Minimap.Enabled);
-        Assert.Null(maps.Map.Definition.Minimap.Picture);
+        Assert.True(maps.Draft.Map!.Definition.Minimap.Enabled);
+        Assert.Null(maps.Draft.Map.Definition.Minimap.Picture);
 
         shell.Redo();
         shell.Redo();
@@ -156,41 +156,41 @@ public sealed class MapPropertiesGridTests : IDisposable
         using var module = new MapEditorViewModel();
         module.AttachSession(session);
 
-        var original = module.Map!.Definition;
+        var original = module.Draft.Map!.Definition;
         Set(module, "Name", "Dusk Village");
-        Assert.Equal("Dusk Village", TextOf(session, module.Map!.Definition.Name));
+        Assert.Equal("Dusk Village", TextOf(session, module.Draft.Map!.Definition.Name));
         Assert.Equal("Test Map", baseSnapshot.Localization.Get(original.Name));
-        Assert.Equal(original.Name, module.Map.Definition.Name);
+        Assert.Equal(original.Name, module.Draft.Map.Definition.Name);
 
         session.Undo();
-        Assert.Equal("Test Map", TextOf(session, module.Map!.Definition.Name));
+        Assert.Equal("Test Map", TextOf(session, module.Draft.Map!.Definition.Name));
 
         Set(module, "Width", 50);
-        Assert.Equal(50, module.Map!.Definition.Bounds.Width);
+        Assert.Equal(50, module.Draft.Map!.Definition.Bounds.Width);
         Assert.Equal(64, original.Bounds.Width);
         session.Undo();
 
         Set(module, "Height", 30);
-        Assert.Equal(30, module.Map!.Definition.Bounds.Height);
+        Assert.Equal(30, module.Draft.Map!.Definition.Bounds.Height);
         Assert.Equal(64, original.Bounds.Height);
         session.Undo();
 
         var fog = new ReferenceChoice(EditorTestData.TextureId.Value.ToString("D"), "tiles-nature.png");
         Set(module, "Fog", fog);
-        Assert.Equal(EditorTestData.TextureId, module.Map!.Definition.Environment.FogTexture);
+        Assert.Equal(EditorTestData.TextureId, module.Draft.Map!.Definition.Environment.FogTexture);
         Assert.Null(original.Environment.FogTexture);
         session.Undo();
-        Assert.Null(module.Map!.Definition.Environment.FogTexture);
+        Assert.Null(module.Draft.Map!.Definition.Environment.FogTexture);
 
-        var adapter = module.MapProperties!;
+        var adapter = module.Properties.Adapter!;
         var width = adapter.GetProperties()["Width"]!;
         var exception = Assert.Throws<ArgumentException>(() => width.SetValue(adapter, 0));
         Assert.Contains("1 to 1024", exception.Message, StringComparison.Ordinal);
-        Assert.Equal(64, module.Map!.Definition.Bounds.Width);
+        Assert.Equal(64, module.Draft.Map!.Definition.Bounds.Width);
 
         var name = adapter.GetProperties()["Name"]!;
         Assert.Throws<ArgumentException>(() => name.SetValue(adapter, "  "));
-        Assert.Equal("Test Map", TextOf(session, module.Map!.Definition.Name));
+        Assert.Equal("Test Map", TextOf(session, module.Draft.Map!.Definition.Name));
     }
 
     [Fact]
@@ -231,28 +231,28 @@ public sealed class MapPropertiesGridTests : IDisposable
         var name = Assert.IsType<TextBox>(CellFor(grid!, "Name"));
         name.Text = "Meadow";
         AvaloniaTestHost.Pump();
-        Assert.Equal("Test Map", TextOf(session, module.Map!.Definition.Name));
+        Assert.Equal("Test Map", TextOf(session, module.Draft.Map!.Definition.Name));
         name.RaiseEvent(new FocusChangedEventArgs(InputElement.LostFocusEvent) { OldFocusedElement = name });
         AvaloniaTestHost.Pump();
-        Assert.Equal("Meadow", TextOf(session, module.Map!.Definition.Name));
+        Assert.Equal("Meadow", TextOf(session, module.Draft.Map!.Definition.Name));
         session.Undo();
         AvaloniaTestHost.Pump();
-        Assert.Equal("Test Map", TextOf(session, module.Map!.Definition.Name));
+        Assert.Equal("Test Map", TextOf(session, module.Draft.Map!.Definition.Name));
         Assert.Equal("Test Map", Assert.IsType<TextBox>(CellFor(grid!, "Name")).Text);
 
-        var original = module.Map!.Definition;
+        var original = module.Draft.Map!.Definition;
 
         var indoors = Assert.IsAssignableFrom<CheckBox>(CellFor(grid!, "Indoors"));
         indoors.IsChecked = true;
         AvaloniaTestHost.Pump();
-        Assert.True(module.Map!.Definition.Environment.Indoors);
+        Assert.True(module.Draft.Map!.Definition.Environment.Indoors);
         Assert.False(original.Environment.Indoors);
 
         var light = Assert.IsAssignableFrom<NumericUpDown>(CellFor(grid!, "Darkness"));
         light.Value = 40;
         light.RaiseEvent(new FocusChangedEventArgs(InputElement.LostFocusEvent) { OldFocusedElement = light });
         AvaloniaTestHost.Pump();
-        Assert.Equal(40, module.Map!.Definition.Environment.Darkness);
+        Assert.Equal(40, module.Draft.Map!.Definition.Environment.Darkness);
         Assert.Equal(0, original.Environment.Darkness);
 
         var music = Assert.IsType<ReferencePickerControl>(CellFor(grid!, "Music"));
@@ -271,30 +271,30 @@ public sealed class MapPropertiesGridTests : IDisposable
         AvaloniaTestHost.Pump();
         list.SelectedItem = list.ItemsSource!.Cast<ReferenceChoice>().Single(choice => choice.Id == musicId.Value.ToString("D"));
         AvaloniaTestHost.Pump();
-        Assert.Equal(musicId, module.Map!.Definition.Environment.Music);
+        Assert.Equal(musicId, module.Draft.Map!.Definition.Environment.Music);
 
         var clear = music.GetVisualDescendants().OfType<Button>()
             .Single(static button => AutomationProperties.GetName(button) == "Clear Music");
         clear.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
         AvaloniaTestHost.Pump();
-        Assert.Null(module.Map!.Definition.Environment.Music);
+        Assert.Null(module.Draft.Map!.Definition.Environment.Music);
 
         session.Undo();
         AvaloniaTestHost.Pump();
-        Assert.Equal(musicId, module.Map!.Definition.Environment.Music);
+        Assert.Equal(musicId, module.Draft.Map!.Definition.Environment.Music);
 
         session.Undo();
         AvaloniaTestHost.Pump();
-        Assert.Null(module.Map!.Definition.Environment.Music);
+        Assert.Null(module.Draft.Map!.Definition.Environment.Music);
 
         session.Undo();
         AvaloniaTestHost.Pump();
-        Assert.Equal(0, module.Map!.Definition.Environment.Darkness);
-        Assert.True(module.Map.Definition.Environment.Indoors);
+        Assert.Equal(0, module.Draft.Map!.Definition.Environment.Darkness);
+        Assert.True(module.Draft.Map.Definition.Environment.Indoors);
 
         session.Undo();
         AvaloniaTestHost.Pump();
-        Assert.False(module.Map!.Definition.Environment.Indoors);
+        Assert.False(module.Draft.Map!.Definition.Environment.Indoors);
         Assert.False(Assert.IsAssignableFrom<CheckBox>(CellFor(grid!, "Indoors")).IsChecked);
         Assert.Equal(0, Assert.IsAssignableFrom<NumericUpDown>(CellFor(grid!, "Darkness")).Value);
 
@@ -302,7 +302,7 @@ public sealed class MapPropertiesGridTests : IDisposable
         width.Value = 0;
         width.RaiseEvent(new FocusChangedEventArgs(InputElement.LostFocusEvent) { OldFocusedElement = width });
         AvaloniaTestHost.Pump();
-        Assert.Equal(64, module.Map!.Definition.Bounds.Width);
+        Assert.Equal(64, module.Draft.Map!.Definition.Bounds.Width);
         Assert.NotEmpty(DataValidationErrors.GetErrors(width) ?? []);
 
         window.Close();
@@ -311,7 +311,7 @@ public sealed class MapPropertiesGridTests : IDisposable
 
     private static void Set(MapEditorViewModel module, string property, object? value)
     {
-        var adapter = module.MapProperties!;
+        var adapter = module.Properties.Adapter!;
         var descriptor = adapter.GetProperties()[property]!;
         descriptor.SetValue(adapter, value);
     }

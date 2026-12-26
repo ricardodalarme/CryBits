@@ -68,7 +68,7 @@ public sealed partial class ShellViewModel
         try
         {
             string? mapName = null;
-            if (_mapModule.Map is { } map)
+            if (_mapModule.Draft.Map is { } map)
             {
                 mapName = session.TryGetDraftSnapshot(out var draft)
                     && draft.Localization.TryGet(map.Definition.Name, out string? text)
@@ -81,7 +81,7 @@ public sealed partial class ShellViewModel
                     new EditorPlayRequest(
                         folder.Folder.Path,
                         SaveForPlayAsync,
-                        _mapModule.Map?.Definition.Id,
+                        _mapModule.Draft.Map?.Definition.Id,
                         mapName),
                     ct)
                 .ConfigureAwait(true);

@@ -91,13 +91,13 @@ public sealed class EditorLayoutTests
             AvaloniaTestHost.Pump();
 
             var palette = Named<ComboBox>(view, "Tileset palette");
-            Assert.Equal(module.Palette.Count, palette.ItemCount);
+            Assert.Equal(module.Brush.Entries.Count, palette.ItemCount);
             var picker = Assert.Single(view.GetVisualDescendants().OfType<TilePickerControl>());
             var layers = Named<ListBox>(view, "Layers");
             Assert.Equal(module.LayerNames.Count, layers.ItemCount);
 
             var mapSelector = Named<ComboBox>(view, "Map");
-            Assert.Equal(module.MapChoices.Count, mapSelector.ItemCount);
+            Assert.Equal(module.Explorer.Choices.Count, mapSelector.ItemCount);
             var paint = Named<ToggleButton>(view, "Tool Paint");
             Assert.True(paint.IsChecked);
             var select = Named<ToggleButton>(view, "Tool Select");
@@ -126,7 +126,7 @@ public sealed class EditorLayoutTests
             Assert.NotNull(filter);
 
             var grid = Named<PropertyGrid>(view, "Map properties");
-            Assert.Same(module.MapProperties, grid.DataContext);
+            Assert.Same(module.Properties.Adapter, grid.DataContext);
             var tabs = Named<TabControl>(view, "Map properties and inspector");
             Assert.Equal(
                 ["Properties", "Inspector"],
@@ -137,14 +137,14 @@ public sealed class EditorLayoutTests
             Assert.True(Named<ComboBox>(view, "Warp map").IsEffectivelyVisible);
             Assert.True(Named<TextBox>(view, "Attribute light").IsEffectivelyVisible);
 
-            module.MapFilter = "missing";
+            module.Explorer.Filter = "missing";
             AvaloniaTestHost.Pump();
-            Assert.Empty(module.FilteredMaps);
+            Assert.Empty(module.Explorer.FilteredMaps);
             Assert.Equal(0, explorer.ItemCount);
-            Assert.Single(module.MapChoices);
-            module.MapFilter = string.Empty;
+            Assert.Single(module.Explorer.Choices);
+            module.Explorer.Filter = string.Empty;
             AvaloniaTestHost.Pump();
-            Assert.Single(module.FilteredMaps);
+            Assert.Single(module.Explorer.FilteredMaps);
             Assert.Equal(1, explorer.ItemCount);
 
             tabs.SelectedIndex = 0;
@@ -205,35 +205,35 @@ public sealed class EditorLayoutTests
         using var module = new MapEditorViewModel();
         module.AttachSession(session);
 
-        Assert.Equal(2, module.FilteredMaps.Count);
-        Assert.Equal(module.FilteredMaps.Count, module.MapChoices.Count);
+        Assert.Equal(2, module.Explorer.FilteredMaps.Count);
+        Assert.Equal(module.Explorer.FilteredMaps.Count, module.Explorer.Choices.Count);
 
-        module.MapFilter = "test";
-        Assert.Equal(2, module.FilteredMaps.Count);
-        module.MapFilter = "missing";
-        Assert.Empty(module.FilteredMaps);
-        Assert.Null(module.SelectedMapEntry);
-        Assert.Equal(2, module.MapChoices.Count);
-        module.MapFilter = string.Empty;
-        Assert.Equal(2, module.FilteredMaps.Count);
-        Assert.NotNull(module.SelectedMapEntry);
+        module.Explorer.Filter = "test";
+        Assert.Equal(2, module.Explorer.FilteredMaps.Count);
+        module.Explorer.Filter = "missing";
+        Assert.Empty(module.Explorer.FilteredMaps);
+        Assert.Null(module.Explorer.SelectedEntry);
+        Assert.Equal(2, module.Explorer.Choices.Count);
+        module.Explorer.Filter = string.Empty;
+        Assert.Equal(2, module.Explorer.FilteredMaps.Count);
+        Assert.NotNull(module.Explorer.SelectedEntry);
 
-        var second = module.FilteredMaps[1];
-        module.SelectedMapEntry = second;
-        Assert.Equal(second.Id, module.Map!.Definition.Id);
-        Assert.Same(module.FilteredMaps[1], module.SelectedMapEntry);
+        var second = module.Explorer.FilteredMaps[1];
+        module.Explorer.SelectedEntry = second;
+        Assert.Equal(second.Id, module.Draft.Map!.Definition.Id);
+        Assert.Same(module.Explorer.FilteredMaps[1], module.Explorer.SelectedEntry);
 
-        module.DeleteMapCommand.Execute(null);
-        Assert.Single(module.FilteredMaps);
-        Assert.Single(module.MapChoices);
+        module.Explorer.DeleteMapCommand.Execute(null);
+        Assert.Single(module.Explorer.FilteredMaps);
+        Assert.Single(module.Explorer.Choices);
 
-        module.NewMapName = "Bonus glade";
-        module.NewMapWidth = 12;
-        module.NewMapHeight = 9;
-        Assert.True(module.NewMapCommand.CanExecute(null));
-        module.NewMapCommand.Execute(null);
-        Assert.Equal(2, module.FilteredMaps.Count);
-        Assert.Contains(module.FilteredMaps, static entry => entry.Name == "Bonus glade");
+        module.Explorer.NewMapName = "Bonus glade";
+        module.Explorer.NewMapWidth = 12;
+        module.Explorer.NewMapHeight = 9;
+        Assert.True(module.Explorer.NewMapCommand.CanExecute(null));
+        module.Explorer.NewMapCommand.Execute(null);
+        Assert.Equal(2, module.Explorer.FilteredMaps.Count);
+        Assert.Contains(module.Explorer.FilteredMaps, static entry => entry.Name == "Bonus glade");
     }
 
     private static void AssertCommand(Visual root, string automationName, System.Windows.Input.ICommand expected)

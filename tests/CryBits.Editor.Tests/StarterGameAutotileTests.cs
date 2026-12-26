@@ -42,13 +42,13 @@ public sealed class StarterGameAutotileTests : IDisposable
         using var session = new EditorWorkspaceSession(folder.Snapshot, store);
         using var module = new MapEditorViewModel();
         module.AttachSession(session);
-        module.SelectedMapIndex = module.MapChoices.ToList().IndexOf("Clearing village");
-        Assert.True(module.SelectedMapIndex >= 0);
+        module.Explorer.SelectedIndex = module.Explorer.Choices.ToList().IndexOf("Clearing village");
+        Assert.True(module.Explorer.SelectedIndex >= 0);
 
         var waterIndex = -1;
-        for (var i = 0; i < module.Palette.Count; i++)
+        for (var i = 0; i < module.Brush.Entries.Count; i++)
         {
-            if (module.Palette[i].Autotile is { Name: "water" })
+            if (module.Brush.Entries[i].Autotile is { Name: "water" })
             {
                 waterIndex = i;
                 break;
@@ -56,7 +56,7 @@ public sealed class StarterGameAutotileTests : IDisposable
         }
 
         Assert.True(waterIndex >= 0);
-        module.SelectedPaletteIndex = waterIndex;
+        module.Brush.SelectedIndex = waterIndex;
         foreach (TilePosition tile in new[]
         {
             new TilePosition(2, 2),
@@ -65,7 +65,7 @@ public sealed class StarterGameAutotileTests : IDisposable
             new TilePosition(3, 3),
         })
         {
-            Assert.True(module.Paint(tile, continueStroke: false));
+            Assert.True(module.Tiles.Paint(tile, continueStroke: false));
         }
 
         Assert.True(session.TryGetDraftSnapshot(out var draft));

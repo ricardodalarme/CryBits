@@ -98,14 +98,14 @@ public sealed class StarterGameEditingTests : IDisposable
         Assert.Empty(dialogs.Errors);
         Assert.Empty(shell.Diagnostics);
         var maps = (MapEditorViewModel)shell.Modules.Single(static module => module.Id == "maps");
-        Assert.Equal(["Clearing village", "Cyclops cave", "Old wilds", "Village house"], maps.MapChoices.Order(StringComparer.Ordinal));
-        Assert.Contains("Nature", maps.Palette.Select(static entry => entry.DisplayText));
-        Assert.NotNull(maps.SelectedPaletteImage);
+        Assert.Equal(["Clearing village", "Cyclops cave", "Old wilds", "Village house"], maps.Explorer.Choices.Order(StringComparer.Ordinal));
+        Assert.Contains("Nature", maps.Brush.Entries.Select(static entry => entry.DisplayText));
+        Assert.NotNull(maps.Brush.Image);
         Screenshot(window, "maps");
 
-        maps.SelectedPaletteIndex = 1;
-        maps.PaintSourceX = 32;
-        Assert.True(maps.Paint(new TilePosition(3, 3), continueStroke: false));
+        maps.Brush.SelectedIndex = 1;
+        maps.Brush.SourceX = 32;
+        Assert.True(maps.Tiles.Paint(new TilePosition(3, 3), continueStroke: false));
         var rules = (RulesEditorViewModel)shell.Modules.Single(static module => module.Id == "rules");
         var damage = rules.Fields.Single(static field => field.Label == "Base damage");
         shell.SelectedModule = rules;

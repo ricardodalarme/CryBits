@@ -81,11 +81,11 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         _play.Changed += OnPlayChanged;
         _mapModule = new MapEditorViewModel(_images)
         {
-            BlankTile = EnsureBlankTile,
-            AssetName = _images.NameOf,
+            Explorer = { BlankTile = EnsureBlankTile },
+            Draft = { AssetName = _images.NameOf },
         };
         _mapModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
-        _mapModule.EditEventRequested += OnEditEventRequested;
+        _mapModule.Objects.EditEventRequested += OnEditEventRequested;
         _definitionModule = new DefinitionEditorViewModel(
             _images.NameOf,
             assetThumbnail: id => _images.FileOf(id),
@@ -428,7 +428,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         _play.Dispose();
         _validation.Dispose();
         _mapModule.DiagnosticsChanged -= OnModuleDiagnosticsChanged;
-        _mapModule.EditEventRequested -= OnEditEventRequested;
+        _mapModule.Objects.EditEventRequested -= OnEditEventRequested;
         _mapModule.DetachSession();
         _mapModule.Dispose();
         _definitionModule.DiagnosticsChanged -= OnModuleDiagnosticsChanged;

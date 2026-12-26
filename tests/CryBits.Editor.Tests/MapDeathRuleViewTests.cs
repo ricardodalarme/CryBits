@@ -49,15 +49,15 @@ public sealed class MapDeathRuleViewTests : IDisposable
 
         foreach (var id in new[] { cave.Id, village.Id, cave.Id })
         {
-            maps.SelectMap(id);
+            maps.Draft.SelectMap(id);
             AvaloniaTestHost.Pump();
         }
 
         var picker = window.GetVisualDescendants().OfType<ComboBox>()
             .Single(static box => AutomationProperties.GetName(box) == "Return map");
-        Assert.Equal(cave.Death, maps.Map!.Definition.Death);
+        Assert.Equal(cave.Death, maps.Draft.Map!.Definition.Death);
         Assert.False(shell.IsDirty);
-        Assert.Equal(maps.ReturnMapIndex, picker.SelectedIndex);
+        Assert.Equal(maps.Rules.ReturnMapIndex, picker.SelectedIndex);
         Assert.NotEqual(0, picker.SelectedIndex);
         window.Close();
     });

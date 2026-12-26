@@ -27,14 +27,14 @@ public sealed class MapToolTests
     {
         using var session = Session(out _);
         using var module = Module(session);
-        module.PaintSourceX = 256;
-        module.PaintSourceY = 1024;
+        module.Brush.SourceX = 256;
+        module.Brush.SourceY = 1024;
         var tile = new TilePosition(1, 1);
 
-        Assert.True(module.Paint(tile, continueStroke: false));
+        Assert.True(module.Tiles.Paint(tile, continueStroke: false));
 
-        module.SelectTile(tile);
-        var painted = module.Selection!.Ground!.Value;
+        module.Inspector.SelectTile(tile);
+        var painted = module.Inspector.Selection!.Ground!.Value;
         Assert.Equal((256, 1024), (painted.SourceX, painted.SourceY));
     }
 
@@ -44,24 +44,24 @@ public sealed class MapToolTests
         using var session = Session(out _);
         using var module = Module(session);
         var tile = new TilePosition(1, 1);
-        Assert.True(module.PlaceNpc(tile, MapTestData.Npc()));
-        module.SelectTile(tile);
-        Assert.True(module.HasNpcSelection);
+        Assert.True(module.Placements.PlaceNpc(tile, MapTestData.Npc()));
+        module.Inspector.SelectTile(tile);
+        Assert.True(module.Spot.HasNpcSelection);
 
-        module.SelectedRespawn = "45";
-        module.ApplyRespawnCommand.Execute(null);
+        module.Spot.SelectedRespawn = "45";
+        module.Spot.ApplyRespawnCommand.Execute(null);
 
-        Assert.Equal(45, module.Selection!.Npc!.RespawnSeconds);
+        Assert.Equal(45, module.Inspector.Selection!.Npc!.RespawnSeconds);
 
-        module.SelectedRadius = "3";
-        module.SelectedCount = "4";
-        module.SelectedNightCount = "6";
-        module.ApplyRespawnCommand.Execute(null);
+        module.Spot.SelectedRadius = "3";
+        module.Spot.SelectedCount = "4";
+        module.Spot.SelectedNightCount = "6";
+        module.Spot.ApplyRespawnCommand.Execute(null);
 
-        var area = module.Selection!.Npc!;
+        var area = module.Inspector.Selection!.Npc!;
         Assert.Equal((3, 4, (int?)6, 45), (area.Radius, area.Count, area.NightCount, area.RespawnSeconds));
-        module.RemoveSelectedNpcCommand.Execute(null);
-        Assert.False(module.HasNpcSelection);
+        module.Spot.RemoveSelectedNpcCommand.Execute(null);
+        Assert.False(module.Spot.HasNpcSelection);
     }
 
     [Fact]
@@ -71,7 +71,7 @@ public sealed class MapToolTests
         using var module = Module(session);
         var tile = new TilePosition(1, 1);
 
-        Assert.True(module.Paint(tile, continueStroke: false));
+        Assert.True(module.Tiles.Paint(tile, continueStroke: false));
         MapChunk painted = Chunk(session);
         Assert.Equal((ushort)1, painted.Ground[TileGeometry.LocalIndex(tile)].AssetIndex);
 
@@ -94,10 +94,10 @@ public sealed class MapToolTests
         var tile = new TilePosition(2, 2);
 
         Assert.Equal(0, MapEditFactory.FindEmptyPaletteIndex(Map(session).Definition));
-        Assert.True(module.Paint(tile, continueStroke: false));
+        Assert.True(module.Tiles.Paint(tile, continueStroke: false));
         Assert.Equal((ushort)2, Chunk(session).Ground[TileGeometry.LocalIndex(tile)].AssetIndex);
 
-        Assert.True(module.Erase(tile, continueStroke: false));
+        Assert.True(module.Tiles.Erase(tile, continueStroke: false));
         MapTile erased = Chunk(session).Ground[TileGeometry.LocalIndex(tile)];
         Assert.Equal(MapEditFactory.EmptyTile, erased);
         Assert.Equal(0, erased.AssetIndex);
@@ -112,9 +112,9 @@ public sealed class MapToolTests
         var tile = new TilePosition(2, 2);
 
         Assert.Null(MapEditFactory.FindEmptyPaletteIndex(Map(session).Definition));
-        Assert.True(module.Paint(tile, continueStroke: false));
+        Assert.True(module.Tiles.Paint(tile, continueStroke: false));
 
-        Assert.True(module.Erase(tile, continueStroke: false));
+        Assert.True(module.Tiles.Erase(tile, continueStroke: false));
 
         var ground = Chunk(session).Ground;
         Assert.True(ground.IsEmpty || ground[TileGeometry.LocalIndex(tile)] == MapEditFactory.EmptyTile);
@@ -127,11 +127,11 @@ public sealed class MapToolTests
         using var module = Module(session);
         var tile = new TilePosition(4, 4);
 
-        Assert.True(module.SetCollision(tile, blocked: true));
+        Assert.True(module.Tiles.SetCollision(tile, blocked: true));
         MapChunk blocked = Chunk(session);
         Assert.True(blocked.Collision.IsBlocked(4, 4));
 
-        Assert.True(module.SetTileAttribute(tile, new TileAttribute { Blocked = true, Light = 7 }));
+        Assert.True(module.Tiles.SetAttribute(tile, new TileAttribute { Blocked = true, Light = 7 }));
         MapChunk attributed = Chunk(session);
         Assert.True(attributed.TryGetAttribute(TileGeometry.LocalIndex(tile), out TileAttribute? attribute));
         Assert.Equal(7, attribute!.Light);
@@ -143,9 +143,9 @@ public sealed class MapToolTests
         using var session = Session(out var gateway);
         using var module = Module(session);
 
-        Assert.True(module.Paint(new TilePosition(0, 0), continueStroke: false));
-        Assert.True(module.Paint(new TilePosition(1, 0), continueStroke: true));
-        Assert.True(module.Paint(new TilePosition(2, 0), continueStroke: true));
+        Assert.True(module.Tiles.Paint(new TilePosition(0, 0), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(1, 0), continueStroke: true));
+        Assert.True(module.Tiles.Paint(new TilePosition(2, 0), continueStroke: true));
 
         MapChunk chunk = Chunk(session);
         Assert.Equal((ushort)1, chunk.Ground[0].AssetIndex);
@@ -168,9 +168,9 @@ public sealed class MapToolTests
         using var session = Session(out var gateway);
         using var module = Module(session);
 
-        module.Paint(new TilePosition(0, 0), continueStroke: false);
-        module.Paint(new TilePosition(1, 0), continueStroke: true);
-        module.Paint(new TilePosition(2, 0), continueStroke: true);
+        module.Tiles.Paint(new TilePosition(0, 0), continueStroke: false);
+        module.Tiles.Paint(new TilePosition(1, 0), continueStroke: true);
+        module.Tiles.Paint(new TilePosition(2, 0), continueStroke: true);
 
         var edits = session.Edits;
         EditorSaveResult result = await session.SaveAsync(TestContext.Current.CancellationToken);
@@ -188,7 +188,7 @@ public sealed class MapToolTests
         using var module = Module(session);
         var tile = new TilePosition(5, 5);
 
-        Assert.True(module.PlaceSpawn(tile, SpawnKind.Player, Direction.Left));
+        Assert.True(module.Placements.PlaceSpawn(tile, SpawnKind.Player, Direction.Left));
 
         MapDefinition definition = Map(session).Definition;
         SpawnPoint spawn = Assert.Single(definition.Spawns);
@@ -207,7 +207,7 @@ public sealed class MapToolTests
         session.Redo();
         Assert.Single(Map(session).Definition.Spawns);
 
-        Assert.True(module.RemoveSpawn(tile));
+        Assert.True(module.Placements.RemoveSpawn(tile));
         Assert.Empty(Map(session).Definition.Spawns);
     }
 
@@ -219,18 +219,18 @@ public sealed class MapToolTests
         var from = new TilePosition(6, 6);
         var to = new TilePosition(7, 6);
 
-        Assert.True(module.PlaceNpc(from, MapTestData.Npc()));
+        Assert.True(module.Placements.PlaceNpc(from, MapTestData.Npc()));
         NpcPlacement placement = Assert.Single(Map(session).Definition.Npcs);
         Assert.Equal(from, placement.Position);
         Assert.Equal(SpawnKind.Npc, Chunk(session).GetAttribute(TileGeometry.LocalIndex(from)).Spawn!.Value.Kind);
 
-        module.SelectTile(from);
-        module.SelectedRadius = "3";
-        module.SelectedCount = "4";
-        module.SelectedNightTile = "5,6";
-        module.ApplyRespawnCommand.Execute(null);
+        module.Inspector.SelectTile(from);
+        module.Spot.SelectedRadius = "3";
+        module.Spot.SelectedCount = "4";
+        module.Spot.SelectedNightTile = "5,6";
+        module.Spot.ApplyRespawnCommand.Execute(null);
 
-        Assert.True(module.MoveNpc(from, to));
+        Assert.True(module.Placements.MoveNpc(from, to));
         NpcPlacement moved = Assert.Single(Map(session).Definition.Npcs);
         Assert.Equal(to, moved.Position);
         Assert.Equal((3, 4), (moved.Radius, moved.Count));
@@ -238,7 +238,7 @@ public sealed class MapToolTests
         Assert.False(Chunk(session).TryGetAttribute(TileGeometry.LocalIndex(from), out _));
         Assert.Equal(SpawnKind.Npc, Chunk(session).GetAttribute(TileGeometry.LocalIndex(to)).Spawn!.Value.Kind);
 
-        Assert.True(module.RemoveNpc(to));
+        Assert.True(module.Placements.RemoveNpc(to));
         Assert.Empty(Map(session).Definition.Npcs);
         Assert.False(Chunk(session).TryGetAttribute(TileGeometry.LocalIndex(to), out _));
     }
@@ -251,12 +251,12 @@ public sealed class MapToolTests
         var from = new TilePosition(8, 8);
         var target = new WarpTarget(EditorTestData.MapId, new TilePosition(9, 9), Direction.Down);
 
-        Assert.True(module.AddWarp(from, target));
+        Assert.True(module.Placements.AddWarp(from, target));
         WarpEdge warp = Assert.Single(Map(session).Definition.Warps);
         Assert.Equal(target, warp.Target);
         Assert.Equal(target, Chunk(session).GetAttribute(TileGeometry.LocalIndex(from)).Warp!.Value);
 
-        Assert.True(module.RemoveWarp(from));
+        Assert.True(module.Placements.RemoveWarp(from));
         Assert.Empty(Map(session).Definition.Warps);
         Assert.False(Chunk(session).TryGetAttribute(TileGeometry.LocalIndex(from), out _));
     }
@@ -268,11 +268,11 @@ public sealed class MapToolTests
         using var module = Module(session);
         var tile = new TilePosition(6, 6);
 
-        Assert.True(module.PlaceNpc(tile, MapTestData.Npc()));
+        Assert.True(module.Placements.PlaceNpc(tile, MapTestData.Npc()));
         TileAttribute before = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
         int changes = session.Diff().Changes.Length;
 
-        Assert.False(module.PlaceSpawn(tile, SpawnKind.Player, Direction.Down));
+        Assert.False(module.Placements.PlaceSpawn(tile, SpawnKind.Player, Direction.Down));
 
         Assert.Contains("NPC", module.Status, StringComparison.OrdinalIgnoreCase);
         Assert.Empty(Map(session).Definition.Spawns);
@@ -288,26 +288,26 @@ public sealed class MapToolTests
         using var module = Module(session);
         var tile = new TilePosition(3, 3);
 
-        module.SelectTile(tile);
-        module.AttributeBlocked = true;
-        module.AttributeLight = 5;
-        module.AttributeTrigger = "trap";
+        module.Inspector.SelectTile(tile);
+        module.Attribute.Blocked = true;
+        module.Attribute.Light = 5;
+        module.Attribute.Trigger = "trap";
 
-        Assert.True(module.ApplyAttribute());
+        Assert.True(module.Attribute.Apply());
 
         TileAttribute attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
         Assert.True(attribute.Blocked);
         Assert.Equal(5, attribute.Light);
         Assert.Equal("trap", attribute.Trigger);
-        Assert.Contains("light 5", module.AttributeSummary, StringComparison.Ordinal);
-        Assert.Contains("trap", module.AttributeEditorSummary, StringComparison.Ordinal);
+        Assert.Contains("light 5", module.Inspector.AttributeSummary, StringComparison.Ordinal);
+        Assert.Contains("trap", module.Attribute.Summary, StringComparison.Ordinal);
 
-        module.AttributeBlocked = false;
-        module.AttributeLight = 2;
-        module.AttributeTrigger = string.Empty;
+        module.Attribute.Blocked = false;
+        module.Attribute.Light = 2;
+        module.Attribute.Trigger = string.Empty;
         module.ActiveTool = MapToolKind.Attribute;
 
-        Assert.True(module.ApplyToolAt(32 * 4 + 1, 32 * 4 + 1, beginStroke: true));
+        Assert.True(module.Canvas.ApplyToolAt(32 * 4 + 1, 32 * 4 + 1, beginStroke: true));
         TileAttribute toolAttribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(new TilePosition(4, 4)));
         Assert.False(toolAttribute.Blocked);
         Assert.Equal(2, toolAttribute.Light);
@@ -321,21 +321,21 @@ public sealed class MapToolTests
         using var module = Module(session);
         var tile = new TilePosition(5, 4);
 
-        module.SelectedPaletteIndex = 1;
-        module.PaintSourceX = 64;
-        module.PaintSourceY = 32;
-        module.PaintFlags = TileFlags.FlipX;
+        module.Brush.SelectedIndex = 1;
+        module.Brush.SourceX = 64;
+        module.Brush.SourceY = 32;
+        module.Brush.Flags = TileFlags.FlipX;
 
-        Assert.True(module.Paint(tile, continueStroke: false));
+        Assert.True(module.Tiles.Paint(tile, continueStroke: false));
 
         MapTile painted = Chunk(session).Ground[TileGeometry.LocalIndex(tile)];
         Assert.Equal((ushort)1, painted.AssetIndex);
         Assert.Equal((ushort)64, painted.SourceX);
         Assert.Equal((ushort)32, painted.SourceY);
         Assert.Equal(TileFlags.FlipX, painted.Flags);
-        Assert.Equal(64, module.SelectedPaletteEntry!.SourceX);
-        Assert.Equal(32, module.SelectedPaletteEntry.SourceY);
-        Assert.Equal(TileFlags.FlipX, module.SelectedPaletteEntry.Flags);
+        Assert.Equal(64, module.Brush.Entry!.SourceX);
+        Assert.Equal(32, module.Brush.Entry.SourceY);
+        Assert.Equal(TileFlags.FlipX, module.Brush.Entry.Flags);
     }
 
     [Fact]
@@ -346,32 +346,32 @@ public sealed class MapToolTests
         using var module = new MapEditorViewModel();
         module.AttachSession(session);
 
-        module.SpawnKindValue = SpawnKind.Event;
-        module.SpawnFacing = Direction.Left;
+        module.Spawn.Kind = SpawnKind.Event;
+        module.Spawn.Facing = Direction.Left;
         module.ActiveTool = MapToolKind.Spawn;
 
-        Assert.True(module.ApplyToolAt(32 + 1, 32 + 1, beginStroke: true));
+        Assert.True(module.Canvas.ApplyToolAt(32 + 1, 32 + 1, beginStroke: true));
 
         SpawnPoint spawn = Assert.Single(Map(session).Definition.Spawns);
         Assert.Equal(new TilePosition(1, 1), spawn.Position);
         Assert.Equal(SpawnKind.Event, spawn.Kind);
         Assert.Equal(Direction.Left, spawn.Facing);
-        Assert.Contains("Event", module.SpawnToolSummary, StringComparison.Ordinal);
+        Assert.Contains("Event", module.Spawn.Summary, StringComparison.Ordinal);
 
         module.ActiveTool = MapToolKind.Warp;
-        module.WarpTargetMapId = MapTestData.SecondMapId;
-        module.WarpTargetX = 3;
-        module.WarpTargetY = 4;
-        module.WarpTargetFacing = Direction.Right;
+        module.Warp.TargetMapId = MapTestData.SecondMapId;
+        module.Warp.TargetX = 3;
+        module.Warp.TargetY = 4;
+        module.Warp.Facing = Direction.Right;
 
-        Assert.True(module.ApplyToolAt(32 * 2 + 1, 32 * 2 + 1, beginStroke: true));
+        Assert.True(module.Canvas.ApplyToolAt(32 * 2 + 1, 32 * 2 + 1, beginStroke: true));
 
         WarpEdge warp = Assert.Single(Map(session).Definition.Warps);
         Assert.Equal(new TilePosition(2, 2), warp.From);
         Assert.Equal(MapTestData.SecondMapId, warp.Target.Map);
         Assert.Equal(new TilePosition(3, 4), warp.Target.Position);
         Assert.Equal(Direction.Right, warp.Target.Facing);
-        Assert.Contains("warp target", module.WarpToolSummary, StringComparison.Ordinal);
+        Assert.Contains("warp target", module.Warp.Summary, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -383,7 +383,7 @@ public sealed class MapToolTests
         module.AttachSession(session);
         module.ActiveTool = MapToolKind.Warp;
 
-        Assert.True(module.ApplyToolAt(32 * 5 + 1, 32 * 5 + 1, beginStroke: true));
+        Assert.True(module.Canvas.ApplyToolAt(32 * 5 + 1, 32 * 5 + 1, beginStroke: true));
 
         WarpEdge warp = Assert.Single(Map(session).Definition.Warps);
         Assert.Equal(MapTestData.SecondMapId, warp.Target.Map);
@@ -407,7 +407,7 @@ public sealed class MapToolTests
             MapTileLayer.Ground,
             new MapTile(1, 0, 0, TileFlags.None));
 
-        Assert.False(module.ApplySequence([valid, invalid]));
+        Assert.False(module.Draft.ApplySequence([valid, invalid]));
 
         Assert.Empty(session.Diff().Changes);
         Assert.Equal((ushort)7, Chunk(session).Ground[TileGeometry.LocalIndex(new TilePosition(1, 1))].SourceX);
@@ -421,10 +421,10 @@ public sealed class MapToolTests
         var spawnTile = new TilePosition(9, 3);
         var warpTile = new TilePosition(9, 4);
 
-        Assert.True(module.SetTileAttribute(
+        Assert.True(module.Tiles.SetAttribute(
             spawnTile,
             new TileAttribute { Blocked = true, Light = 3, Trigger = "spawn-trigger" }));
-        Assert.True(module.PlaceSpawn(spawnTile, SpawnKind.Player, Direction.Down));
+        Assert.True(module.Placements.PlaceSpawn(spawnTile, SpawnKind.Player, Direction.Down));
 
         TileAttribute spawnAttribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(spawnTile));
         Assert.NotNull(spawnAttribute.Spawn);
@@ -433,10 +433,10 @@ public sealed class MapToolTests
         Assert.Equal("spawn-trigger", spawnAttribute.Trigger);
 
         var target = new WarpTarget(EditorTestData.MapId, new TilePosition(1, 2), Direction.Up);
-        Assert.True(module.SetTileAttribute(
+        Assert.True(module.Tiles.SetAttribute(
             warpTile,
             new TileAttribute { Blocked = true, Light = 4, Trigger = "warp-trigger" }));
-        Assert.True(module.AddWarp(warpTile, target));
+        Assert.True(module.Placements.AddWarp(warpTile, target));
 
         TileAttribute warpAttribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(warpTile));
         Assert.Equal(target, warpAttribute.Warp!.Value);
@@ -452,29 +452,29 @@ public sealed class MapToolTests
         using var module = Module(session);
         var tile = new TilePosition(3, 2);
 
-        module.SelectedPaletteIndex = 1;
-        Assert.StartsWith("1:", module.PaletteSummary, StringComparison.Ordinal);
-        Assert.True(module.Paint(tile, continueStroke: false));
+        module.Brush.SelectedIndex = 1;
+        Assert.StartsWith("1:", module.Brush.Summary, StringComparison.Ordinal);
+        Assert.True(module.Tiles.Paint(tile, continueStroke: false));
 
-        module.SelectTile(tile);
-        Assert.True(module.HasSelection);
-        Assert.Equal(tile, module.SelectedTile);
-        Assert.NotNull(module.Selection);
-        Assert.Equal(1, module.Selection!.ActivePaletteIndex);
-        Assert.Contains("palette 1", module.GroundSummary, StringComparison.Ordinal);
+        module.Inspector.SelectTile(tile);
+        Assert.True(module.Inspector.HasSelection);
+        Assert.Equal(tile, module.Inspector.SelectedTile);
+        Assert.NotNull(module.Inspector.Selection);
+        Assert.Equal(1, module.Inspector.Selection!.ActivePaletteIndex);
+        Assert.Contains("palette 1", module.Inspector.GroundSummary, StringComparison.Ordinal);
 
-        Assert.True(module.SetCollision(tile, blocked: true));
-        Assert.Equal("blocked", module.CollisionSummary);
+        Assert.True(module.Tiles.SetCollision(tile, blocked: true));
+        Assert.Equal("blocked", module.Inspector.CollisionSummary);
 
-        Assert.True(module.PlaceSpawn(tile, SpawnKind.Player, Direction.Down));
-        Assert.Contains("spawn 0", module.SpawnSummary, StringComparison.Ordinal);
+        Assert.True(module.Placements.PlaceSpawn(tile, SpawnKind.Player, Direction.Down));
+        Assert.Contains("spawn 0", module.Inspector.SpawnSummary, StringComparison.Ordinal);
 
         var npcTile = new TilePosition(4, 2);
-        Assert.True(module.PlaceNpc(npcTile, MapTestData.Npc()));
-        module.SelectTile(npcTile);
-        Assert.Contains("npc", module.NpcSummary, StringComparison.Ordinal);
+        Assert.True(module.Placements.PlaceNpc(npcTile, MapTestData.Npc()));
+        module.Inspector.SelectTile(npcTile);
+        Assert.Contains("npc", module.Inspector.NpcSummary, StringComparison.Ordinal);
 
-        Assert.Contains(module.InspectorLines, line => line.StartsWith("collision:", StringComparison.Ordinal));
+        Assert.Contains(module.Inspector.Lines, line => line.StartsWith("collision:", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -572,7 +572,7 @@ public sealed class MapToolTests
         using var module = new MapEditorViewModel();
         module.AttachSession(session);
 
-        Assert.Equal(EditorTestData.MapId, module.Map!.Definition.Id);
+        Assert.Equal(EditorTestData.MapId, module.Draft.Map!.Definition.Id);
         Assert.Contains(
             module.EditorDiagnostics,
             diagnostic => diagnostic.Code == MapValidationScanner.DuplicatePaletteAsset &&
@@ -587,21 +587,21 @@ public sealed class MapToolTests
     {
         using var session = Session(out var gateway);
         using var module = Module(session);
-        _ = module.BuildFrame(640, 480);
-        Assert.Equal(1, module.CachedChunkCount);
-        module.Paint(new TilePosition(1, 1), continueStroke: false);
+        _ = module.Canvas.BuildFrame(640, 480);
+        Assert.Equal(1, module.Canvas.CachedChunkCount);
+        module.Tiles.Paint(new TilePosition(1, 1), continueStroke: false);
 
         int invalidations = 0;
-        module.FrameInvalidated += (_, _) => invalidations++;
-        ContentRevision before = module.Revision;
+        module.Canvas.FrameInvalidated += (_, _) => invalidations++;
+        ContentRevision before = module.Draft.Revision;
 
         EditorSaveResult result = await session.SaveAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(EditorSaveOutcome.Saved, result.Outcome);
-        Assert.NotEqual(before, module.Revision);
-        Assert.Equal(session.DraftRevision, module.Revision);
+        Assert.NotEqual(before, module.Draft.Revision);
+        Assert.Equal(session.DraftRevision, module.Draft.Revision);
         Assert.Equal(1, invalidations);
-        Assert.Equal(0, module.CachedChunkCount);
+        Assert.Equal(0, module.Canvas.CachedChunkCount);
     }
 
     [Fact]
@@ -612,17 +612,17 @@ public sealed class MapToolTests
         using var module = new MapEditorViewModel();
         module.AttachSession(session);
 
-        _ = module.BuildFrame(640, 480);
-        Assert.Equal(1, module.CachedChunkCount);
+        _ = module.Canvas.BuildFrame(640, 480);
+        Assert.Equal(1, module.Canvas.CachedChunkCount);
 
-        Assert.True(module.PlaceSpawn(new TilePosition(1, 1), SpawnKind.Player, Direction.Down));
-        Assert.Equal(0, module.CachedChunkCount);
+        Assert.True(module.Placements.PlaceSpawn(new TilePosition(1, 1), SpawnKind.Player, Direction.Down));
+        Assert.Equal(0, module.Canvas.CachedChunkCount);
 
-        module.SelectMap(MapTestData.SecondMapId);
-        _ = module.BuildFrame(640, 480);
-        Assert.Equal(1, module.CachedChunkCount);
-        module.SelectMap(EditorTestData.MapId);
-        Assert.Equal(0, module.CachedChunkCount);
+        module.Draft.SelectMap(MapTestData.SecondMapId);
+        _ = module.Canvas.BuildFrame(640, 480);
+        Assert.Equal(1, module.Canvas.CachedChunkCount);
+        module.Draft.SelectMap(EditorTestData.MapId);
+        Assert.Equal(0, module.Canvas.CachedChunkCount);
     }
 
     [Fact]
@@ -632,9 +632,9 @@ public sealed class MapToolTests
         using var module = Module(session);
         module.ActiveTool = MapToolKind.Paint;
 
-        Assert.True(module.ApplyToolAt(32 * 2 + 17, 32 * 3 + 9, beginStroke: true));
+        Assert.True(module.Canvas.ApplyToolAt(32 * 2 + 17, 32 * 3 + 9, beginStroke: true));
 
-        Assert.Equal(new TilePosition(2, 3), module.SelectedTile);
+        Assert.Equal(new TilePosition(2, 3), module.Inspector.SelectedTile);
         Assert.Equal((ushort)1, Chunk(session).Ground[TileGeometry.LocalIndex(new TilePosition(2, 3))].AssetIndex);
     }
 
@@ -650,11 +650,11 @@ public sealed class MapToolTests
             name: "gate",
             trigger: "open");
 
-        Assert.True(module.AddArea(area));
+        Assert.True(module.Areas.Add(area));
         var saved = Assert.Single(Map(session).Definition.Areas);
         Assert.Equal(area.Rect, saved.Rect);
-        Assert.Equal("gate", module.Areas[0].Name);
-        Assert.True(module.RemoveArea(1));
+        Assert.Equal("gate", module.Areas.Areas[0].Name);
+        Assert.True(module.Areas.Remove(1));
         Assert.Empty(Map(session).Definition.Areas);
     }
 
@@ -667,7 +667,7 @@ public sealed class MapToolTests
         var tile = new TilePosition(2, 3);
         var world = new WorldPosition((2 * WorldUnits.PerTile) + (17 * 32), (3 * WorldUnits.PerTile) + (9 * 32));
 
-        Assert.True(module.PlaceNpc(tile, MapTestData.Npc(), world));
+        Assert.True(module.Placements.PlaceNpc(tile, MapTestData.Npc(), world));
 
         var placement = Assert.Single(Map(session).Definition.Npcs);
         Assert.Equal(tile, placement.Position);
@@ -694,14 +694,14 @@ public sealed class MapToolTests
             MapTestData.EraseBaseWithEmptyAtOne(),
             gateway);
         using var module = Module(session);
-        module.SelectedPaletteIndex = 2;
+        module.Brush.SelectedIndex = 2;
         var tile = new TilePosition(2, 2);
 
         Assert.Equal(1, MapEditFactory.FindEmptyPaletteIndex(Map(session).Definition));
-        Assert.True(module.Paint(tile, continueStroke: false));
+        Assert.True(module.Tiles.Paint(tile, continueStroke: false));
         Assert.Equal((ushort)2, Chunk(session).Ground[TileGeometry.LocalIndex(tile)].AssetIndex);
 
-        Assert.True(module.Erase(tile, continueStroke: false));
+        Assert.True(module.Tiles.Erase(tile, continueStroke: false));
 
         MapTile erased = Chunk(session).Ground[TileGeometry.LocalIndex(tile)];
         Assert.Equal(1, erased.AssetIndex);
@@ -715,11 +715,11 @@ public sealed class MapToolTests
         using var module = Module(session);
         var tile = new TilePosition(11, 3);
 
-        Assert.True(module.PlaceSpawn(tile, SpawnKind.Player, Direction.Down));
-        module.SelectTile(tile);
-        module.AttributeBlocked = true;
+        Assert.True(module.Placements.PlaceSpawn(tile, SpawnKind.Player, Direction.Down));
+        module.Inspector.SelectTile(tile);
+        module.Attribute.Blocked = true;
 
-        Assert.True(module.ApplyAttribute());
+        Assert.True(module.Attribute.Apply());
 
         TileAttribute attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
         Assert.True(attribute.Blocked);
@@ -735,11 +735,11 @@ public sealed class MapToolTests
         using var module = Module(session);
         var tile = new TilePosition(11, 4);
 
-        Assert.True(module.PlaceSpawn(tile, SpawnKind.Player, Direction.Down));
-        module.AttributeBlocked = true;
+        Assert.True(module.Placements.PlaceSpawn(tile, SpawnKind.Player, Direction.Down));
+        module.Attribute.Blocked = true;
         module.ActiveTool = MapToolKind.Attribute;
 
-        Assert.True(module.ApplyToolAt((32 * tile.X) + 1, (32 * tile.Y) + 1, beginStroke: true));
+        Assert.True(module.Canvas.ApplyToolAt((32 * tile.X) + 1, (32 * tile.Y) + 1, beginStroke: true));
 
         TileAttribute attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
         Assert.True(attribute.Blocked);
@@ -756,11 +756,11 @@ public sealed class MapToolTests
         var tile = new TilePosition(12, 3);
         var target = new WarpTarget(EditorTestData.MapId, new TilePosition(1, 2), Direction.Up);
 
-        Assert.True(module.AddWarp(tile, target));
-        module.SelectTile(tile);
-        module.AttributeBlocked = true;
+        Assert.True(module.Placements.AddWarp(tile, target));
+        module.Inspector.SelectTile(tile);
+        module.Attribute.Blocked = true;
 
-        Assert.True(module.ApplyAttribute());
+        Assert.True(module.Attribute.Apply());
 
         TileAttribute attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
         Assert.True(attribute.Blocked);
@@ -776,11 +776,11 @@ public sealed class MapToolTests
         var tile = new TilePosition(12, 4);
         var target = new WarpTarget(EditorTestData.MapId, new TilePosition(1, 2), Direction.Up);
 
-        Assert.True(module.AddWarp(tile, target));
-        module.AttributeBlocked = true;
+        Assert.True(module.Placements.AddWarp(tile, target));
+        module.Attribute.Blocked = true;
         module.ActiveTool = MapToolKind.Attribute;
 
-        Assert.True(module.ApplyToolAt((32 * tile.X) + 1, (32 * tile.Y) + 1, beginStroke: true));
+        Assert.True(module.Canvas.ApplyToolAt((32 * tile.X) + 1, (32 * tile.Y) + 1, beginStroke: true));
 
         TileAttribute attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
         Assert.True(attribute.Blocked);
@@ -795,11 +795,11 @@ public sealed class MapToolTests
         using var module = Module(session);
         var tile = new TilePosition(13, 3);
 
-        Assert.True(module.PlaceNpc(tile, MapTestData.Npc()));
-        module.SelectTile(tile);
-        module.AttributeBlocked = true;
+        Assert.True(module.Placements.PlaceNpc(tile, MapTestData.Npc()));
+        module.Inspector.SelectTile(tile);
+        module.Attribute.Blocked = true;
 
-        Assert.True(module.ApplyAttribute());
+        Assert.True(module.Attribute.Apply());
 
         TileAttribute attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
         Assert.True(attribute.Blocked);
@@ -814,11 +814,11 @@ public sealed class MapToolTests
         using var module = Module(session);
         var tile = new TilePosition(13, 4);
 
-        Assert.True(module.PlaceNpc(tile, MapTestData.Npc()));
-        module.AttributeBlocked = true;
+        Assert.True(module.Placements.PlaceNpc(tile, MapTestData.Npc()));
+        module.Attribute.Blocked = true;
         module.ActiveTool = MapToolKind.Attribute;
 
-        Assert.True(module.ApplyToolAt((32 * tile.X) + 1, (32 * tile.Y) + 1, beginStroke: true));
+        Assert.True(module.Canvas.ApplyToolAt((32 * tile.X) + 1, (32 * tile.Y) + 1, beginStroke: true));
 
         TileAttribute attribute = Chunk(session).GetAttribute(TileGeometry.LocalIndex(tile));
         Assert.True(attribute.Blocked);
@@ -833,17 +833,17 @@ public sealed class MapToolTests
         using var module = Module(session);
         var tile = new TilePosition(14, 3);
 
-        module.SelectTile(tile);
-        module.AttributeBlocked = true;
-        module.AttributeLight = 2;
-        module.AttributeTrigger = "trap";
-        Assert.True(module.ApplyAttribute());
+        module.Inspector.SelectTile(tile);
+        module.Attribute.Blocked = true;
+        module.Attribute.Light = 2;
+        module.Attribute.Trigger = "trap";
+        Assert.True(module.Attribute.Apply());
         Assert.True(Chunk(session).TryGetAttribute(TileGeometry.LocalIndex(tile), out _));
 
-        module.AttributeBlocked = false;
-        module.AttributeLight = 0;
-        module.AttributeTrigger = string.Empty;
-        Assert.True(module.ApplyAttribute());
+        module.Attribute.Blocked = false;
+        module.Attribute.Light = 0;
+        module.Attribute.Trigger = string.Empty;
+        Assert.True(module.Attribute.Apply());
 
         Assert.False(Chunk(session).TryGetAttribute(TileGeometry.LocalIndex(tile), out _));
     }
@@ -866,7 +866,7 @@ public sealed class MapToolTests
     {
         var module = new MapEditorViewModel();
         module.AttachSession(session);
-        module.SelectedPaletteIndex = 1;
+        module.Brush.SelectedIndex = 1;
         return module;
     }
 

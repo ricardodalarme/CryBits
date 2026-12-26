@@ -1,5 +1,4 @@
 using System.Collections.Immutable;
-using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;

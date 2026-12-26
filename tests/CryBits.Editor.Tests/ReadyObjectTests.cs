@@ -113,16 +113,16 @@ public sealed class ReadyObjectTests : IDisposable
 
         // Step 1: pick Pickup, choose the key item (item 0), place it at (2, 2).
         editor.ActiveTool = MapToolKind.Object;
-        editor.ObjectKindIndex = (int)ReadyObjectKind.Pickup;
-        editor.ObjectItemIndex = 0;
-        editor.ObjectSeconds = 45;
-        Assert.True(editor.PlaceObject(new TilePosition(2, 2)), editor.Status);
+        editor.Objects.KindIndex = (int)ReadyObjectKind.Pickup;
+        editor.Objects.ItemIndex = 0;
+        editor.Objects.Seconds = 45;
+        Assert.True(editor.Objects.Place(new TilePosition(2, 2)), editor.Status);
 
         // Step 2: pick Chest, choose the reward item (item 1) and the key item (key choice 1 = item 0), place at (3, 2).
-        editor.ObjectKindIndex = (int)ReadyObjectKind.Chest;
-        editor.ObjectItemIndex = 1;
-        editor.ObjectKeyIndex = 1;
-        Assert.True(editor.PlaceObject(new TilePosition(3, 2)), editor.Status);
+        editor.Objects.KindIndex = (int)ReadyObjectKind.Chest;
+        editor.Objects.ItemIndex = 1;
+        editor.Objects.KeyIndex = 1;
+        Assert.True(editor.Objects.Place(new TilePosition(3, 2)), editor.Status);
 
         var saved = await session.SaveAsync(TestContext.Current.CancellationToken);
         Assert.Equal(EditorSaveOutcome.Saved, saved.Outcome);
@@ -153,45 +153,45 @@ public sealed class ReadyObjectTests : IDisposable
         using var editor = new MapEditorViewModel();
         editor.AttachSession(session);
 
-        editor.ObjectKindIndex = (int)ReadyObjectKind.Sign;
-        Assert.False(editor.ObjectShowsItem);
-        Assert.False(editor.ObjectShowsKey);
-        Assert.False(editor.ObjectShowsAmount);
-        Assert.False(editor.ObjectShowsSeconds);
-        Assert.False(editor.ObjectShowsTarget);
-        Assert.False(editor.ObjectShowsSwitch);
-        Assert.True(editor.ObjectShowsText);
-        Assert.True(editor.ObjectShowsPicture);
-        Assert.False(editor.ObjectShowsPictureAfter);
+        editor.Objects.KindIndex = (int)ReadyObjectKind.Sign;
+        Assert.False(editor.Objects.ShowsItem);
+        Assert.False(editor.Objects.ShowsKey);
+        Assert.False(editor.Objects.ShowsAmount);
+        Assert.False(editor.Objects.ShowsSeconds);
+        Assert.False(editor.Objects.ShowsTarget);
+        Assert.False(editor.Objects.ShowsSwitch);
+        Assert.True(editor.Objects.ShowsText);
+        Assert.True(editor.Objects.ShowsPicture);
+        Assert.False(editor.Objects.ShowsPictureAfter);
 
-        editor.ObjectKindIndex = (int)ReadyObjectKind.Spikes;
-        Assert.False(editor.ObjectShowsItem);
-        Assert.True(editor.ObjectShowsAmount);
-        Assert.Equal("Damage", editor.ObjectAmountLabel);
-        Assert.False(editor.ObjectShowsText);
-        Assert.False(editor.ObjectShowsPictureAfter);
+        editor.Objects.KindIndex = (int)ReadyObjectKind.Spikes;
+        Assert.False(editor.Objects.ShowsItem);
+        Assert.True(editor.Objects.ShowsAmount);
+        Assert.Equal("Damage", editor.Objects.AmountLabel);
+        Assert.False(editor.Objects.ShowsText);
+        Assert.False(editor.Objects.ShowsPictureAfter);
 
-        editor.ObjectKindIndex = (int)ReadyObjectKind.Teleporter;
-        Assert.True(editor.ObjectShowsTarget);
-        Assert.False(editor.ObjectShowsItem);
-        Assert.False(editor.ObjectShowsAmount);
-        Assert.False(editor.ObjectShowsText);
-        Assert.False(editor.ObjectShowsPictureAfter);
+        editor.Objects.KindIndex = (int)ReadyObjectKind.Teleporter;
+        Assert.True(editor.Objects.ShowsTarget);
+        Assert.False(editor.Objects.ShowsItem);
+        Assert.False(editor.Objects.ShowsAmount);
+        Assert.False(editor.Objects.ShowsText);
+        Assert.False(editor.Objects.ShowsPictureAfter);
 
-        editor.ObjectKindIndex = (int)ReadyObjectKind.Welcome;
-        Assert.True(editor.ObjectShowsItem);
-        Assert.True(editor.ObjectShowsAmount);
-        Assert.True(editor.ObjectShowsText);
-        Assert.False(editor.ObjectShowsPicture);
-        Assert.False(editor.ObjectShowsPictureAfter);
+        editor.Objects.KindIndex = (int)ReadyObjectKind.Welcome;
+        Assert.True(editor.Objects.ShowsItem);
+        Assert.True(editor.Objects.ShowsAmount);
+        Assert.True(editor.Objects.ShowsText);
+        Assert.False(editor.Objects.ShowsPicture);
+        Assert.False(editor.Objects.ShowsPictureAfter);
 
-        editor.ObjectKindIndex = (int)ReadyObjectKind.Pickup;
-        Assert.True(editor.ObjectShowsItem);
-        Assert.False(editor.ObjectShowsKey);
-        Assert.True(editor.ObjectShowsAmount);
-        Assert.True(editor.ObjectShowsSeconds);
-        Assert.True(editor.ObjectShowsPicture);
-        Assert.False(editor.ObjectShowsPictureAfter);
+        editor.Objects.KindIndex = (int)ReadyObjectKind.Pickup;
+        Assert.True(editor.Objects.ShowsItem);
+        Assert.False(editor.Objects.ShowsKey);
+        Assert.True(editor.Objects.ShowsAmount);
+        Assert.True(editor.Objects.ShowsSeconds);
+        Assert.True(editor.Objects.ShowsPicture);
+        Assert.False(editor.Objects.ShowsPictureAfter);
     }
 
     [Fact]
@@ -245,19 +245,19 @@ public sealed class ReadyObjectTests : IDisposable
         using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
         using var editor = new MapEditorViewModel();
         editor.AttachSession(session);
-        _ = editor.BuildFrame(640, 480);
+        _ = editor.Canvas.BuildFrame(640, 480);
         editor.ActiveTool = MapToolKind.Object;
-        editor.ObjectKindIndex = (int)ReadyObjectKind.Sign;
+        editor.Objects.KindIndex = (int)ReadyObjectKind.Sign;
 
-        Assert.True(editor.ApplyToolAt(70, 70, beginStroke: true), editor.Status);
-        Assert.False(editor.ApplyToolAt(200, 200, beginStroke: false));
-        Assert.True(editor.HasObjectSelection is false);
+        Assert.True(editor.Canvas.ApplyToolAt(70, 70, beginStroke: true), editor.Status);
+        Assert.False(editor.Canvas.ApplyToolAt(200, 200, beginStroke: false));
+        Assert.True(editor.Objects.HasSelection is false);
 
         editor.ActiveTool = MapToolKind.Select;
-        editor.ApplyToolAt(70, 70, beginStroke: true);
-        Assert.True(editor.HasObjectSelection);
-        editor.RemoveSelectedObjectCommand.Execute(null);
-        Assert.False(editor.HasObjectSelection);
+        editor.Canvas.ApplyToolAt(70, 70, beginStroke: true);
+        Assert.True(editor.Objects.HasSelection);
+        editor.Objects.RemoveSelectedCommand.Execute(null);
+        Assert.False(editor.Objects.HasSelection);
     }
 
     [Fact]
@@ -308,20 +308,20 @@ public sealed class ReadyObjectTests : IDisposable
         using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
         using var editor = new MapEditorViewModel();
         editor.AttachSession(session);
-        _ = editor.BuildFrame(640, 480);
+        _ = editor.Canvas.BuildFrame(640, 480);
 
         editor.ActiveTool = MapToolKind.Object;
-        editor.ObjectKindIndex = (int)ReadyObjectKind.Teleporter;
-        var beforeX = editor.ObjectTargetX;
-        var beforeY = editor.ObjectTargetY;
+        editor.Objects.KindIndex = (int)ReadyObjectKind.Teleporter;
+        var beforeX = editor.Objects.TargetX;
+        var beforeY = editor.Objects.TargetY;
 
-        editor.PickObjectTargetCommand.Execute(null);
+        editor.Targets.PickObjectTargetCommand.Execute(null);
         editor.ActiveTool = MapToolKind.Select;
-        editor.ApplyToolAt(160, 160, beginStroke: true);
+        editor.Canvas.ApplyToolAt(160, 160, beginStroke: true);
 
         Assert.Equal(MapToolKind.Select, editor.ActiveTool);
-        Assert.Equal(beforeX, editor.ObjectTargetX);
-        Assert.Equal(beforeY, editor.ObjectTargetY);
+        Assert.Equal(beforeX, editor.Objects.TargetX);
+        Assert.Equal(beforeY, editor.Objects.TargetY);
     }
 
     [Fact]

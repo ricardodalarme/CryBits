@@ -148,7 +148,7 @@ public sealed partial class ShellViewModel
             // The author stays on the document they were looking at.
             var kind = _definitionModule.SelectedKind;
             var definition = _definitionModule.SelectedDefinition?.Id;
-            var map = _mapModule.SelectedMapEntry?.Id;
+            var map = _mapModule.Explorer.SelectedEntry?.Id;
 
             _folder = folder;
             _images.Open(folder.Folder.Path);
@@ -157,8 +157,8 @@ public sealed partial class ShellViewModel
             _definitionModule.SelectedDefinition =
                 _definitionModule.Definitions.FirstOrDefault(entry => entry.Id == definition)
                 ?? _definitionModule.SelectedDefinition;
-            _mapModule.SelectedMapEntry =
-                _mapModule.FilteredMaps.FirstOrDefault(entry => entry.Id == map) ?? _mapModule.SelectedMapEntry;
+            _mapModule.Explorer.SelectedEntry =
+                _mapModule.Explorer.FilteredMaps.FirstOrDefault(entry => entry.Id == map) ?? _mapModule.Explorer.SelectedEntry;
             WorkspaceTitle = folder.Folder.Path;
             StatusMessage = "Read the project again: its files changed outside the editor.";
             await ValidateAsync(ct).ConfigureAwait(true);

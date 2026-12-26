@@ -8,21 +8,42 @@ using System.Globalization;
 
 namespace CryBits.Editor.Panels.Maps;
 
-public sealed partial class MapEditorViewModel
+/// <summary>What the inspector can do with the NPC or warp on the selected tile.</summary>
+public sealed class MapSpotPanel : ViewModelBase
 {
+    private readonly MapDraft _draft;
+    private readonly MapInspector _inspector;
+    private readonly MapNpcPicker _npcs;
+
+    internal MapSpotPanel(MapDraft draft, MapInspector inspector, MapNpcPicker npcs, MapPlacements placements)
+    {
+        _draft = draft;
+        _inspector = inspector;
+        _npcs = npcs;
+        RemoveSelectedNpcCommand = new RelayCommand(
+            () => placements.RemoveNpc(_inspector.SelectedTile),
+            () => HasNpcSelection);
+        ApplyRespawnCommand = new RelayCommand(ApplyRespawn, () => HasNpcSelection);
+        AddSpawnKindCommand = new RelayCommand(AddSpawnKind, () => HasNpcSelection);
+        ClearSpawnKindsCommand = new RelayCommand(
+            () => Replace(static npc => Copy(npc, npc.RespawnSeconds, others: [])),
+            () => HasNpcSelection);
+        RemoveSelectedWarpCommand = new RelayCommand(
+            () => placements.RemoveWarp(_inspector.SelectedTile),
+            () => HasWarpSelection);
+    }
+
     private string _selectedRespawn = string.Empty;
     private string _selectedRadius = string.Empty;
     private string _selectedCount = string.Empty;
     private string _selectedNightCount = string.Empty;
     private string _selectedNightTile = string.Empty;
-    private MapId _pickReturnsTo = MapId.Empty;
-    private bool _pickForObject;
 
     /// <summary>Whether the selected tile holds an NPC.</summary>
-    public bool HasNpcSelection => _selection?.Npc is not null;
+    public bool HasNpcSelection => _inspector.Selection?.Npc is not null;
 
     /// <summary>Whether a warp starts on the selected tile.</summary>
-    public bool HasWarpSelection => _selection?.Warp is not null;
+    public bool HasWarpSelection => _inspector.Selection?.Warp is not null;
 
     /// <summary>The respawn delay of the selected NPC in seconds; empty uses the NPC's own.</summary>
     public string SelectedRespawn
@@ -60,59 +81,34 @@ public sealed partial class MapEditorViewModel
     }
 
     /// <summary>The other kinds that also appear at the selected spot, one a line.</summary>
-    public string SelectedOtherKinds => _selection?.Npc is { Others.IsDefaultOrEmpty: false } npc
+    public string SelectedOtherKinds => _inspector.Selection?.Npc is { Others.IsDefaultOrEmpty: false } npc
         ? "Also: " + string.Join(", ", npc.Others.Select(other => NpcName(other.Npc)))
         : string.Empty;
 
     private string NpcName(ContentId<NpcDefinition> id) =>
-        _definitions is { } definitions && definitions.Npcs.TryGet(id, out var npc) ? Text(npc.Name) : id.Value.ToString("D");
+        _draft.Definitions is { } definitions && definitions.Npcs.TryGet(id, out var npc) ? _draft.Text(npc.Name) : id.Value.ToString("D");
 
     /// <summary>Makes the NPC picked in the palette appear at the selected spot too.</summary>
-    public RelayCommand AddSpawnKindCommand { get; private set; } = null!;
+    public RelayCommand AddSpawnKindCommand { get; }
 
     /// <summary>Leaves only the placed NPC at the selected spot.</summary>
-    public RelayCommand ClearSpawnKindsCommand { get; private set; } = null!;
+    public RelayCommand ClearSpawnKindsCommand { get; }
 
     /// <summary>Removes the selected NPC.</summary>
-    public RelayCommand RemoveSelectedNpcCommand { get; private set; } = null!;
+    public RelayCommand RemoveSelectedNpcCommand { get; }
 
     /// <summary>Changes the area, counts and respawn delay of the selected NPC.</summary>
-    public RelayCommand ApplyRespawnCommand { get; private set; } = null!;
+    public RelayCommand ApplyRespawnCommand { get; }
 
     /// <summary>Removes the selected warp.</summary>
-    public RelayCommand RemoveSelectedWarpCommand { get; private set; } = null!;
+    public RelayCommand RemoveSelectedWarpCommand { get; }
 
-    /// <summary>Shows the warp's target map so that the next click chooses where it leads.</summary>
-    public RelayCommand PickWarpTargetCommand { get; private set; } = null!;
-
-    /// <summary>Shows the whole map.</summary>
-    public RelayCommand FitMapCommand { get; private set; } = null!;
-
-    private void InitializeSelectionCommands()
+    internal void Refresh()
     {
-        FitMapCommand = new RelayCommand(() =>
-        {
-            if (Viewport.Fit())
-            {
-                InvalidateFrame();
-            }
-        });
-        RemoveSelectedNpcCommand = new RelayCommand(() => RemoveNpc(_selectedTile), () => HasNpcSelection);
-        ApplyRespawnCommand = new RelayCommand(ApplyRespawn, () => HasNpcSelection);
-        AddSpawnKindCommand = new RelayCommand(AddSpawnKind, () => HasNpcSelection);
-        ClearSpawnKindsCommand = new RelayCommand(
-            () => Replace(static npc => Copy(npc, npc.RespawnSeconds, others: [])),
-            () => HasNpcSelection);
-        RemoveSelectedWarpCommand = new RelayCommand(() => RemoveWarp(_selectedTile), () => HasWarpSelection);
-        PickWarpTargetCommand = new RelayCommand(PickWarpTarget, () => _map is not null);
-    }
-
-    private void RefreshSelectionActions()
-    {
-        SelectedRespawn = _selection?.Npc is { InheritsRespawn: false } npc
+        SelectedRespawn = _inspector.Selection?.Npc is { InheritsRespawn: false } npc
             ? npc.RespawnSeconds.ToString(CultureInfo.InvariantCulture)
             : string.Empty;
-        var area = _selection?.Npc;
+        var area = _inspector.Selection?.Npc;
         SelectedRadius = area is { Radius: > 0 } ? Text(area.Radius) : string.Empty;
         SelectedCount = area is { Count: not 1 } ? Text(area.Count) : string.Empty;
         SelectedNightCount = area?.NightCount is { } night ? Text(night) : string.Empty;
@@ -125,7 +121,6 @@ public sealed partial class MapEditorViewModel
         RemoveSelectedNpcCommand.RaiseCanExecuteChanged();
         ApplyRespawnCommand.RaiseCanExecuteChanged();
         RemoveSelectedWarpCommand.RaiseCanExecuteChanged();
-        PickWarpTargetCommand.RaiseCanExecuteChanged();
     }
 
     private void ApplyRespawn()
@@ -133,7 +128,7 @@ public sealed partial class MapEditorViewModel
         var seconds = NpcPlacement.InheritedRespawnSeconds;
         if (SelectedRespawn.Trim().Length > 0 && !TryWhole(SelectedRespawn, int.MaxValue, out seconds))
         {
-            Status = "Respawn is a whole number of seconds, or empty.";
+            _draft.Report("Respawn is a whole number of seconds, or empty.");
             return;
         }
 
@@ -145,8 +140,8 @@ public sealed partial class MapEditorViewModel
             || (SelectedNightCount.Trim().Length > 0 && !TryWhole(SelectedNightCount, NpcPlacement.MaxCount, out night))
             || Math.Max(count, night) < 1)
         {
-            Status = FormattableString.Invariant(
-                $"Radius is 0 to {NpcPlacement.MaxRadius}; counts are 0 to {NpcPlacement.MaxCount} with at least one NPC.");
+            _draft.Report(FormattableString.Invariant(
+                $"Radius is 0 to {NpcPlacement.MaxRadius}; counts are 0 to {NpcPlacement.MaxCount} with at least one NPC."));
             return;
         }
 
@@ -158,7 +153,7 @@ public sealed partial class MapEditorViewModel
                 || !TryWhole(parts[0], int.MaxValue, out var x)
                 || !TryWhole(parts[1], int.MaxValue, out var y))
             {
-                Status = "The night tile is written as x,y.";
+                _draft.Report("The night tile is written as x,y.");
                 return;
             }
 
@@ -170,9 +165,9 @@ public sealed partial class MapEditorViewModel
 
     private void AddSpawnKind()
     {
-        if (SelectedNpc is not { } kind)
+        if (_npcs.Selected is not { } kind)
         {
-            Status = "Pick an NPC in the palette first.";
+            _draft.Report("Pick an NPC in the palette first.");
             return;
         }
 
@@ -183,12 +178,12 @@ public sealed partial class MapEditorViewModel
 
     private void Replace(Func<NpcPlacement, NpcPlacement> change)
     {
-        if (_map is not { } map || _selection?.Npc is not { } npc)
+        if (_draft.Map is not { } map || _inspector.Selection?.Npc is not { } npc)
         {
             return;
         }
 
-        ApplySequence(MapEditFactory.RemoveNpc(map, npc).AddRange(MapEditFactory.AddNpc(map, change(npc))));
+        _draft.ApplySequence(MapEditFactory.RemoveNpc(map, npc).AddRange(MapEditFactory.AddNpc(map, change(npc))));
     }
 
     private static NpcPlacement Copy(NpcPlacement npc, int respawn, ImmutableArray<SpawnChoice> others) =>
@@ -216,78 +211,4 @@ public sealed partial class MapEditorViewModel
         int.TryParse(text.Trim(), NumberStyles.None, CultureInfo.InvariantCulture, out value) && value <= most;
 
     private static string Text(int value) => value.ToString(CultureInfo.InvariantCulture);
-
-    private void PickWarpTarget()
-    {
-        if (_map is null)
-        {
-            return;
-        }
-
-        _pickForObject = false;
-        _pickReturnsTo = _selectedMapId;
-        if (!WarpTargetMapId.IsEmpty && WarpTargetMapId != _selectedMapId)
-        {
-            SelectMap(WarpTargetMapId);
-        }
-
-        Status = "Click the tile the warp leads to.";
-    }
-
-    private void PickObjectTarget()
-    {
-        if (_map is null)
-        {
-            return;
-        }
-
-        _pickForObject = true;
-        _pickReturnsTo = _selectedMapId;
-        if (!ObjectTargetMapId.IsEmpty && ObjectTargetMapId != _selectedMapId)
-        {
-            SelectMap(ObjectTargetMapId);
-        }
-
-        Status = "Click the destination tile on the map.";
-    }
-
-    private bool TryPickWarpTarget(TilePosition tile)
-    {
-        if (_pickReturnsTo.IsEmpty || _map is not { } map || !map.Definition.Contains(tile))
-        {
-            return false;
-        }
-
-        var back = _pickReturnsTo;
-        var forObject = _pickForObject;
-        _pickReturnsTo = MapId.Empty;
-        _pickForObject = false;
-        if (forObject)
-        {
-            ObjectTargetMapId = map.Definition.Id;
-            ObjectTargetX = tile.X;
-            ObjectTargetY = tile.Y;
-            if (back != _selectedMapId)
-            {
-                SelectMap(back);
-            }
-
-            ActiveTool = MapToolKind.Object;
-            Status = FormattableString.Invariant(
-                $"Destination set to {tile.X},{tile.Y}. Click where the object stands.");
-            return true;
-        }
-
-        WarpTargetMapId = map.Definition.Id;
-        WarpTargetX = tile.X;
-        WarpTargetY = tile.Y;
-        if (back != _selectedMapId)
-        {
-            SelectMap(back);
-        }
-
-        ActiveTool = MapToolKind.Warp;
-        Status = FormattableString.Invariant($"Warps placed now lead to {tile.X},{tile.Y}. Click where the warp starts.");
-        return true;
-    }
 }

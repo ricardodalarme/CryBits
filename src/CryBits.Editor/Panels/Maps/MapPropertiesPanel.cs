@@ -7,13 +7,25 @@ using CryBits.Core.Math;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Panels.Text;
 using CryBits.Editor.Rendering;
+using CryBits.Editor.ViewModels;
+using CryBits.Rendering.Assets;
 using System.Collections.Immutable;
 using System.ComponentModel.DataAnnotations;
 
 namespace CryBits.Editor.Panels.Maps;
 
-public sealed partial class MapEditorViewModel
+/// <summary>The property grid of the open map.</summary>
+public sealed class MapPropertiesPanel : ViewModelBase
 {
+    private readonly MapDraft _draft;
+    private readonly IAssetImageSource _assetImages;
+
+    internal MapPropertiesPanel(MapDraft draft, IAssetImageSource assetImages)
+    {
+        _draft = draft;
+        _assetImages = assetImages;
+    }
+
     private ImmutableRecordAdapter? _mapProperties;
     private Guid _propertiesMapId;
     private AssetCatalog? _propertiesAssets;
@@ -22,9 +34,9 @@ public sealed partial class MapEditorViewModel
     /// <summary>
     /// The property-grid adapter for the open map, or <see langword="null"/> when no map is open.
     /// </summary>
-    public ImmutableRecordAdapter? MapProperties => _mapProperties;
+    public ImmutableRecordAdapter? Adapter => _mapProperties;
 
-    private void ClearMapProperties()
+    internal void Clear()
     {
         if (_mapProperties is null && _propertiesMapId == Guid.Empty)
         {
@@ -35,14 +47,14 @@ public sealed partial class MapEditorViewModel
         _propertiesMapId = Guid.Empty;
         _propertiesAssets = null;
         _applyingPropertyEdit = false;
-        OnPropertyChanged(nameof(MapProperties));
+        OnPropertyChanged(nameof(Adapter));
     }
 
-    private void RefreshMapProperties(AssetCatalog assets)
+    internal void Refresh(AssetCatalog assets)
     {
-        if (_map is not { } map)
+        if (_draft.Map is not { } map)
         {
-            ClearMapProperties();
+            Clear();
             return;
         }
 
@@ -61,15 +73,42 @@ public sealed partial class MapEditorViewModel
             // Undo, redo, a map switch or an external change must rebuild the cells so they show
             // the record the workspace now holds.
             _mapProperties = CreateMapPropertiesAdapter(definition);
-            OnPropertyChanged(nameof(MapProperties));
+            OnPropertyChanged(nameof(Adapter));
             return;
         }
 
         _mapProperties = CreateMapPropertiesAdapter(definition);
         _propertiesMapId = definition.Id.Value;
         _propertiesAssets = assets;
-        OnPropertyChanged(nameof(MapProperties));
+        OnPropertyChanged(nameof(Adapter));
     }
+
+    /// <summary>The music files of the game.</summary>
+    public IReadOnlyList<MapAssetChoice> MusicChoices { get; private set; } = [];
+
+    /// <summary>The sounds a map can play.</summary>
+    public IReadOnlyList<MapAssetChoice> SoundChoices { get; private set; } = [];
+
+    /// <summary>The images that can be drawn as fog.</summary>
+    public IReadOnlyList<MapAssetChoice> FogChoices { get; private set; } = [];
+
+    /// <summary>Rebuilds the asset choices the map property pickers offer.</summary>
+    internal void LoadChoices(AssetCatalog assets)
+    {
+        MusicChoices = Choices(assets, static kind => kind == AssetKind.Music);
+        SoundChoices = Choices(assets, static kind => kind is AssetKind.Sound or AssetKind.Music);
+        FogChoices = Choices(assets, static kind => kind == AssetKind.Texture);
+        OnPropertyChanged(nameof(MusicChoices));
+        OnPropertyChanged(nameof(SoundChoices));
+        OnPropertyChanged(nameof(FogChoices));
+    }
+
+    private IReadOnlyList<MapAssetChoice> Choices(AssetCatalog assets, Func<AssetKind, bool> wanted) =>
+    [
+        new MapAssetChoice(null, "None"),
+        .. assets.Items.Where(asset => wanted(asset.Kind)).Select(asset =>
+            new MapAssetChoice(asset.Id, _draft.AssetName?.Invoke(asset.Id) ?? asset.Id.Value.ToString("D"))),
+    ];
 
     private ImmutableRecordAdapter CreateMapPropertiesAdapter(MapDefinition definition)
     {
@@ -79,9 +118,9 @@ public sealed partial class MapEditorViewModel
         ReferenceChoice[] weathers =
         [
             ReferenceChoice.None,
-            .. _definitions.Weathers.Items.Select(weather => new ReferenceChoice(
+            .. _draft.Definitions.Weathers.Items.Select(weather => new ReferenceChoice(
                 weather.Id.Value.ToString("D"),
-                GameText.Read(_localization, weather.Name),
+                GameText.Read(_draft.Localization, weather.Name),
                 null)),
         ];
         PropertyGridField[] fields =
@@ -93,7 +132,7 @@ public sealed partial class MapEditorViewModel
                 Category = "General",
                 Description = "The name players read when they enter the map.",
                 ValueType = typeof(string),
-                Getter = current => GameText.Read(_localization, ((MapDefinition)current).Name),
+                Getter = current => GameText.Read(_draft.Localization, ((MapDefinition)current).Name),
                 Setter = (current, value) => ApplyMapName((MapDefinition)current, value),
             },
             new()
@@ -105,7 +144,7 @@ public sealed partial class MapEditorViewModel
                 ValueType = typeof(int),
                 Getter = static value => ((MapDefinition)value).Bounds.Width,
                 Setter = (current, value) => ApplyMapWidth((MapDefinition)current, value),
-                Attributes = [new RangeAttribute(1, LargestSide)],
+                Attributes = [new RangeAttribute(1, MapText.LargestSide)],
             },
             new()
             {
@@ -116,7 +155,7 @@ public sealed partial class MapEditorViewModel
                 ValueType = typeof(int),
                 Getter = static value => ((MapDefinition)value).Bounds.Height,
                 Setter = (current, value) => ApplyMapHeight((MapDefinition)current, value),
-                Attributes = [new RangeAttribute(1, LargestSide)],
+                Attributes = [new RangeAttribute(1, MapText.LargestSide)],
             },
             new()
             {
@@ -291,7 +330,7 @@ public sealed partial class MapEditorViewModel
         var key = asset.Value.ToString("D");
         return choices.FirstOrDefault(choice =>
                 string.Equals(choice.Id, key, StringComparison.OrdinalIgnoreCase))
-            ?? new ReferenceChoice(key, FormattableString.Invariant($"Missing asset {Short(asset.Value)}"), null);
+            ?? new ReferenceChoice(key, FormattableString.Invariant($"Missing asset {MapText.Short(asset.Value)}"), null);
     }
 
     private MapDefinition ApplyMapName(MapDefinition definition, object? value)
@@ -302,7 +341,7 @@ public sealed partial class MapEditorViewModel
             throw new ArgumentException("A map needs a name.", nameof(value));
         }
 
-        var (key, text) = GameText.Write(_localization, definition.Name, name, "map", "name");
+        var (key, text) = GameText.Write(_draft.Localization, definition.Name, name, "map", "name");
         return ApplyMapEdits(definition, definition with { Name = key }, text);
     }
 
@@ -313,10 +352,10 @@ public sealed partial class MapEditorViewModel
             throw new ArgumentException("Type the width in tiles.", nameof(value));
         }
 
-        if (width is < 1 or > LargestSide)
+        if (width is < 1 or > MapText.LargestSide)
         {
             throw new ArgumentException(
-                FormattableString.Invariant($"A map is 1 to {LargestSide} tiles wide."),
+                FormattableString.Invariant($"A map is 1 to {MapText.LargestSide} tiles wide."),
                 nameof(value));
         }
 
@@ -336,10 +375,10 @@ public sealed partial class MapEditorViewModel
             throw new ArgumentException("Type the height in tiles.", nameof(value));
         }
 
-        if (height is < 1 or > LargestSide)
+        if (height is < 1 or > MapText.LargestSide)
         {
             throw new ArgumentException(
-                FormattableString.Invariant($"A map is 1 to {LargestSide} tiles tall."),
+                FormattableString.Invariant($"A map is 1 to {MapText.LargestSide} tiles tall."),
                 nameof(value));
         }
 
@@ -410,7 +449,7 @@ public sealed partial class MapEditorViewModel
 
         var key = weather.Value.ToString("D");
         return choices.FirstOrDefault(choice => string.Equals(choice.Id, key, StringComparison.OrdinalIgnoreCase))
-            ?? new ReferenceChoice(key, FormattableString.Invariant($"Missing weather {Short(weather.Value)}"), null);
+            ?? new ReferenceChoice(key, FormattableString.Invariant($"Missing weather {MapText.Short(weather.Value)}"), null);
     }
 
     private MapDefinition ApplyMapFog(MapDefinition definition, object? value)
@@ -461,7 +500,7 @@ public sealed partial class MapEditorViewModel
         MapDefinition updated,
         WorkspaceEdit? text)
     {
-        if (_session is null)
+        if (_draft.Session is null)
         {
             throw new InvalidOperationException("Open a project before editing map properties.");
         }
@@ -487,16 +526,16 @@ public sealed partial class MapEditorViewModel
         {
             if (edits.Count == 1)
             {
-                _session.Apply(edits[0]);
+                _draft.Session.Apply(edits[0]);
             }
             else
             {
-                _session.ApplyAll(edits);
+                _draft.Session.ApplyAll(edits);
             }
         }
         catch (ArgumentException exception)
         {
-            Status = exception.Message;
+            _draft.Report(exception.Message);
             throw;
         }
         finally
@@ -504,7 +543,7 @@ public sealed partial class MapEditorViewModel
             _applyingPropertyEdit = false;
         }
 
-        Status = "Edit staged.";
+        _draft.Report("Edit staged.");
         return updated;
     }
 }

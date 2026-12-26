@@ -31,7 +31,7 @@ public sealed class AutotilePaintingTests
         using var session = Session(out _, AutotileLayout.Sixteen, 16);
         using var module = Module(session);
 
-        Assert.True(module.Paint(new TilePosition(2, 2), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(2, 2), continueStroke: false));
 
         MapTile tile = Ground(session, new TilePosition(2, 2));
         Assert.Equal(TileFlags.Autotile, tile.Flags);
@@ -44,10 +44,10 @@ public sealed class AutotilePaintingTests
         using var session = Session(out _, AutotileLayout.Sixteen, 16);
         using var module = Module(session);
 
-        Assert.True(module.Paint(new TilePosition(2, 2), continueStroke: false));
-        Assert.True(module.Paint(new TilePosition(3, 2), continueStroke: false));
-        Assert.True(module.Paint(new TilePosition(2, 3), continueStroke: false));
-        Assert.True(module.Paint(new TilePosition(3, 3), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(2, 2), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(3, 2), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(2, 3), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(3, 3), continueStroke: false));
 
         AssertTile(session, 2, 2, 64, 32);   // east + south -> slot 6
         AssertTile(session, 3, 2, 0, 96);    // west + south -> slot 12
@@ -62,11 +62,11 @@ public sealed class AutotilePaintingTests
         using var module = Module(session);
         var corner = new TilePosition(3, 3);
 
-        Assert.True(module.Paint(new TilePosition(2, 2), continueStroke: false));
-        Assert.True(module.Paint(new TilePosition(3, 2), continueStroke: false));
-        Assert.True(module.Paint(new TilePosition(2, 3), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(2, 2), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(3, 2), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(2, 3), continueStroke: false));
         AssertTile(session, 2, 3, 32, 0); // north only -> slot 1
-        Assert.True(module.Paint(corner, continueStroke: false));
+        Assert.True(module.Tiles.Paint(corner, continueStroke: false));
         AssertTile(session, 2, 3, 96, 0); // north + east -> slot 3
 
         session.Undo();
@@ -80,12 +80,12 @@ public sealed class AutotilePaintingTests
     {
         using var session = Session(out _, AutotileLayout.Sixteen, 16);
         using var module = Module(session);
-        Assert.True(module.Paint(new TilePosition(2, 2), continueStroke: false));
-        Assert.True(module.Paint(new TilePosition(3, 2), continueStroke: false));
-        Assert.True(module.Paint(new TilePosition(2, 3), continueStroke: false));
-        Assert.True(module.Paint(new TilePosition(3, 3), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(2, 2), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(3, 2), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(2, 3), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(3, 3), continueStroke: false));
 
-        Assert.True(module.Erase(new TilePosition(3, 3), continueStroke: false));
+        Assert.True(module.Tiles.Erase(new TilePosition(3, 3), continueStroke: false));
 
         Assert.Equal(default, Ground(session, new TilePosition(3, 3)));
         AssertTile(session, 2, 3, 32, 0); // north only -> slot 1
@@ -99,9 +99,9 @@ public sealed class AutotilePaintingTests
         using var session = Session(out _, AutotileLayout.Sixteen, 16);
         using var module = Module(session);
 
-        Assert.True(module.Paint(new TilePosition(2, 2), continueStroke: false));
-        Assert.True(module.Paint(new TilePosition(3, 2), continueStroke: true));
-        Assert.True(module.Paint(new TilePosition(2, 3), continueStroke: true));
+        Assert.True(module.Tiles.Paint(new TilePosition(2, 2), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(3, 2), continueStroke: true));
+        Assert.True(module.Tiles.Paint(new TilePosition(2, 3), continueStroke: true));
         AssertTile(session, 2, 2, 64, 32); // east + south -> slot 6
 
         session.Undo();
@@ -116,13 +116,13 @@ public sealed class AutotilePaintingTests
     {
         using var session = Session(out _, AutotileLayout.Sixteen, 16);
         using var module = Module(session);
-        Assert.True(module.Paint(new TilePosition(2, 2), continueStroke: false));
-        Assert.True(module.Paint(new TilePosition(3, 2), continueStroke: false));
-        Assert.True(module.Paint(new TilePosition(2, 3), continueStroke: false));
-        Assert.True(module.Paint(new TilePosition(3, 3), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(2, 2), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(3, 2), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(2, 3), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(3, 3), continueStroke: false));
 
-        Assert.True(module.Erase(new TilePosition(3, 3), continueStroke: false));
-        Assert.True(module.Erase(new TilePosition(2, 3), continueStroke: true));
+        Assert.True(module.Tiles.Erase(new TilePosition(3, 3), continueStroke: false));
+        Assert.True(module.Tiles.Erase(new TilePosition(2, 3), continueStroke: true));
         Assert.Equal(default, Ground(session, new TilePosition(3, 3)));
         Assert.Equal(default, Ground(session, new TilePosition(2, 3)));
 
@@ -138,15 +138,15 @@ public sealed class AutotilePaintingTests
     {
         using var session = Session(out _, AutotileLayout.Sixteen, 16);
         using var module = Module(session);
-        Assert.True(module.Paint(new TilePosition(2, 2), continueStroke: false));
-        Assert.True(module.Paint(new TilePosition(3, 2), continueStroke: false));
-        Assert.True(module.Paint(new TilePosition(2, 3), continueStroke: false));
-        Assert.True(module.Paint(new TilePosition(3, 3), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(2, 2), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(3, 2), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(2, 3), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(3, 3), continueStroke: false));
 
         var plainIndex = -1;
-        for (var i = 0; i < module.Palette.Count; i++)
+        for (var i = 0; i < module.Brush.Entries.Count; i++)
         {
-            if (module.Palette[i].Autotile is null)
+            if (module.Brush.Entries[i].Autotile is null)
             {
                 plainIndex = i;
                 break;
@@ -154,8 +154,8 @@ public sealed class AutotilePaintingTests
         }
 
         Assert.True(plainIndex >= 0);
-        module.SelectedPaletteIndex = plainIndex;
-        Assert.True(module.Paint(new TilePosition(3, 2), continueStroke: false));
+        module.Brush.SelectedIndex = plainIndex;
+        Assert.True(module.Tiles.Paint(new TilePosition(3, 2), continueStroke: false));
 
         MapTile plain = Ground(session, new TilePosition(3, 2));
         Assert.Equal(TileFlags.None, plain.Flags);
@@ -168,15 +168,15 @@ public sealed class AutotilePaintingTests
     {
         using var session = Session(out _, AutotileLayout.Sixteen, 16, includeSecondAutotile: true);
         using var module = Module(session);
-        Assert.True(module.Paint(new TilePosition(2, 2), continueStroke: false));
-        Assert.True(module.Paint(new TilePosition(3, 2), continueStroke: false));
-        Assert.True(module.Paint(new TilePosition(2, 3), continueStroke: false));
-        Assert.True(module.Paint(new TilePosition(3, 3), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(2, 2), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(3, 2), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(2, 3), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(3, 3), continueStroke: false));
 
         var grassIndex = -1;
-        for (var i = 0; i < module.Palette.Count; i++)
+        for (var i = 0; i < module.Brush.Entries.Count; i++)
         {
-            if (module.Palette[i].Autotile is { Name: "grass" })
+            if (module.Brush.Entries[i].Autotile is { Name: "grass" })
             {
                 grassIndex = i;
                 break;
@@ -184,8 +184,8 @@ public sealed class AutotilePaintingTests
         }
 
         Assert.True(grassIndex >= 0);
-        module.SelectedPaletteIndex = grassIndex;
-        Assert.True(module.Paint(new TilePosition(3, 2), continueStroke: false));
+        module.Brush.SelectedIndex = grassIndex;
+        Assert.True(module.Tiles.Paint(new TilePosition(3, 2), continueStroke: false));
 
         AssertTile(session, 2, 2, 0, 32); // south only -> slot 4
         AssertTile(session, 3, 3, 0, 64); // west only -> slot 8
@@ -200,8 +200,8 @@ public sealed class AutotilePaintingTests
         using var session = Session(out _, AutotileLayout.Blob47, 47);
         using var module = Module(session);
 
-        Assert.True(module.Paint(new TilePosition(2, 2), continueStroke: false));
-        Assert.True(module.Paint(new TilePosition(3, 3), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(2, 2), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(3, 3), continueStroke: false));
 
         AssertTile(session, 2, 2, 0, 0);
         AssertTile(session, 3, 3, 0, 0);
@@ -213,10 +213,10 @@ public sealed class AutotilePaintingTests
         using var session = Session(out _, AutotileLayout.Blob47, 47);
         using var module = Module(session);
 
-        Assert.True(module.Paint(new TilePosition(2, 2), continueStroke: false));
-        Assert.True(module.Paint(new TilePosition(3, 3), continueStroke: false));
-        Assert.True(module.Paint(new TilePosition(3, 2), continueStroke: false));
-        Assert.True(module.Paint(new TilePosition(2, 3), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(2, 2), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(3, 3), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(3, 2), continueStroke: false));
+        Assert.True(module.Tiles.Paint(new TilePosition(2, 3), continueStroke: false));
 
         AssertTile(session, 2, 2, 64, 32);   // slot 10, mask 28
         AssertTile(session, 3, 2, 64, 96);   // slot 26, mask 112
@@ -234,7 +234,7 @@ public sealed class AutotilePaintingTests
         {
             for (var x = 1; x <= 3; x++)
             {
-                Assert.True(module.Paint(new TilePosition(x, y), continueStroke: false));
+                Assert.True(module.Tiles.Paint(new TilePosition(x, y), continueStroke: false));
             }
         }
 
@@ -255,7 +255,7 @@ public sealed class AutotilePaintingTests
         };
         foreach (TilePosition tile in tiles)
         {
-            Assert.True(module.Paint(tile, continueStroke: false));
+            Assert.True(module.Tiles.Paint(tile, continueStroke: false));
         }
 
         Assert.True(session.TryGetDraftSnapshot(out var snapshot));
@@ -270,7 +270,7 @@ public sealed class AutotilePaintingTests
             .ThenBy(static pair => pair.Destination.X)
             .ToArray();
 
-        var editorFrame = module.BuildFrame(640, 480);
+        var editorFrame = module.Canvas.BuildFrame(640, 480);
         Assert.NotNull(editorFrame);
         var editorSprites = editorFrame!.DrawList.Items
             .OfType<DrawSprite>()
@@ -319,9 +319,9 @@ public sealed class AutotilePaintingTests
         var module = new MapEditorViewModel();
         module.AttachSession(session);
         var index = -1;
-        for (var i = 0; i < module.Palette.Count; i++)
+        for (var i = 0; i < module.Brush.Entries.Count; i++)
         {
-            if (module.Palette[i].Autotile is not null)
+            if (module.Brush.Entries[i].Autotile is not null)
             {
                 index = i;
                 break;
@@ -329,7 +329,7 @@ public sealed class AutotilePaintingTests
         }
 
         Assert.True(index >= 0);
-        module.SelectedPaletteIndex = index;
+        module.Brush.SelectedIndex = index;
         return module;
     }
 

@@ -36,7 +36,7 @@ public sealed class LiveAssistantTests
             AvaloniaTestHost.Pump();
 
             MapEditorViewModel maps = shell.Modules.OfType<MapEditorViewModel>().Single();
-            int initialMaps = maps.MapChoices.Count;
+            int initialMaps = maps.Explorer.Choices.Count;
             Assert.False(shell.IsAssistantListening);
             Assert.False(shell.IsAssistantConnected);
             Assert.False(shell.IsAssistantBannerVisible);
@@ -83,8 +83,8 @@ public sealed class LiveAssistantTests
                 ["height"] = 12,
             }, ct);
             Assert.True(created["ok"]?.GetValue<bool>());
-            Assert.Equal(initialMaps + 1, maps.MapChoices.Count);
-            Assert.Contains("Cave", maps.MapChoices);
+            Assert.Equal(initialMaps + 1, maps.Explorer.Choices.Count);
+            Assert.Contains("Cave", maps.Explorer.Choices);
 
             JsonObject painted = await SendAsync(writer, reader, new JsonObject
             {
@@ -111,8 +111,8 @@ public sealed class LiveAssistantTests
             Assert.True(shell.UndoCommand.CanExecute(null));
             shell.Undo();
             AvaloniaTestHost.Pump();
-            Assert.Equal(initialMaps, maps.MapChoices.Count);
-            Assert.DoesNotContain("Cave", maps.MapChoices);
+            Assert.Equal(initialMaps, maps.Explorer.Choices.Count);
+            Assert.DoesNotContain("Cave", maps.Explorer.Choices);
             Assert.False(shell.IsDirty);
 
             window.Close();

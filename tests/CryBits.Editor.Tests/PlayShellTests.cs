@@ -20,7 +20,7 @@ public sealed class PlayShellTests
             await shell.OpenProjectAsync(project, TestContext.Current.CancellationToken);
             shell.ApplyEdit(new SetLocalizationEdit("en", new LocalizationKey("editor.play.test"), "ok"));
             var maps = Assert.IsType<MapEditorViewModel>(shell.Modules.Single(static module => module.Id == "maps"));
-            Assert.NotNull(maps.Map);
+            Assert.NotNull(maps.Draft.Map);
             Assert.True(shell.IsDirty);
             Assert.True(shell.PlayCommand.CanExecute(null));
 
@@ -28,7 +28,7 @@ public sealed class PlayShellTests
 
             Assert.Single(play.Requests);
             Assert.Equal(project, play.Requests[0].ProjectFolder);
-            Assert.Equal(maps.Map.Definition.Id, play.Requests[0].StartMap);
+            Assert.Equal(maps.Draft.Map.Definition.Id, play.Requests[0].StartMap);
             Assert.False(shell.IsDirty);
             Assert.True(shell.IsPlaying);
             Assert.Equal("Playing", shell.PlayStatus);

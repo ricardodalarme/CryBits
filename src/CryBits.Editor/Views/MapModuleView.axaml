@@ -19,8 +19,8 @@
                         Grid.Row="1"
                         AutomationProperties.Name="Tileset palette"
                         HorizontalAlignment="Stretch"
-                        ItemsSource="{Binding Palette}"
-                        SelectedIndex="{Binding SelectedPaletteIndex, Mode=TwoWay}">
+                        ItemsSource="{Binding Brush.Entries}"
+                        SelectedIndex="{Binding Brush.SelectedIndex, Mode=TwoWay}">
                         <ComboBox.ItemTemplate>
                             <DataTemplate x:DataType="maps:MapPaletteEntry">
                                 <TextBlock Text="{Binding DisplayText}" TextTrimming="CharacterEllipsis" />
@@ -38,16 +38,16 @@
                             VerticalScrollBarVisibility="Auto">
                             <rendering:TilePickerControl
                                 AutomationProperties.Name="Tile"
-                                ImagePath="{Binding SelectedPaletteImage}"
-                                TileSize="{Binding TileSize}"
-                                SourceX="{Binding PaintSourceX, Mode=TwoWay}"
-                                SourceY="{Binding PaintSourceY, Mode=TwoWay}"
+                                ImagePath="{Binding Brush.Image}"
+                                TileSize="{Binding Canvas.TileSize}"
+                                SourceX="{Binding Brush.SourceX, Mode=TwoWay}"
+                                SourceY="{Binding Brush.SourceY, Mode=TwoWay}"
                                 Picked="OnTilePicked" />
                         </ScrollViewer>
                     </Border>
                     <TextBlock
                         Grid.Row="3"
-                        Text="{Binding PaletteSummary}"
+                        Text="{Binding Brush.Summary}"
                         FontSize="11"
                         Opacity="0.7"
                         TextTrimming="CharacterEllipsis" />
@@ -77,13 +77,13 @@
                             <ComboBox
                                 Width="170"
                                 AutomationProperties.Name="Map"
-                                ItemsSource="{Binding MapChoices}"
-                                SelectedIndex="{Binding SelectedMapIndex, Mode=TwoWay}" />
+                                ItemsSource="{Binding Explorer.Choices}"
+                                SelectedIndex="{Binding Explorer.SelectedIndex, Mode=TwoWay}" />
                         </StackPanel>
                         <Button
                             Content="Fit"
                             AutomationProperties.Name="Fit map"
-                            Command="{Binding FitMapCommand}"
+                            Command="{Binding Canvas.FitMapCommand}"
                             Margin="0,0,6,3" />
                         <CheckBox
                             Content="Snap"
@@ -93,7 +93,7 @@
                         <CheckBox
                             Content="Lighting"
                             AutomationProperties.Name="Show lighting"
-                            IsChecked="{Binding ShowLighting, Mode=TwoWay}"
+                            IsChecked="{Binding Canvas.ShowLighting, Mode=TwoWay}"
                             Margin="0,0,6,3" />
                         <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,0,6,3">
                             <ToggleButton
@@ -164,8 +164,8 @@
                             <ComboBox
                                 Width="110"
                                 AutomationProperties.Name="Paint flags"
-                                ItemsSource="{Binding PaintFlagOptions}"
-                                SelectedIndex="{Binding PaintFlagsIndex, Mode=TwoWay}" />
+                                ItemsSource="{Binding Brush.FlagOptions}"
+                                SelectedIndex="{Binding Brush.FlagsIndex, Mode=TwoWay}" />
                         </StackPanel>
                     </WrapPanel>
                 </Border>
@@ -175,7 +175,7 @@
                     BorderThickness="0"
                     Background="{DynamicResource PanelBackground0}"
                     ClipToBounds="True">
-                    <rendering:MapCanvasControl AutomationProperties.Name="Map canvas" Source="{Binding}" />
+                    <rendering:MapCanvasControl AutomationProperties.Name="Map canvas" Source="{Binding Canvas}" />
                 </Border>
 
                 <Border
@@ -186,14 +186,14 @@
                     Background="{DynamicResource PanelBackground1}">
                     <Grid ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="12">
                         <TextBlock
-                            Text="{Binding MapSummary}"
+                            Text="{Binding Rules.MapSummary}"
                             FontSize="11"
                             Opacity="0.8"
                             VerticalAlignment="Center"
                             TextTrimming="CharacterEllipsis" />
                         <TextBlock
                             Grid.Column="1"
-                            Text="{Binding SelectionSummary}"
+                            Text="{Binding Inspector.SelectionSummary}"
                             FontSize="11"
                             Opacity="0.8"
                             VerticalAlignment="Center" />
@@ -206,7 +206,7 @@
                             TextTrimming="CharacterEllipsis" />
                         <TextBlock
                             Grid.Column="3"
-                            Text="{Binding CachedChunkCount, StringFormat='chunks {0}'}"
+                            Text="{Binding Canvas.CachedChunkCount, StringFormat='chunks {0}'}"
                             FontSize="11"
                             Opacity="0.65"
                             VerticalAlignment="Center" />
@@ -225,41 +225,41 @@
                         Grid.Row="1"
                         AutomationProperties.Name="Filter maps"
                         PlaceholderText="Filter maps..."
-                        Text="{Binding MapFilter, Mode=TwoWay}" />
+                        Text="{Binding Explorer.Filter, Mode=TwoWay}" />
                     <Grid Grid.Row="2" RowDefinitions="Auto,Auto" RowSpacing="4">
                         <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
                             <TextBox
                                 AutomationProperties.Name="New map name"
                                 PlaceholderText="New map name"
-                                Text="{Binding NewMapName, Mode=TwoWay}" />
+                                Text="{Binding Explorer.NewMapName, Mode=TwoWay}" />
                             <Button
                                 Grid.Column="1"
                                 Content="New"
                                 AutomationProperties.Name="New map"
-                                Command="{Binding NewMapCommand}" />
+                                Command="{Binding Explorer.NewMapCommand}" />
                         </Grid>
                         <Grid Grid.Row="1" ColumnDefinitions="Auto,Auto,*,Auto" ColumnSpacing="4">
                             <TextBox
                                 Width="50"
                                 AutomationProperties.Name="New map width"
-                                Text="{Binding NewMapWidth, Mode=TwoWay}" />
+                                Text="{Binding Explorer.NewMapWidth, Mode=TwoWay}" />
                             <TextBox
                                 Grid.Column="1"
                                 Width="50"
                                 AutomationProperties.Name="New map height"
-                                Text="{Binding NewMapHeight, Mode=TwoWay}" />
+                                Text="{Binding Explorer.NewMapHeight, Mode=TwoWay}" />
                             <Button
                                 Grid.Column="3"
                                 Content="Remove"
                                 AutomationProperties.Name="Delete map"
-                                Command="{Binding DeleteMapCommand}" />
+                                Command="{Binding Explorer.DeleteMapCommand}" />
                         </Grid>
                     </Grid>
                     <ListBox
                         Grid.Row="3"
                         AutomationProperties.Name="Map Explorer"
-                        ItemsSource="{Binding FilteredMaps}"
-                        SelectedItem="{Binding SelectedMapEntry, Mode=TwoWay}"
+                        ItemsSource="{Binding Explorer.FilteredMaps}"
+                        SelectedItem="{Binding Explorer.SelectedEntry, Mode=TwoWay}"
                         Background="Transparent"
                         BorderThickness="0">
                         <ListBox.ItemTemplate>
@@ -278,14 +278,14 @@
                                 <pg:PropertyGrid
                                     x:Name="MapPropertyGrid"
                                     AutomationProperties.Name="Map properties"
-                                    DataContext="{Binding MapProperties}"
+                                    DataContext="{Binding Properties.Adapter}"
                                     IsTitleVisible="False"
                                     IsHeaderVisible="True"
                                     IsQuickFilterVisible="True"
                                     NameWidth="105" />
                                 <TextBlock
                                     Grid.Row="1"
-                                    Text="{Binding EnvironmentSummary}"
+                                    Text="{Binding Rules.EnvironmentSummary}"
                                     FontSize="11"
                                     Opacity="0.7"
                                     TextWrapping="Wrap" />
@@ -301,124 +301,124 @@
                                             <ComboBox
                                                 HorizontalAlignment="Stretch"
                                                 AutomationProperties.Name="NPC"
-                                                ItemsSource="{Binding NpcChoices}"
-                                                SelectedIndex="{Binding SelectedNpcIndex, Mode=TwoWay}" />
+                                                ItemsSource="{Binding Npcs.Choices}"
+                                                SelectedIndex="{Binding Npcs.SelectedIndex, Mode=TwoWay}" />
                                         </StackPanel>
                                         <StackPanel Spacing="3">
                                             <TextBlock Text="Ready object (Object tool)" FontSize="11" Opacity="0.7" />
                                             <ComboBox
                                                 HorizontalAlignment="Stretch"
                                                 AutomationProperties.Name="Object kind"
-                                                ItemsSource="{Binding ObjectKinds}"
-                                                SelectedIndex="{Binding ObjectKindIndex, Mode=TwoWay}" />
-                                            <StackPanel Spacing="3" IsVisible="{Binding ObjectShowsItem}">
-                                                <TextBlock Text="{Binding ObjectItemLabel}" FontSize="11" Opacity="0.7" />
+                                                ItemsSource="{Binding Objects.Kinds}"
+                                                SelectedIndex="{Binding Objects.KindIndex, Mode=TwoWay}" />
+                                            <StackPanel Spacing="3" IsVisible="{Binding Objects.ShowsItem}">
+                                                <TextBlock Text="{Binding Objects.ItemLabel}" FontSize="11" Opacity="0.7" />
                                                 <ComboBox
                                                     HorizontalAlignment="Stretch"
                                                     AutomationProperties.Name="Object item"
-                                                    ItemsSource="{Binding ObjectItemChoices}"
-                                                    SelectedIndex="{Binding ObjectItemIndex, Mode=TwoWay}" />
+                                                    ItemsSource="{Binding Objects.ItemChoices}"
+                                                    SelectedIndex="{Binding Objects.ItemIndex, Mode=TwoWay}" />
                                             </StackPanel>
-                                            <StackPanel Spacing="3" IsVisible="{Binding ObjectShowsKey}">
+                                            <StackPanel Spacing="3" IsVisible="{Binding Objects.ShowsKey}">
                                                 <TextBlock Text="Key to open (optional)" FontSize="11" Opacity="0.7" />
                                                 <ComboBox
                                                     HorizontalAlignment="Stretch"
                                                     AutomationProperties.Name="Object key"
-                                                    ItemsSource="{Binding ObjectKeyChoices}"
-                                                    SelectedIndex="{Binding ObjectKeyIndex, Mode=TwoWay}" />
+                                                    ItemsSource="{Binding Objects.KeyChoices}"
+                                                    SelectedIndex="{Binding Objects.KeyIndex, Mode=TwoWay}" />
                                             </StackPanel>
-                                            <StackPanel Spacing="3" IsVisible="{Binding ObjectShowsAmount}">
-                                                <TextBlock Text="{Binding ObjectAmountLabel}" FontSize="11" Opacity="0.7" />
+                                            <StackPanel Spacing="3" IsVisible="{Binding Objects.ShowsAmount}">
+                                                <TextBlock Text="{Binding Objects.AmountLabel}" FontSize="11" Opacity="0.7" />
                                                 <NumericUpDown
                                                     Minimum="1"
                                                     Maximum="1000000"
                                                     AutomationProperties.Name="Object amount"
-                                                    Value="{Binding ObjectAmount, Mode=TwoWay}" />
+                                                    Value="{Binding Objects.Amount, Mode=TwoWay}" />
                                             </StackPanel>
-                                            <StackPanel Spacing="3" IsVisible="{Binding ObjectShowsSeconds}">
-                                                <TextBlock Text="{Binding ObjectSecondsLabel}" FontSize="11" Opacity="0.7" />
+                                            <StackPanel Spacing="3" IsVisible="{Binding Objects.ShowsSeconds}">
+                                                <TextBlock Text="{Binding Objects.SecondsLabel}" FontSize="11" Opacity="0.7" />
                                                 <NumericUpDown
                                                     Minimum="1"
                                                     Maximum="86400"
                                                     AutomationProperties.Name="Object seconds"
-                                                    Value="{Binding ObjectSeconds, Mode=TwoWay}" />
+                                                    Value="{Binding Objects.Seconds, Mode=TwoWay}" />
                                             </StackPanel>
-                                            <StackPanel Spacing="3" IsVisible="{Binding ObjectShowsQuests}">
+                                            <StackPanel Spacing="3" IsVisible="{Binding Objects.ShowsQuests}">
                                                 <TextBlock Text="Quests on the board (the first is needed)" FontSize="11" Opacity="0.7" />
                                                 <ComboBox
                                                     HorizontalAlignment="Stretch"
                                                     AutomationProperties.Name="Object quest"
-                                                    ItemsSource="{Binding ObjectQuestChoices}"
-                                                    SelectedIndex="{Binding ObjectQuestIndex, Mode=TwoWay}" />
+                                                    ItemsSource="{Binding Objects.QuestChoices}"
+                                                    SelectedIndex="{Binding Objects.QuestIndex, Mode=TwoWay}" />
                                                 <ComboBox
                                                     HorizontalAlignment="Stretch"
                                                     AutomationProperties.Name="Object second quest"
-                                                    ItemsSource="{Binding ObjectQuestChoices}"
-                                                    SelectedIndex="{Binding ObjectSecondQuestIndex, Mode=TwoWay}" />
+                                                    ItemsSource="{Binding Objects.QuestChoices}"
+                                                    SelectedIndex="{Binding Objects.SecondQuestIndex, Mode=TwoWay}" />
                                                 <ComboBox
                                                     HorizontalAlignment="Stretch"
                                                     AutomationProperties.Name="Object third quest"
-                                                    ItemsSource="{Binding ObjectQuestChoices}"
-                                                    SelectedIndex="{Binding ObjectThirdQuestIndex, Mode=TwoWay}" />
+                                                    ItemsSource="{Binding Objects.QuestChoices}"
+                                                    SelectedIndex="{Binding Objects.ThirdQuestIndex, Mode=TwoWay}" />
                                             </StackPanel>
-                                            <StackPanel Spacing="3" IsVisible="{Binding ObjectShowsEvent}">
+                                            <StackPanel Spacing="3" IsVisible="{Binding Objects.ShowsEvent}">
                                                 <TextBlock Text="Event to place again; a change to it changes every copy" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
                                                 <ComboBox
                                                     HorizontalAlignment="Stretch"
                                                     AutomationProperties.Name="Object event"
-                                                    ItemsSource="{Binding ObjectEventChoices}"
-                                                    SelectedIndex="{Binding ObjectEventIndex, Mode=TwoWay}" />
+                                                    ItemsSource="{Binding Objects.EventChoices}"
+                                                    SelectedIndex="{Binding Objects.EventIndex, Mode=TwoWay}" />
                                             </StackPanel>
-                                            <StackPanel Spacing="3" IsVisible="{Binding ObjectShowsTarget}">
+                                            <StackPanel Spacing="3" IsVisible="{Binding Objects.ShowsTarget}">
                                                 <TextBlock Text="Destination map and tile" FontSize="11" Opacity="0.7" />
                                                 <ComboBox
                                                     HorizontalAlignment="Stretch"
                                                     AutomationProperties.Name="Object target map"
-                                                    ItemsSource="{Binding MapChoices}"
-                                                    SelectedIndex="{Binding ObjectTargetMapIndex, Mode=TwoWay}" />
+                                                    ItemsSource="{Binding Explorer.Choices}"
+                                                    SelectedIndex="{Binding Objects.TargetMapIndex, Mode=TwoWay}" />
                                                 <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
                                                     <NumericUpDown
                                                         Minimum="0"
                                                         Maximum="4096"
                                                         AutomationProperties.Name="Object target X"
-                                                        Value="{Binding ObjectTargetX, Mode=TwoWay}" />
+                                                        Value="{Binding Objects.TargetX, Mode=TwoWay}" />
                                                     <NumericUpDown
                                                         Grid.Column="1"
                                                         Minimum="0"
                                                         Maximum="4096"
                                                         AutomationProperties.Name="Object target Y"
-                                                        Value="{Binding ObjectTargetY, Mode=TwoWay}" />
+                                                        Value="{Binding Objects.TargetY, Mode=TwoWay}" />
                                                 </Grid>
                                                 <Button
                                                     Content="Pick destination on map"
                                                     AutomationProperties.Name="Pick object target"
-                                                    Command="{Binding PickObjectTargetCommand}" />
+                                                    Command="{Binding Targets.PickObjectTargetCommand}" />
                                             </StackPanel>
                                             <TextBox
-                                                IsVisible="{Binding ObjectShowsText}"
+                                                IsVisible="{Binding Objects.ShowsText}"
                                                 AutomationProperties.Name="Object text"
-                                                PlaceholderText="{Binding ObjectTextPlaceholder}"
-                                                Text="{Binding ObjectText, Mode=TwoWay}" />
+                                                PlaceholderText="{Binding Objects.TextPlaceholder}"
+                                                Text="{Binding Objects.Text, Mode=TwoWay}" />
                                             <TextBox
-                                                IsVisible="{Binding ObjectShowsSwitch}"
+                                                IsVisible="{Binding Objects.ShowsSwitch}"
                                                 AutomationProperties.Name="Object switch"
                                                 PlaceholderText="Switch name (lever and gate)"
-                                                Text="{Binding ObjectSwitch, Mode=TwoWay}" />
-                                            <StackPanel Spacing="3" IsVisible="{Binding ObjectShowsPicture}">
+                                                Text="{Binding Objects.Switch, Mode=TwoWay}" />
+                                            <StackPanel Spacing="3" IsVisible="{Binding Objects.ShowsPicture}">
                                                 <TextBlock Text="Picture" FontSize="11" Opacity="0.7" />
                                                 <ComboBox
                                                     HorizontalAlignment="Stretch"
                                                     AutomationProperties.Name="Object picture"
-                                                    ItemsSource="{Binding ObjectPictureChoices}"
-                                                    SelectedIndex="{Binding ObjectPictureIndex, Mode=TwoWay}" />
+                                                    ItemsSource="{Binding Objects.PictureChoices}"
+                                                    SelectedIndex="{Binding Objects.PictureIndex, Mode=TwoWay}" />
                                             </StackPanel>
-                                            <StackPanel Spacing="3" IsVisible="{Binding ObjectShowsPictureAfter}">
+                                            <StackPanel Spacing="3" IsVisible="{Binding Objects.ShowsPictureAfter}">
                                                 <TextBlock Text="Picture after use" FontSize="11" Opacity="0.7" />
                                                 <ComboBox
                                                     HorizontalAlignment="Stretch"
                                                     AutomationProperties.Name="Object picture after use"
-                                                    ItemsSource="{Binding ObjectPictureChoices}"
-                                                    SelectedIndex="{Binding ObjectPictureAfterIndex, Mode=TwoWay}" />
+                                                    ItemsSource="{Binding Objects.PictureChoices}"
+                                                    SelectedIndex="{Binding Objects.PictureAfterIndex, Mode=TwoWay}" />
                                             </StackPanel>
                                         </StackPanel>
                                         <StackPanel Spacing="3">
@@ -426,76 +426,76 @@
                                             <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
                                                 <ComboBox
                                                     AutomationProperties.Name="Spawn kind"
-                                                    ItemsSource="{Binding SpawnKindOptions}"
-                                                    SelectedIndex="{Binding SpawnKindIndex, Mode=TwoWay}" />
+                                                    ItemsSource="{Binding Spawn.KindOptions}"
+                                                    SelectedIndex="{Binding Spawn.KindIndex, Mode=TwoWay}" />
                                                 <ComboBox
                                                     Grid.Column="1"
                                                     AutomationProperties.Name="Spawn facing"
-                                                    ItemsSource="{Binding DirectionOptions}"
-                                                    SelectedIndex="{Binding SpawnFacingIndex, Mode=TwoWay}" />
+                                                    ItemsSource="{Binding Spawn.DirectionOptions}"
+                                                    SelectedIndex="{Binding Spawn.FacingIndex, Mode=TwoWay}" />
                                             </Grid>
-                                            <TextBlock Text="{Binding SpawnToolSummary}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
+                                            <TextBlock Text="{Binding Spawn.Summary}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
                                         </StackPanel>
                                         <StackPanel Spacing="3">
                                             <TextBlock Text="Warp target map" FontSize="11" Opacity="0.7" />
                                             <ComboBox
                                                 HorizontalAlignment="Stretch"
                                                 AutomationProperties.Name="Warp map"
-                                                ItemsSource="{Binding MapChoices}"
-                                                SelectedIndex="{Binding WarpTargetMapIndex, Mode=TwoWay}" />
+                                                ItemsSource="{Binding Explorer.Choices}"
+                                                SelectedIndex="{Binding Warp.TargetMapIndex, Mode=TwoWay}" />
                                             <Grid ColumnDefinitions="*,*,*" ColumnSpacing="4">
                                                 <TextBox
                                                     AutomationProperties.Name="Warp X"
                                                     PlaceholderText="X"
-                                                    Text="{Binding WarpTargetX, Mode=TwoWay}" />
+                                                    Text="{Binding Warp.TargetX, Mode=TwoWay}" />
                                                 <TextBox
                                                     Grid.Column="1"
                                                     AutomationProperties.Name="Warp Y"
                                                     PlaceholderText="Y"
-                                                    Text="{Binding WarpTargetY, Mode=TwoWay}" />
+                                                    Text="{Binding Warp.TargetY, Mode=TwoWay}" />
                                                 <ComboBox
                                                     Grid.Column="2"
                                                     AutomationProperties.Name="Warp facing"
-                                                    ItemsSource="{Binding DirectionOptions}"
-                                                    SelectedIndex="{Binding WarpTargetFacingIndex, Mode=TwoWay}" />
+                                                    ItemsSource="{Binding Warp.DirectionOptions}"
+                                                    SelectedIndex="{Binding Warp.FacingIndex, Mode=TwoWay}" />
                                             </Grid>
                                             <Button
                                                 Content="Pick warp target on map"
                                                 AutomationProperties.Name="Pick warp target"
-                                                Command="{Binding PickWarpTargetCommand}" />
-                                            <TextBlock Text="{Binding WarpToolSummary}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
+                                                Command="{Binding Targets.PickWarpTargetCommand}" />
+                                            <TextBlock Text="{Binding Warp.Summary}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
                                         </StackPanel>
                                         <StackPanel Spacing="3">
                                             <TextBlock Text="Tile attribute" FontSize="11" Opacity="0.7" />
-                                            <CheckBox Content="Blocked" IsChecked="{Binding AttributeBlocked, Mode=TwoWay}" />
+                                            <CheckBox Content="Blocked" IsChecked="{Binding Attribute.Blocked, Mode=TwoWay}" />
                                             <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
                                                 <TextBox
                                                     AutomationProperties.Name="Attribute light"
                                                     PlaceholderText="Light radius (tiles)"
-                                                    Text="{Binding AttributeLight, Mode=TwoWay}" />
+                                                    Text="{Binding Attribute.Light, Mode=TwoWay}" />
                                                 <TextBox
                                                     Grid.Column="1"
                                                     AutomationProperties.Name="Attribute trigger"
                                                     PlaceholderText="Trigger"
-                                                    Text="{Binding AttributeTrigger, Mode=TwoWay}" />
+                                                    Text="{Binding Attribute.Trigger, Mode=TwoWay}" />
                                             </Grid>
                                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
                                                 <ComboBox
                                                     HorizontalAlignment="Stretch"
                                                     AutomationProperties.Name="Light colour"
-                                                    ItemsSource="{Binding LightColorOptions}"
-                                                    SelectedIndex="{Binding AttributeLightColorIndex, Mode=TwoWay}" />
+                                                    ItemsSource="{Binding Attribute.LightColorOptions}"
+                                                    SelectedIndex="{Binding Attribute.LightColorIndex, Mode=TwoWay}" />
                                                 <CheckBox
                                                     Grid.Column="1"
                                                     Content="Flickers"
                                                     AutomationProperties.Name="Light flickers"
-                                                    IsChecked="{Binding AttributeLightFlickers, Mode=TwoWay}" />
+                                                    IsChecked="{Binding Attribute.LightFlickers, Mode=TwoWay}" />
                                             </Grid>
                                             <Button
                                                 Content="Apply attribute"
                                                 AutomationProperties.Name="Apply attribute"
-                                                Command="{Binding ApplyAttributeCommand}" />
-                                            <TextBlock Text="{Binding AttributeEditorSummary}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
+                                                Command="{Binding Attribute.ApplyCommand}" />
+                                            <TextBlock Text="{Binding Attribute.Summary}" FontSize="11" Opacity="0.7" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </StackPanel>
 
@@ -504,8 +504,8 @@
                                         <ComboBox
                                             HorizontalAlignment="Stretch"
                                             AutomationProperties.Name="Player combat rule"
-                                            ItemsSource="{Binding FightRuleOptions}"
-                                            SelectedIndex="{Binding FightRuleIndex, Mode=TwoWay}" />
+                                            ItemsSource="{Binding Rules.FightRuleOptions}"
+                                            SelectedIndex="{Binding Rules.FightRuleIndex, Mode=TwoWay}" />
                                     </StackPanel>
 
                                     <StackPanel Spacing="4">
@@ -513,13 +513,13 @@
                                         <ComboBox
                                             HorizontalAlignment="Stretch"
                                             AutomationProperties.Name="Who shares this map"
-                                            ItemsSource="{Binding CopyOptions}"
-                                            SelectedIndex="{Binding CopyIndex, Mode=TwoWay}" />
+                                            ItemsSource="{Binding Rules.CopyOptions}"
+                                            SelectedIndex="{Binding Rules.CopyIndex, Mode=TwoWay}" />
                                         <TextBox
                                             AutomationProperties.Name="Seconds before an empty copy resets"
                                             PlaceholderText="Seconds before an empty copy resets (empty: 60)"
-                                            IsVisible="{Binding HasCopies}"
-                                            Text="{Binding CopyResetText, Mode=TwoWay}" />
+                                            IsVisible="{Binding Rules.HasCopies}"
+                                            Text="{Binding Rules.CopyResetText, Mode=TwoWay}" />
                                     </StackPanel>
 
                                     <StackPanel Spacing="4">
@@ -527,15 +527,15 @@
                                         <TextBox
                                             AutomationProperties.Name="Experience lost here"
                                             PlaceholderText="Experience lost, % (empty: the game's rule)"
-                                            Text="{Binding DeathPercentText, Mode=TwoWay}" />
+                                            Text="{Binding Rules.DeathPercentText, Mode=TwoWay}" />
                                         <ComboBox
                                             HorizontalAlignment="Stretch"
                                             AutomationProperties.Name="Return map"
-                                            ItemsSource="{Binding ReturnMapOptions}"
-                                            SelectedIndex="{Binding ReturnMapIndex, Mode=TwoWay}" />
+                                            ItemsSource="{Binding Rules.ReturnMapOptions}"
+                                            SelectedIndex="{Binding Rules.ReturnMapIndex, Mode=TwoWay}" />
                                         <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
-                                            <TextBox AutomationProperties.Name="Return X" PlaceholderText="Tile X" Text="{Binding ReturnX, Mode=TwoWay}" />
-                                            <TextBox Grid.Column="1" AutomationProperties.Name="Return Y" PlaceholderText="Tile Y" Text="{Binding ReturnY, Mode=TwoWay}" />
+                                            <TextBox AutomationProperties.Name="Return X" PlaceholderText="Tile X" Text="{Binding Rules.ReturnX, Mode=TwoWay}" />
+                                            <TextBox Grid.Column="1" AutomationProperties.Name="Return Y" PlaceholderText="Tile Y" Text="{Binding Rules.ReturnY, Mode=TwoWay}" />
                                         </Grid>
                                     </StackPanel>
 
@@ -544,67 +544,67 @@
                                         <ListBox
                                             MaxHeight="80"
                                             AutomationProperties.Name="Map areas"
-                                            ItemsSource="{Binding Areas}"
-                                            SelectedItem="{Binding SelectedArea, Mode=TwoWay}" />
+                                            ItemsSource="{Binding Areas.Areas}"
+                                            SelectedItem="{Binding Areas.Selected, Mode=TwoWay}" />
                                         <ComboBox
                                             HorizontalAlignment="Stretch"
                                             AutomationProperties.Name="Area kind"
-                                            ItemsSource="{Binding AreaKindOptions}"
-                                            SelectedIndex="{Binding AreaKindIndex, Mode=TwoWay}" />
+                                            ItemsSource="{Binding Areas.KindOptions}"
+                                            SelectedIndex="{Binding Areas.KindIndex, Mode=TwoWay}" />
                                         <Grid ColumnDefinitions="*,*,*,*" ColumnSpacing="4">
-                                            <TextBox AutomationProperties.Name="Area X" PlaceholderText="X" Text="{Binding AreaX, Mode=TwoWay}" />
-                                            <TextBox Grid.Column="1" AutomationProperties.Name="Area Y" PlaceholderText="Y" Text="{Binding AreaY, Mode=TwoWay}" />
-                                            <TextBox Grid.Column="2" AutomationProperties.Name="Area width" PlaceholderText="W" Text="{Binding AreaWidth, Mode=TwoWay}" />
-                                            <TextBox Grid.Column="3" AutomationProperties.Name="Area height" PlaceholderText="H" Text="{Binding AreaHeight, Mode=TwoWay}" />
+                                            <TextBox AutomationProperties.Name="Area X" PlaceholderText="X" Text="{Binding Areas.X, Mode=TwoWay}" />
+                                            <TextBox Grid.Column="1" AutomationProperties.Name="Area Y" PlaceholderText="Y" Text="{Binding Areas.Y, Mode=TwoWay}" />
+                                            <TextBox Grid.Column="2" AutomationProperties.Name="Area width" PlaceholderText="W" Text="{Binding Areas.Width, Mode=TwoWay}" />
+                                            <TextBox Grid.Column="3" AutomationProperties.Name="Area height" PlaceholderText="H" Text="{Binding Areas.Height, Mode=TwoWay}" />
                                         </Grid>
                                         <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
-                                            <TextBox AutomationProperties.Name="Area name" PlaceholderText="Place name" Text="{Binding AreaName, Mode=TwoWay}" />
-                                            <TextBox Grid.Column="1" AutomationProperties.Name="Area trigger" PlaceholderText="Trigger" Text="{Binding AreaTrigger, Mode=TwoWay}" />
+                                            <TextBox AutomationProperties.Name="Area name" PlaceholderText="Place name" Text="{Binding Areas.Name, Mode=TwoWay}" />
+                                            <TextBox Grid.Column="1" AutomationProperties.Name="Area trigger" PlaceholderText="Trigger" Text="{Binding Areas.Trigger, Mode=TwoWay}" />
                                         </Grid>
                                         <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
-                                            <Button Content="Add area" AutomationProperties.Name="Add area" Command="{Binding AddAreaCommand}" />
-                                            <Button Grid.Column="1" Content="Remove area" AutomationProperties.Name="Remove area" Command="{Binding RemoveAreaCommand}" />
+                                            <Button Content="Add area" AutomationProperties.Name="Add area" Command="{Binding Areas.AddCommand}" />
+                                            <Button Grid.Column="1" Content="Remove area" AutomationProperties.Name="Remove area" Command="{Binding Areas.RemoveCommand}" />
                                         </Grid>
                                     </StackPanel>
 
                                     <StackPanel Spacing="4">
                                         <TextBlock Text="Selected tile" FontWeight="SemiBold" FontSize="12" />
-                                        <ItemsControl AutomationProperties.Name="Tile inspector" ItemsSource="{Binding InspectorLines}">
+                                        <ItemsControl AutomationProperties.Name="Tile inspector" ItemsSource="{Binding Inspector.Lines}">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate x:CompileBindings="False">
                                                     <TextBlock Text="{Binding}" FontSize="11" TextWrapping="Wrap" />
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
-                                        <StackPanel Spacing="4" IsVisible="{Binding HasNpcSelection}">
+                                        <StackPanel Spacing="4" IsVisible="{Binding Spot.HasNpcSelection}">
                                             <TextBlock Text="NPC respawn seconds" FontSize="11" Opacity="0.7" />
                                             <TextBox
                                                 AutomationProperties.Name="Respawn seconds"
                                                 PlaceholderText="NPC default"
-                                                Text="{Binding SelectedRespawn, Mode=TwoWay}" />
+                                                Text="{Binding Spot.SelectedRespawn, Mode=TwoWay}" />
                                             <TextBlock Text="Area: radius, how many, how many at night" FontSize="11" Opacity="0.7" />
-                                            <TextBox AutomationProperties.Name="Spawn radius" PlaceholderText="Radius (this tile)" Text="{Binding SelectedRadius, Mode=TwoWay}" />
-                                            <TextBox AutomationProperties.Name="Spawn count" PlaceholderText="Count (1)" Text="{Binding SelectedCount, Mode=TwoWay}" />
-                                            <TextBox AutomationProperties.Name="Night count" PlaceholderText="Night count (same)" Text="{Binding SelectedNightCount, Mode=TwoWay}" />
-                                            <TextBox AutomationProperties.Name="Night tile" PlaceholderText="Night tile x,y (stays)" Text="{Binding SelectedNightTile, Mode=TwoWay}" />
-                                            <Button Content="Set spawning" Command="{Binding ApplyRespawnCommand}" />
-                                            <TextBlock Text="{Binding SelectedOtherKinds}" FontSize="11" TextWrapping="Wrap" />
-                                            <Button Content="Add picked NPC here" Command="{Binding AddSpawnKindCommand}" />
-                                            <Button Content="Only the placed NPC" Command="{Binding ClearSpawnKindsCommand}" />
-                                            <Button Content="Remove NPC" Command="{Binding RemoveSelectedNpcCommand}" />
+                                            <TextBox AutomationProperties.Name="Spawn radius" PlaceholderText="Radius (this tile)" Text="{Binding Spot.SelectedRadius, Mode=TwoWay}" />
+                                            <TextBox AutomationProperties.Name="Spawn count" PlaceholderText="Count (1)" Text="{Binding Spot.SelectedCount, Mode=TwoWay}" />
+                                            <TextBox AutomationProperties.Name="Night count" PlaceholderText="Night count (same)" Text="{Binding Spot.SelectedNightCount, Mode=TwoWay}" />
+                                            <TextBox AutomationProperties.Name="Night tile" PlaceholderText="Night tile x,y (stays)" Text="{Binding Spot.SelectedNightTile, Mode=TwoWay}" />
+                                            <Button Content="Set spawning" Command="{Binding Spot.ApplyRespawnCommand}" />
+                                            <TextBlock Text="{Binding Spot.SelectedOtherKinds}" FontSize="11" TextWrapping="Wrap" />
+                                            <Button Content="Add picked NPC here" Command="{Binding Spot.AddSpawnKindCommand}" />
+                                            <Button Content="Only the placed NPC" Command="{Binding Spot.ClearSpawnKindsCommand}" />
+                                            <Button Content="Remove NPC" Command="{Binding Spot.RemoveSelectedNpcCommand}" />
                                         </StackPanel>
                                         <Button
                                             Content="Remove warp"
-                                            IsVisible="{Binding HasWarpSelection}"
-                                            Command="{Binding RemoveSelectedWarpCommand}" />
+                                            IsVisible="{Binding Spot.HasWarpSelection}"
+                                            Command="{Binding Spot.RemoveSelectedWarpCommand}" />
                                         <Button
                                             Content="Edit object's commands"
-                                            IsVisible="{Binding HasObjectSelection}"
-                                            Command="{Binding EditSelectedObjectCommand}" />
+                                            IsVisible="{Binding Objects.HasSelection}"
+                                            Command="{Binding Objects.EditSelectedCommand}" />
                                         <Button
                                             Content="Remove object"
-                                            IsVisible="{Binding HasObjectSelection}"
-                                            Command="{Binding RemoveSelectedObjectCommand}" />
+                                            IsVisible="{Binding Objects.HasSelection}"
+                                            Command="{Binding Objects.RemoveSelectedCommand}" />
                                     </StackPanel>
                                 </StackPanel>
                             </ScrollViewer>
