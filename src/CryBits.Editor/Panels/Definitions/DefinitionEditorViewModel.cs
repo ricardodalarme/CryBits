@@ -51,7 +51,8 @@ public sealed record DefinitionListEntry(ContentType Kind, Guid Id, string Label
 /// </remarks>
 public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposable
 {
-    private static readonly ContentType[] BuiltInKinds =
+    /// <summary>The built-in types edited here, one tab each.</summary>
+    public static IReadOnlyList<ContentType> BuiltInKinds { get; } =
         // Events have a screen of their own shape, so their tab comes last.
         [.. ContentType.BuiltIn.Where(static type => !type.OwnScreen).OrderBy(static type => type.RecordType == typeof(EventDefinition))];
 
@@ -231,18 +232,6 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         }
     }
 
-    /// <summary>Whether the class form is active.</summary>
-    public bool IsClassKind => SelectedKind == ContentType.Of<ClassDefinition>();
-
-    /// <summary>Whether the item form is active.</summary>
-    public bool IsItemKind => SelectedKind == ContentType.Of<ItemDefinition>();
-
-    /// <summary>Whether the NPC form is active.</summary>
-    public bool IsNpcKind => SelectedKind == ContentType.Of<NpcDefinition>();
-
-    /// <summary>Whether the shop form is active.</summary>
-    public bool IsShopKind => SelectedKind == ContentType.Of<ShopDefinition>();
-
     /// <summary>Whether the dialogue editor is active.</summary>
     public bool IsDialogueKind => SelectedKind == ContentType.Of<DialogueDefinition>();
 
@@ -254,9 +243,6 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
     /// <summary>The event editor.</summary>
     public EventEditorForm EventForm { get; }
-
-    /// <summary>Whether the quest form is active.</summary>
-    public bool IsQuestKind => SelectedKind == ContentType.Of<QuestDefinition>();
 
     /// <summary>Whether the stats page is active.</summary>
     public bool IsStatKind => SelectedKind == ContentType.Of<StatDefinition>();
@@ -627,7 +613,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             _forms.Add(type, form);
         }
 
-        var next = new List<ContentType>(BuiltInKinds.Length + catalogs.Length);
+        var next = new List<ContentType>(BuiltInKinds.Count + catalogs.Length);
         next.AddRange(BuiltInKinds);
         next.AddRange(catalogs
             .Select(static catalog => ContentType.Of(catalog.DefinitionType))
@@ -952,14 +938,9 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     private void RaiseKindFlags()
     {
         OnPropertyChanged(nameof(IsEffectKind));
-        OnPropertyChanged(nameof(IsClassKind));
-        OnPropertyChanged(nameof(IsItemKind));
-        OnPropertyChanged(nameof(IsNpcKind));
-        OnPropertyChanged(nameof(IsShopKind));
         OnPropertyChanged(nameof(IsDialogueKind));
         OnPropertyChanged(nameof(IsEventKind));
         OnPropertyChanged(nameof(IsGeneratedKind));
-        OnPropertyChanged(nameof(IsQuestKind));
         OnPropertyChanged(nameof(IsStatKind));
         OnPropertyChanged(nameof(CanRollLoot));
         SetLootRollLines([]);

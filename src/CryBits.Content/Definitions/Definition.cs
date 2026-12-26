@@ -16,9 +16,11 @@ namespace CryBits.Content.Definitions;
 /// </para>
 /// </remarks>
 /// <typeparam name="T">The concrete definition type, used as the identity marker.</typeparam>
-public abstract record Definition<T>
+public abstract record Definition<T> : IDefinition
     where T : Definition<T>
 {
+    Guid IDefinition.Identity => Id.Value;
+
     /// <summary>The stable identity of this definition.</summary>
     public required ContentId<T> Id { get; init; }
 
@@ -27,4 +29,12 @@ public abstract record Definition<T>
 
     /// <summary>The localization key of the optional description, or <see langword="null"/> when absent.</summary>
     public LocalizationKey? Description { get; init; }
+}
+
+/// <summary>What every definition has, for the rules that do not care about its type.</summary>
+internal interface IDefinition
+{
+    Guid Identity { get; }
+
+    LocalizationKey Name { get; }
 }

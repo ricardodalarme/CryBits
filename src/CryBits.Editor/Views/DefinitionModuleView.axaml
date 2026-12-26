@@ -35,27 +35,7 @@
                         Grid.Row="1"
                         AutomationProperties.Name="Definition kinds"
                         TabStripPlacement="Left"
-                        SelectedIndex="{Binding SelectedKindIndex, Mode=OneWay}">
-                        <TabItem Header="Classes" />
-                        <TabItem Header="Items" />
-                        <TabItem Header="NPCs" />
-                        <TabItem Header="Shops" />
-                        <TabItem Header="Dialogues" />
-                        <TabItem Header="Quests" />
-                        <TabItem Header="Stats" />
-                        <TabItem Header="Vitals" />
-                        <TabItem Header="Slots" />
-                        <TabItem Header="Categories" />
-                        <TabItem Header="Damage" />
-                        <TabItem Header="Rarities" />
-                        <TabItem Header="Weather" />
-                        <TabItem Header="Variables" />
-                        <TabItem Header="Statuses" />
-                        <TabItem Header="Spells" />
-                        <TabItem Header="Loot" />
-                        <TabItem Header="Effects" />
-                        <TabItem Header="Events" />
-                    </TabControl>
+                        SelectedIndex="{Binding SelectedKindIndex, Mode=OneWay}" />
                     <ListBox
                         Grid.Row="1"
                         Grid.Column="1"

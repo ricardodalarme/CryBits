@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
@@ -21,21 +22,14 @@ internal static class IdentityRules
     /// <param name="context">The validation context.</param>
     internal static void Validate(ValidationContext context)
     {
-        ValidateUniqueIds(context, context.Definitions.Classes, "class");
-        ValidateUniqueIds(context, context.Definitions.Items, "item");
-        ValidateUniqueIds(context, context.Definitions.Npcs, "npc");
-        ValidateUniqueIds(context, context.Definitions.Shops, "shop");
-        ValidateUniqueIds(context, context.Definitions.LootTables, "loot table");
-        ValidateUniqueIds(context, context.Definitions.VisualEffects, "visual effect");
-        ValidateUniqueIds(context, context.Definitions.Tilesets, "tileset");
-        ValidateUniqueIds(context, context.Definitions.Get<DialogueDefinition>(), "dialogue");
-        ValidateUniqueIds(context, context.Definitions.Events, "event");
-        ValidateUniqueIds(context, context.Definitions.Get<QuestDefinition>(), "quest");
+        // Every built-in type has an identity and a name; only the rules of its own fields are listed here.
+        foreach (var type in ContentType.BuiltIn)
+        {
+            ValidateIdentities(context, type, [.. type.Items(context.Definitions).Cast<IDefinition>()]);
+        }
 
         foreach (var definition in context.Definitions.Classes.All)
         {
-            ValidateCommon(context, definition, "class");
-
             var source = Source("class", definition.Id);
             if (definition.AllowedGenders == 0 || (definition.AllowedGenders & ~Gender.Unisex) != 0)
             {
@@ -51,8 +45,6 @@ internal static class IdentityRules
 
         foreach (var definition in context.Definitions.Items.All)
         {
-            ValidateCommon(context, definition, "item");
-
             var source = Source("item", definition.Id);
             ValidateEnum(context, definition.Kind, source, "kind");
             if (definition.EquipSlot is { } slot)
@@ -89,8 +81,6 @@ internal static class IdentityRules
 
         foreach (var definition in context.Definitions.Npcs.All)
         {
-            ValidateCommon(context, definition, "npc");
-
             var source = Source("npc", definition.Id);
             ValidateEnum(context, definition.Behavior, source, "behavior");
             ValidateLimit(context, definition.AggroRangeTiles, 0, "aggro range in tiles", source);
@@ -98,80 +88,8 @@ internal static class IdentityRules
             ValidateLimit(context, definition.RespawnSeconds, 0, "respawn delay in seconds", source);
         }
 
-        foreach (var definition in context.Definitions.Shops.All)
-        {
-            ValidateCommon(context, definition, "shop");
-        }
-
-        foreach (var definition in context.Definitions.Spells.All)
-        {
-            ValidateCommon(context, definition, "spell");
-        }
-
-        foreach (var definition in context.Definitions.Statuses.All)
-        {
-            ValidateCommon(context, definition, "status");
-        }
-
-        foreach (var definition in context.Definitions.Stats.All)
-        {
-            ValidateCommon(context, definition, "stat");
-        }
-
-        foreach (var definition in context.Definitions.Vitals.All)
-        {
-            ValidateCommon(context, definition, "vital");
-        }
-
-        foreach (var definition in context.Definitions.DamageTypes.All)
-        {
-            ValidateCommon(context, definition, "damage type");
-        }
-
-        foreach (var definition in context.Definitions.ItemCategories.All)
-        {
-            ValidateCommon(context, definition, "item category");
-        }
-
-        foreach (var definition in context.Definitions.EquipmentSlots.All)
-        {
-            ValidateCommon(context, definition, "equipment slot");
-        }
-
-        foreach (var definition in context.Definitions.Rarities.All)
-        {
-            ValidateCommon(context, definition, "rarity");
-        }
-
-        foreach (var definition in context.Definitions.Weathers.All)
-        {
-            ValidateCommon(context, definition, "weather");
-        }
-
-        foreach (var definition in context.Definitions.Variables.All)
-        {
-            ValidateCommon(context, definition, "variable");
-        }
-
-        foreach (var definition in context.Definitions.Events.All)
-        {
-            ValidateCommon(context, definition, "event");
-        }
-
-        foreach (var definition in context.Definitions.VisualEffects.All)
-        {
-            ValidateCommon(context, definition, "visual effect");
-        }
-
-        foreach (var definition in context.Definitions.LootTables.All)
-        {
-            ValidateCommon(context, definition, "loot table");
-        }
-
         foreach (var definition in context.Definitions.Get<QuestDefinition>().All)
         {
-            ValidateCommon(context, definition, "quest");
-
             if (definition.MinLevel < 0)
             {
                 context.Error(
@@ -193,8 +111,6 @@ internal static class IdentityRules
 
         foreach (var definition in context.Definitions.Tilesets.All)
         {
-            ValidateCommon(context, definition, "tileset");
-
             var source = Source("tileset", definition.Id);
             ValidateLimit(context, definition.TileWidth, 1, "tile width in pixels", source);
             ValidateLimit(context, definition.TileHeight, 1, "tile height in pixels", source);
@@ -349,27 +265,45 @@ internal static class IdentityRules
         }
     }
 
-    /// <summary>Re-checks that one catalog holds no duplicate identity.</summary>
-    private static void ValidateUniqueIds<T>(
-        ValidationContext context,
-        Catalogs.DefinitionCatalog<T> catalog,
-        string kind)
-        where T : Definition<T>
+    /// <summary>Checks the identity and name of every definition of one type.</summary>
+    private static void ValidateIdentities(ValidationContext context, ContentType type, IReadOnlyList<IDefinition> definitions)
     {
-        if (catalog.Count < 2)
+        var kind = type.Name;
+        var seen = new HashSet<Guid>(definitions.Count);
+        foreach (var definition in definitions)
+        {
+            if (!seen.Add(definition.Identity))
+            {
+                context.Error(
+                    ValidationCodes.DuplicateId,
+                    FormattableString.Invariant($"Two {kind} definitions share the identity '{definition.Identity:D}'."),
+                    ValidationSources.Definition(kind, definition.Identity));
+            }
+        }
+
+        // A conversation is named by its speaker; its own name is not shown to anyone.
+        if (type.RecordType == typeof(DialogueDefinition))
         {
             return;
         }
 
-        var seen = new HashSet<Guid>(catalog.Count);
-        foreach (var definition in catalog.All)
+        foreach (var definition in definitions)
         {
-            if (!seen.Add(definition.Id.Value))
+            var source = ValidationSources.Definition(kind, definition.Identity);
+            if (definition.Identity == Guid.Empty)
             {
                 context.Error(
-                    ValidationCodes.DuplicateId,
-                    FormattableString.Invariant($"Two {kind} definitions share the identity '{definition.Id.Value:D}'."),
-                    Source(kind, definition.Id));
+                    ValidationCodes.MissingId,
+                    FormattableString.Invariant($"A {kind} definition must carry a non-empty identity."),
+                    source);
+            }
+
+            if (definition.Name.IsEmpty)
+            {
+                context.Error(
+                    ValidationCodes.MissingName,
+                    FormattableString.Invariant($"A {kind} definition must reference a non-empty name key."),
+                    source);
             }
         }
     }
@@ -417,29 +351,6 @@ internal static class IdentityRules
             {
                 ValidateEnum(context, layer.Role, source, "look layer role");
             }
-        }
-    }
-
-    /// <summary>Validates the identity and name every definition shares.</summary>
-    private static void ValidateCommon<T>(ValidationContext context, T definition, string kind)
-        where T : Definition<T>
-    {
-        var source = Source(kind, definition.Id);
-
-        if (definition.Id.IsEmpty)
-        {
-            context.Error(
-                ValidationCodes.MissingId,
-                FormattableString.Invariant($"A {kind} definition must carry a non-empty identity."),
-                source);
-        }
-
-        if (definition.Name.IsEmpty)
-        {
-            context.Error(
-                ValidationCodes.MissingName,
-                FormattableString.Invariant($"A {kind} definition must reference a non-empty name key."),
-                source);
         }
     }
 

@@ -492,17 +492,14 @@ public sealed class DefinitionEditorTests
 
         module.SelectedKindIndex = 0;
         Assert.Equal(ContentType.Of<ClassDefinition>(), module.SelectedKind);
-        Assert.True(module.IsClassKind);
         Assert.Equal(EditorTestData.ClassId.Value, module.Form<ClassDefinition>().Id);
 
         module.SelectedKindIndex = 1;
         Assert.Equal(ContentType.Of<ItemDefinition>(), module.SelectedKind);
-        Assert.True(module.IsItemKind);
         Assert.Equal(EditorTestData.ItemId.Value, module.Form<ItemDefinition>().Id);
 
         module.SelectedKindIndex = 2;
         Assert.Equal(ContentType.Of<NpcDefinition>(), module.SelectedKind);
-        Assert.True(module.IsNpcKind);
         Assert.Equal(EditorTestData.NpcId.Value, module.Form<NpcDefinition>().Id);
 
         module.SelectedKindIndex = 4;
@@ -512,7 +509,6 @@ public sealed class DefinitionEditorTests
 
         module.SelectedKindIndex = 5;
         Assert.Equal(ContentType.Of<QuestDefinition>(), module.SelectedKind);
-        Assert.True(module.IsQuestKind);
         Assert.NotEqual(Guid.Empty, module.Form<QuestDefinition>().Id);
     }
 

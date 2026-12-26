@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
@@ -20,55 +21,6 @@ namespace CryBits.Content.Pipeline.Tools;
 /// </remarks>
 public static class ContentSchema
 {
-    private static readonly Dictionary<string, Type> BuiltInKinds = new(StringComparer.OrdinalIgnoreCase)
-    {
-        ["class"] = typeof(ClassDefinition),
-        ["classes"] = typeof(ClassDefinition),
-        ["item"] = typeof(ItemDefinition),
-        ["items"] = typeof(ItemDefinition),
-        ["npc"] = typeof(NpcDefinition),
-        ["npcs"] = typeof(NpcDefinition),
-        ["shop"] = typeof(ShopDefinition),
-        ["shops"] = typeof(ShopDefinition),
-        ["tileset"] = typeof(TilesetDefinition),
-        ["tilesets"] = typeof(TilesetDefinition),
-        ["dialogue"] = typeof(DialogueDefinition),
-        ["dialogues"] = typeof(DialogueDefinition),
-        ["quest"] = typeof(QuestDefinition),
-        ["quests"] = typeof(QuestDefinition),
-        ["stat"] = typeof(StatDefinition),
-        ["stats"] = typeof(StatDefinition),
-        ["vital"] = typeof(VitalDefinition),
-        ["vitals"] = typeof(VitalDefinition),
-        ["slot"] = typeof(EquipmentSlotDefinition),
-        ["slots"] = typeof(EquipmentSlotDefinition),
-        ["equipmentslot"] = typeof(EquipmentSlotDefinition),
-        ["category"] = typeof(ItemCategoryDefinition),
-        ["categories"] = typeof(ItemCategoryDefinition),
-        ["itemcategory"] = typeof(ItemCategoryDefinition),
-        ["damagetype"] = typeof(DamageTypeDefinition),
-        ["damagetypes"] = typeof(DamageTypeDefinition),
-        ["rarity"] = typeof(RarityDefinition),
-        ["rarities"] = typeof(RarityDefinition),
-        ["weather"] = typeof(WeatherDefinition),
-        ["weathers"] = typeof(WeatherDefinition),
-        ["variable"] = typeof(VariableDefinition),
-        ["variables"] = typeof(VariableDefinition),
-        ["status"] = typeof(StatusDefinition),
-        ["statuses"] = typeof(StatusDefinition),
-        ["event"] = typeof(EventDefinition),
-        ["events"] = typeof(EventDefinition),
-        ["visualeffect"] = typeof(VisualEffectDefinition),
-        ["visualeffects"] = typeof(VisualEffectDefinition),
-        ["spell"] = typeof(SpellDefinition),
-        ["spells"] = typeof(SpellDefinition),
-        ["loottable"] = typeof(LootTableDefinition),
-        ["loottables"] = typeof(LootTableDefinition),
-        ["map"] = typeof(MapDefinition),
-        ["maps"] = typeof(MapDefinition),
-        ["rules"] = typeof(GameRules),
-    };
-
     /// <summary>Describes the fields of one content kind or reflected module definition type.</summary>
     /// <param name="kind">A kind name such as <c>item</c>, <c>map</c>, <c>rules</c>, <c>localization</c>, or a module definition name or type name.</param>
     /// <returns>A readable field description in deterministic order.</returns>
@@ -107,7 +59,13 @@ public static class ContentSchema
                 """;
         }
 
-        if (BuiltInKinds.TryGetValue(key, out var builtIn))
+        var builtIn = key.ToLowerInvariant() switch
+        {
+            "map" or "maps" => typeof(MapDefinition),
+            "rules" => typeof(GameRules),
+            _ => ContentType.Find(key)?.RecordType,
+        };
+        if (builtIn is not null)
         {
             return DescribeType(builtIn, key.ToLowerInvariant());
         }

@@ -148,10 +148,18 @@ public abstract class ContentType
     /// <inheritdoc />
     public override string ToString() => Title;
 
+    // Also answers "loottable" and "equipmentslot": the name without its dashes, and the list name's singular.
     private bool Answers(string text) =>
-        string.Equals(text, Name, StringComparison.OrdinalIgnoreCase)
-        || string.Equals(text, ListName, StringComparison.OrdinalIgnoreCase)
-        || string.Equals(text, Name + "s", StringComparison.OrdinalIgnoreCase);
+        Same(text, Name)
+        || Same(text, Name.Replace("-", string.Empty, StringComparison.Ordinal))
+        || Same(text, Name + "s")
+        || Same(text, ListName)
+        || Same(text + "s", ListName)
+        // "categories" and "itemcategory" are the plural and the singular of the two names of item categories.
+        || (RecordType == typeof(ItemCategoryDefinition) && (Same(text, "categories") || Same(text, "itemcategory")));
+
+    private static bool Same(string left, string right) =>
+        string.Equals(left, right, StringComparison.OrdinalIgnoreCase);
 
     private static Typed<T> Engine<T>()
         where T : Definition<T> => new(typeof(T).GetCustomAttribute<DefinitionAttribute>(), builtIn: true);

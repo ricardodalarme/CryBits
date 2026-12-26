@@ -31,6 +31,13 @@ public sealed partial class DefinitionModuleView : UserControl
         AddHandler(Button.ClickEvent, OnDialogueClick);
         if (this.FindControl<TabControl>("DefinitionKinds") is { } kinds)
         {
+            // Added here, not when the module arrives: a tab control holds selection changes back while
+            // its data context changes, and would then report its own first tab as the maker's choice.
+            foreach (var kind in DefinitionEditorViewModel.BuiltInKinds)
+            {
+                kinds.Items.Add(new TabItem { Header = kind.Title, Tag = kind });
+            }
+
             kinds.SelectionChanged += OnKindSelectionChanged;
         }
 
@@ -75,7 +82,7 @@ public sealed partial class DefinitionModuleView : UserControl
         }
 
         var module = Module;
-        var builtInCount = module?.Kinds.Count(static kind => kind.IsBuiltIn) ?? 12;
+        var builtInCount = DefinitionEditorViewModel.BuiltInKinds.Count;
         var extraKinds = module is null ? [] : module.Kinds.Skip(builtInCount).ToArray();
         var existing = tabs.Items.OfType<TabItem>().Skip(builtInCount)
             .Select(static tab => tab.Header?.ToString() ?? string.Empty)
