@@ -52,7 +52,7 @@ public sealed class ClientArchitectureTests
         {
             "CryBits.Rendering/Camera", "CryBits.Rendering/Interpolation", "CryBits.Rendering/Views",
             "CryBits.Client/Commands", "CryBits.Client/Connection", "CryBits.Client/Content",
-            "CryBits.Client/Diagnostics", "CryBits.Client/Events", "CryBits.Client/Prediction",
+            "CryBits.Client/Events", "CryBits.Client/Prediction",
             "CryBits.Client/Replication",
         })
         {
