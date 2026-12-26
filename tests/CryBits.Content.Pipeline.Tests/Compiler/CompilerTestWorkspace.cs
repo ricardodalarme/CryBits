@@ -624,7 +624,7 @@ internal sealed class WorkspaceFiles
           "zone": "{{CompilerTestWorkspace.ZoneId}}",
           "name": "map.fields.name",
           "bounds": { "x": 0, "y": 0, "width": 32, "height": 32 },
-          "environment": { "darkness": 0, "weather": "none" },
+          "environment": { "darkness": 0 },
           "assetPalette": ["{{CompilerTestWorkspace.TilesetTextureAssetId}}"],
           "spawns": [
             {

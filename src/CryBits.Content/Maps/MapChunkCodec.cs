@@ -1,12 +1,11 @@
 using CryBits.Content.Definitions;
-using CryBits.Content.Maps;
 using CryBits.Core.Hashing;
 using CryBits.Core.Math;
 using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.Text;
 
-namespace CryBits.Content.Pipeline.Maps;
+namespace CryBits.Content.Maps;
 
 /// <summary>
 /// Encodes one map chunk as a deterministic, versioned byte payload.

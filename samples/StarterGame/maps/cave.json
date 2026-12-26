@@ -1,19 +1,33 @@
 {
   "id": "ec8d132b-6338-5312-8430-17c415502d7f",
-  "zone": "ec8d132b-6338-5312-8430-17c415502d7f",
   "name": "map.cave.name",
+  "zone": "ec8d132b-6338-5312-8430-17c415502d7f",
   "bounds": {
     "x": 0,
     "y": 0,
     "width": 40,
     "height": 30
   },
+  "copy": {
+    "kind": "party"
+  },
+  "death": {
+    "experiencePercent": 5,
+    "respawn": {
+      "map": "d998084d-88e9-5e63-a13c-64f734d2b9a5",
+      "position": {
+        "x": 30,
+        "y": 6
+      },
+      "facing": "down"
+    }
+  },
   "environment": {
+    "music": "a7a50000-0000-4000-8000-000000000102",
     "darkness": 92,
     "indoors": true,
     "ambientSound": "a7a50000-0000-4000-8000-000000000104",
-    "stepSound": "a7a50000-0000-4000-8000-000000000108",
-    "music": "a7a50000-0000-4000-8000-000000000102"
+    "stepSound": "a7a50000-0000-4000-8000-000000000108"
   },
   "assetPalette": [
     "00000000-0000-0000-0000-000000000000",
@@ -21,7 +35,6 @@
     "728e7fdc-6ceb-5309-aa7e-12ec5d476332",
     "d7ba6339-b102-51ad-8a62-cce70c7538e4"
   ],
-  "spawns": [],
   "npcs": [
     {
       "npc": "a118cb1f-d396-5ce1-81c3-fde29ddccffb",
@@ -111,20 +124,6 @@
     }
   ],
   "revision": 1,
-  "copies": {
-    "kind": "party"
-  },
-  "death": {
-    "experiencePercent": 5,
-    "respawn": {
-      "map": "d998084d-88e9-5e63-a13c-64f734d2b9a5",
-      "position": {
-        "x": 30,
-        "y": 6
-      },
-      "facing": "down"
-    }
-  },
   "chunks": [
     {
       "x": 0,
@@ -269,7 +268,7 @@
       },
       "attributes": [
         {"x":14,"y":4,"light":4,"lightFlickers":true},
-        {"x":19,"y":4,"light":3,"lightColor":{"r":120,"g":170,"b":255,"a":255},"lightFlickers":true},
+        {"x":19,"y":4,"light":3,"lightColor":"#78AAFF","lightFlickers":true},
         {"x":25,"y":4,"light":4,"lightFlickers":true},
         {"x":12,"y":9,"light":4,"lightFlickers":true},
         {"x":27,"y":9,"light":4,"lightFlickers":true},

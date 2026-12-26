@@ -35,40 +35,6 @@ public sealed record NpcPlacement
     /// <summary>The largest weight of one kind.</summary>
     public const int MaxWeight = 1000;
 
-    /// <summary>How far from the tile the NPCs appear; zero is the tile itself.</summary>
-    public int Radius { get; init; }
-
-    /// <summary>
-    /// Where a calm NPC walks when night falls, returning by day; <see langword="null"/> to stay.
-    /// </summary>
-    public TilePosition? NightPosition { get; init; }
-
-    /// <summary>How many are kept alive by day.</summary>
-    public int Count { get; init; } = 1;
-
-    /// <summary>How many are kept alive by night, or <see langword="null"/> for as many as by day.</summary>
-    public int? NightCount { get; init; }
-
-    /// <summary>How often <see cref="Npc"/> is chosen, compared with <see cref="Others"/>.</summary>
-    public int Weight { get; init; } = 1;
-
-    /// <summary>More kinds that appear here besides <see cref="Npc"/>.</summary>
-    public ImmutableArray<SpawnChoice> Others { get; init => field = ContentArrays.Normalize(value); } = [];
-
-    /// <summary>The most NPCs alive at any time of day.</summary>
-    public int Slots => Math.Max(Count, NightCount ?? Count);
-
-    /// <summary>Whether the numbered NPC of this placement is kept alive now.</summary>
-    /// <param name="slot">The number of the NPC, from zero.</param>
-    /// <param name="night">Whether it is night.</param>
-    /// <returns><see langword="true"/> when it should be alive.</returns>
-    public bool Keeps(int slot, bool night) => slot < (night ? NightCount ?? Count : Count);
-
-    /// <summary>Whether a kind may appear here.</summary>
-    /// <param name="npc">The kind.</param>
-    /// <returns><see langword="true"/> when it is <see cref="Npc"/> or one of <see cref="Others"/>.</returns>
-    public bool Includes(ContentId<NpcDefinition> npc) => npc == Npc || Others.Any(other => other.Npc == npc);
-
     /// <summary>Creates an NPC placement.</summary>
     /// <param name="npc">The referenced NPC definition.</param>
     /// <param name="position">The tile the NPC spawns on.</param>
@@ -117,6 +83,40 @@ public sealed record NpcPlacement
     /// <see cref="NpcDefinition.RespawnSeconds"/>.
     /// </summary>
     public int RespawnSeconds { get; }
+
+    /// <summary>How far from the tile the NPCs appear; zero is the tile itself.</summary>
+    public int Radius { get; init; }
+
+    /// <summary>
+    /// Where a calm NPC walks when night falls, returning by day; <see langword="null"/> to stay.
+    /// </summary>
+    public TilePosition? NightPosition { get; init; }
+
+    /// <summary>How many are kept alive by day.</summary>
+    public int Count { get; init; } = 1;
+
+    /// <summary>How many are kept alive by night, or <see langword="null"/> for as many as by day.</summary>
+    public int? NightCount { get; init; }
+
+    /// <summary>How often <see cref="Npc"/> is chosen, compared with <see cref="Others"/>.</summary>
+    public int Weight { get; init; } = 1;
+
+    /// <summary>More kinds that appear here besides <see cref="Npc"/>.</summary>
+    public ImmutableArray<SpawnChoice> Others { get; init => field = ContentArrays.Normalize(value); } = [];
+
+    /// <summary>The most NPCs alive at any time of day.</summary>
+    public int Slots => Math.Max(Count, NightCount ?? Count);
+
+    /// <summary>Whether the numbered NPC of this placement is kept alive now.</summary>
+    /// <param name="slot">The number of the NPC, from zero.</param>
+    /// <param name="night">Whether it is night.</param>
+    /// <returns><see langword="true"/> when it should be alive.</returns>
+    public bool Keeps(int slot, bool night) => slot < (night ? NightCount ?? Count : Count);
+
+    /// <summary>Whether a kind may appear here.</summary>
+    /// <param name="npc">The kind.</param>
+    /// <returns><see langword="true"/> when it is <see cref="Npc"/> or one of <see cref="Others"/>.</returns>
+    public bool Includes(ContentId<NpcDefinition> npc) => npc == Npc || Others.Any(other => other.Npc == npc);
 
     /// <summary>Returns <see langword="true"/> when the placement inherits the definition's respawn delay.</summary>
     public bool InheritsRespawn => RespawnSeconds == InheritedRespawnSeconds;

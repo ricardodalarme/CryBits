@@ -1,3 +1,4 @@
+using CryBits.Content.Serialization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Bundles;
 using CryBits.Content.Definitions;
@@ -146,7 +147,7 @@ public static class ContentBundleSnapshotReader
             }
 
             current = ContentSectionId.Maps;
-            var maps = MapSectionReader.Read(Payload(sections, current));
+            var maps = MapSection.Read(Payload(sections, current));
 
             current = ContentSectionId.Rules;
             var rules = RulesSectionReader.Read(Payload(sections, current));

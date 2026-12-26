@@ -11,10 +11,8 @@ namespace CryBits.Content.Pipeline.Validation;
 
 /// <summary>The snapshot and compiled maps produced by one compile pass.</summary>
 /// <param name="Snapshot">The immutable snapshot handed to content validation.</param>
-/// <param name="Maps">The compiled maps with their encoded chunk payloads.</param>
 internal sealed record SnapshotCompilation(
-    ContentSnapshot Snapshot,
-    ImmutableArray<CompiledMap> Maps);
+    ContentSnapshot Snapshot);
 
 /// <summary>
 /// Builds the immutable <see cref="ContentSnapshot"/> the validator and the bundle writers consume.
@@ -56,7 +54,7 @@ internal static class ContentSnapshotFactory
             definitions = list.With(definitions, Unique(list, authoring.Definitions[list], diagnostics));
         }
 
-        var maps = new List<CompiledMap>(authoring.Maps.Length);
+        var maps = new List<MapContent>(authoring.Maps.Length);
         var mapIds = new HashSet<MapId>();
         foreach (var draft in authoring.Maps)
         {
@@ -66,13 +64,13 @@ internal static class ContentSnapshotFactory
                 continue;
             }
 
-            if (!mapIds.Add(compiled.Content.Definition.Id))
+            if (!mapIds.Add(compiled.Definition.Id))
             {
                 diagnostics.Error(
                     CompileDiagnosticCodes.DuplicateId,
                     FormattableString.Invariant(
-                        $"The map identity '{compiled.Content.Definition.Id.Value:D}' is authored twice."),
-                    CompileSources.Map(compiled.Content.Definition.Id.Value),
+                        $"The map identity '{compiled.Definition.Id.Value:D}' is authored twice."),
+                    CompileSources.Map(compiled.Definition.Id.Value),
                     "Keep one map document per map identity.");
                 continue;
             }
@@ -86,12 +84,12 @@ internal static class ContentSnapshotFactory
                 revision,
                 schemaVersion,
                 definitions,
-                new MapCatalog(maps.Select(static map => map.Content)),
+                new MapCatalog(maps),
                 new AssetCatalog(assets),
                 authoring.Rules,
                 authoring.Localization);
 
-            return new SnapshotCompilation(snapshot, [.. maps]);
+            return new SnapshotCompilation(snapshot);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {

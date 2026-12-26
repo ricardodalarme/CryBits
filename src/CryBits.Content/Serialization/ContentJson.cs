@@ -1,5 +1,6 @@
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
+using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using System.Collections;
 using System.Collections.Concurrent;
@@ -106,6 +107,12 @@ public static class ContentJson
         else if (type.Type == typeof(EventCommand))
         {
             Polymorphic(type, "do", EventCommands);
+        }
+
+        // Tiles are binary in a bundle and have a row layout of their own in a map file.
+        if (type.Type == typeof(MapDefinition))
+        {
+            type.Properties.Remove(type.Properties.First(static property => property.PropertyType == typeof(ChunkIndex)));
         }
 
         if (type.Kind == JsonTypeInfoKind.Object)

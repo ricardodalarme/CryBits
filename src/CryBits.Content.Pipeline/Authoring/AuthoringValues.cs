@@ -49,27 +49,6 @@ internal static class AuthoringValues
         return System.Guid.Empty;
     }
 
-    /// <summary>Parses an optional UUID, returning <see langword="null"/> when the field is absent.</summary>
-    /// <param name="diagnostics">The compile diagnostic bag.</param>
-    /// <param name="text">The authored text.</param>
-    /// <param name="source">The diagnostic source.</param>
-    /// <param name="field">The field name.</param>
-    /// <returns>The identity, or <see langword="null"/> when absent.</returns>
-    internal static System.Guid? OptionalGuid(
-        CompileDiagnosticBag diagnostics,
-        string? text,
-        string source,
-        string field)
-    {
-        if (text is null)
-        {
-            return null;
-        }
-
-        var value = RequiredGuid(diagnostics, text, source, field);
-        return value == System.Guid.Empty ? null : value;
-    }
-
     /// <summary>Reads a required invariant string.</summary>
     /// <param name="diagnostics">The compile diagnostic bag.</param>
     /// <param name="text">The authored text.</param>
@@ -125,31 +104,6 @@ internal static class AuthoringValues
         return 0;
     }
 
-    /// <summary>Reads a required 64-bit integer.</summary>
-    /// <param name="diagnostics">The compile diagnostic bag.</param>
-    /// <param name="value">The authored value.</param>
-    /// <param name="source">The diagnostic source.</param>
-    /// <param name="field">The field name.</param>
-    /// <returns>The value, or zero when absent.</returns>
-    internal static long Long(
-        CompileDiagnosticBag diagnostics,
-        long? value,
-        string source,
-        string field)
-    {
-        if (value is { } present)
-        {
-            return present;
-        }
-
-        diagnostics.Error(
-            CompileDiagnosticCodes.InvalidValue,
-            FormattableString.Invariant($"The field '{field}' requires an integer."),
-            source,
-            FormattableString.Invariant($"Set '{field}' to an integer."));
-        return 0;
-    }
-
     /// <summary>Reads a required boolean.</summary>
     /// <param name="diagnostics">The compile diagnostic bag.</param>
     /// <param name="value">The authored value.</param>
@@ -175,35 +129,6 @@ internal static class AuthoringValues
         return false;
     }
 
-    /// <summary>Parses a required named enum value.</summary>
-    /// <typeparam name="TEnum">The enum type.</typeparam>
-    /// <param name="diagnostics">The compile diagnostic bag.</param>
-    /// <param name="text">The authored text.</param>
-    /// <param name="source">The diagnostic source.</param>
-    /// <param name="field">The field name.</param>
-    /// <returns>The parsed value, or the enum default when absent or unknown.</returns>
-    internal static TEnum Enum<TEnum>(
-        CompileDiagnosticBag diagnostics,
-        string? text,
-        string source,
-        string field)
-        where TEnum : struct, System.Enum
-    {
-        if (TryParseEnum<TEnum>(text, out var value))
-        {
-            return value;
-        }
-
-        diagnostics.Error(
-            CompileDiagnosticCodes.UnknownEnum,
-            FormattableString.Invariant(
-                $"The field '{field}' holds '{text ?? "<missing>"}', which the content model does not define."),
-            source,
-            FormattableString.Invariant(
-                $"Use one of: {string.Join(", ", System.Enum.GetNames<TEnum>())}."));
-        return default;
-    }
-
     /// <summary>Attempts to parse a named enum value ordinally, ignoring case.</summary>
     /// <typeparam name="TEnum">The enum type.</typeparam>
     /// <param name="text">The authored text.</param>
@@ -226,74 +151,5 @@ internal static class AuthoringValues
 
         value = default;
         return false;
-    }
-
-    /// <summary>Parses an optional named enum value.</summary>
-    /// <typeparam name="TEnum">The enum type.</typeparam>
-    /// <param name="diagnostics">The compile diagnostic bag.</param>
-    /// <param name="text">The authored text.</param>
-    /// <param name="source">The diagnostic source.</param>
-    /// <param name="field">The field name.</param>
-    /// <returns>The parsed value, or <see langword="null"/> when absent or unknown.</returns>
-    internal static TEnum? OptionalEnum<TEnum>(
-        CompileDiagnosticBag diagnostics,
-        string? text,
-        string source,
-        string field)
-        where TEnum : struct, System.Enum
-    {
-        if (text is null)
-        {
-            return null;
-        }
-
-        if (TryParseEnum<TEnum>(text, out var value))
-        {
-            return value;
-        }
-
-        diagnostics.Error(
-            CompileDiagnosticCodes.UnknownEnum,
-            FormattableString.Invariant(
-                $"The field '{field}' holds '{text}', which the content model does not define."),
-            source,
-            FormattableString.Invariant(
-                $"Use one of: {string.Join(", ", System.Enum.GetNames<TEnum>())}, or omit the field."));
-        return null;
-    }
-
-    /// <summary>Builds a content identity from a parsed UUID.</summary>
-    /// <typeparam name="T">The definition marker type.</typeparam>
-    /// <param name="value">The parsed UUID.</param>
-    /// <returns>The typed identity.</returns>
-    internal static ContentId<T> Content<T>(System.Guid value) => new(value);
-
-    internal static LookTint MapColor(CompileDiagnosticBag diagnostics, ColorDto? dto, string source) =>
-        dto is null
-            ? LookTint.White
-            : new LookTint(
-                MapColorChannel(diagnostics, dto.R, source, "color.r"),
-                MapColorChannel(diagnostics, dto.G, source, "color.g"),
-                MapColorChannel(diagnostics, dto.B, source, "color.b"),
-                dto.A is null ? (byte)255 : MapColorChannel(diagnostics, dto.A, source, "color.a"));
-
-    private static byte MapColorChannel(
-        CompileDiagnosticBag diagnostics,
-        int? value,
-        string source,
-        string field)
-    {
-        var channel = AuthoringValues.Int(diagnostics, value, source, field);
-        if (channel is < 0 or > 255)
-        {
-            diagnostics.Error(
-                CompileDiagnosticCodes.InvalidValue,
-                FormattableString.Invariant($"The colour channel '{field}' must be between 0 and 255, but it is {channel}."),
-                source,
-                "Use a value from 0 through 255.");
-            return 0;
-        }
-
-        return (byte)channel;
     }
 }

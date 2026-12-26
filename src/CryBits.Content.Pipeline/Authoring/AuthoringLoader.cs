@@ -15,7 +15,7 @@ namespace CryBits.Content.Pipeline.Authoring;
 /// Everything one authoring workspace contributes before assets and bundles are compiled.
 /// </summary>
 /// <param name="Definitions">The definitions read, by content type.</param>
-/// <param name="Maps">The mapped map drafts.</param>
+/// <param name="Maps">The map files read.</param>
 /// <param name="Rules">The mapped game rules.</param>
 /// <param name="FallbackLocale">The localization fallback locale.</param>
 /// <param name="Localization">The mapped localization set.</param>
@@ -25,7 +25,7 @@ namespace CryBits.Content.Pipeline.Authoring;
 /// <param name="Assets">The asset requests in identity order.</param>
 internal sealed record LoadedAuthoring(
     Dictionary<ContentType, List<object>> Definitions,
-    ImmutableArray<MapMapper.MapDraft> Maps,
+    ImmutableArray<MapSource> Maps,
     GameRules Rules,
     string FallbackLocale,
     LocalizationSet Localization,
@@ -106,20 +106,14 @@ internal static class AuthoringLoader
             }
         }
 
-        var maps = new List<MapMapper.MapDraft>();
+        var maps = new List<MapSource>();
         foreach (var file in AuthoringPaths.JsonFiles(authoringRoot, MapsDirectory, diagnostics))
         {
             var relative = AuthoringPaths.Relative(authoringRoot, file);
-            var document = AuthoringJson.Read(file, relative, AuthoringJsonContext.Default.MapDocumentDto, diagnostics);
-            if (document is null)
+            if (AuthoringJson.ReadBytes(file, relative, diagnostics) is { } bytes
+                && MapFile.Read(bytes, relative, diagnostics) is { } map)
             {
-                continue;
-            }
-
-            var mapped = MapMapper.Map(relative, document, diagnostics);
-            if (mapped is not null)
-            {
-                maps.Add(mapped);
+                maps.Add(map);
             }
         }
 

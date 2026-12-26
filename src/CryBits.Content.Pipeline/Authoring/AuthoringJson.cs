@@ -41,32 +41,28 @@ internal static class AuthoringJson
         ArgumentNullException.ThrowIfNull(typeInfo);
         ArgumentNullException.ThrowIfNull(diagnostics);
 
-        var source = CompileSources.Document(relativePath);
-        byte[] bytes;
+        return ReadBytes(path, relativePath, diagnostics) is { } bytes
+            ? Read(bytes, relativePath, typeInfo, diagnostics)
+            : null;
+    }
+
+    internal static byte[]? ReadBytes(string path, string relativePath, CompileDiagnosticBag diagnostics)
+    {
         try
         {
-            bytes = File.ReadAllBytes(path);
+            return File.ReadAllBytes(path);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.ReadFailed,
                 "The document cannot be read.",
-                source,
+                CompileSources.Document(relativePath),
                 "Check the file permissions and recompile.");
             return null;
         }
-
-        return Read(bytes, relativePath, typeInfo, diagnostics);
     }
 
-    /// <summary>Reads and deserializes one document from bytes.</summary>
-    /// <typeparam name="T">The document DTO type.</typeparam>
-    /// <param name="bytes">The document bytes.</param>
-    /// <param name="relativePath">The root-relative path used in diagnostics.</param>
-    /// <param name="typeInfo">The source-generated type metadata.</param>
-    /// <param name="diagnostics">The compile diagnostic bag.</param>
-    /// <returns>The document, or <see langword="null"/> when it cannot be read.</returns>
     internal static T? Read<T>(
         byte[] bytes,
         string relativePath,

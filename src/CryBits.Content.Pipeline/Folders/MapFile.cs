@@ -1,0 +1,320 @@
+using CryBits.Content.Maps;
+using CryBits.Content.Pipeline.Authoring;
+using CryBits.Content.Pipeline.Diagnostics;
+using CryBits.Content.Serialization;
+using CryBits.Core.Math;
+using System.Collections.Immutable;
+using System.Globalization;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
+namespace CryBits.Content.Pipeline.Folders;
+
+/// <summary>One map file as read: the map record and its tile chunks.</summary>
+/// <param name="Definition">The record, with an empty chunk manifest.</param>
+/// <param name="Chunks">The chunks in file order.</param>
+/// <param name="RelativePath">The root-relative path of the file.</param>
+internal sealed record MapSource(MapDefinition Definition, ImmutableArray<ChunkSource> Chunks, string RelativePath);
+
+/// <summary>The tiles of one chunk, before the compiler adds what the map record mirrors onto them.</summary>
+/// <param name="Coord">The chunk coordinate.</param>
+/// <param name="Ground">The ground layer.</param>
+/// <param name="Fringe">The fringe layer.</param>
+/// <param name="Collision">The blocked tiles.</param>
+/// <param name="Attributes">The authored attributes by local index.</param>
+internal sealed record ChunkSource(
+    ChunkCoord Coord,
+    TileLayer Ground,
+    TileLayer Fringe,
+    CollisionMask Collision,
+    ImmutableDictionary<int, TileAttribute> Attributes);
+
+/// <summary>
+/// A map file: <see cref="MapDefinition"/> as <see cref="ContentJson"/> writes it, plus <c>chunks</c> with one
+/// line per row of tiles, so painting a tile changes one line.
+/// </summary>
+internal static class MapFile
+{
+    private const string Chunks = "chunks";
+    private const int Width = TileGeometry.ChunkSizeInTiles;
+
+    internal static byte[] Write(MapContent map)
+    {
+        var head = JsonSerializer.SerializeToNode(map.Definition, ContentJson.Options())!;
+        // Only the outer brace comes off: the last property may itself be an object.
+        var text = Encoding.UTF8.GetString(ProjectFolder.Serialize(head)).TrimEnd('\n')[..^1].TrimEnd('\n');
+        var chunks = map.Chunks.Values
+            .OrderBy(static chunk => chunk.Coord.X)
+            .ThenBy(static chunk => chunk.Coord.Y)
+            .Select(chunk => Chunk(map.Definition, chunk))
+            .ToArray();
+        var body = chunks.Length == 0 ? "[]" : $"[\n{string.Join(",\n", chunks)}\n  ]";
+        return Encoding.UTF8.GetBytes($"{text},\n  \"{Chunks}\": {body}\n}}\n");
+    }
+
+    /// <summary>Reads one file, reporting what cannot be read.</summary>
+    internal static MapSource? Read(byte[] bytes, string relativePath, CompileDiagnosticBag diagnostics)
+    {
+        var source = CompileSources.Document(relativePath);
+        if (!AuthoringJson.HasValidSyntax(bytes, source, diagnostics))
+        {
+            return null;
+        }
+
+        var text = bytes.AsSpan().StartsWith("\uFEFF"u8) ? bytes.AsSpan(3) : bytes;
+        if (JsonNode.Parse(text) is not JsonObject document)
+        {
+            diagnostics.Error(CompileDiagnosticCodes.InvalidDocument, "A map file is a JSON object.", source, "Replace the document with a JSON object.");
+            return null;
+        }
+
+        var chunks = document[Chunks];
+        document.Remove(Chunks);
+
+        // One map is one zone (ADR-073) unless the map names another.
+        if (!document.ContainsKey("zone") && document["id"] is { } own)
+        {
+            document["zone"] = own.DeepClone();
+        }
+
+        if (!TryRead(document, source, diagnostics, out MapDefinition definition))
+        {
+            return null;
+        }
+
+        if (definition.Id.IsEmpty)
+        {
+            diagnostics.Error(CompileDiagnosticCodes.InvalidValue, "The field 'id' is required.", source, "Give the map its own GUID.");
+            return null;
+        }
+
+        var read = ImmutableArray.CreateBuilder<ChunkSource>();
+        if (chunks is JsonArray list)
+        {
+            for (var i = 0; i < list.Count; i++)
+            {
+                var at = CompileSources.Entry(relativePath, FormattableString.Invariant($"chunks[{i}]"));
+                if (ReadChunk(list[i], at, diagnostics) is { } chunk)
+                {
+                    read.Add(chunk);
+                }
+            }
+        }
+        else if (chunks is not null)
+        {
+            diagnostics.Error(CompileDiagnosticCodes.InvalidDocument, "'chunks' is a list.", source, "Write \"chunks\": [ ... ].");
+        }
+
+        return new MapSource(definition, read.ToImmutable(), relativePath);
+    }
+
+    private static bool TryRead<T>(JsonNode? node, string source, CompileDiagnosticBag diagnostics, out T value)
+        where T : notnull
+    {
+        using var element = JsonDocument.Parse(node?.ToJsonString() ?? "null");
+        if (DefinitionJson.ReadValue(element.RootElement, typeof(T), source, Definitions.EffectRegistry.BuiltIn, diagnostics) is T read)
+        {
+            value = read;
+            return true;
+        }
+
+        value = default!;
+        return false;
+    }
+
+    private static ChunkSource? ReadChunk(JsonNode? node, string source, CompileDiagnosticBag diagnostics)
+    {
+        if (!TryRead(node, source, diagnostics, out ChunkText chunk))
+        {
+            return null;
+        }
+
+        try
+        {
+            var collision = CollisionMask.Empty;
+            foreach (var tile in chunk.Collision?.Blocked ?? [])
+            {
+                collision = collision.WithBlocked(tile.X, tile.Y, true);
+            }
+
+            var attributes = ImmutableDictionary.CreateBuilder<int, TileAttribute>();
+            foreach (var entry in chunk.Attributes.IsDefault ? [] : chunk.Attributes)
+            {
+                var fields = (JsonObject)entry.DeepClone();
+                var x = fields["x"]?.GetValue<int>() ?? -1;
+                var y = fields["y"]?.GetValue<int>() ?? -1;
+                fields.Remove("x");
+                fields.Remove("y");
+                var index = TileGeometry.LocalIndex(x, y);
+                if (TryRead(fields, source, diagnostics, out TileAttribute attribute))
+                {
+                    attributes[index] = attribute;
+                }
+            }
+
+            return new ChunkSource(
+                new ChunkCoord(chunk.X, chunk.Y),
+                Layer(chunk.Ground),
+                Layer(chunk.Fringe),
+                collision,
+                attributes.ToImmutable());
+        }
+        catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or FormatException)
+        {
+            diagnostics.Error(
+                CompileDiagnosticCodes.InvalidChunk,
+                FormattableString.Invariant($"The chunk cannot be read: {exception.Message}"),
+                source,
+                "A layer holds 1024 tiles, and tile positions in a chunk are 0 through 31.");
+            return null;
+        }
+    }
+
+    private static TileLayer Layer(LayerText? layer)
+    {
+        if (layer is null || layer.AssetIndex.IsDefaultOrEmpty)
+        {
+            return TileLayer.Empty;
+        }
+
+        return new TileLayer(
+            layer.AssetIndex,
+            layer.SourceX.IsDefaultOrEmpty ? [.. new ushort[TileLayer.Length]] : layer.SourceX,
+            layer.SourceY.IsDefaultOrEmpty ? [.. new ushort[TileLayer.Length]] : layer.SourceY,
+            layer.Flags.IsDefaultOrEmpty ? [.. new TileFlags[TileLayer.Length]] : layer.Flags);
+    }
+
+    private static string Chunk(MapDefinition map, MapChunk chunk)
+    {
+        var parts = new List<string>
+        {
+            Invariant($"      \"x\": {chunk.Coord.X}"),
+            Invariant($"      \"y\": {chunk.Coord.Y}"),
+        };
+        Layer(parts, "ground", chunk.Ground);
+        Layer(parts, "fringe", chunk.Fringe);
+
+        var blocked = new List<(int X, int Y)>();
+        for (var index = 0; index < TileLayer.Length; index++)
+        {
+            if (chunk.Collision.IsBlocked(index % Width, index / Width))
+            {
+                blocked.Add((index % Width, index / Width));
+            }
+        }
+
+        if (blocked.Count > 0)
+        {
+            // One line per tile row, so blocking a tile changes one line.
+            var rows = blocked.GroupBy(static tile => tile.Y)
+                .Select(static row => "          " + string.Join(", ", row.Select(static tile => Invariant($"{{ \"x\": {tile.X}, \"y\": {tile.Y} }}"))));
+            parts.Add($"      \"collision\": {{\n        \"blocked\": [\n{string.Join(",\n", rows)}\n        ]\n      }}");
+        }
+
+        var attributes = Attributes(map, chunk);
+        if (attributes.Count > 0)
+        {
+            var rows = attributes.Select(static attribute => "        " + attribute.ToJsonString(ContentJson.Options()));
+            parts.Add($"      \"attributes\": [\n{string.Join(",\n", rows)}\n      ]");
+        }
+
+        return $"    {{\n{string.Join(",\n", parts)}\n    }}";
+    }
+
+    private static void Layer(List<string> parts, string name, TileLayer layer)
+    {
+        if (layer.IsEmpty)
+        {
+            return;
+        }
+
+        var arrays = new List<string>
+        {
+            Rows("assetIndex", layer.AssetIndex.Select(static value => value.ToString(CultureInfo.InvariantCulture))),
+            Rows("sourceX", layer.SourceX.Select(static value => value.ToString(CultureInfo.InvariantCulture))),
+            Rows("sourceY", layer.SourceY.Select(static value => value.ToString(CultureInfo.InvariantCulture))),
+        };
+        if (layer.Flags.Any(static flag => flag != TileFlags.None))
+        {
+            arrays.Add(Rows("flags", layer.Flags.Select(static flag => JsonSerializer.SerializeToNode(flag, ContentJson.Options())!.ToJsonString(Compact))));
+        }
+
+        parts.Add($"      \"{name}\": {{\n{string.Join(",\n", arrays)}\n      }}");
+    }
+
+    private static readonly JsonSerializerOptions Compact = new();
+
+    private static string Rows(string name, IEnumerable<string> values)
+    {
+        var rows = values.Chunk(Width).Select(static row => "          " + string.Join(", ", row));
+        return $"        \"{name}\": [\n{string.Join(",\n", rows)}\n        ]";
+    }
+
+    /// <summary>
+    /// The compiler copies spawns, NPC placements and warps onto their tiles. Only what a tile says
+    /// beyond those copies belongs in the file.
+    /// </summary>
+    private static List<JsonObject> Attributes(MapDefinition map, MapChunk chunk)
+    {
+        var spawns = new Dictionary<int, SpawnPoint>();
+        foreach (var spawn in map.Spawns.Where(spawn => TileGeometry.ChunkOf(spawn.Position) == chunk.Coord))
+        {
+            spawns[TileGeometry.LocalIndex(spawn.Position)] = spawn;
+        }
+
+        foreach (var npc in map.Npcs.Where(npc => TileGeometry.ChunkOf(npc.Position) == chunk.Coord))
+        {
+            spawns[TileGeometry.LocalIndex(npc.Position)] = new SpawnPoint(0, npc.Position, Direction.Down, SpawnKind.Npc);
+        }
+
+        var warps = new Dictionary<int, WarpTarget>();
+        foreach (var warp in map.Warps.Where(warp => TileGeometry.ChunkOf(warp.From) == chunk.Coord))
+        {
+            warps[TileGeometry.LocalIndex(warp.From)] = warp.Target;
+        }
+
+        var written = new List<JsonObject>();
+        foreach (var (index, attribute) in chunk.Attributes.OrderBy(static pair => pair.Key))
+        {
+            var own = attribute with
+            {
+                Warp = attribute.Warp is { } warp && warps.TryGetValue(index, out var copiedWarp) && copiedWarp == warp ? null : attribute.Warp,
+                Spawn = attribute.Spawn is { } spawn && spawns.TryGetValue(index, out var copiedSpawn) && copiedSpawn == spawn ? null : attribute.Spawn,
+            };
+            var fields = (JsonObject)JsonSerializer.SerializeToNode(own, ContentJson.Options())!;
+            if (fields.Count == 0)
+            {
+                continue;
+            }
+
+            var json = new JsonObject { ["x"] = index % Width, ["y"] = index / Width };
+            foreach (var (name, value) in fields)
+            {
+                json[name] = value?.DeepClone();
+            }
+
+            written.Add(json);
+        }
+
+        return written;
+    }
+
+    private static string Invariant(FormattableString text) => FormattableString.Invariant(text);
+
+    private sealed record ChunkText(
+        int X,
+        int Y,
+        LayerText? Ground = null,
+        LayerText? Fringe = null,
+        CollisionText? Collision = null,
+        ImmutableArray<JsonObject> Attributes = default);
+
+    private sealed record LayerText(
+        ImmutableArray<ushort> AssetIndex = default,
+        ImmutableArray<ushort> SourceX = default,
+        ImmutableArray<ushort> SourceY = default,
+        ImmutableArray<TileFlags> Flags = default);
+
+    private sealed record CollisionText(ImmutableArray<TilePosition> Blocked = default);
+}

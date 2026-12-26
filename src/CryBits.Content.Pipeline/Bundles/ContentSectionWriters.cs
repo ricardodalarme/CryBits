@@ -33,7 +33,6 @@ internal static class ContentSectionWriters
     private const uint LocalizationMagic = 0x434F4C43; // "CLOC"
     private const uint UiMagic = 0x44495543; // "CUID"
     private const uint UiFilesMagic = 0x46495543; // "CUIF"
-    private const uint MapsMagic = 0x50414D43; // "CMAP"
     private const uint MetadataMagic = 0x54454D43; // "CMET"
 
     /// <summary>Writes the definitions section: a header, then the records as JSON.</summary>
@@ -156,186 +155,6 @@ internal static class ContentSectionWriters
         return writer.ToArray();
     }
 
-    /// <summary>Encodes the maps section.</summary>
-    /// <param name="maps">The published maps in identity order.</param>
-    /// <param name="payloads">The encoded chunk payloads keyed by map identity.</param>
-    /// <returns>The canonical payload.</returns>
-    internal static byte[] WriteMaps(
-        IEnumerable<MapContent> maps,
-        IReadOnlyDictionary<MapId, ImmutableArray<Maps.CompiledMapChunk>> payloads)
-    {
-        ArgumentNullException.ThrowIfNull(maps);
-        ArgumentNullException.ThrowIfNull(payloads);
-
-        var ordered = new List<MapContent>(maps);
-        ordered.Sort(static (left, right) => left.Definition.Id.CompareTo(right.Definition.Id));
-
-        var writer = new SectionWriter(4096);
-        writer.WriteUInt32(MapsMagic);
-        writer.WriteUInt16(5);
-        writer.WriteUInt16(0);
-        writer.WriteUInt32(checked((uint)ordered.Count));
-
-        foreach (var map in ordered)
-        {
-            var definition = map.Definition;
-            writer.WriteGuid(definition.Id.Value);
-            writer.WriteGuid(definition.Zone.Value);
-            writer.WriteString(definition.Name.Value);
-            writer.WriteInt32(definition.Bounds.X);
-            writer.WriteInt32(definition.Bounds.Y);
-            writer.WriteInt32(definition.Bounds.Width);
-            writer.WriteInt32(definition.Bounds.Height);
-            writer.WriteByte((byte)definition.FightRule);
-            writer.WriteByte((byte)definition.Copy.Kind);
-            writer.WriteBool(definition.Copy.ResetSeconds.HasValue);
-            writer.WriteInt32(definition.Copy.ResetSeconds ?? 0);
-            writer.WriteBool(definition.Death.ExperiencePercent.HasValue);
-            writer.WriteInt32(definition.Death.ExperiencePercent ?? 0);
-            writer.WriteBool(definition.Death.Respawn.HasValue);
-            if (definition.Death.Respawn is { } respawn)
-            {
-                writer.WriteGuid(respawn.Map.Value);
-                writer.WriteInt32(respawn.Position.X);
-                writer.WriteInt32(respawn.Position.Y);
-                writer.WriteByte((byte)respawn.Facing);
-            }
-
-            writer.WriteBool(definition.Minimap.Enabled);
-            WriteOptionalGuid(writer, definition.Minimap.Picture?.Value);
-            writer.WriteBool(definition.Minimap.Fog);
-
-            WriteOptionalGuid(writer, definition.Environment.Music?.Value);
-            writer.WriteInt32(definition.Environment.Darkness);
-            WriteOptionalGuid(writer, definition.Environment.Weather?.Value);
-            WriteOptionalGuid(writer, definition.Environment.FogTexture?.Value);
-            writer.WriteInt32(definition.Environment.WeatherChance);
-            writer.WriteInt32(definition.Environment.FogOpacity);
-            writer.WriteBool(definition.Environment.Indoors);
-            WriteOptionalGuid(writer, definition.Environment.AmbientSound?.Value);
-            WriteOptionalGuid(writer, definition.Environment.StepSound?.Value);
-
-            writer.WriteUInt32(checked((uint)definition.AssetPalette.Length));
-            foreach (var id in definition.AssetPalette)
-            {
-                writer.WriteGuid(id.Value);
-            }
-
-            writer.WriteUInt32(checked((uint)definition.Spawns.Length));
-            foreach (var spawn in definition.Spawns)
-            {
-                writer.WriteInt32(spawn.Id);
-                writer.WriteInt32(spawn.Position.X);
-                writer.WriteInt32(spawn.Position.Y);
-                writer.WriteByte((byte)spawn.Facing);
-                writer.WriteByte((byte)spawn.Kind);
-            }
-
-            writer.WriteUInt32(checked((uint)definition.Npcs.Length));
-            foreach (var placement in definition.Npcs)
-            {
-                writer.WriteGuid(placement.Npc.Value);
-                writer.WriteInt32(placement.Position.X);
-                writer.WriteInt32(placement.Position.Y);
-                writer.WriteInt32(placement.RespawnSeconds);
-                writer.WriteBool(placement.World is not null);
-                if (placement.World is { } world)
-                {
-                    writer.WriteInt32(world.X);
-                    writer.WriteInt32(world.Y);
-                }
-
-                writer.WriteBool(placement.NightPosition is not null);
-                if (placement.NightPosition is { } night)
-                {
-                    writer.WriteInt32(night.X);
-                    writer.WriteInt32(night.Y);
-                }
-
-                writer.WriteInt32(placement.Radius);
-                writer.WriteInt32(placement.Count);
-                writer.WriteInt32(placement.NightCount ?? -1);
-                writer.WriteInt32(placement.Weight);
-                writer.WriteUInt32(checked((uint)placement.Others.Length));
-                foreach (var other in placement.Others)
-                {
-                    writer.WriteGuid(other.Npc.Value);
-                    writer.WriteInt32(other.Weight);
-                }
-            }
-
-            writer.WriteUInt32(checked((uint)definition.Events.Length));
-            foreach (var placement in definition.Events)
-            {
-                writer.WriteGuid(placement.Key);
-                writer.WriteGuid(placement.Event.Value);
-                writer.WriteInt32(placement.Position.X);
-                writer.WriteInt32(placement.Position.Y);
-                writer.WriteByte((byte)placement.Width);
-                writer.WriteByte((byte)placement.Height);
-            }
-
-            writer.WriteUInt32(checked((uint)definition.Warps.Length));
-            foreach (var warp in definition.Warps)
-            {
-                writer.WriteInt32(warp.From.X);
-                writer.WriteInt32(warp.From.Y);
-                writer.WriteGuid(warp.Target.Map.Value);
-                writer.WriteInt32(warp.Target.Position.X);
-                writer.WriteInt32(warp.Target.Position.Y);
-                writer.WriteByte((byte)warp.Target.Facing);
-                writer.WriteString(ConditionJson.SerializeList(warp.Conditions));
-            }
-
-            writer.WriteUInt32(checked((uint)definition.Areas.Length));
-            foreach (var area in definition.Areas)
-            {
-                writer.WriteInt32(area.Id);
-                writer.WriteByte((byte)area.Kind);
-                writer.WriteInt32(area.Rect.X);
-                writer.WriteInt32(area.Rect.Y);
-                writer.WriteInt32(area.Rect.Width);
-                writer.WriteInt32(area.Rect.Height);
-                writer.WriteBool(area.Name is not null);
-                if (area.Name is { } areaName)
-                {
-                    writer.WriteString(areaName);
-                }
-
-                writer.WriteBool(area.Trigger is not null);
-                if (area.Trigger is { } trigger)
-                {
-                    writer.WriteString(trigger);
-                }
-
-                writer.WriteBool(area.Warp is not null);
-                if (area.Warp is { } warp)
-                {
-                    writer.WriteGuid(warp.Map.Value);
-                    writer.WriteInt32(warp.Position.X);
-                    writer.WriteInt32(warp.Position.Y);
-                    writer.WriteByte((byte)warp.Facing);
-                }
-
-                writer.WriteString(ConditionJson.SerializeList(area.Conditions));
-            }
-
-            writer.WriteInt32(definition.Revision);
-
-            var chunks = payloads.TryGetValue(definition.Id, out var value) ? value : [];
-            writer.WriteUInt32(checked((uint)chunks.Length));
-            foreach (var chunk in chunks)
-            {
-                writer.WriteInt32(chunk.Coord.X);
-                writer.WriteInt32(chunk.Coord.Y);
-                writer.WriteUInt32(checked((uint)chunk.Payload.Length));
-                writer.WriteBytes(chunk.Payload);
-            }
-        }
-
-        return writer.ToArray();
-    }
-
     /// <summary>Encodes the bundle metadata section.</summary>
     /// <param name="metadata">The metadata to encode.</param>
     /// <returns>The canonical payload.</returns>
@@ -363,12 +182,6 @@ internal static class ContentSectionWriters
         writer.WriteUInt32(checked((uint)metadata.ErrorCount));
         writer.WriteUInt32(checked((uint)metadata.WarningCount));
         return writer.ToArray();
-    }
-
-    private static void WriteOptionalGuid(SectionWriter writer, Guid? value)
-    {
-        writer.WriteBool(value is not null);
-        writer.WriteGuid(value ?? Guid.Empty);
     }
 }
 

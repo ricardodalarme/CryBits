@@ -1,20 +1,23 @@
 {
   "id": "d998084d-88e9-5e63-a13c-64f734d2b9a5",
-  "zone": "d998084d-88e9-5e63-a13c-64f734d2b9a5",
   "name": "map.wilds.name",
+  "zone": "d998084d-88e9-5e63-a13c-64f734d2b9a5",
   "bounds": {
     "x": 0,
     "y": 0,
     "width": 40,
     "height": 30
   },
+  "death": {
+    "experiencePercent": 5
+  },
   "environment": {
+    "music": "a7a50000-0000-4000-8000-000000000101",
     "darkness": 0,
     "weather": "5eaa0000-0000-4000-8000-000000000004",
     "weatherChance": 60,
     "ambientSound": "a7a50000-0000-4000-8000-000000000103",
-    "stepSound": "a7a50000-0000-4000-8000-000000000107",
-    "music": "a7a50000-0000-4000-8000-000000000101"
+    "stepSound": "a7a50000-0000-4000-8000-000000000107"
   },
   "assetPalette": [
     "00000000-0000-0000-0000-000000000000",
@@ -22,7 +25,6 @@
     "728e7fdc-6ceb-5309-aa7e-12ec5d476332",
     "d7ba6339-b102-51ad-8a62-cce70c7538e4"
   ],
-  "spawns": [],
   "npcs": [
     {
       "npc": "d4a7d000-0000-4000-8000-000000000001",
@@ -206,9 +208,6 @@
     }
   ],
   "revision": 1,
-  "death": {
-    "experiencePercent": 5
-  },
   "chunks": [
     {
       "x": 0,

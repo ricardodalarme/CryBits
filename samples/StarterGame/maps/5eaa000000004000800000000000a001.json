@@ -1,7 +1,7 @@
 {
   "id": "5eaa0000-0000-4000-8000-00000000a001",
-  "zone": "db9435c7-ef10-5a47-90c7-5de774dbf274",
   "name": "map.village-house.name",
+  "zone": "db9435c7-ef10-5a47-90c7-5de774dbf274",
   "bounds": {
     "x": 0,
     "y": 0,
@@ -10,17 +10,15 @@
   },
   "fightRule": "safe",
   "environment": {
+    "music": "a7a50000-0000-4000-8000-000000000101",
     "darkness": 0,
     "indoors": true,
-    "stepSound": "a7a50000-0000-4000-8000-000000000109",
-    "music": "a7a50000-0000-4000-8000-000000000101"
+    "stepSound": "a7a50000-0000-4000-8000-000000000109"
   },
   "assetPalette": [
     "00000000-0000-0000-0000-000000000000",
     "d7ba6339-b102-51ad-8a62-cce70c7538e4"
   ],
-  "spawns": [],
-  "npcs": [],
   "warps": [
     {
       "from": {

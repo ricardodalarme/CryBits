@@ -1,4 +1,3 @@
-using CryBits.Content.Pipeline.Maps;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Hashing;

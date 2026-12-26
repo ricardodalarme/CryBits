@@ -1,11 +1,13 @@
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Content.Definitions;
+using CryBits.Content.Serialization;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Conditions;
 using CryBits.Gameplay.Server.Tests.Systems.Inventory;
 using CryBits.Gameplay.Server.Variables;
+using System.Text.Json;
 
 namespace CryBits.Gameplay.Server.Tests.Conditions;
 
@@ -30,8 +32,8 @@ public sealed class ConditionEvaluatorTests
             FailureMessage = "Requires level 10, the key, and night.",
         };
 
-        var json = ConditionJson.SerializeList([group]);
-        Assert.True(ConditionJson.TryDeserializeList(json, out var parsed, out var error), error);
+        var json = JsonSerializer.Serialize<Condition[]>([group], ContentJson.Options());
+        var parsed = JsonSerializer.Deserialize<Condition[]>(json, ContentJson.Options())!;
         Assert.Single(parsed);
         var restored = Assert.IsType<AllCondition>(parsed[0]);
         Assert.Equal("Requires level 10, the key, and night.", restored.FailureMessage);

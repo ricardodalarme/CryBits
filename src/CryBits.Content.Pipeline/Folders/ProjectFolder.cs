@@ -755,8 +755,8 @@ public sealed class ProjectFolder
         foreach (var map in draft.Items)
         {
             var id = map.Definition.Id.Value;
-            var bytes = MapJson.Write(map);
-            if (before.Remove(id, out var old) && bytes.AsSpan().SequenceEqual(MapJson.Write(old)))
+            var bytes = MapFile.Write(map);
+            if (before.Remove(id, out var old) && bytes.AsSpan().SequenceEqual(MapFile.Write(old)))
             {
                 continue;
             }

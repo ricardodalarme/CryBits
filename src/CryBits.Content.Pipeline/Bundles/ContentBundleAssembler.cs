@@ -3,7 +3,6 @@ using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Assets;
 using CryBits.Content.Pipeline.Authoring;
-using CryBits.Content.Pipeline.Maps;
 using CryBits.Content.Pipeline.Validation;
 using CryBits.Content.Bundles;
 using CryBits.Core.Hashing;
@@ -55,12 +54,6 @@ internal static class ContentBundleAssembler
         ArgumentNullException.ThrowIfNull(authoring);
 
         var snapshot = compilation.Snapshot;
-        var payloads = new Dictionary<MapId, ImmutableArray<CompiledMapChunk>>(compilation.Maps.Length);
-        foreach (var map in compilation.Maps)
-        {
-            payloads.Add(map.Content.Definition.Id, map.Payloads);
-        }
-
         var metadata = new BundleMetadata(
             snapshot.SchemaVersion.Value,
             ContentBundleFormat.CurrentVersion,
@@ -109,7 +102,7 @@ internal static class ContentBundleAssembler
             new ContentSection(
                 ContentSectionId.Maps,
                 1,
-                ContentSectionWriters.WriteMaps(snapshot.Maps.All.ToArray(), payloads),
+                MapSection.Write(snapshot.Maps),
                 false),
             new ContentSection(
                 ContentSectionId.Rules,

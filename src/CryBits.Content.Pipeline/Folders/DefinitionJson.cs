@@ -80,17 +80,34 @@ internal static partial class DefinitionJson
         EffectRegistry effects,
         CompileDiagnosticBag diagnostics)
     {
+        var definition = ReadValue(entry, list.RecordType, source, effects, diagnostics);
+        if (definition is not null && list.IdOf(definition) == Guid.Empty)
+        {
+            diagnostics.Error(CompileDiagnosticCodes.InvalidValue, "The field 'id' is required.", source, "Give the definition its own GUID.");
+            return null;
+        }
+
+        return definition;
+    }
+
+    /// <summary>Reads one record, or reports why it cannot be read in words a game maker knows.</summary>
+    internal static object? ReadValue(
+        JsonElement entry,
+        Type type,
+        string source,
+        EffectRegistry effects,
+        CompileDiagnosticBag diagnostics)
+    {
         var options = ContentJson.Options(effects);
         try
         {
-            var definition = entry.Deserialize(list.RecordType, options);
-            if (definition is null || list.IdOf(definition) == Guid.Empty)
+            var value = entry.Deserialize(type, options);
+            if (value is null)
             {
-                diagnostics.Error(CompileDiagnosticCodes.InvalidValue, "The field 'id' is required.", source, "Give the definition its own GUID.");
-                return null;
+                diagnostics.Error(CompileDiagnosticCodes.InvalidDocument, "An entry cannot be null.", source, "Remove the entry.");
             }
 
-            return definition;
+            return value;
         }
         catch (Exception exception) when (exception is JsonException or ArgumentException or InvalidOperationException or NotSupportedException)
         {

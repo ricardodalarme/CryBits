@@ -101,6 +101,7 @@ internal static class SpatialRules
                 source);
         }
 
+        ValidateRanges(context, definition, source);
         ValidateChunks(context, map, hasChunkRange, minChunk, maxChunk);
         ValidateSpawns(context, map);
         ValidateNpcPlacements(context, map);
@@ -109,6 +110,25 @@ internal static class SpatialRules
         ValidateAreas(context, map);
         ValidateAttributes(context, map);
         ValidateMirrors(context, map);
+    }
+
+    private static void ValidateRanges(ValidationContext context, MapDefinition map, string source)
+    {
+        Require(map.Environment.Darkness is >= 0 and <= MapEnvironment.MaxDarkness, "The darkness is 0 (daylight) to 100 (black).");
+        Require(map.Environment.WeatherChance is >= 0 and <= 100, "The weather chance is 0 to 100 percent.");
+        Require(map.Environment.FogOpacity is >= 0 and <= 100, "The fog thickness is 0 to 100 percent.");
+        Require(
+            map.Copy.ResetSeconds is null or (>= 0 and <= MapCopyRule.MaxResetSeconds),
+            "The wait before an empty copy closes is 0 to 86400 seconds.");
+        Require(map.Death.ExperiencePercent is null or (>= 0 and <= 100), "The experience a death takes is 0 to 100 percent.");
+
+        void Require(bool holds, string message)
+        {
+            if (!holds)
+            {
+                context.Error(ValidationCodes.InvalidDefinition, message, source);
+            }
+        }
     }
 
     private static void ValidateChunks(

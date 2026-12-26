@@ -1,5 +1,5 @@
 using CryBits.Content.Tests;
-using CryBits.Content.Pipeline.Maps;
+using CryBits.Content.Maps;
 using CryBits.Content.Definitions;
 using CryBits.Content.Tests.Validation;
 using CryBits.Content.Pipeline.Workspace;

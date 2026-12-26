@@ -53,7 +53,7 @@ public sealed class MapCopyRuleTests
         if (authored is not null)
         {
             var map = files.Authoring[path];
-            files.Authoring[path] = map.Insert(map.IndexOf('{') + 1, $"\n  \"copies\": {authored},");
+            files.Authoring[path] = map.Insert(map.IndexOf('{') + 1, $"\n  \"copy\": {authored},");
         }
     }
 }
