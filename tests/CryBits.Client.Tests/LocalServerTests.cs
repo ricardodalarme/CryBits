@@ -36,7 +36,7 @@ public sealed class LocalServerTests
             // Under a repository root containing CryBits.slnx, both release and debug artifacts are discovered.
             string repo = Path.Combine(root, "repo");
             string working = Path.Combine(repo, "samples", "StarterGame");
-            string clientBase = Path.Combine(repo, "artifacts", "bin", "CryBits.Client.App", "release");
+            string clientBase = Path.Combine(repo, "artifacts", "bin", "CryBits.Client.Desktop", "release");
             string releaseDll = Path.Combine(repo, "artifacts", "bin", "CryBits.Server.App", "release", "CryBits.Server.App.dll");
             string debugDll = Path.Combine(repo, "artifacts", "bin", "CryBits.Server.App", "debug", "CryBits.Server.App.dll");
             Directory.CreateDirectory(working);

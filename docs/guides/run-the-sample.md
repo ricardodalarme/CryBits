@@ -30,7 +30,7 @@ inside the bundle too, so the client needs nothing else beside the bundle.
 ## Play alone
 
 ```bash
-dotnet run --project src/CryBits.Client.App -- --game artifacts/game --single-player
+dotnet run --project src/CryBits.Client.Desktop -- --game artifacts/game --single-player
 ```
 
 The client starts the real server program on this computer over loopback and saves to
@@ -69,7 +69,7 @@ client knows it is talking to your server. On each player's computer, copy the g
 and run:
 
 ```bash
-dotnet run --project src/CryBits.Client.App -- --game artifacts/game --server 192.168.1.20:7777 --pin <fingerprint>
+dotnet run --project src/CryBits.Client.Desktop -- --game artifacts/game --server 192.168.1.20:7777 --pin <fingerprint>
 ```
 
 The client remembers the fingerprint, so `--pin` is only needed once. Use `--login-port` if

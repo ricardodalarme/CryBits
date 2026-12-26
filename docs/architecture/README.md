@@ -79,7 +79,7 @@ flowchart BT
     editor["Editor<br/>Avalonia, Skia backend"]
     testing["Testing<br/>test scenarios"]
     serverapp["Server.App"]
-    clientapp["Client.App"]
+    clientapp["Client.Desktop"]
     cli["Cli"]
     content --> core
     contracts --> codegen
@@ -138,13 +138,13 @@ The editor never loads MonoGame and never reaches networking, the server or the 
 ```text
 src/       Core  Content  Content.Pipeline  Contracts  Simulation  Networking
            Persistence  Server  Rendering  Client  Editor  CodeGen  Testing
-           Server.App  Client.App  Cli
+           Server.App  Client.Desktop  Cli
 tests/     15 test projects: 13 per area, plus EndToEnd and Architecture
 benchmarks/ load and micro benchmarks
 samples/   a small demo game with its example module
 ```
 
-`Server.App` and `Client.App` only start `Server` and `Client`. `Cli` is the `crybits` command:
+`Server.App` and `Client.Desktop` only start `Server` and `Client`. `Cli` is the `crybits` command:
 it builds and validates content, and `crybits mcp` plays the game for an AI agent, which is why
 it also uses `Client`, and `Server` to play a recording again inside the tools.
 
@@ -168,7 +168,7 @@ planned, not built. The sections above show today.
 | `Gameplay.Server` (new) | built-in systems, effects, conditions, movement rules | Gameplay.Shared, Simulation, Contracts, Content, Core |
 | `Server` | clock, sessions, replication, saving, accounts | Gameplay.Server, Gameplay.Shared, Simulation, Networking, Persistence, Contracts, Content, Core |
 | `Client` | what every device shares: session, prediction, state, drawing, windows, sound, input | Gameplay.Shared, Networking, Rendering, Contracts, Content, Core |
-| `Client.Desktop` (today `Client.App`) | starts the game; window size, full screen, the local server program | Client |
+| `Client.Desktop` | starts the game; window size, full screen, the local server program | Client |
 
 The compiler will guard these lines:
 

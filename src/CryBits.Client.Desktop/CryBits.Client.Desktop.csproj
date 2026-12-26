@@ -2,8 +2,8 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <RootNamespace>CryBits.Client.App</RootNamespace>
-    <AssemblyName>CryBits.Client.App</AssemblyName>
+    <RootNamespace>CryBits.Client.Desktop</RootNamespace>
+    <AssemblyName>CryBits.Client.Desktop</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <ApplicationIcon>Assets/crybits-client.ico</ApplicationIcon>
   </PropertyGroup>

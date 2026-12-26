@@ -11,7 +11,7 @@ dotnet run --project src/CryBits.Cli -- build samples/StarterGame --output artif
 This writes `artifacts/game/content.cbz`. To play alone, one command starts the server it needs:
 
 ```bash
-dotnet run --project src/CryBits.Client.App -- --game artifacts/game --single-player
+dotnet run --project src/CryBits.Client.Desktop -- --game artifacts/game --single-player
 ```
 
 The server program, the SQLite save (`artifacts/game/single-player.db`) and the loopback connection are
@@ -19,7 +19,7 @@ the same as online play. To play with other people, run the server and each clie
 
 ```bash
 dotnet run --project src/CryBits.Server.App -- --game artifacts/game
-dotnet run --project src/CryBits.Client.App -- --game artifacts/game --server 127.0.0.1:7777
+dotnet run --project src/CryBits.Client.Desktop -- --game artifacts/game --server 127.0.0.1:7777
 ```
 
 ## Adding the sample mining module
@@ -51,7 +51,7 @@ To check the client from the command line, give it a script of mouse and keyboar
 creates an account and a character and enters the world; it exits with 1 if a step does not happen:
 
 ```bash
-dotnet run --project src/CryBits.Client.App -- --game artifacts/game \
+dotnet run --project src/CryBits.Client.Desktop -- --game artifacts/game \
   --script samples/StarterGame/scripts/register-and-play.txt
 ```
 

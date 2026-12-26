@@ -88,7 +88,7 @@ and `CryBits.Architecture.Tests`. A new folder is preferred over a new project (
   (ADR-062). Gum draws the game's interface inside MonoGame; Avalonia is only for the
   editor (ADR-077). MonoGame and Gum types stay in client backend, client interface and
   client module code.
-- No product `InternalsVisibleTo`. `Server.App` and `Client.App` only start `Server` and
+- No product `InternalsVisibleTo`. `Server.App` and `Client.Desktop` only start `Server` and
   `Client`.
 - No project writes into another project's output directory.
 - Built-in gameplay uses the same public API as games. No private route.

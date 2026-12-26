@@ -29,7 +29,7 @@ public sealed class ArchitectureRules
             ["CryBits.Server.App"] = ["CryBits.Core", "CryBits.Server"],
             ["CryBits.Rendering"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts"],
             ["CryBits.Client"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Networking", "CryBits.Rendering"],
-            ["CryBits.Client.App"] = ["CryBits.Client"],
+            ["CryBits.Client.Desktop"] = ["CryBits.Client"],
             ["CryBits.Editor"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Pipeline", "CryBits.Contracts", "CryBits.Rendering"],
             ["CryBits.Cli"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Pipeline", "CryBits.Contracts", "CryBits.Rendering", "CryBits.Client", "CryBits.Persistence", "CryBits.Server", "CryBits.Networking"],
         };

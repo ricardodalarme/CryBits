@@ -10,7 +10,7 @@ public sealed class EditorPlayOptions
     public string ServerProject { get; init; } = "CryBits.Server.App";
 
     /// <summary>The client project under <c>src</c>.</summary>
-    public string ClientProject { get; init; } = "CryBits.Client.App";
+    public string ClientProject { get; init; } = "CryBits.Client.Desktop";
 
     /// <summary>The built server program, or <see langword="null"/> to build and locate it.</summary>
     public string? ServerProgram { get; init; }

@@ -319,7 +319,7 @@
           "NVorbis": "[0.10.4, )"
         }
       },
-      "crybits.client.app": {
+      "crybits.client.desktop": {
         "type": "Project",
         "dependencies": {
           "CryBits.Client": "[1.0.0, )"

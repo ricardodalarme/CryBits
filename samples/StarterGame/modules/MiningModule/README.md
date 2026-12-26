@@ -46,7 +46,7 @@ A wrong file stops the build and names the file and field. Then start the server
 
 ```bash
 dotnet run --project src/CryBits.Server.App -- --game artifacts/game
-dotnet run --project src/CryBits.Client.App -- --game artifacts/game --server 127.0.0.1:7777
+dotnet run --project src/CryBits.Client.Desktop -- --game artifacts/game --server 127.0.0.1:7777
 ```
 
 Both programs load `modules/*.dll` at startup and report module warnings on stderr. The server

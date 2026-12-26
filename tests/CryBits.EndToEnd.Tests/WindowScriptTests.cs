@@ -22,7 +22,7 @@ public sealed class WindowScriptTests
         {
             ArgumentList =
             {
-                Path.Combine(AppContext.BaseDirectory, "CryBits.Client.App.dll"),
+                Path.Combine(AppContext.BaseDirectory, "CryBits.Client.Desktop.dll"),
                 "--game", server.Game,
                 "--server", server.Address,
                 "--login-port", server.LoginAddress.Port.ToString(System.Globalization.CultureInfo.InvariantCulture),

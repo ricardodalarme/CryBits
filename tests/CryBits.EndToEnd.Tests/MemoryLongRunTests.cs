@@ -46,7 +46,7 @@ public sealed class MemoryLongRunTests
         };
         foreach (var argument in (string[])
             [
-                Path.Combine(AppContext.BaseDirectory, "CryBits.Client.App.dll"),
+                Path.Combine(AppContext.BaseDirectory, "CryBits.Client.Desktop.dll"),
                 "--game", server.Game, "--server", server.Address, "--volume", "0", "--agent", "stdio",
             ])
         {

@@ -22,7 +22,7 @@ public sealed class WindowTools(PlaySession game)
         CancellationToken cancellationToken = default) => Run(async () =>
     {
         string server = string.Create(CultureInfo.InvariantCulture, $"127.0.0.1:{game.Server.Port}");
-        string program = await game.Repository.BuildAsync("CryBits.Client.App", cancellationToken).ConfigureAwait(false);
+        string program = await game.Repository.BuildAsync("CryBits.Client.Desktop", cancellationToken).ConfigureAwait(false);
         string loginPort = game.Server.LoginPort.ToString(CultureInfo.InvariantCulture);
         List<string> arguments = ["--server", server, "--login-port", loginPort, "--size", size, "--volume", "0"];
         string name = string.Empty;

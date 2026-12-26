@@ -20,7 +20,7 @@
     <ProjectReference Include="../../src/CryBits.Networking/CryBits.Networking.csproj" />
     <ProjectReference Include="../../src/CryBits.Rendering/CryBits.Rendering.csproj" />
     <ProjectReference Include="../../src/CryBits.Client/CryBits.Client.csproj" />
-    <ProjectReference Include="../../src/CryBits.Client.App/CryBits.Client.App.csproj" />
+    <ProjectReference Include="../../src/CryBits.Client.Desktop/CryBits.Client.Desktop.csproj" />
     <ProjectReference Include="../../src/CryBits.Server/CryBits.Server.csproj" />
   </ItemGroup>
 

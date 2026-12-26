@@ -22,7 +22,7 @@ You need the [.NET 11 SDK](https://dotnet.microsoft.com/download) and Git. From 
 ```bash
 dotnet build CryBits.slnx -c Debug
 dotnet run --project src/CryBits.Cli -- build samples/StarterGame --output artifacts/game
-dotnet run --project src/CryBits.Client.App -- --game artifacts/game --single-player
+dotnet run --project src/CryBits.Client.Desktop -- --game artifacts/game --single-player
 ```
 
 Choose **Register**, create a character and press **Play**. [Run the sample game](docs/guides/run-the-sample.md) has the keys and how to play with other people.

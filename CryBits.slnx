@@ -10,7 +10,7 @@
   <Folder Name="/src/">
     <Project Path="src/CryBits.Cli/CryBits.Cli.csproj" />
     <Project Path="src/CryBits.Editor/CryBits.Editor.csproj" />
-    <Project Path="src/CryBits.Client.App/CryBits.Client.App.csproj" />
+    <Project Path="src/CryBits.Client.Desktop/CryBits.Client.Desktop.csproj" />
     <Project Path="src/CryBits.Client/CryBits.Client.csproj" />
     <Project Path="src/CryBits.Server.App/CryBits.Server.App.csproj" />
     <Project Path="src/CryBits.Testing/CryBits.Testing.csproj" />
