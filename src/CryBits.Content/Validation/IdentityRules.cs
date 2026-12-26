@@ -103,6 +103,61 @@ internal static class IdentityRules
             ValidateCommon(context, definition, "shop");
         }
 
+        foreach (var definition in context.Definitions.Spells.All)
+        {
+            ValidateCommon(context, definition, "spell");
+        }
+
+        foreach (var definition in context.Definitions.Statuses.All)
+        {
+            ValidateCommon(context, definition, "status");
+        }
+
+        foreach (var definition in context.Definitions.Stats.All)
+        {
+            ValidateCommon(context, definition, "stat");
+        }
+
+        foreach (var definition in context.Definitions.Vitals.All)
+        {
+            ValidateCommon(context, definition, "vital");
+        }
+
+        foreach (var definition in context.Definitions.DamageTypes.All)
+        {
+            ValidateCommon(context, definition, "damage type");
+        }
+
+        foreach (var definition in context.Definitions.ItemCategories.All)
+        {
+            ValidateCommon(context, definition, "item category");
+        }
+
+        foreach (var definition in context.Definitions.EquipmentSlots.All)
+        {
+            ValidateCommon(context, definition, "equipment slot");
+        }
+
+        foreach (var definition in context.Definitions.Rarities.All)
+        {
+            ValidateCommon(context, definition, "rarity");
+        }
+
+        foreach (var definition in context.Definitions.Weathers.All)
+        {
+            ValidateCommon(context, definition, "weather");
+        }
+
+        foreach (var definition in context.Definitions.Variables.All)
+        {
+            ValidateCommon(context, definition, "variable");
+        }
+
+        foreach (var definition in context.Definitions.Events.All)
+        {
+            ValidateCommon(context, definition, "event");
+        }
+
         foreach (var definition in context.Definitions.VisualEffects.All)
         {
             ValidateCommon(context, definition, "visual effect");

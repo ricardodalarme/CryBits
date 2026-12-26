@@ -15,6 +15,32 @@ namespace CryBits.Content.Pipeline.Tests.Compiler;
 /// </summary>
 public sealed class CompilerDiagnosticsTests
 {
+    /// <summary>A null list entry is reported with the field that holds it.</summary>
+    [Fact]
+    public void Compile_names_the_field_of_a_null_list_entry()
+    {
+        using var workspace = CompilerTestWorkspace.Create(static files => files.Authoring["definitions/broken.json"] =
+            """{ "shops": [ { "id": "44444444-0000-0000-0000-0000000000ff", "name": "shop.broken.name", "items": [ null ] } ] }""");
+
+        var result = Compile(workspace);
+
+        Assert.False(result.Success);
+        Assert.Contains(result.Diagnostics, static d => d.Message.Contains("'items[0]'", StringComparison.Ordinal));
+    }
+
+    /// <summary>An empty name is refused for every definition that needs one.</summary>
+    [Fact]
+    public void Compile_reports_an_empty_name()
+    {
+        using var workspace = CompilerTestWorkspace.Create(static files => files.Authoring["definitions/broken.json"] =
+            """{ "rarities": [ { "id": "44444444-0000-0000-0000-0000000000fe", "name": "", "key": "common" } ] }""");
+
+        var result = Compile(workspace);
+
+        Assert.False(result.Success);
+        Assert.Contains(result.Diagnostics, static d => d.Message.Contains("rarity definition must reference a non-empty name", StringComparison.Ordinal));
+    }
+
     /// <summary>A negative sprite pivot is an invalid-value diagnostic.</summary>
     [Fact]
     public void Compile_reports_a_negative_pivot()

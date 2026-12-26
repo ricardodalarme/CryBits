@@ -150,6 +150,20 @@ public sealed class ModuleDefinitionFileTests : IDisposable
         Assert.Equal($"mygame.ore/{CopperId.Value:D}", problem.Source);
     }
 
+    [Fact]
+    public void A_module_definition_with_an_empty_name_is_an_error()
+    {
+        var file = HandWriteCopper();
+        File.WriteAllText(file, File.ReadAllText(file).Replace("ore.copper.name", "", StringComparison.Ordinal));
+
+        var folder = ProjectFolder.Open(_game);
+
+        var problem = Assert.Single(
+            ContentValidator.Validate(folder.Snapshot, folder.Effects).Diagnostics,
+            static d => d.Code == ValidationCodes.InvalidModuleDefinition);
+        Assert.Contains("'name' is empty", problem.Message, StringComparison.Ordinal);
+    }
+
     private static ContentSnapshot WithOres(
         ContentSnapshot snapshot,
         Func<IEnumerable<OreDefinition>, IEnumerable<OreDefinition>> change) =>

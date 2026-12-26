@@ -96,10 +96,40 @@ internal static partial class DefinitionJson
         {
             var (code, message) = Explain(exception, options, effects);
             var path = PathOf(exception);
+            // The content model refuses a null entry without saying which list holds it.
+            if (exception is ArgumentException && string.IsNullOrEmpty(path) && NullEntry(entry, string.Empty) is { } at)
+            {
+                (message, path) = (FormattableString.Invariant($"A list cannot hold a null entry, at '{at}'."), at);
+            }
+
             var where = string.IsNullOrEmpty(path) ? source : FormattableString.Invariant($"{source}.{path}");
             diagnostics.Error(code, message, where, "Correct the field named and recompile.");
             return null;
         }
+    }
+
+    // The first null inside a list, as a path such as looks[0].layers[1].
+    private static string? NullEntry(JsonElement element, string path)
+    {
+        if (element.ValueKind == JsonValueKind.Object)
+        {
+            return element.EnumerateObject()
+                .Select(field => NullEntry(field.Value, path.Length == 0 ? field.Name : $"{path}.{field.Name}"))
+                .FirstOrDefault(static found => found is not null);
+        }
+
+        if (element.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        return element.EnumerateArray()
+            .Select((item, index) =>
+            {
+                var at = FormattableString.Invariant($"{path}[{index}]");
+                return item.ValueKind == JsonValueKind.Null ? at : NullEntry(item, at);
+            })
+            .FirstOrDefault(static found => found is not null);
     }
 
     /// <summary>Every definition of a set as it is written, by list and identity.</summary>

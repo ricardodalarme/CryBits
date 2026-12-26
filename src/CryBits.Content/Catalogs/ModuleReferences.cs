@@ -1,3 +1,4 @@
+using CryBits.Content.Localization;
 using System.Collections;
 using System.Reflection;
 using System.Text.Json;
@@ -34,29 +35,32 @@ public static class ModuleReferences
         return missing;
     }
 
-    /// <summary>What a definition that validates itself says is wrong with it.</summary>
+    /// <summary>An empty name, and what a definition that validates itself says is wrong with it.</summary>
     /// <param name="definition">A definition of a module type.</param>
     /// <returns>
     /// Each problem its <see cref="IValidatedDefinition.Validate"/> reports, or the message of what it
-    /// threw; empty when it has no rules of its own.
+    /// threw; empty when there is nothing to report.
     /// </returns>
     public static IReadOnlyList<string> Problems(object definition)
     {
         ArgumentNullException.ThrowIfNull(definition);
+        string[] unnamed = definition.GetType().GetProperty("Name")?.GetValue(definition) is LocalizationKey { IsEmpty: true }
+            ? ["field 'name' is empty. Give it a text key."]
+            : [];
         if (definition is not IValidatedDefinition validated)
         {
-            return [];
+            return unnamed;
         }
 
         try
         {
             // Enumerate here: an iterator method runs, and throws, only now.
-            return [.. validated.Validate()];
+            return [.. unnamed, .. validated.Validate()];
         }
         catch (Exception exception)
         {
             // Module code reading a broken file must not end the editor or the game.
-            return [$"its rules could not be checked: {exception.Message}"];
+            return [.. unnamed, $"its rules could not be checked: {exception.Message}"];
         }
     }
 
