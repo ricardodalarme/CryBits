@@ -72,7 +72,10 @@ public sealed class FolderCircleTests
 
             foreach (ITypeDependency dependency in type.Dependencies)
             {
-                if (Folder(project, dependency.Target) is { } to && to != from)
+                // A generic parameter is not a type of any folder. ArchUnitNET mixes up the parameters of generic
+                // methods that look alike, which would add links that the code does not have.
+                if (dependency.Target is not ArchUnitNET.Domain.GenericParameter
+                    && Folder(project, dependency.Target) is { } to && to != from)
                 {
                     if (!links.TryGetValue(from, out var targets))
                     {
