@@ -53,13 +53,13 @@ public sealed class DialogueScreenTests
             choices: 0b101));
         screens.Update();
 
-        Assert.True(screens.Get<DialogueWindow>().IsOpen);
-        Assert.False(screens.Get<DialogueWindow>().DialogueSingleLine);
-        Assert.Equal("Bruno", screens.Get<DialogueWindow>().DialogueSpeaker);
-        Assert.Equal("Careful out east. The spiders are hungry.", screens.Get<DialogueWindow>().DialogueText);
-        Assert.Equal([0, 2], screens.Get<DialogueWindow>().DialogueChoices.Select(static choice => choice.Choice));
-        Assert.Equal(["Trade", "Goodbye"], screens.Get<DialogueWindow>().DialogueChoices.Select(static choice => choice.Text));
-        Assert.Equal(0, screens.Get<DialogueWindow>().SelectedDialogueChoice);
+        Assert.True(screens.Game.Dialogue.IsOpen);
+        Assert.False(screens.Game.Dialogue.SingleLine);
+        Assert.Equal("Bruno", screens.Game.Dialogue.Speaker);
+        Assert.Equal("Careful out east. The spiders are hungry.", screens.Game.Dialogue.Text);
+        Assert.Equal([0, 2], screens.Game.Dialogue.Choices.Select(static choice => choice.Choice));
+        Assert.Equal(["Trade", "Goodbye"], screens.Game.Dialogue.Choices.Select(static choice => choice.Text));
+        Assert.Equal(0, screens.Game.Dialogue.Selected);
         Assert.True(screens.Bindings.Flags["dialogue.visible"]());
         Assert.Equal("Bruno", screens.Bindings.Values["dialogue.speaker"]());
         Assert.Equal("Careful out east. The spiders are hungry.", screens.Bindings.Values["dialogue.text"]());
@@ -69,8 +69,8 @@ public sealed class DialogueScreenTests
         Assert.StartsWith("> 1. Trade", rows[0].Text, StringComparison.Ordinal);
         Assert.StartsWith("  2. Goodbye", rows[1].Text, StringComparison.Ordinal);
 
-        screens.Get<DialogueWindow>().MoveDialogueSelection(1);
-        Assert.Equal(1, screens.Get<DialogueWindow>().SelectedDialogueChoice);
+        screens.Game.Dialogue.MoveSelection(1);
+        Assert.Equal(1, screens.Game.Dialogue.Selected);
         Assert.StartsWith("  1. Trade", screens.Bindings.Lists["dialogue.choices"]()[0].Text, StringComparison.Ordinal);
         Assert.StartsWith("> 2. Goodbye", screens.Bindings.Lists["dialogue.choices"]()[1].Text, StringComparison.Ordinal);
     }
@@ -89,8 +89,8 @@ public sealed class DialogueScreenTests
             choices: 0xFF));
         screens.Update();
 
-        Assert.True(screens.Get<DialogueWindow>().IsOpen);
-        Assert.Equal([0, 1, 2], screens.Get<DialogueWindow>().DialogueChoices.Select(static choice => choice.Choice));
+        Assert.True(screens.Game.Dialogue.IsOpen);
+        Assert.Equal([0, 1, 2], screens.Game.Dialogue.Choices.Select(static choice => choice.Choice));
     }
 
     [Fact]
@@ -129,10 +129,10 @@ public sealed class DialogueScreenTests
             choices: 1));
         screens.Update();
 
-        Assert.False(screens.Get<DialogueWindow>().IsOpen);
-        Assert.Empty(screens.Get<DialogueWindow>().DialogueChoices);
-        Assert.Equal(string.Empty, screens.Get<DialogueWindow>().DialogueSpeaker);
-        Assert.Equal(string.Empty, screens.Get<DialogueWindow>().DialogueText);
+        Assert.False(screens.Game.Dialogue.IsOpen);
+        Assert.Empty(screens.Game.Dialogue.Choices);
+        Assert.Equal(string.Empty, screens.Game.Dialogue.Speaker);
+        Assert.Equal(string.Empty, screens.Game.Dialogue.Text);
     }
 
     [Fact]
@@ -149,15 +149,15 @@ public sealed class DialogueScreenTests
             choices: 0));
         screens.Update();
 
-        Assert.True(screens.Get<DialogueWindow>().IsOpen);
-        Assert.True(screens.Get<DialogueWindow>().DialogueSingleLine);
-        Assert.Equal("Lia", screens.Get<DialogueWindow>().DialogueSpeaker);
-        Assert.Equal("Take a friend with you. Please.", screens.Get<DialogueWindow>().DialogueText);
-        Assert.Empty(screens.Get<DialogueWindow>().DialogueChoices);
-        Assert.Equal(-1, screens.Get<DialogueWindow>().SelectedDialogueChoice);
+        Assert.True(screens.Game.Dialogue.IsOpen);
+        Assert.True(screens.Game.Dialogue.SingleLine);
+        Assert.Equal("Lia", screens.Game.Dialogue.Speaker);
+        Assert.Equal("Take a friend with you. Please.", screens.Game.Dialogue.Text);
+        Assert.Empty(screens.Game.Dialogue.Choices);
+        Assert.Equal(-1, screens.Game.Dialogue.Selected);
 
-        screens.Get<DialogueWindow>().ConfirmDialogue();
-        Assert.False(screens.Get<DialogueWindow>().IsOpen);
+        screens.Game.Dialogue.Confirm();
+        Assert.False(screens.Game.Dialogue.IsOpen);
 
         runtime.Publish(ClientEvent.DialogueShown(
             2,
@@ -167,10 +167,10 @@ public sealed class DialogueScreenTests
             node: 0,
             choices: 0));
         screens.Update();
-        Assert.True(screens.Get<DialogueWindow>().IsOpen);
+        Assert.True(screens.Game.Dialogue.IsOpen);
 
-        screens.Get<DialogueWindow>().CancelDialogue();
-        Assert.False(screens.Get<DialogueWindow>().IsOpen);
+        screens.Game.Dialogue.Cancel();
+        Assert.False(screens.Game.Dialogue.IsOpen);
     }
 
     [Fact]
@@ -178,11 +178,11 @@ public sealed class DialogueScreenTests
     {
         await using DialogueScreenFixture fixture = await DialogueScreenFixture.StartAsync();
         fixture.EnqueueDialogueShown(ClientContentFixture.Merchant, ClientContentFixture.MerchantDialogue, 0, 0b101);
-        await fixture.WaitUntilAsync(() => fixture.Screens.Get<DialogueWindow>().IsOpen, "the dialogue never opened");
+        await fixture.WaitUntilAsync(() => fixture.Screens.Game.Dialogue.IsOpen, "the dialogue never opened");
         fixture.Screens.Update();
 
         // A choice outside the offered mask is ignored and sends nothing.
-        fixture.Screens.Get<DialogueWindow>().ChooseDialogue(1);
+        fixture.Screens.Game.Dialogue.Choose(1);
         Assert.DoesNotContain(fixture.Connection.Sends, frame => ModuleFrames.IsCommand<ChooseDialogue>(frame.Payload));
 
         // Clicking the second offered row answers definition choice 2.
@@ -192,11 +192,11 @@ public sealed class DialogueScreenTests
         var choose = ModuleFrames.ReadCommand<ChooseDialogue>(decoded);
         Assert.Equal(0, choose.Node);
         Assert.Equal(2, choose.Choice);
-        Assert.True(fixture.Screens.Get<DialogueWindow>().DialogueWaiting);
+        Assert.True(fixture.Screens.Game.Dialogue.Waiting);
 
         fixture.EnqueueDialogueClosed();
-        await fixture.WaitUntilAsync(() => !fixture.Screens.Get<DialogueWindow>().IsOpen, "the dialogue never closed");
-        Assert.False(fixture.Screens.Get<DialogueWindow>().DialogueWaiting);
+        await fixture.WaitUntilAsync(() => !fixture.Screens.Game.Dialogue.IsOpen, "the dialogue never closed");
+        Assert.False(fixture.Screens.Game.Dialogue.Waiting);
     }
 
     [Fact]
@@ -204,15 +204,15 @@ public sealed class DialogueScreenTests
     {
         await using DialogueScreenFixture fixture = await DialogueScreenFixture.StartAsync();
         fixture.EnqueueDialogueShown(ClientContentFixture.Merchant, ClientContentFixture.MerchantDialogue, 0, 0b111);
-        await fixture.WaitUntilAsync(() => fixture.Screens.Get<DialogueWindow>().IsOpen, "the dialogue never opened");
+        await fixture.WaitUntilAsync(() => fixture.Screens.Game.Dialogue.IsOpen, "the dialogue never opened");
 
-        fixture.Screens.Get<DialogueWindow>().CancelDialogue();
+        fixture.Screens.Game.Dialogue.Cancel();
         FakeClientConnection.SentFrame frame = await fixture.SingleSentAsync<ChooseDialogue>();
         var decoded = frame.Payload;
         var choose = ModuleFrames.ReadCommand<ChooseDialogue>(decoded);
         Assert.Equal(0, choose.Node);
         Assert.Equal(DialogueChooseCommand.Leave, choose.Choice);
-        Assert.True(fixture.Screens.Get<DialogueWindow>().DialogueWaiting);
+        Assert.True(fixture.Screens.Game.Dialogue.Waiting);
     }
 
     private static (ScreenList Screens, ClientRuntime Runtime) Offline()

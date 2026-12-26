@@ -10,21 +10,12 @@ public sealed class PartyRoster(ScreenContext context) : ScreenPart(context)
 {
     private readonly List<EntityKey> _members = [];
 
-    /// <summary>The one of this window list.</summary>
-    public static PartyRoster Of(ScreenContext context) => context.Shared(static c => new PartyRoster(c));
-
     /// <summary>The other members, in the order the server lists them.</summary>
     public IReadOnlyList<EntityKey> Others => _members;
 
     /// <summary>Whether a character is another member of the party.</summary>
     /// <param name="key">Its durable identity.</param>
     public bool Contains(EntityKey key) => _members.Contains(key);
-
-    /// <summary>
-    /// Forgets the party. The server drops a player who disconnects and does not tell them, so signing in
-    /// starts without one.
-    /// </summary>
-    public void Clear() => _members.Clear();
 
     /// <inheritdoc />
     public override void OnEvent(in ClientEvent raised)

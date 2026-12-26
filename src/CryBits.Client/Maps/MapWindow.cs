@@ -40,7 +40,6 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
 
     private const int Labels = 32;
 
-    private readonly MapMarkBook _marks = MapMarkBook.Of(context);
     private readonly List<TextRuntime> _labels = [];
     private GraphicalUiElement? _canvas;
     private SpriteRuntime? _surface;
@@ -86,7 +85,7 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
     internal Func<ContentId<NpcDefinition>, string>? QuestMark { get; set; }
 
     /// <summary>The marks of the current map.</summary>
-    public MapMarkBook Marks => _marks;
+    public MapMarkBook Marks => Context.Game.Marks;
 
     /// <summary>The place the player picked, on the map or in the list.</summary>
     public WorldPosition? Chosen { get; private set; }
@@ -115,7 +114,7 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
         var places = new List<MapPlace>();
         var texts = Context.Texts;
         var npcs = Context.Content.Definitions.Npcs;
-        foreach (MapMark mark in _marks.Told)
+        foreach (MapMark mark in Marks.Told)
         {
             var at = new WorldPosition(mark.X, mark.Y);
             switch (mark.Kind)
@@ -136,7 +135,7 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
                     break;
                 case MapMarkKind.Party:
                     places.Add(new MapPlace(
-                        PlayerNames.Of(Context).Name(new EntityKey(mark.Subject)),
+                        Context.Game.Names.Name(new EntityKey(mark.Subject)),
                         texts.Local("ui.map.party", "Party"),
                         at));
                     break;
@@ -154,7 +153,7 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
 
         foreach (MinimapExit exit in MinimapSceneBuilder.CollectExits(map))
         {
-            if (_marks.IsSeen(exit.Position) && Context.Content.Maps.TryGet(exit.TargetMap, out var target))
+            if (Marks.IsSeen(exit.Position) && Context.Content.Maps.TryGet(exit.TargetMap, out var target))
             {
                 places.Add(new MapPlace(
                     texts.Text(target.Definition.Name), texts.Local("ui.map.exit", "Exit"), exit.Position));
@@ -178,7 +177,7 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
     {
         if ((Chosen ?? Context.Self?.Position.World) is { } at)
         {
-            _marks.AddNote(at, _note?.Text ?? string.Empty);
+            Marks.AddNote(at, _note?.Text ?? string.Empty);
             if (_note is not null)
             {
                 _note.Text = string.Empty;
@@ -189,9 +188,9 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
     /// <summary>Takes away the note at the picked place, or where the player stands.</summary>
     public void RemoveNote()
     {
-        if ((Chosen ?? Context.Self?.Position.World) is { } at && _marks.NoteNear(at, WorldUnits.PerTile) is { } note)
+        if ((Chosen ?? Context.Self?.Position.World) is { } at && Marks.NoteNear(at, WorldUnits.PerTile) is { } note)
         {
-            _marks.ToggleNote(new WorldPosition(note.X, note.Y), 0, string.Empty);
+            Marks.ToggleNote(new WorldPosition(note.X, note.Y), 0, string.Empty);
         }
     }
 
@@ -360,7 +359,7 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
         if (cursor.SecondaryClick)
         {
             // As far as the flag reaches on screen.
-            _marks.ToggleNote(at, (int)(8 / fit.Scale), _note?.Text ?? string.Empty);
+            Marks.ToggleNote(at, (int)(8 / fit.Scale), _note?.Text ?? string.Empty);
         }
     }
 

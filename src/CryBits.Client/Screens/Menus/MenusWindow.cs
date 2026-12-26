@@ -1,6 +1,4 @@
 using CryBits.Client.Combat;
-using CryBits.Client.Maps;
-using CryBits.Client.Party;
 using CryBits.Client.Interface;
 using CryBits.Client.Session;
 using CryBits.Networking.Errors;
@@ -10,8 +8,8 @@ namespace CryBits.Client.Screens.Menus;
 /// <summary>The sign-in, sign-up, recovery, account and character screens.</summary>
 public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
 {
-    private readonly CombatState _combat = CombatState.Of(context);
-    private readonly PartyRoster _party = PartyRoster.Of(context);
+    private CombatState Combat => Context.Game.Combat;
+
     private readonly ClassPicker _picker = context.Shared(static c => new ClassPicker(c));
     private Func<Task>? _pending;
 
@@ -23,8 +21,11 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
 
     private string _status = string.Empty;
 
-    /// <summary>The screen to show: <c>Login</c>, <c>Register</c>, <c>Recover</c>, <c>Characters</c>, <c>Account</c> or <c>Hud</c>.</summary>
-    public string Screen { get; private set; } = "Login";
+    private ClientScreen Screen
+    {
+        get => Context.Screen;
+        set => Context.Screen = value;
+    }
 
     /// <summary>The message of the menu screens.</summary>
     public string Status
@@ -135,11 +136,11 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
     {
         Action? action = Screen switch
         {
-            "Login" => LogInFromForm,
-            "Register" => Register,
-            "Recover" => RecoverAccount,
-            "Characters" => CreateCharacter,
-            "Account" => ChangePassword,
+            ClientScreen.Login => LogInFromForm,
+            ClientScreen.Register => Register,
+            ClientScreen.Recover => RecoverAccount,
+            ClientScreen.Characters => CreateCharacter,
+            ClientScreen.Account => ChangePassword,
             _ => null,
         };
         action?.Invoke();
@@ -161,11 +162,11 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
     public override void Shown(string screen, GumInterface ui)
     {
         ArgumentNullException.ThrowIfNull(ui);
-        if (screen is "Login" or "Register")
+        if (screen is nameof(ClientScreen.Login) or nameof(ClientScreen.Register))
         {
             Credentials = () =>
                 (ui.TextBox("Username").Text ?? string.Empty, ui.PasswordBox("Password").Password ?? string.Empty);
-            if (screen == "Register")
+            if (screen == nameof(ClientScreen.Register))
             {
                 ConfirmPassword = () => ui.PasswordBox("Confirm").Password ?? string.Empty;
                 RegistrationEmail = () => ui.TextBox("Email").Text ?? string.Empty;
@@ -173,7 +174,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
 
             ui.TextBox("Username").IsFocused = true;
         }
-        else if (screen == "Recover")
+        else if (screen == nameof(ClientScreen.Recover))
         {
             RecoveryInputs = () => (
                 ui.TextBox("RecoverUsername").Text ?? string.Empty,
@@ -182,7 +183,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
                 ui.PasswordBox("RecoverConfirm").Password ?? string.Empty);
             ui.TextBox("RecoverUsername").IsFocused = true;
         }
-        else if (screen == "Account")
+        else if (screen == nameof(ClientScreen.Account))
         {
             ChangePasswordInputs = () => (
                 ui.PasswordBox("CurrentPassword").Password ?? string.Empty,
@@ -192,7 +193,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
                 ui.PasswordBox("DeletePassword").Password ?? string.Empty;
             ui.PasswordBox("CurrentPassword").IsFocused = true;
         }
-        else if (screen == "Characters")
+        else if (screen == nameof(ClientScreen.Characters))
         {
             NewCharacterName = () => ui.TextBox("CharacterName").Text ?? string.Empty;
         }
@@ -224,11 +225,11 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
     {
         b.Values["client.status"] = () => Status;
         b.Actions["client.login"] = LogInFromForm;
-        b.Actions["client.show_register"] = () => Open("Register");
-        b.Actions["client.show_login"] = () => Open("Login");
-        b.Actions["client.show_recover"] = () => Open("Recover");
-        b.Actions["client.show_account"] = () => Open("Account");
-        b.Actions["client.show_characters"] = () => Open("Characters");
+        b.Actions["client.show_register"] = () => Open(ClientScreen.Register);
+        b.Actions["client.show_login"] = () => Open(ClientScreen.Login);
+        b.Actions["client.show_recover"] = () => Open(ClientScreen.Recover);
+        b.Actions["client.show_account"] = () => Open(ClientScreen.Account);
+        b.Actions["client.show_characters"] = () => Open(ClientScreen.Characters);
         b.Actions["client.register"] = Register;
         b.Actions["client.recover"] = RecoverAccount;
         b.Actions["client.change_password"] = ChangePassword;
@@ -238,12 +239,12 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         b.Actions["client.play"] = () => Play();
         b.Actions["client.logout"] = () =>
         {
-            if (_combat.InCombat && Context.Content.Rules.FairPlay.LingerInCombat)
+            if (Combat.InCombat && Context.Content.Rules.FairPlay.LingerInCombat)
             {
                 var why = Context.Texts.Format(
                     "ui.fight.logout_blocked",
                     "In combat: wait {0}s before logging out.",
-                    _combat.SecondsLeft);
+                    Combat.SecondsLeft);
                 Context.Log.Add(why);
                 Context.Log.Announce(why);
                 return;
@@ -251,9 +252,9 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
 
             Run(async () =>
             {
-                _combat.Clear();
                 await Context.Session.DisconnectAsync();
-                Open("Login");
+                Context.NewGame();
+                Open(ClientScreen.Login);
             });
         };
         b.Lists["client.characters"] = () => [.. _characters.Select((c, index) => new ListEntry(
@@ -334,7 +335,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
             ? Context.Texts.Text(found.Name)
             : Context.Texts.Local("ui.characters.unknown_class", "Adventurer");
 
-    private void Open(string screen)
+    private void Open(ClientScreen screen)
     {
         Status = string.Empty;
         _confirmDelete = null;
@@ -398,7 +399,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
                 return;
             }
 
-            Screen = "Login";
+            Screen = ClientScreen.Login;
             Status = string.IsNullOrEmpty(request.NewRecoveryCode)
                 ? Context.Texts.Local("ui.recover.done", "Password reset. Log in with the new password.")
                 : Context.Texts.Format(
@@ -439,7 +440,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
                 return;
             }
 
-            Open("Login");
+            Open(ClientScreen.Login);
             Status = Context.Texts.Local("ui.account.changed", "Password changed. Log in with the new password.");
         });
     }
@@ -473,7 +474,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
                 return;
             }
 
-            Open("Login");
+            Open(ClientScreen.Login);
             Status = Context.Texts.Local("ui.account.deleted", "The account was deleted.");
         });
     }
@@ -515,11 +516,11 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
             }
 
             // The code is shown once, so it goes wherever signing in ended, with why when it failed.
-            bool signedIn = Screen == "Characters";
+            bool signedIn = Screen == ClientScreen.Characters;
             string next = Status;
             if (!signedIn)
             {
-                Screen = "Login";
+                Screen = ClientScreen.Login;
             }
 
             string created = string.IsNullOrEmpty(result.RecoveryCode)
@@ -592,13 +593,14 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
     // Without this the world just freezes on screen when the server closes the session.
     private void LeaveIfDisconnected()
     {
-        if (Screen == "Hud" && !Context.Session.IsActive && _running.IsCompleted && _pending is null)
+        if (Screen == ClientScreen.Hud && !Context.Session.IsActive && _running.IsCompleted && _pending is null)
         {
             Run(async () =>
             {
                 bool failed = Context.Session.Messages.ServerError == ProtocolErrorCode.Internal;
                 await Context.Session.DisconnectAsync();
-                Open("Login");
+                Context.NewGame();
+                Open(ClientScreen.Login);
                 Status = failed
                     ? Context.Texts.Local(
                         "ui.connection.server_error",
@@ -613,8 +615,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
 
     private async Task SignInAsync(string user, string password)
     {
-        _party.Clear();
-        MapMarkBook.Of(Context).Forget();
+        Context.NewGame();
         Status = Context.Texts.Local("ui.login.signing_in", "Signing in...");
         ClientCommandResult result = await Context.Session.Accounts.LoginAsync(user, password);
         if (!result.Succeeded)
@@ -627,7 +628,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         Status = _characters.Count == 0
             ? Context.Texts.Local("ui.login.no_characters", "Create your first character.")
             : string.Empty;
-        Screen = "Characters";
+        Screen = ClientScreen.Characters;
     }
 
     /// <summary>Enters the world with one character.</summary>
@@ -643,6 +644,8 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
             return;
         }
 
+        // Before asking: what the server tells on entry belongs to the new game.
+        Context.NewGame();
         Status = Context.Texts.Local("ui.login.entering_world", "Entering the world...");
         ClientCommandResult result = await Context.Session.Characters.SelectCharacterAsync(chosen.Id);
         if (!result.Succeeded)
@@ -652,7 +655,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         }
 
         Status = string.Empty;
-        Screen = "Hud";
+        Screen = ClientScreen.Hud;
     });
 
     private void Run(Func<Task> work)

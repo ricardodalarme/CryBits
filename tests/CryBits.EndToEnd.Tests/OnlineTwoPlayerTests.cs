@@ -313,25 +313,25 @@ public sealed partial class OnlineTwoPlayerTests
             Frame,
             ct);
 
-        Assert.True(alice.Get<TradeWindow>().InviteToTrade(second.LocalPlayer.Key));
-        await WaitUntilAsync(() => bruno.Get<TradeWindow>().IsOpen && !alice.Get<TradeWindow>().TradeWaiting, Frame, ct);
-        Assert.True(alice.Get<TradeWindow>().OfferItem(SlotOf(first, gold), 20));
-        await WaitUntilAsync(() => bruno.Get<TradeWindow>().TradePartnerOffers.Count == 1 && !alice.Get<TradeWindow>().TradeWaiting, Frame, ct);
-        Assert.True(bruno.Get<TradeWindow>().OfferItem(SlotOf(second, potion), 2));
-        await WaitUntilAsync(() => alice.Get<TradeWindow>().TradePartnerOffers.Count == 1 && !bruno.Get<TradeWindow>().TradeWaiting, Frame, ct);
+        Assert.True(alice.Game.Trade.Invite(second.LocalPlayer.Key));
+        await WaitUntilAsync(() => bruno.Game.Trade.IsOpen && !alice.Game.Trade.Waiting, Frame, ct);
+        Assert.True(alice.Game.Trade.Offer(SlotOf(first, gold), 20));
+        await WaitUntilAsync(() => bruno.Game.Trade.PartnerOffers.Count == 1 && !alice.Game.Trade.Waiting, Frame, ct);
+        Assert.True(bruno.Game.Trade.Offer(SlotOf(second, potion), 2));
+        await WaitUntilAsync(() => alice.Game.Trade.PartnerOffers.Count == 1 && !bruno.Game.Trade.Waiting, Frame, ct);
 
-        Assert.True(alice.Get<TradeWindow>().ConfirmTrade());
-        await WaitUntilAsync(() => bruno.Get<TradeWindow>().TradePartnerConfirmed, Frame, ct);
-        Assert.True(bruno.Get<TradeWindow>().ConfirmTrade());
+        Assert.True(alice.Game.Trade.Confirm());
+        await WaitUntilAsync(() => bruno.Game.Trade.PartnerConfirmed, Frame, ct);
+        Assert.True(bruno.Game.Trade.Confirm());
 
         await WaitUntilAsync(
             () => Count(first, gold) == 30 && Count(first, potion) == 5
                 && Count(second, gold) == 70 && Count(second, potion) == 1,
             Frame,
             ct);
-        await WaitUntilAsync(() => alice.Get<TradeWindow>().TradePartner.IsEmpty && bruno.Get<TradeWindow>().TradePartner.IsEmpty, Frame, ct);
-        Assert.False(alice.Get<TradeWindow>().IsOpen);
-        Assert.False(bruno.Get<TradeWindow>().IsOpen);
+        await WaitUntilAsync(() => alice.Game.Trade.Partner.IsEmpty && bruno.Game.Trade.Partner.IsEmpty, Frame, ct);
+        Assert.False(alice.Game.Trade.IsOpen);
+        Assert.False(bruno.Game.Trade.IsOpen);
     }
 
     [Fact]
@@ -348,14 +348,14 @@ public sealed partial class OnlineTwoPlayerTests
 
         ScreenList screens = Screens(client);
         screens.Get<MenusWindow>().LogIn("dropped", "password-1");
-        await PumpUntilAsync(screens, () => screens.Get<MenusWindow>().Screen == "Characters", ct);
+        await PumpUntilAsync(screens, () => screens.Screen == ClientScreen.Characters, ct);
         screens.Get<MenusWindow>().Play("Alice");
-        await PumpUntilAsync(screens, () => screens.Get<MenusWindow>().Screen == "Hud", ct);
+        await PumpUntilAsync(screens, () => screens.Screen == ClientScreen.Hud, ct);
 
         await server.DisposeAsync();
 
         await WaitUntilAsync(
-            () => screens.Get<MenusWindow>().Screen == "Login",
+            () => screens.Screen == ClientScreen.Login,
             () =>
             {
                 var applied = client.Pump();

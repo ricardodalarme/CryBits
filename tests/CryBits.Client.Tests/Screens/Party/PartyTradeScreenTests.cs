@@ -29,9 +29,9 @@ public sealed class PartyTradeScreenTests
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
         ScreenList screens = fixture.Screens;
 
-        Assert.True(screens.Get<PartyWindow>().SelectPartyPlayer(SocialScreenFixture.Other));
-        Assert.Equal(SocialScreenFixture.Other, screens.Get<PartyWindow>().SelectedPartyPlayer);
-        Assert.True(screens.Get<PartyWindow>().InviteToParty(SocialScreenFixture.Other));
+        Assert.True(screens.Game.Party.Select(SocialScreenFixture.Other));
+        Assert.Equal(SocialScreenFixture.Other, screens.Game.Party.Selected);
+        Assert.True(screens.Game.Party.Invite(SocialScreenFixture.Other));
 
         FakeClientConnection.SentFrame frame =
             await fixture.SingleSentAsync<InviteToParty>();
@@ -40,16 +40,16 @@ public sealed class PartyTradeScreenTests
         Assert.Equal(SocialScreenFixture.OtherAlias, invite.Target.Index);
 
         await fixture.PumpUntilAsync(
-            () => !screens.Get<PartyWindow>().PartyWaiting && screens.Bindings.Values["party.status"]().Contains("Invite sent", StringComparison.Ordinal),
+            () => !screens.Game.Party.Waiting && screens.Bindings.Values["party.status"]().Contains("Invite sent", StringComparison.Ordinal),
             "the invite send never completed");
 
         fixture.Runtime.Publish(ClientEvent.Party(101, SocialScreenFixture.Local, PartyChangeKind.Joined));
         screens.Update();
 
-        Assert.Equal(2, screens.Get<PartyWindow>().PartyMembers.Count);
-        Assert.Contains(SocialScreenFixture.Local, screens.Get<PartyWindow>().PartyMembers);
-        Assert.Contains(SocialScreenFixture.Other, screens.Get<PartyWindow>().PartyMembers);
-        Assert.Equal(SocialScreenFixture.Local, screens.Get<PartyWindow>().PartyLeader);
+        Assert.Equal(2, screens.Game.Party.Members.Count);
+        Assert.Contains(SocialScreenFixture.Local, screens.Game.Party.Members);
+        Assert.Contains(SocialScreenFixture.Other, screens.Game.Party.Members);
+        Assert.Equal(SocialScreenFixture.Local, screens.Game.Party.Leader);
 
         IReadOnlyList<ListEntry> members = screens.Bindings.Lists[PartyWindow.PartyMembersList]();
         Assert.Contains(members, row => row.Text.Contains("leader: Hero (you)", StringComparison.Ordinal)
@@ -68,7 +68,7 @@ public sealed class PartyTradeScreenTests
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
         ScreenList screens = fixture.Screens;
-        screens.Get<TradeWindow>().IsOpen = true;
+        screens.Game.Trade.IsOpen = true;
         screens.Update();
         fixture.EnqueueOtherHealth(2, 70);
         await fixture.PumpUntilAsync(
@@ -93,15 +93,15 @@ public sealed class PartyTradeScreenTests
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         fixture.Connection.CommandGate = gate;
 
-        Assert.True(screens.Get<PartyWindow>().InviteToParty(SocialScreenFixture.Other));
-        Assert.True(screens.Get<PartyWindow>().PartyWaiting);
+        Assert.True(screens.Game.Party.Invite(SocialScreenFixture.Other));
+        Assert.True(screens.Game.Party.Waiting);
         Assert.True(screens.Bindings.Flags["party.waiting"]());
         Assert.Contains("Waiting", screens.Bindings.Values["party.status"](), StringComparison.OrdinalIgnoreCase);
-        Assert.False(screens.Get<PartyWindow>().InviteToParty(SocialScreenFixture.Other));
+        Assert.False(screens.Game.Party.Invite(SocialScreenFixture.Other));
 
         gate.SetResult();
         await fixture.PumpUntilAsync(
-            () => !screens.Get<PartyWindow>().PartyWaiting && screens.Bindings.Values["party.status"]().Contains("Invite sent", StringComparison.Ordinal),
+            () => !screens.Game.Party.Waiting && screens.Bindings.Values["party.status"]().Contains("Invite sent", StringComparison.Ordinal),
             "the held invite never completed");
 
         fixture.EnqueueRejection(CryBits.Contracts.Common.CommandRejectionReason.InvalidState);
@@ -117,7 +117,7 @@ public sealed class PartyTradeScreenTests
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
         ScreenList screens = fixture.Screens;
 
-        Assert.True(screens.Get<PartyWindow>().AcceptPartyInvite(SocialScreenFixture.Other));
+        Assert.True(screens.Game.Party.Accept(SocialScreenFixture.Other));
         FakeClientConnection.SentFrame frame =
             await fixture.SingleSentAsync<AcceptParty>();
         var decoded = frame.Payload;
@@ -125,13 +125,13 @@ public sealed class PartyTradeScreenTests
         Assert.Equal(SocialScreenFixture.OtherAlias, accept.Leader.Index);
 
         await fixture.PumpUntilAsync(
-            () => screens.Get<PartyWindow>().PartyMembers.Count == 2 && screens.Get<PartyWindow>().PartyLeader == SocialScreenFixture.Other,
+            () => screens.Game.Party.Members.Count == 2 && screens.Game.Party.Leader == SocialScreenFixture.Other,
             "the optimistic join never appeared");
-        Assert.Equal([SocialScreenFixture.Other, SocialScreenFixture.Local], screens.Get<PartyWindow>().PartyMembers);
+        Assert.Equal([SocialScreenFixture.Other, SocialScreenFixture.Local], screens.Game.Party.Members);
 
         fixture.EnqueueRejection(CryBits.Contracts.Common.CommandRejectionReason.InvalidState);
         await fixture.PumpUntilAsync(
-            () => screens.Get<PartyWindow>().PartyMembers.Count == 0 && screens.Get<PartyWindow>().PartyLeader.IsEmpty
+            () => screens.Game.Party.Members.Count == 0 && screens.Game.Party.Leader.IsEmpty
                 && screens.Bindings.Values["party.status"]().Contains("cannot do that now", StringComparison.Ordinal),
             "the refused accept never rolled back");
     }
@@ -145,17 +145,17 @@ public sealed class PartyTradeScreenTests
         fixture.Runtime.Publish(ClientEvent.Party(1, SocialScreenFixture.Local, PartyChangeKind.Joined));
         fixture.Runtime.Publish(ClientEvent.Party(2, SocialScreenFixture.Other, PartyChangeKind.Joined));
         screens.Update();
-        Assert.True(screens.Get<PartyWindow>().InParty);
-        Assert.Equal(2, screens.Get<PartyWindow>().PartyMembers.Count);
+        Assert.True(screens.Game.Party.InParty);
+        Assert.Equal(2, screens.Game.Party.Members.Count);
 
-        Assert.True(screens.Get<PartyWindow>().LeaveParty());
+        Assert.True(screens.Game.Party.Leave());
         FakeClientConnection.SentFrame frame =
             await fixture.SingleSentAsync<LeaveParty>();
         var decoded = frame.Payload;
         ModuleFrames.ReadCommand<LeaveParty>(decoded);
 
         await fixture.PumpUntilAsync(
-            () => !screens.Get<PartyWindow>().InParty && screens.Get<PartyWindow>().PartyMembers.Count == 0,
+            () => !screens.Game.Party.InParty && screens.Game.Party.Members.Count == 0,
             "the leave never cleared the roster");
         Assert.Contains("left the party", screens.Bindings.Values["party.status"](), StringComparison.OrdinalIgnoreCase);
     }
@@ -185,12 +185,12 @@ public sealed class PartyTradeScreenTests
 
         runtime.Publish(ClientEvent.Party(2, SocialScreenFixture.Local, PartyChangeKind.Joined));
         live.Update();
-        Assert.Contains(SocialScreenFixture.Local, live.Get<PartyWindow>().PartyMembers);
-        Assert.Equal(SocialScreenFixture.Local, live.Get<PartyWindow>().PartyLeader);
+        Assert.Contains(SocialScreenFixture.Local, live.Game.Party.Members);
+        Assert.Equal(SocialScreenFixture.Local, live.Game.Party.Leader);
 
         runtime.Publish(ClientEvent.Party(3, SocialScreenFixture.Local, PartyChangeKind.Disbanded));
         live.Update();
-        Assert.False(live.Get<PartyWindow>().InParty);
+        Assert.False(live.Game.Party.InParty);
         Assert.Contains("disbanded", live.Bindings.Values["party.status"](), StringComparison.OrdinalIgnoreCase);
     }
 
@@ -214,9 +214,9 @@ public sealed class PartyTradeScreenTests
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
         ScreenList screens = fixture.Screens;
 
-        Assert.True(screens.Get<TradeWindow>().InviteToTrade(SocialScreenFixture.Other));
+        Assert.True(screens.Game.Trade.Invite(SocialScreenFixture.Other));
         _ = await fixture.SingleSentAsync<InviteToTrade>();
-        await fixture.PumpUntilAsync(() => !screens.Get<TradeWindow>().TradeWaiting, "the trade invite never completed");
+        await fixture.PumpUntilAsync(() => !screens.Game.Trade.Waiting, "the trade invite never completed");
 
         fixture.Runtime.Publish(ClientEvent.TradeUpdated(
             1,
@@ -230,7 +230,7 @@ public sealed class PartyTradeScreenTests
             []));
         screens.Update();
 
-        Assert.True(screens.Get<TradeWindow>().IsOpen);
+        Assert.True(screens.Game.Trade.IsOpen);
         string status = screens.Bindings.Values["trade.status"]();
         Assert.Contains("Invite sent to Friend", status, StringComparison.Ordinal);
         Assert.DoesNotContain("wants to trade", status, StringComparison.Ordinal);
@@ -242,18 +242,18 @@ public sealed class PartyTradeScreenTests
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
         ScreenList screens = fixture.Screens;
 
-        Assert.True(screens.Get<TradeWindow>().SelectTradePlayer(SocialScreenFixture.Other));
-        Assert.True(screens.Get<TradeWindow>().InviteToTrade(SocialScreenFixture.Other));
+        Assert.True(screens.Game.Trade.Select(SocialScreenFixture.Other));
+        Assert.True(screens.Game.Trade.Invite(SocialScreenFixture.Other));
         FakeClientConnection.SentFrame inviteFrame =
             await fixture.SingleSentAsync<InviteToTrade>();
         var decodedInvite = inviteFrame.Payload;
         var invite = ModuleFrames.ReadCommand<InviteToTrade>(decodedInvite);
         Assert.Equal(SocialScreenFixture.OtherAlias, invite.Target.Index);
         await fixture.PumpUntilAsync(
-            () => screens.Get<TradeWindow>().TradePartner == SocialScreenFixture.Other && !screens.Get<TradeWindow>().TradeWaiting,
+            () => screens.Game.Trade.Partner == SocialScreenFixture.Other && !screens.Game.Trade.Waiting,
             "the trade invite never completed");
 
-        Assert.True(screens.Get<TradeWindow>().OfferItem(0));
+        Assert.True(screens.Game.Trade.Offer(0));
         FakeClientConnection.SentFrame offerFrame =
             await fixture.SingleSentAsync<OfferTrade>();
         var decodedOffer = offerFrame.Payload;
@@ -261,31 +261,31 @@ public sealed class PartyTradeScreenTests
         Assert.Equal(SocialScreenFixture.OtherAlias, offer.Target.Index);
         Assert.Equal(0, offer.InventorySlot);
         Assert.Equal(5, offer.Amount);
-        Assert.False(screens.Get<TradeWindow>().OfferItem(0));
+        Assert.False(screens.Game.Trade.Offer(0));
 
-        await fixture.PumpUntilAsync(() => screens.Get<TradeWindow>().TradeOffers.Count == 1, "the offer never appeared");
+        await fixture.PumpUntilAsync(() => screens.Game.Trade.Offers.Count == 1, "the offer never appeared");
         Assert.Contains("Slot 1: Potion x5", screens.Bindings.Lists[TradeWindow.TradeYourOffersList]()[0].Text, StringComparison.Ordinal);
         Assert.Contains("[offered]", screens.Bindings.Lists[TradeWindow.TradeInventoryList]()[0].Text, StringComparison.Ordinal);
         Assert.Contains("other player", screens.Bindings.Lists[TradeWindow.TradeTheirOffersList]()[0].Text, StringComparison.OrdinalIgnoreCase);
 
-        Assert.True(screens.Get<TradeWindow>().ConfirmTrade());
+        Assert.True(screens.Game.Trade.Confirm());
         FakeClientConnection.SentFrame confirmFrame =
             await fixture.SingleSentAsync<ConfirmTrade>();
         var decodedConfirm = confirmFrame.Payload;
         var confirmed = ModuleFrames.ReadCommand<ConfirmTrade>(decodedConfirm);
         Assert.Equal(SocialScreenFixture.OtherAlias, confirmed.Target.Index);
-        Assert.Equal(screens.Get<TradeWindow>().TradeVersion, confirmed.Version);
-        await fixture.PumpUntilAsync(() => screens.Get<TradeWindow>().TradeWaiting, "the confirmed waiting state never appeared");
+        Assert.Equal(screens.Game.Trade.Version, confirmed.Version);
+        await fixture.PumpUntilAsync(() => screens.Game.Trade.Waiting, "the confirmed waiting state never appeared");
         Assert.True(screens.Bindings.Flags["trade.waiting"]());
         Assert.Contains("Waiting", screens.Bindings.Values["trade.status"](), StringComparison.OrdinalIgnoreCase);
 
-        Assert.True(screens.Get<TradeWindow>().CancelTrade());
+        Assert.True(screens.Game.Trade.Cancel());
         FakeClientConnection.SentFrame cancelFrame =
             await fixture.SingleSentAsync<CancelTrade>();
         var decodedCancel = cancelFrame.Payload;
         Assert.Equal(SocialScreenFixture.OtherAlias, ModuleFrames.ReadCommand<CancelTrade>(decodedCancel).Target.Index);
         await fixture.PumpUntilAsync(
-            () => screens.Get<TradeWindow>().TradePartner.IsEmpty && !screens.Get<TradeWindow>().TradeWaiting && screens.Get<TradeWindow>().TradeOffers.Count == 0,
+            () => screens.Game.Trade.Partner.IsEmpty && !screens.Game.Trade.Waiting && screens.Game.Trade.Offers.Count == 0,
             "the cancel never cleared the trade");
         Assert.Contains("cancelled", screens.Bindings.Values["trade.status"](), StringComparison.OrdinalIgnoreCase);
     }
@@ -296,14 +296,14 @@ public sealed class PartyTradeScreenTests
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
         ScreenList screens = fixture.Screens;
 
-        Assert.True(screens.Get<TradeWindow>().InviteToTrade(SocialScreenFixture.Other));
-        await fixture.PumpUntilAsync(() => !screens.Get<TradeWindow>().TradeWaiting, "the invite never completed");
-        Assert.True(screens.Get<TradeWindow>().OfferItem(0));
-        await fixture.PumpUntilAsync(() => screens.Get<TradeWindow>().TradeOffers.Count == 1, "the offer never appeared");
+        Assert.True(screens.Game.Trade.Invite(SocialScreenFixture.Other));
+        await fixture.PumpUntilAsync(() => !screens.Game.Trade.Waiting, "the invite never completed");
+        Assert.True(screens.Game.Trade.Offer(0));
+        await fixture.PumpUntilAsync(() => screens.Game.Trade.Offers.Count == 1, "the offer never appeared");
 
         fixture.EnqueueRejection(CryBits.Contracts.Common.CommandRejectionReason.InvalidState);
         await fixture.PumpUntilAsync(
-            () => screens.Get<TradeWindow>().TradeOffers.Count == 0
+            () => screens.Game.Trade.Offers.Count == 0
                 && screens.Bindings.Values["trade.status"]().Contains("cannot do that now", StringComparison.Ordinal),
             "the refused offer never rolled back");
         Assert.False(screens.Bindings.Flags["trade.waiting"]());
@@ -316,18 +316,18 @@ public sealed class PartyTradeScreenTests
         ScreenList screens = fixture.Screens;
 
         screens.Bindings.Actions["rpg.toggle_trade"]();
-        Assert.True(screens.Get<TradeWindow>().IsOpen);
-        Assert.True(screens.Get<TradeWindow>().InviteToTrade(SocialScreenFixture.Other));
-        await fixture.PumpUntilAsync(() => !screens.Get<TradeWindow>().TradeWaiting, "the invite never completed");
-        Assert.True(screens.Get<TradeWindow>().OfferItem(0));
-        await fixture.PumpUntilAsync(() => screens.Get<TradeWindow>().TradeOffers.Count == 1, "the offer never appeared");
+        Assert.True(screens.Game.Trade.IsOpen);
+        Assert.True(screens.Game.Trade.Invite(SocialScreenFixture.Other));
+        await fixture.PumpUntilAsync(() => !screens.Game.Trade.Waiting, "the invite never completed");
+        Assert.True(screens.Game.Trade.Offer(0));
+        await fixture.PumpUntilAsync(() => screens.Game.Trade.Offers.Count == 1, "the offer never appeared");
 
         fixture.Runtime.Publish(ClientEvent.Trade(120, SocialScreenFixture.Local, SocialScreenFixture.Other));
         screens.Update();
 
-        Assert.False(screens.Get<TradeWindow>().IsOpen);
-        Assert.True(screens.Get<TradeWindow>().TradePartner.IsEmpty);
-        Assert.Empty(screens.Get<TradeWindow>().TradeOffers);
+        Assert.False(screens.Game.Trade.IsOpen);
+        Assert.True(screens.Game.Trade.Partner.IsEmpty);
+        Assert.Empty(screens.Game.Trade.Offers);
         Assert.False(screens.Bindings.Flags["trade.waiting"]());
         Assert.Contains("Trade complete with Friend", screens.Bindings.Values["trade.status"](), StringComparison.Ordinal);
         Assert.Contains("Trade complete with Friend", screens.Bindings.Values["chat.log"](), StringComparison.Ordinal);
@@ -361,17 +361,17 @@ public sealed class PartyTradeScreenTests
             [new ClientTradeOffer(0, potion, 5)],
             [new ClientTradeOffer(1, potion, 2)]));
         live.Update();
-        Assert.True(live.Get<TradeWindow>().TradeWaiting);
+        Assert.True(live.Game.Trade.Waiting);
 
         // The server frames the commit after the confirmed update.
         fixture.Runtime.Publish(ClientEvent.Trade(3, SocialScreenFixture.Local, SocialScreenFixture.Other));
         live.Update();
 
-        Assert.False(live.Get<TradeWindow>().IsOpen);
-        Assert.True(live.Get<TradeWindow>().TradePartner.IsEmpty);
-        Assert.Empty(live.Get<TradeWindow>().TradeOffers);
-        Assert.Empty(live.Get<TradeWindow>().TradePartnerOffers);
-        Assert.False(live.Get<TradeWindow>().TradeWaiting);
+        Assert.False(live.Game.Trade.IsOpen);
+        Assert.True(live.Game.Trade.Partner.IsEmpty);
+        Assert.Empty(live.Game.Trade.Offers);
+        Assert.Empty(live.Game.Trade.PartnerOffers);
+        Assert.False(live.Game.Trade.Waiting);
         Assert.False(live.Bindings.Flags["trade.waiting"]());
         Assert.Contains("Trade complete", live.Bindings.Values["trade.status"](), StringComparison.Ordinal);
 
@@ -388,15 +388,15 @@ public sealed class PartyTradeScreenTests
             [new ClientTradeOffer(1, potion, 2)]));
         live.Update();
 
-        Assert.False(live.Get<TradeWindow>().IsOpen);
-        Assert.True(live.Get<TradeWindow>().TradePartner.IsEmpty);
-        Assert.Empty(live.Get<TradeWindow>().TradeOffers);
-        Assert.Empty(live.Get<TradeWindow>().TradePartnerOffers);
-        Assert.False(live.Get<TradeWindow>().TradeWaiting);
+        Assert.False(live.Game.Trade.IsOpen);
+        Assert.True(live.Game.Trade.Partner.IsEmpty);
+        Assert.Empty(live.Game.Trade.Offers);
+        Assert.Empty(live.Game.Trade.PartnerOffers);
+        Assert.False(live.Game.Trade.Waiting);
         Assert.False(live.Bindings.Flags["trade.waiting"]());
 
         // The next invite is not blocked by the old confirmed flag.
-        Assert.True(live.Get<TradeWindow>().InviteToTrade(SocialScreenFixture.Other));
+        Assert.True(live.Game.Trade.Invite(SocialScreenFixture.Other));
         await fixture.SingleSentAsync<InviteToTrade>();
     }
 
@@ -408,12 +408,12 @@ public sealed class PartyTradeScreenTests
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         fixture.Connection.CommandGate = gate;
 
-        Assert.True(screens.Get<TradeWindow>().InviteToTrade(SocialScreenFixture.Other));
-        Assert.True(screens.Get<TradeWindow>().TradeWaiting);
+        Assert.True(screens.Game.Trade.Invite(SocialScreenFixture.Other));
+        Assert.True(screens.Game.Trade.Waiting);
         Assert.True(screens.Bindings.Flags["trade.waiting"]());
         Assert.Contains("Inviting Friend", screens.Bindings.Values["trade.status"](), StringComparison.OrdinalIgnoreCase);
         gate.SetResult();
-        await fixture.PumpUntilAsync(() => !screens.Get<TradeWindow>().TradeWaiting, "the held invite never completed");
+        await fixture.PumpUntilAsync(() => !screens.Game.Trade.Waiting, "the held invite never completed");
         Assert.Contains("Invite sent to Friend", screens.Bindings.Values["trade.status"](), StringComparison.Ordinal);
     }
 
@@ -434,9 +434,9 @@ public sealed class PartyTradeScreenTests
             []));
         screens.Update();
 
-        Assert.False(screens.Get<TradeWindow>().InviteToTrade(SocialScreenFixture.Other));
-        Assert.Equal(SocialScreenFixture.Other, screens.Get<TradeWindow>().TradePartner);
-        Assert.False(screens.Get<TradeWindow>().TradeWaiting);
+        Assert.False(screens.Game.Trade.Invite(SocialScreenFixture.Other));
+        Assert.Equal(SocialScreenFixture.Other, screens.Game.Trade.Partner);
+        Assert.False(screens.Game.Trade.Waiting);
         Assert.Contains("current trade first", screens.Bindings.Values["trade.status"](), StringComparison.Ordinal);
     }
 
@@ -448,8 +448,8 @@ public sealed class PartyTradeScreenTests
         var gate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         fixture.Connection.CommandGate = gate;
 
-        Assert.True(screens.Get<TradeWindow>().InviteToTrade(SocialScreenFixture.Other));
-        Assert.True(screens.Get<PartyWindow>().InviteToParty(SocialScreenFixture.Other));
+        Assert.True(screens.Game.Trade.Invite(SocialScreenFixture.Other));
+        Assert.True(screens.Game.Party.Invite(SocialScreenFixture.Other));
         gate.SetResult();
 
         // Let both sends finish without a frame. The delay only gives a wrong, off-thread completion time to run.
@@ -461,12 +461,12 @@ public sealed class PartyTradeScreenTests
 
         await Task.Delay(200, TestContext.Current.CancellationToken);
 
-        Assert.True(screens.Get<TradeWindow>().TradeWaiting);
-        Assert.True(screens.Get<PartyWindow>().PartyWaiting);
+        Assert.True(screens.Game.Trade.Waiting);
+        Assert.True(screens.Game.Party.Waiting);
         Assert.Contains("Inviting Friend", screens.Bindings.Values["trade.status"](), StringComparison.Ordinal);
 
         await fixture.PumpUntilAsync(
-            () => !screens.Get<TradeWindow>().TradeWaiting && !screens.Get<PartyWindow>().PartyWaiting,
+            () => !screens.Game.Trade.Waiting && !screens.Game.Party.Waiting,
             "the queued completions were never applied");
         Assert.Contains("Invite sent to Friend", screens.Bindings.Values["trade.status"](), StringComparison.Ordinal);
     }
@@ -480,8 +480,8 @@ public sealed class PartyTradeScreenTests
         fixture.Runtime.Publish(ClientEvent.Party(1, SocialScreenFixture.Local, PartyChangeKind.Invited, SocialScreenFixture.Other));
         live.Update();
 
-        Assert.False(live.Get<PartyWindow>().PartyWaiting);
-        Assert.Equal(SocialScreenFixture.Other, live.Get<PartyWindow>().SelectedPartyPlayer);
+        Assert.False(live.Game.Party.Waiting);
+        Assert.Equal(SocialScreenFixture.Other, live.Game.Party.Selected);
         Assert.Contains("Friend invited you", live.Bindings.Values["party.status"](), StringComparison.Ordinal);
 
         fixture.Runtime.Publish(ClientEvent.PartyRoster(
@@ -493,9 +493,9 @@ public sealed class PartyTradeScreenTests
             ]));
         live.Update();
 
-        Assert.True(live.Get<PartyWindow>().InParty);
-        Assert.Equal(SocialScreenFixture.Other, live.Get<PartyWindow>().PartyLeader);
-        Assert.Equal([SocialScreenFixture.Other, SocialScreenFixture.Local], live.Get<PartyWindow>().PartyMembers);
+        Assert.True(live.Game.Party.InParty);
+        Assert.Equal(SocialScreenFixture.Other, live.Game.Party.Leader);
+        Assert.Equal([SocialScreenFixture.Other, SocialScreenFixture.Local], live.Game.Party.Members);
         IReadOnlyList<ListEntry> rows = live.Bindings.Lists[PartyWindow.PartyMembersList]();
         Assert.Contains(rows, row => row.Text.Contains("leader: Friend", StringComparison.Ordinal)
             && row.Text.Contains("HP 80/100", StringComparison.Ordinal));
@@ -511,7 +511,7 @@ public sealed class PartyTradeScreenTests
 
         fixture.Runtime.Publish(ClientEvent.Party(1, SocialScreenFixture.Local, PartyChangeKind.Invited, SocialScreenFixture.Other));
         live.Update();
-        Assert.Equal(SocialScreenFixture.Other, live.Get<PartyWindow>().SelectedPartyPlayer);
+        Assert.Equal(SocialScreenFixture.Other, live.Game.Party.Selected);
 
         fixture.Runtime.Publish(ClientEvent.Party(2, SocialScreenFixture.Local, PartyChangeKind.Declined, SocialScreenFixture.Other));
         live.Update();
@@ -541,8 +541,8 @@ public sealed class PartyTradeScreenTests
             [],
             []));
         live.Update();
-        Assert.True(live.Get<TradeWindow>().IsOpen);
-        Assert.Equal(SocialScreenFixture.Other, live.Get<TradeWindow>().TradePartner);
+        Assert.True(live.Game.Trade.IsOpen);
+        Assert.Equal(SocialScreenFixture.Other, live.Game.Trade.Partner);
         Assert.Contains("Friend wants to trade", live.Bindings.Values["trade.status"](), StringComparison.Ordinal);
 
         runtime.Publish(ClientEvent.TradeUpdated(
@@ -556,9 +556,9 @@ public sealed class PartyTradeScreenTests
             [new ClientTradeOffer(0, potion, 5)],
             [new ClientTradeOffer(1, potion, 2)]));
         live.Update();
-        Assert.Single(live.Get<TradeWindow>().TradeOffers);
-        Assert.Single(live.Get<TradeWindow>().TradePartnerOffers);
-        Assert.Equal(1, live.Get<TradeWindow>().TradeVersion);
+        Assert.Single(live.Game.Trade.Offers);
+        Assert.Single(live.Game.Trade.PartnerOffers);
+        Assert.Equal(1, live.Game.Trade.Version);
         Assert.Contains("Slot 1: Potion x5", live.Bindings.Lists[TradeWindow.TradeYourOffersList]()[0].Text, StringComparison.Ordinal);
         Assert.Contains("Slot 2: Potion x2", live.Bindings.Lists[TradeWindow.TradeTheirOffersList]()[0].Text, StringComparison.Ordinal);
 
@@ -599,10 +599,10 @@ public sealed class PartyTradeScreenTests
             [],
             []));
         live.Update();
-        Assert.False(live.Get<TradeWindow>().IsOpen);
-        Assert.True(live.Get<TradeWindow>().TradePartner.IsEmpty);
-        Assert.Empty(live.Get<TradeWindow>().TradeOffers);
-        Assert.Empty(live.Get<TradeWindow>().TradePartnerOffers);
+        Assert.False(live.Game.Trade.IsOpen);
+        Assert.True(live.Game.Trade.Partner.IsEmpty);
+        Assert.Empty(live.Game.Trade.Offers);
+        Assert.Empty(live.Game.Trade.PartnerOffers);
         Assert.Contains("cancelled", live.Bindings.Values["trade.status"](), StringComparison.OrdinalIgnoreCase);
     }
 
@@ -618,7 +618,7 @@ public sealed class PartyTradeScreenTests
             ModuleFrames.Event(new PartyChangedEvent(
                 SocialScreenFixture.Local, CryBits.Gameplay.Shared.Party.PartyChangeKind.Invited, SocialScreenFixture.Other, new Tick(10))));
         await fixture.PumpUntilAsync(
-            () => screens.Get<PartyWindow>().SelectedPartyPlayer == SocialScreenFixture.Other,
+            () => screens.Game.Party.Selected == SocialScreenFixture.Other,
             "the party invite event never decoded");
         Assert.Contains("Friend invited you", screens.Bindings.Values["party.status"](), StringComparison.Ordinal);
 
@@ -634,9 +634,9 @@ public sealed class PartyTradeScreenTests
                 ],
                 new Tick(11))));
         await fixture.PumpUntilAsync(
-            () => screens.Get<PartyWindow>().InParty && screens.Get<PartyWindow>().PartyMembers.Count == 2,
+            () => screens.Game.Party.InParty && screens.Game.Party.Members.Count == 2,
             "the party roster event never decoded");
-        Assert.Equal(SocialScreenFixture.Other, screens.Get<PartyWindow>().PartyLeader);
+        Assert.Equal(SocialScreenFixture.Other, screens.Game.Party.Leader);
 
         fixture.Connection.Enqueue(
             MessageIds.ModuleEvent,
@@ -645,7 +645,7 @@ public sealed class PartyTradeScreenTests
                 9, SocialScreenFixture.Local, SocialScreenFixture.Other,
                 CryBits.Gameplay.Shared.Trade.TradeChangeKind.Invited, 0, false, false, default, default, 0, 0, new Tick(12))));
         await fixture.PumpUntilAsync(
-            () => screens.Get<TradeWindow>().IsOpen && screens.Get<TradeWindow>().TradePartner == SocialScreenFixture.Other,
+            () => screens.Game.Trade.IsOpen && screens.Game.Trade.Partner == SocialScreenFixture.Other,
             "the trade update event never decoded");
         Assert.Contains("wants to trade", screens.Bindings.Values["trade.status"](), StringComparison.Ordinal);
     }
@@ -698,7 +698,7 @@ public sealed class PartyTradeScreenTests
             keyframe: true,
             spawns: [.. spawns],
             map: ClientContentFixture.Map))).Applied);
-        screens.Get<TradeWindow>().IsOpen = true;
+        screens.Game.Trade.IsOpen = true;
         screens.Update();
 
         IReadOnlyList<CryBits.Client.Interface.ListEntry> rows = screens.Bindings.Lists[TradeWindow.TradeNearbyList]();
@@ -708,20 +708,20 @@ public sealed class PartyTradeScreenTests
         {
             long versionBefore = screens.Bindings.Version;
             rows[i].Activate();
-            Assert.Equal(others[i], screens.Get<TradeWindow>().SelectedTradePlayer);
+            Assert.Equal(others[i], screens.Game.Trade.Selected);
             Assert.True(screens.Bindings.Version > versionBefore, $"Selecting row {i} must refresh bindings.");
             IReadOnlyList<CryBits.Client.Interface.ListEntry> refreshed = screens.Bindings.Lists[TradeWindow.TradeNearbyList]();
             Assert.StartsWith("> " + names[i], refreshed[i].Text, StringComparison.Ordinal);
         }
 
         // Keyboard navigation moves cleanly across all four rows and wraps around.
-        Assert.True(screens.Get<TradeWindow>().MoveTradePlayerSelection(1));
-        Assert.Equal(others[0], screens.Get<TradeWindow>().SelectedTradePlayer);
-        Assert.True(screens.Get<TradeWindow>().MoveTradePlayerSelection(1));
-        Assert.Equal(others[1], screens.Get<TradeWindow>().SelectedTradePlayer);
-        Assert.True(screens.Get<TradeWindow>().MoveTradePlayerSelection(-1));
-        Assert.Equal(others[0], screens.Get<TradeWindow>().SelectedTradePlayer);
-        Assert.True(screens.Get<TradeWindow>().MoveTradePlayerSelection(-1));
-        Assert.Equal(others[3], screens.Get<TradeWindow>().SelectedTradePlayer);
+        Assert.True(screens.Game.Trade.MoveSelection(1));
+        Assert.Equal(others[0], screens.Game.Trade.Selected);
+        Assert.True(screens.Game.Trade.MoveSelection(1));
+        Assert.Equal(others[1], screens.Game.Trade.Selected);
+        Assert.True(screens.Game.Trade.MoveSelection(-1));
+        Assert.Equal(others[0], screens.Game.Trade.Selected);
+        Assert.True(screens.Game.Trade.MoveSelection(-1));
+        Assert.Equal(others[3], screens.Game.Trade.Selected);
     }
 }

@@ -12,7 +12,7 @@ namespace CryBits.Client.Spells;
 /// <summary>Casting a known spell and saying what it is, for the spell book and the hotbar.</summary>
 public sealed class SpellCasting(ScreenContext context)
 {
-    private readonly PlayerTarget _target = PlayerTarget.Of(context);
+    private PlayerTarget Target => Context.Game.Target;
     private ScreenContext Context => context;
 
     private IReadOnlyList<SpellSlot> Known => Context.Self?.Get<Spellbook>().Known ?? [];
@@ -23,7 +23,7 @@ public sealed class SpellCasting(ScreenContext context)
     /// <summary>Casts a known spell at the selected character.</summary>
     public void Cast(ContentId<SpellDefinition> spell)
     {
-        var target = _target.Key;
+        var target = Target.Key;
         Context.Requests.Send(() => Context.Session.Commands.CastSpellAsync(spell, target));
     }
 

@@ -1,6 +1,6 @@
+using CryBits.Client.Screens;
 using CryBits.Client.Audio;
 using CryBits.Client.Events;
-using CryBits.Client.Screens.Menus;
 using CryBits.Client.World;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
@@ -139,7 +139,7 @@ internal sealed partial class CryBitsGame
 
         TrackGroundItemSounds(listener);
 
-        if (_screens.Get<MenusWindow>().Screen == "Hud" && map is not null)
+        if (_screens.Screen == ClientScreen.Hud && map is not null)
         {
             if (listener is { } at && _steps.Advance(map.Definition.Id, at.X, at.Y)
                 && map.Definition.Environment.StepSound is { } stepSound
@@ -166,7 +166,7 @@ internal sealed partial class CryBitsGame
         }
 
         // Keys answer at once, before the server does.
-        if (_screens.Get<MenusWindow>().Screen == "Hud")
+        if (_screens.Screen == ClientScreen.Hud)
         {
             _input.ReadSoundKeys(
                 (cue, varyPitch) => _sound.Play(cue, varyPitch: varyPitch),

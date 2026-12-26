@@ -168,7 +168,7 @@ public sealed class SettingsScreensTests
         Assert.True(screens.Get<KeyBindingsWindow>().BindingWaiting);
         Assert.True(screens.Bindings.Flags["keybindings.waiting"]());
         Assert.Contains("Party", screens.Bindings.Values["keybindings.status"](), StringComparison.Ordinal);
-        Assert.False(screens.Get<PartyWindow>().InviteToParty(Local));
+        Assert.False(screens.Game.Party.Invite(Local));
 
         Assert.True(screens.Get<KeyBindingsWindow>().CaptureBinding(InputControl.G));
         Assert.False(screens.Get<KeyBindingsWindow>().BindingWaiting);

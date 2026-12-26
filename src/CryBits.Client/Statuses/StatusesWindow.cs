@@ -16,15 +16,15 @@ namespace CryBits.Client.Statuses;
 /// </summary>
 public sealed class StatusesWindow(ScreenContext context) : ClientWindow(context)
 {
-    private readonly PlayerTarget _target = PlayerTarget.Of(context);
+    private PlayerTarget Target => Context.Game.Target;
 
     /// <inheritdoc />
     public override void Bind(InterfaceBindings bindings)
     {
         bindings.Lists["player.statuses"] = () => StatusSlotsFor(Context.Self, isSelf: true);
         bindings.Flags["player.statuses_visible"] = () => HasVisibleStatuses(Context.Self);
-        bindings.Lists["target.statuses"] = () => StatusSlotsFor(_target.Entity, isSelf: false);
-        bindings.Flags["target.statuses_visible"] = () => _target.Entity is { } target && HasVisibleStatuses(target);
+        bindings.Lists["target.statuses"] = () => StatusSlotsFor(Target.Entity, isSelf: false);
+        bindings.Flags["target.statuses_visible"] = () => Target.Entity is { } target && HasVisibleStatuses(target);
     }
 
     private bool HasVisibleStatuses(ReplicaEntity? entity) =>

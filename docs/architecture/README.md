@@ -200,8 +200,9 @@ Where things go:
 
 The engine ships as binaries. Game makers bring their own assets and game folder.
 
-Still planned: `Client.Desktop` takes over what only a desktop has (window size, full screen, starting the local server
-program), and session, prediction and feature state in `Client` stop using MonoGame and Gum.
+`Client` holds what every device shares and starts no program; what only a desktop has (window size, full screen, the
+local server program) is in `Client.Desktop`. Session, prediction, replica, connection and feature state use neither
+MonoGame nor Gum, and a test keeps it so.
 
 ## Rules that do not change
 

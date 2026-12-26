@@ -76,9 +76,9 @@ public sealed partial class OnlineTwoPlayerTests
                     brunoScreens.Update();
                 }
 
-                Assert.True(aliceScreens.Get<TradeWindow>().InviteToTrade(again.LocalPlayer.Key));
+                Assert.True(aliceScreens.Game.Trade.Invite(again.LocalPlayer.Key));
                 await WaitUntilAsync(
-                    () => brunoScreens.Get<TradeWindow>().IsOpen && !aliceScreens.Get<TradeWindow>().TradeWaiting,
+                    () => brunoScreens.Game.Trade.IsOpen && !aliceScreens.Game.Trade.Waiting,
                     () => { Frame(); return 0; },
                     ct);
 
@@ -91,11 +91,11 @@ public sealed partial class OnlineTwoPlayerTests
                     ct);
                 Assert.Equal(CaveMap, carla.Runtime.Synchronizer.World.CurrentMap);
                 await WaitUntilAsync(
-                    () => !aliceScreens.Get<TradeWindow>().IsOpen && !brunoScreens.Get<TradeWindow>().IsOpen,
+                    () => !aliceScreens.Game.Trade.IsOpen && !brunoScreens.Game.Trade.IsOpen,
                     () => { Frame(); return 0; },
                     ct);
-                Assert.True(aliceScreens.Get<TradeWindow>().TradePartner.IsEmpty);
-                Assert.True(brunoScreens.Get<TradeWindow>().TradePartner.IsEmpty);
+                Assert.True(aliceScreens.Game.Trade.Partner.IsEmpty);
+                Assert.True(brunoScreens.Game.Trade.Partner.IsEmpty);
             }
 
             // Carla was inside when the server stopped. Her copy is gone, so she returns outside the door.

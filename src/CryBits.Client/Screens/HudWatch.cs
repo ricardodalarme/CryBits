@@ -3,16 +3,14 @@ using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Client.Combat;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Screens;
 
 // Says whether a new snapshot changed anything the screen shows, so it is only redrawn then.
-internal sealed class HudWatch(ScreenContext context, PlayerTarget target)
+internal sealed class HudWatch(ScreenContext context)
 {
-    private readonly PlayerTarget _target = target;
     private long _snapshots;
     private bool _captured;
     private HudStamp _last;
@@ -39,7 +37,7 @@ internal sealed class HudWatch(ScreenContext context, PlayerTarget target)
     private HudStamp Capture(bool nearby)
     {
         ReplicaEntity? self = context.Self;
-        ReplicaEntity? target = _target.Entity;
+        ReplicaEntity? target = context.Game.Target.Entity;
         int nearbyHash = 0;
         if (nearby)
         {

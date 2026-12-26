@@ -11,17 +11,14 @@ using System.Diagnostics.CodeAnalysis;
 namespace CryBits.Client.Combat;
 
 /// <summary>The NPC or player the local player targets or fights.</summary>
-public sealed class PlayerTarget(ScreenContext context) : ScreenPart(context)
+public sealed class PlayerTarget(ScreenContext context, PartyRoster party) : ScreenPart(context)
 {
     /// <summary>How far, in tiles, a target stays selected before it is forgotten.</summary>
     public const int RangeTiles = 12;
 
-    private readonly PartyRoster _party = PartyRoster.Of(context);
+    private readonly PartyRoster _party = party;
     private EntityKey _key = EntityKey.Empty;
     private bool _asAlly;
-
-    /// <summary>The one of this window list.</summary>
-    public static PlayerTarget Of(ScreenContext context) => context.Shared(static c => new PlayerTarget(c));
 
     /// <summary>The current target, or <see cref="EntityKey.Empty"/> when none.</summary>
     public EntityKey Key => Entity is null ? EntityKey.Empty : _key;

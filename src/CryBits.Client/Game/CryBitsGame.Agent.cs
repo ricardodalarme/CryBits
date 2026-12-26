@@ -1,5 +1,5 @@
+using CryBits.Client.Screens;
 using CryBits.Client.Interface;
-using CryBits.Client.Screens.Menus;
 using CryBits.Client.Script;
 using CryBits.Content.Definitions;
 using CryBits.Rendering.Views;
@@ -111,7 +111,7 @@ internal sealed partial class CryBitsGame
 
     private void DescribeWorld(StringBuilder text)
     {
-        if (_screens.Get<MenusWindow>().Screen != "Hud" || _screens.Player is not { } self)
+        if (_screens.Screen != ClientScreen.Hud || _screens.Player is not { } self)
         {
             return;
         }

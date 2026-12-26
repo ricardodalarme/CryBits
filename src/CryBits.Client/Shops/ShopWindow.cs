@@ -15,7 +15,7 @@ public sealed class ShopWindow : ClientWindow
     public const string ShopGrid = ItemGridNames.Shop;
 
     private readonly ItemGrids _grids;
-    private readonly ShopSession _shop;
+    private ShopSession OpenShop => Context.Game.Shop;
     private readonly CategoryFilter _filter;
 
     /// <summary>Creates the window.</summary>
@@ -24,7 +24,6 @@ public sealed class ShopWindow : ClientWindow
         : base(context)
     {
         _grids = ItemGrids.Of(context);
-        _shop = ShopSession.Of(context);
         _filter = new CategoryFilter(context);
         _grids.Take(ItemGridNames.Inventory, ShopGrid, SellByDrop);
         _grids.Take(ShopGrid, ItemGridNames.Inventory, BuyByDrop);
@@ -33,12 +32,12 @@ public sealed class ShopWindow : ClientWindow
     /// <summary>Whether a shop is open. Setting it false leaves the shop; only the server opens one.</summary>
     public override bool IsOpen
     {
-        get => _shop.Current is not null;
+        get => OpenShop.Current is not null;
         set
         {
             if (!value)
             {
-                _shop.Current = null;
+                OpenShop.Current = null;
             }
         }
     }
@@ -46,8 +45,8 @@ public sealed class ShopWindow : ClientWindow
     /// <summary>The open shop, if any.</summary>
     public ContentId<ShopDefinition>? Shop
     {
-        get => _shop.Current;
-        set => _shop.Current = value;
+        get => OpenShop.Current;
+        set => OpenShop.Current = value;
     }
 
     /// <inheritdoc />
@@ -74,7 +73,7 @@ public sealed class ShopWindow : ClientWindow
     };
 
     private IReadOnlyList<ListEntry> ShopRows() =>
-        _shop.Current is { } id && Context.Content.Definitions.Shops.TryGet(id, out var shop)
+        OpenShop.Current is { } id && Context.Content.Definitions.Shops.TryGet(id, out var shop)
             ? [.. shop.Items.Select(stock =>
             {
                 var price = stock.BuyPrice.ToString(CultureInfo.InvariantCulture);
@@ -107,7 +106,7 @@ public sealed class ShopWindow : ClientWindow
 
     private bool SellByDrop(ItemGridDrop drop)
     {
-        if (_shop.Current is not { } shop
+        if (OpenShop.Current is not { } shop
             || Context.Self?.Inventory is not { } inventory
             || !ItemGrids.TrySlot(inventory, drop.FromIndex, out InventorySlotView slot)
             || slot.IsEmpty)
@@ -122,7 +121,7 @@ public sealed class ShopWindow : ClientWindow
 
     private bool BuyByDrop(ItemGridDrop drop)
     {
-        if (_shop.Current is not { } id
+        if (OpenShop.Current is not { } id
             || !Context.Content.Definitions.Shops.TryGet(id, out var shop)
             || drop.FromIndex < 0
             || drop.FromIndex >= shop.Items.Length

@@ -1,3 +1,4 @@
+using CryBits.Client.Events;
 using CryBits.Client.Screens;
 using CryBits.Client.Shops;
 using CryBits.Client.Input;
@@ -15,7 +16,7 @@ public sealed class InventoryWindow : ClientWindow
     public const string InventoryGrid = ItemGridNames.Inventory;
 
     private readonly ItemGrids _grids;
-    private readonly ShopSession _shop;
+    private ShopSession OpenShop => Context.Game.Shop;
     private readonly CategoryFilter _filter;
 
     /// <summary>Creates the window.</summary>
@@ -24,10 +25,18 @@ public sealed class InventoryWindow : ClientWindow
         : base(context)
     {
         _grids = ItemGrids.Of(context);
-        _shop = ShopSession.Of(context);
         _filter = new CategoryFilter(context);
-        _shop.Opened += () => IsOpen = true;
         _grids.Take(InventoryGrid, InventoryGrid, MoveInventory);
+    }
+
+    /// <inheritdoc />
+    public override void OnEvent(in ClientEvent raised)
+    {
+        // The bag opens beside a shop, to sell from.
+        if (raised.Kind == ClientEventKind.ShopOpened && raised.Subject == Context.Player.Key)
+        {
+            IsOpen = true;
+        }
     }
 
     /// <inheritdoc />
@@ -47,7 +56,7 @@ public sealed class InventoryWindow : ClientWindow
         b.Values["inventory.filter"] = _filter.Text;
         b.Values["player.gold"] = () => Context.Texts.Format("ui.hud.gold", "{0} gold", Gold());
         b.Lists[InventoryGrid] = InventoryRows;
-        _grids.Declare(b, InventoryGrid, ItemGridKind.Inventory, "inventory", () => _shop.Current is not null
+        _grids.Declare(b, InventoryGrid, ItemGridKind.Inventory, "inventory", () => OpenShop.Current is not null
             ? Context.Texts.Local("ui.inventory.hint_shop", "Click to sell. Drag to move, Shift-drag splits.")
             : Context.Texts.Local("ui.inventory.hint", "Drag to move, Shift-drag splits. E equips."));
     }
@@ -99,7 +108,7 @@ public sealed class InventoryWindow : ClientWindow
                 continue;
             }
 
-            var hint = _shop.Current is not null
+            var hint = OpenShop.Current is not null
                 ? Context.Texts.Local("ui.inventory.hint_sell_one", "Click to sell one")
                 : item.EquipSlot is not null || item.EquipSlotId is not null
                     ? Context.Texts.Local("ui.inventory.hint_equip", "Click to equip")
@@ -128,7 +137,7 @@ public sealed class InventoryWindow : ClientWindow
 
     private void UseSlot(int index, InventorySlotView slot)
     {
-        if (_shop.Current is { } shop)
+        if (OpenShop.Current is { } shop)
         {
             _grids.Send(
                 [ItemGridKind.Inventory, ItemGridKind.Shop],

@@ -38,6 +38,24 @@ public sealed class ScreenContext
         Options = new ClientPreferences(options, Texts, player);
         Names = new EntityNames(world, content, Texts);
         Requests = new ScreenRequests(Log, Changed);
+        Game = new GameSession(this);
+    }
+
+    /// <summary>Where the player is: a menu, the character choice or the world.</summary>
+    public ClientScreen Screen { get; internal set; } = ClientScreen.Login;
+
+    /// <summary>What is known about the world the player is in.</summary>
+    public GameSession Game { get; private set; }
+
+    /// <summary>Raised when <see cref="Game"/> was replaced.</summary>
+    internal event Action? GameChanged;
+
+    // Entering and leaving the world both start from nothing; this is the only clean-up of the screens.
+    internal void NewGame()
+    {
+        Game = new GameSession(this, Game.Marks.FogVersion + 1);
+        GameChanged?.Invoke();
+        Changed();
     }
 
     /// <summary>The session requests are sent with.</summary>

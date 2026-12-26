@@ -1,4 +1,3 @@
-using CryBits.Client.Combat;
 using CryBits.Client.Maps;
 using CryBits.Client.Quests;
 using CryBits.Client.Input;
@@ -97,14 +96,13 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             interfaceFiles,
             () => _graph.Runtime.Prediction);
         _world.Modules = _graph.Modules.Bridge;
-        var target = _screens.Get<PlayerTarget>();
-        _world.Target = () => (target.Key, target.Friendly);
+        _world.Target = () => (_screens.Game.Target.Key, _screens.Game.Target.Friendly);
         _world.QuestMark = _screens.Get<QuestsWindow>().MarkFor;
         StartSound();
         _screens.Preferences.Changed += ApplyOptions;
         ApplyOptions(_screens.Preferences.Current);
         _interface.Clicked = () => _sound.Play("click");
-        Show(_screens.Get<MenusWindow>().Screen);
+        Show(_screens.Screen);
         if (_options.User is { } user && _options.Password is { } password)
         {
             _screens.Get<MenusWindow>().LogIn(user, password);
@@ -131,12 +129,12 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         _elapsed += gameTime.ElapsedGameTime.TotalSeconds;
         _graph.Session.Pump();
         _screens.Update();
-        if (_interface.ScreenName != _screens.Get<MenusWindow>().Screen)
+        if (_interface.ScreenName != _screens.Screen.ToString())
         {
-            Show(_screens.Get<MenusWindow>().Screen);
+            Show(_screens.Screen);
         }
 
-        if (!_entered && _screens.Get<MenusWindow>().Screen == "Characters" && _options.Character is { } character)
+        if (!_entered && _screens.Screen == ClientScreen.Characters && _options.Character is { } character)
         {
             _entered = true;
             _screens.Get<MenusWindow>().Play(character);
@@ -159,7 +157,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             return;
         }
 
-        if (_screens.Get<MenusWindow>().Screen == "Hud" && (IsActive || _script is not null))
+        if (_screens.Screen == ClientScreen.Hud && (IsActive || _script is not null))
         {
             _world.Update(gameTime.ElapsedGameTime.TotalSeconds, _graph.Player.Key);
             _screens.Get<HudWindow>().WatchDanger(CurrentMap());
@@ -171,7 +169,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
 
             _input.ReadPlayKeys(gameTime.ElapsedGameTime.TotalSeconds);
         }
-        else if (_screens.Get<MenusWindow>().Screen == "Hud")
+        else if (_screens.Screen == ClientScreen.Hud)
         {
             _world.Update(gameTime.ElapsedGameTime.TotalSeconds, _graph.Player.Key);
         }
@@ -180,7 +178,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             _input.ReadMenuKeys();
         }
 
-        if (_screens.Get<MenusWindow>().Screen == "Hud" && CurrentMap() is { } sky)
+        if (_screens.Screen == ClientScreen.Hud && CurrentMap() is { } sky)
         {
             _world.ClockOffset = _graph.Session.Link.ClockOffset;
             _world.TickRate = _graph.Session.Link.TickRate;
@@ -189,7 +187,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         }
 
         float elapsed = (float)gameTime.ElapsedGameTime.TotalSeconds;
-        MapContent? activeMap = _screens.Get<MenusWindow>().Screen == "Hud" ? CurrentMap() : null;
+        MapContent? activeMap = _screens.Screen == ClientScreen.Hud ? CurrentMap() : null;
         Hear(elapsed, activeMap);
         _sound.Music(MusicFor(activeMap), elapsed);
         _keys.End();
@@ -204,7 +202,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             return;
         }
 
-        MapContent? activeMap = _screens.Get<MenusWindow>().Screen == "Hud" ? CurrentMap() : null;
+        MapContent? activeMap = _screens.Screen == ClientScreen.Hud ? CurrentMap() : null;
         MinimapWindow minimap = _screens.Get<MinimapWindow>();
         minimap.AttachTexture(
             activeMap is not null
@@ -238,11 +236,11 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         base.Draw(gameTime);
     }
 
-    private void Show(string screen)
+    private void Show(ClientScreen screen)
     {
-        _interface.Show(screen);
-        _screens.Shown(screen, _interface);
-        if (screen == "Hud")
+        _interface.Show(screen.ToString());
+        _screens.Shown(screen.ToString(), _interface);
+        if (screen == ClientScreen.Hud)
         {
             _input.Reset();
             foreach (var window in _options.Open?.Split(',') ?? [])
@@ -268,17 +266,6 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
 
         return null;
     }
-
-
-
-
-
-
-
-
-
-
-
 
     private void Capture(string path)
     {

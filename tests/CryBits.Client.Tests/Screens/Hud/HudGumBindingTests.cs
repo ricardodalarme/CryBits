@@ -147,7 +147,7 @@ public sealed class HudGumBindingTests
         }
 
         Assert.True(screens.Get<PartyWindow>().IsOpen);
-        Assert.True(screens.Get<TradeWindow>().IsOpen);
+        Assert.True(screens.Game.Trade.IsOpen);
         Assert.True(screens.Get<SettingsWindow>().IsOpen);
         Assert.True(screens.Get<KeyBindingsWindow>().IsOpen);
         Assert.True(screens.Bindings.Flags["window.party"]());
@@ -184,7 +184,7 @@ public sealed class HudGumBindingTests
         screens.Bindings.Actions["rpg.close_trade"]();
         screens.Bindings.Actions["rpg.close_settings"]();
         screens.Bindings.Actions["rpg.close_key_bindings"]();
-        Assert.False(screens.Get<PartyWindow>().IsOpen || screens.Get<TradeWindow>().IsOpen || screens.Get<SettingsWindow>().IsOpen || screens.Get<KeyBindingsWindow>().IsOpen);
+        Assert.False(screens.Get<PartyWindow>().IsOpen || screens.Game.Trade.IsOpen || screens.Get<SettingsWindow>().IsOpen || screens.Get<KeyBindingsWindow>().IsOpen);
     }
 
     private static Dictionary<string, string> Variables(JsonDocument document)

@@ -1,4 +1,3 @@
-using CryBits.Client.Combat;
 using CryBits.Client.Inventory;
 using CryBits.Contracts.Common;
 using CryBits.Client.Events;
@@ -22,7 +21,10 @@ namespace CryBits.Client.Screens;
 public sealed class ScreenList
 {
     private readonly ScreenContext _context;
-    private readonly List<ScreenPart> _parts = [];
+    private readonly List<ScreenPart> _windowParts = [];
+
+    // The parts of the current game, then the windows: what is fed each frame.
+    private ScreenPart[] _parts = [];
     private readonly InterfaceBindings _bindings = new();
     private readonly ClientEventReader _events;
     private readonly HudWatch _hud;
@@ -48,14 +50,15 @@ public sealed class ScreenList
         ArgumentNullException.ThrowIfNull(runtime);
         _session = session;
         _events = runtime.Events.Subscribe();
-        _context = new ScreenContext(session, world, player, content, options, _bindings, _parts.Add);
-        _hud = new HudWatch(_context, PlayerTarget.Of(_context));
-        CombatState.Of(_context);
+        _context = new ScreenContext(session, world, player, content, options, _bindings, Add);
+        _context.GameChanged += Gather;
+        _hud = new HudWatch(_context);
         foreach (ModuleWindow window in (modules ?? BuiltInWindows.Alone()).Windows)
         {
-            _parts.Add(window.Create(_context));
+            Add(window.Create(_context));
         }
 
+        Gather();
         Bind(_bindings);
     }
 
@@ -71,10 +74,24 @@ public sealed class ScreenList
     /// <summary>The player's replicated entity, once in the world.</summary>
     public ReplicaEntity? Player => _context.Self;
 
+    /// <summary>Where the player is.</summary>
+    public ClientScreen Screen => _context.Screen;
+
+    /// <summary>What is known about the world the player is in. Read it again after entering or leaving.</summary>
+    public GameSession Game => _context.Game;
+
     /// <summary>One window, or one of the small classes windows share.</summary>
     /// <typeparam name="T">Its class.</typeparam>
     public T Get<T>()
         where T : ScreenPart => _parts.OfType<T>().Single();
+
+    private void Add(ScreenPart part)
+    {
+        _windowParts.Add(part);
+        Gather();
+    }
+
+    private void Gather() => _parts = [.. _context.Game.Parts, .. _windowParts];
 
     /// <summary>Tells every window that a screen file was put on display.</summary>
     /// <param name="screen">The screen's name.</param>

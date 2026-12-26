@@ -22,7 +22,6 @@ public sealed class MinimapWindow(ScreenContext context) : ClientWindow(context)
     /// <summary>The logical Gum canvas size of the square/round minimap surface.</summary>
     public const int SurfaceSize = 152;
 
-    private readonly MapMarkBook _marks = MapMarkBook.Of(context);
     private GraphicalUiElement? _canvas;
     private SpriteRuntime? _surface;
 
@@ -95,7 +94,7 @@ public sealed class MinimapWindow(ScreenContext context) : ClientWindow(context)
     }
 
     /// <summary>The marks of the current map.</summary>
-    public MapMarkBook Marks => _marks;
+    public MapMarkBook Marks => Context.Game.Marks;
 
     /// <summary>Writes a note where the minimap was chosen, or takes the note there away.</summary>
     /// <param name="across">How far across the minimap, from 0 at the left to 1 at the right.</param>
@@ -113,7 +112,7 @@ public sealed class MinimapWindow(ScreenContext context) : ClientWindow(context)
             self.Position.World.Y + (int)((down - 0.5f) * span));
 
         // Within a twenty-fourth of the view either way, about the size of the flag on screen.
-        _marks.ToggleNote(at, span / 24, string.Empty);
+        Marks.ToggleNote(at, span / 24, string.Empty);
     }
 
     /// <inheritdoc />

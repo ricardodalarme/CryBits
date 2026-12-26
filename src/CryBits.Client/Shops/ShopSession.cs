@@ -10,12 +10,6 @@ public sealed class ShopSession(ScreenContext context) : ScreenPart(context)
 {
     private ContentId<ShopDefinition>? _shop;
 
-    /// <summary>The one of this window list.</summary>
-    public static ShopSession Of(ScreenContext context) => context.Shared(static c => new ShopSession(c));
-
-    /// <summary>Raised when the server opens a shop for the player.</summary>
-    public event Action? Opened;
-
     /// <summary>The open shop, if any.</summary>
     public ContentId<ShopDefinition>? Current
     {
@@ -38,7 +32,6 @@ public sealed class ShopSession(ScreenContext context) : ScreenPart(context)
         {
             case ClientEventKind.ShopOpened when raised.Subject == self:
                 Current = raised.ShopId;
-                Opened?.Invoke();
                 break;
             case ClientEventKind.ShopClosed when raised.Subject == self:
                 Current = null;

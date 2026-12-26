@@ -333,22 +333,22 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     {
         var text = new StringBuilder();
         ScreenList screens = player.Screens;
-        if (screens.Get<DialogueWindow>().IsOpen)
+        if (screens.Game.Dialogue.IsOpen)
         {
-            text.AppendLine($"dialogue: {screens.Get<DialogueWindow>().DialogueSpeaker}: {screens.Get<DialogueWindow>().DialogueText}");
-            if (screens.Get<DialogueWindow>().DialogueSingleLine)
+            text.AppendLine($"dialogue: {screens.Game.Dialogue.Speaker}: {screens.Game.Dialogue.Text}");
+            if (screens.Game.Dialogue.SingleLine)
             {
                 text.AppendLine("  (single line; no choices)");
             }
-            else if (screens.Get<DialogueWindow>().DialogueChoices.Count == 0)
+            else if (screens.Game.Dialogue.Choices.Count == 0)
             {
                 text.AppendLine("  (no choices)");
             }
             else
             {
-                for (var index = 0; index < screens.Get<DialogueWindow>().DialogueChoices.Count; index++)
+                for (var index = 0; index < screens.Game.Dialogue.Choices.Count; index++)
                 {
-                    DialogueChoiceOption choice = screens.Get<DialogueWindow>().DialogueChoices[index];
+                    DialogueChoiceOption choice = screens.Game.Dialogue.Choices[index];
                     text.AppendLine(CultureInfo.InvariantCulture, $"  {index + 1}. {choice.Text} (choice {choice.Choice}){(choice.Locked ? " [locked]" : string.Empty)}");
                 }
             }
@@ -370,24 +370,24 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     public string Trade(Player player)
     {
         ScreenList screens = player.Screens;
-        if (!screens.Get<TradeWindow>().IsOpen &&
-            screens.Get<TradeWindow>().TradePartner.IsEmpty &&
-            screens.Get<TradeWindow>().TradeOffers.Count == 0 &&
-            screens.Get<TradeWindow>().TradePartnerOffers.Count == 0)
+        if (!screens.Game.Trade.IsOpen &&
+            screens.Game.Trade.Partner.IsEmpty &&
+            screens.Game.Trade.Offers.Count == 0 &&
+            screens.Game.Trade.PartnerOffers.Count == 0)
         {
             return "trade: (none)";
         }
 
-        string partner = screens.Get<TradeWindow>().TradePartner.IsEmpty
+        string partner = screens.Game.Trade.Partner.IsEmpty
             ? "(none)"
-            : player.World.TryGet(screens.Get<TradeWindow>().TradePartner, out ReplicaEntity? other)
+            : player.World.TryGet(screens.Game.Trade.Partner, out ReplicaEntity? other)
                 ? Label(other)
-                : screens.Get<TradeWindow>().TradePartner.ToString();
+                : screens.Game.Trade.Partner.ToString();
         var text = new StringBuilder();
-        text.AppendLine($"trade: {(screens.Get<TradeWindow>().IsOpen ? "open" : "closed")} with {partner}");
-        text.AppendLine($"  your offers: {TradeOffers(screens.Get<TradeWindow>().TradeOffers)}");
-        text.AppendLine($"  their offers: {TradeOffers(screens.Get<TradeWindow>().TradePartnerOffers)}");
-        text.Append($"  confirmed: you {screens.Get<TradeWindow>().TradeOwnConfirmed}, them {screens.Get<TradeWindow>().TradePartnerConfirmed}");
+        text.AppendLine($"trade: {(screens.Game.Trade.IsOpen ? "open" : "closed")} with {partner}");
+        text.AppendLine($"  your offers: {TradeOffers(screens.Game.Trade.Offers)}");
+        text.AppendLine($"  their offers: {TradeOffers(screens.Game.Trade.PartnerOffers)}");
+        text.Append($"  confirmed: you {screens.Game.Trade.OwnConfirmed}, them {screens.Game.Trade.PartnerConfirmed}");
         return text.ToString();
     }
 
@@ -436,7 +436,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         }
 
         DialogueNode node = dialogue.Nodes[player.DialogueNode];
-        foreach (DialogueChoiceOption choice in player.Screens.Get<DialogueWindow>().DialogueChoices)
+        foreach (DialogueChoiceOption choice in player.Screens.Game.Dialogue.Choices)
         {
             if (!choice.Locked && (uint)choice.Choice < (uint)node.Choices.Length && node.Choices[choice.Choice].OpensShop)
             {

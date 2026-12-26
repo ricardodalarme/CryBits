@@ -10,9 +10,6 @@ public sealed class CombatState(ScreenContext context) : ScreenPart(context)
 {
     private long _untilMs;
 
-    /// <summary>The one of this window list.</summary>
-    public static CombatState Of(ScreenContext context) => context.Shared(static c => new CombatState(c));
-
     /// <summary>Whether the player is still in combat.</summary>
     public bool InCombat => SecondsLeft > 0;
 
@@ -43,8 +40,7 @@ public sealed class CombatState(ScreenContext context) : ScreenPart(context)
         Context.Changed();
     }
 
-    /// <summary>Clears the timer, for example on death or disconnect.</summary>
-    public void Clear()
+    private void Clear()
     {
         if (_untilMs == 0)
         {

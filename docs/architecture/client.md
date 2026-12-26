@@ -91,9 +91,14 @@ instance, for example `HealthLabel.ValueName = player.health` or
 ## Windows
 
 Each window is a class deriving from `ClientWindow`, in the folder of its feature, `CryBits.Client/<Feature>`, or in `Screens/<Name>` when it belongs to no feature. It holds
-its state, declares the names its screen file binds and reads its own keys. What two windows need is a
+declares the names its screen file binds and reads its own keys. What two windows need is a
 small class in its feature folder or `Screens/Shared`, reached through `ScreenContext.Shared<T>()`. `ScreenList` alone opens,
 closes and feeds them.
+
+What the player knows about the world is not kept in windows. Each feature has a state class without MonoGame or Gum
+(`TradeState`, `PartyState`, `DialogueState`), and `GameSession` holds them. It is made on entering the world and thrown
+away on leaving, so nothing is cleared by hand. Windows show it, and tools without a screen read it. Where the player
+is (signing in, choosing a character, in the world) is a `ClientScreen` value.
 
 To add one, make the folder and add one `AddWindow` line: in `Screens/BuiltInWindows.cs` for the engine,
 or in a client module's `Configure` for a game. The content check still knows only the engine's binding
@@ -109,5 +114,5 @@ the game gets what is left.
 
 ## Single-player
 
-The client starts the server program as a local process and connects over loopback.
+`Client.Desktop` starts the server program as a local process and connects over loopback.
 Same rules, same save format, SQLite file. The client never contains server code.

@@ -47,8 +47,10 @@ working prototype of both in one window is in `.work/research/spikes/gum-window/
 1. `<Feature>/<Name>Window.cs` in `CryBits.Client`, or `Screens/<Name>/` when no feature owns
    it, deriving from `ClientWindow`: override `Kind`, `ToggleAction`, `Bind`, `OnEvent` and the
    `Read*Keys` methods you need.
-2. One `AddWindow("rpg.<name>", ...)` line in `Screens/BuiltInWindows.cs`.
-3. Add new binding names to `InterfaceBindingNames` in `CryBits.Content`.
+2. Keep what the server told in `<Feature>/<Name>State.cs`, a `ScreenPart` without MonoGame or Gum held by
+   `Screens/GameSession.cs`. The window reads it through `Context.Game` and never keeps it.
+3. One `AddWindow("rpg.<name>", ...)` line in `Screens/BuiltInWindows.cs`.
+4. Add new binding names to `InterfaceBindingNames` in `CryBits.Content`.
 
 Never use another window's class: move what both need to its feature folder or `Screens/Shared`.
 

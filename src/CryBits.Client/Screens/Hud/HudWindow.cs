@@ -19,7 +19,7 @@ namespace CryBits.Client.Screens.Hud;
 /// </summary>
 public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
 {
-    private readonly CombatState _combat = CombatState.Of(context);
+    private CombatState Combat => Context.Game.Combat;
     private bool _inDanger;
     private int? _minute;
 
@@ -241,8 +241,8 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
             "ui.hud.help",
             "WASD move · Shift run · Space attack · F take · E talk");
         b.Lists["player.vitals"] = VitalRows;
-        b.Flags["player.in_combat"] = () => _combat.InCombat;
-        b.Values["player.combat_seconds"] = () => _combat.SecondsLeft is > 0 and var left
+        b.Flags["player.in_combat"] = () => Combat.InCombat;
+        b.Values["player.combat_seconds"] = () => Combat.SecondsLeft is > 0 and var left
             ? Context.Texts.Format("ui.fight.in_combat", "In combat ({0}s)", left)
             : _inDanger ? Context.Texts.Local("ui.fight.danger_zone", "Danger zone") : string.Empty;
     }

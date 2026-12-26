@@ -47,19 +47,7 @@ public sealed class FolderCircleTests
 
     private static IEnumerable<(string From, string To, string Example)> LinksInCircles(string project, string assembly)
     {
-        DirectoryInfo copy = Directory.CreateTempSubdirectory("crybits-circles-");
-        ArchUnitNET.Domain.Architecture architecture;
-        try
-        {
-            WriteReadableCopy(assembly, Path.Combine(copy.FullName, Path.GetFileName(assembly)));
-            architecture = new ArchLoader()
-                .LoadFilteredDirectory(copy.FullName, Path.GetFileName(assembly))
-                .Build();
-        }
-        finally
-        {
-            copy.Delete(recursive: true);
-        }
+        ArchUnitNET.Domain.Architecture architecture = Load(assembly);
 
         var links = new Dictionary<string, SortedDictionary<string, string>>(StringComparer.Ordinal);
 
@@ -92,6 +80,23 @@ public sealed class FolderCircleTests
             from target in link.Value
             where Reaches(links, target.Key, link.Key)
             select (link.Key, target.Key, target.Value);
+    }
+
+    /// <summary>The types of one compiled project.</summary>
+    internal static ArchUnitNET.Domain.Architecture Load(string assembly)
+    {
+        DirectoryInfo copy = Directory.CreateTempSubdirectory("crybits-circles-");
+        try
+        {
+            WriteReadableCopy(assembly, Path.Combine(copy.FullName, Path.GetFileName(assembly)));
+            return new ArchLoader()
+                .LoadFilteredDirectory(copy.FullName, Path.GetFileName(assembly))
+                .Build();
+        }
+        finally
+        {
+            copy.Delete(recursive: true);
+        }
     }
 
     // ArchUnitNET throws on a method without a visibility. Avalonia's XAML compiler makes such methods.

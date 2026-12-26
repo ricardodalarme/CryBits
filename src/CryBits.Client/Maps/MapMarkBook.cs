@@ -16,7 +16,7 @@ namespace CryBits.Client.Maps;
 /// The marks of the map the player stands on: what the server told, the player's notes among them, and what
 /// the player's own screen shows, and how much of the map is still under fog.
 /// </summary>
-public sealed class MapMarkBook(ScreenContext context) : ScreenPart(context)
+public sealed class MapMarkBook(ScreenContext context, int fogVersion = 0) : ScreenPart(context)
 {
     private readonly List<MinimapMark> _marks = [];
     private readonly Dictionary<(int X, int Y), string> _explored = [];
@@ -25,11 +25,8 @@ public sealed class MapMarkBook(ScreenContext context) : ScreenPart(context)
     private MapId _toldMap;
     private EntityKey _owner;
 
-    /// <summary>The one of this window list.</summary>
-    public static MapMarkBook Of(ScreenContext context) => context.Shared(static c => new MapMarkBook(c));
-
     /// <summary>Changes whenever what is explored changes, so a picture of the fog knows to redraw.</summary>
-    public int FogVersion { get; private set; }
+    public int FogVersion { get; private set; } = fogVersion;
 
     /// <summary>Whether the current map covers places the character has not been to.</summary>
     public bool HasFog =>
@@ -174,16 +171,6 @@ public sealed class MapMarkBook(ScreenContext context) : ScreenPart(context)
         }
 
         return _marks;
-    }
-
-    /// <summary>
-    /// Forgets what the server told. It tells a new connection nothing when there is nothing to mark.
-    /// </summary>
-    public void Forget()
-    {
-        _told = [];
-        _explored.Clear();
-        FogVersion++;
     }
 
     /// <inheritdoc />

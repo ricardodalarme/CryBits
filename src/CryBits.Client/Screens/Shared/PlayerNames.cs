@@ -10,9 +10,6 @@ public sealed class PlayerNames(ScreenContext context)
     private const string Unknown = "Someone";
     private readonly Dictionary<EntityKey, string> _known = [];
 
-    /// <summary>The one of this window list.</summary>
-    public static PlayerNames Of(ScreenContext context) => context.Shared(static c => new PlayerNames(c));
-
     /// <summary>The name of a player, remembered after they leave view.</summary>
     /// <param name="key">Who.</param>
     public string Name(EntityKey key)
