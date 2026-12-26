@@ -61,4 +61,32 @@ public sealed class PlayToolsTests
         Assert.Contains("arrived", moved, StringComparison.Ordinal);
         await CallAsync("stop_game", []);
     }
+
+    // In the tools' own process: module assemblies loaded here would clash with other tests' copies.
+    [Fact]
+    public async Task The_sample_starts_with_a_module_named_from_its_modules_folder()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        var transport = new StdioClientTransport(new StdioClientTransportOptions
+        {
+            Command = "dotnet",
+            Arguments = [Path.Combine(AppContext.BaseDirectory, "crybits.dll"), "mcp"],
+            WorkingDirectory = ContentTestClient.FindRoot(),
+        });
+        await using McpClient client = await McpClient.CreateAsync(transport, cancellationToken: ct);
+
+        async Task<string> CallAsync(string tool, Dictionary<string, object?> arguments)
+        {
+            CallToolResult result = await client.CallToolAsync(tool, arguments, cancellationToken: ct);
+            string text = string.Join('\n', result.Content.OfType<TextContentBlock>().Select(static block => block.Text));
+            Assert.False(result.IsError ?? false, text);
+            return text;
+        }
+
+        await CallAsync("start_game", new() { ["players"] = 1, ["module"] = "MiningModule" });
+        string observed = await CallAsync("observe", new() { ["player"] = "Alice" });
+
+        Assert.Contains("Ore node", observed, StringComparison.Ordinal);
+        await CallAsync("stop_game", []);
+    }
 }

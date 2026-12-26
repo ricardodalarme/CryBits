@@ -54,10 +54,11 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     /// <summary>Starts a fresh development server with a world seed, replacing any running game.</summary>
     /// <param name="seed">The deterministic world seed.</param>
     /// <param name="cancellationToken">Cancels the start.</param>
-    public async Task StartAsync(ulong seed, CancellationToken cancellationToken)
+    /// <param name="module">A module of the sample game to build and add, or empty for none.</param>
+    public async Task StartAsync(ulong seed, CancellationToken cancellationToken, string module = "")
     {
         await StopAsync().ConfigureAwait(false);
-        _server = await DevServer.StartAsync(repository, seed, cancellationToken).ConfigureAwait(false);
+        _server = await DevServer.StartAsync(repository, seed, cancellationToken, module).ConfigureAwait(false);
         Seed = seed;
         _pumping = new CancellationTokenSource();
         _pump = PumpAsync(_pumping.Token);

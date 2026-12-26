@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using System.Diagnostics;
 using System.Globalization;
 using System.Net;
@@ -80,11 +81,16 @@ public sealed class DevServer : IDisposable
     /// <param name="repository">The engine checkout.</param>
     /// <param name="seed">The deterministic world seed.</param>
     /// <param name="cancellationToken">Cancels the start.</param>
+    /// <param name="module">A module under the sample's <c>modules</c> folder to build and add, or empty for none.</param>
     /// <returns>The running server.</returns>
-    public static Task<DevServer> StartAsync(Repository repository, ulong seed, CancellationToken cancellationToken)
+    public static Task<DevServer> StartAsync(
+        Repository repository,
+        ulong seed,
+        CancellationToken cancellationToken,
+        string module = "")
     {
         ArgumentNullException.ThrowIfNull(repository);
-        return StartAsync(repository, Path.Combine(repository.Root, "samples", "StarterGame"), seed, cancellationToken);
+        return StartAsync(repository, Path.Combine(repository.Root, "samples", "StarterGame"), seed, cancellationToken, module);
     }
 
     /// <summary>Compiles a game project, with its modules, builds the server and starts it.</summary>
@@ -103,16 +109,35 @@ public sealed class DevServer : IDisposable
     /// <param name="game">The game project folder. Its <c>modules/*.dll</c> run with full trust.</param>
     /// <param name="seed">The deterministic world seed.</param>
     /// <param name="cancellationToken">Cancels the start.</param>
+    /// <param name="module">A module under the game's <c>modules</c> folder to build and add, or empty for none.</param>
     /// <returns>The running server.</returns>
     public static async Task<DevServer> StartAsync(
         Repository repository,
         string game,
         ulong seed,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        string module = "")
     {
         string folder = Directory.CreateTempSubdirectory("crybits-mcp-").FullName;
         ContentRevision revision = ContentRevision.New();
-        BuildGame(game, folder, revision);
+        if (module.Length == 0)
+        {
+            BuildGame(game, folder, revision);
+        }
+        else
+        {
+            string staging = Directory.CreateTempSubdirectory("crybits-mcp-module-").FullName;
+            try
+            {
+                await StageModuleAsync(repository, game, module, staging, cancellationToken).ConfigureAwait(false);
+                BuildGame(game, folder, revision, staging);
+            }
+            finally
+            {
+                Directory.Delete(staging, recursive: true);
+            }
+        }
+
         string program = await repository.BuildAsync("CryBits.Server.App", cancellationToken).ConfigureAwait(false);
         int port = FreeUdpPort();
         int loginPort = FreeTcpPort();
@@ -384,13 +409,55 @@ public sealed class DevServer : IDisposable
         }
     }
 
-    private static void BuildGame(string source, string output, ContentRevision revision)
+    // What `crybits build --modules` takes: the module's assemblies and, beside them, its content.
+    private static async Task StageModuleAsync(
+        Repository repository,
+        string game,
+        string module,
+        string staging,
+        CancellationToken cancellationToken)
+    {
+        string modules = Path.Combine(game, ModuleFolder.Name);
+        string source = Path.Combine(modules, module);
+        string[] projects = Path.GetFileName(module) == module && Directory.Exists(source)
+            ? [.. Directory.GetDirectories(source).SelectMany(static part => Directory.GetFiles(part, "*.csproj")).Order(StringComparer.Ordinal)]
+            : [];
+        if (projects.Length == 0)
+        {
+            IEnumerable<string?> known = Directory.Exists(modules) ? Directory.GetDirectories(modules).Select(Path.GetFileName) : [];
+            throw new InvalidOperationException($"There is no module '{module}'. The modules are: {string.Join(", ", known)}.");
+        }
+
+        // Its own output: the checkout's build of the same module may be loaded or being copied.
+        string output = Path.Combine(repository.Root, "artifacts", "play-modules");
+        foreach (string project in projects)
+        {
+            string assembly = await repository.BuildProjectAsync(project, output, cancellationToken).ConfigureAwait(false);
+            File.Copy(assembly, Path.Combine(staging, Path.GetFileName(assembly)));
+        }
+
+        string content = Path.Combine(source, "content");
+        if (!Directory.Exists(content))
+        {
+            return;
+        }
+
+        foreach (string file in Directory.GetFiles(content, "*", SearchOption.AllDirectories))
+        {
+            string copy = Path.Combine(staging, Path.GetRelativePath(content, file));
+            Directory.CreateDirectory(Path.GetDirectoryName(copy)!);
+            File.Copy(file, copy);
+        }
+    }
+
+    private static void BuildGame(string source, string output, ContentRevision revision, string? modules = null)
     {
         ContentBuildOutcome result = new ContentBuildService().Build(
             source,
             ContentBuildService.DefaultAssetRoot(source),
             output,
-            revision);
+            revision,
+            modules);
         if (!result.Success)
         {
             throw new InvalidOperationException(

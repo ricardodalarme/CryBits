@@ -25,6 +25,7 @@ public sealed class PlayTools(PlaySession game)
         [Description("How many players to join, 0 to 4")] int players = 2,
         [Description("Deterministic world seed, 0 or above")] long seed = 1,
         [Description("Pause the tick loop after the players join")] bool paused = false,
+        [Description("A module of the sample to build and add, a folder of samples/StarterGame/modules such as MiningModule")] string module = "",
         CancellationToken cancellationToken = default) => Run(async () =>
     {
         if (seed < 0)
@@ -32,7 +33,7 @@ public sealed class PlayTools(PlaySession game)
             throw new InvalidOperationException("The seed must be zero or above.");
         }
 
-        await game.StartAsync((ulong)seed, cancellationToken).ConfigureAwait(false);
+        await game.StartAsync((ulong)seed, cancellationToken, module).ConfigureAwait(false);
         var joined = new List<string>();
         foreach (string name in Names.Take(Math.Clamp(players, 0, Names.Length)))
         {

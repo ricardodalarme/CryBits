@@ -29,8 +29,17 @@ public sealed record Repository(string Root)
     /// <param name="project">The project name under <c>src</c>.</param>
     /// <param name="cancellationToken">Cancels the build.</param>
     /// <returns>The built assembly.</returns>
-    public async Task<string> BuildAsync(string project, CancellationToken cancellationToken)
+    public Task<string> BuildAsync(string project, CancellationToken cancellationToken) =>
+        BuildProjectAsync(Path.Combine(Root, "src", project, project + ".csproj"), Path.Combine(Root, "artifacts"), cancellationToken);
+
+    /// <summary>Builds a project of this checkout, wherever it is, and returns the path of its assembly.</summary>
+    /// <param name="path">The project file.</param>
+    /// <param name="artifacts">The folder the build writes into.</param>
+    /// <param name="cancellationToken">Cancels the build.</param>
+    /// <returns>The built assembly.</returns>
+    public async Task<string> BuildProjectAsync(string path, string artifacts, CancellationToken cancellationToken)
     {
+        string project = Path.GetFileNameWithoutExtension(path);
         // Two agents can start programs in the same checkout at once; one build at a time keeps their
         // shared output folders intact.
         string lockFolder = Path.Combine(Root, "artifacts", ".build");
@@ -59,7 +68,7 @@ public sealed record Repository(string Root)
             RedirectStandardOutput = true,
             RedirectStandardError = true,
         };
-        foreach (string argument in new[] { "build", Path.Combine("src", project, project + ".csproj"), "--nologo", "-v", "q" })
+        foreach (string argument in new[] { "build", path, "--artifacts-path", artifacts, "--nologo", "-v", "q" })
         {
             start.ArgumentList.Add(argument);
         }
@@ -74,7 +83,7 @@ public sealed record Repository(string Root)
             throw new InvalidOperationException($"{project} does not build:\n{string.Join('\n', errors)}");
         }
 
-        return Path.Combine(Root, "artifacts", "bin", project, "debug", project + ".dll");
+        return Path.Combine(artifacts, "bin", project, "debug", project + ".dll");
         }
     }
 }
