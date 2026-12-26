@@ -144,21 +144,6 @@ public sealed class ClientControlReader
 
                 break;
 
-            case MessageIds.SpellNotice:
-                if (_decoder.TryRead<SpellNotice>(frame, out SpellNotice spell))
-                {
-                    _runtime.Publish(
-                        ClientEvent.Spell(
-                            spell.Tick,
-                            KeyFor(spell.Caster),
-                            spell.Target == 0 ? EntityKey.Empty : KeyFor(spell.Target),
-                            spell.SpellId,
-                            (SpellEventKind)spell.Kind));
-                    _eventCount++;
-                }
-
-                break;
-
             case MessageIds.DamageDealt:
                 if (_decoder.TryRead<DamageDealt>(frame, out DamageDealt damage))
                 {
@@ -488,6 +473,10 @@ public sealed class ClientControlReader
 
     private sealed class ModuleEventSink(ClientControlReader reader, ulong tick, EntityKey subject) : IClientEventSink
     {
+        public EntityKey KeyOf(EntityHandle entity) => entity.IsNone ? EntityKey.Empty : reader.KeyFor(entity.Index);
+
+        public void Publish(ClientEvent raised) => reader._runtime.Publish(raised);
+
         public void Log(string message) =>
             reader._runtime.Publish(
                 ClientEvent.Chat(tick, subject, ChatChannel.System, message));

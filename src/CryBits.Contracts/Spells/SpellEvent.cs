@@ -1,8 +1,10 @@
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
+using CryBits.Contracts.Modules.Wire;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 
-namespace CryBits.Contracts.Events;
+namespace CryBits.Contracts.Spells;
 
 /// <summary>What happened to a spell. Values are sent to clients: only append.</summary>
 public enum SpellEventKind : byte
@@ -26,7 +28,8 @@ public enum SpellEventKind : byte
 /// <param name="SpellId">The spell.</param>
 /// <param name="Kind">What happened.</param>
 /// <param name="Tick">When.</param>
-public readonly record struct SpellEvent(
+[Event("rpg.spell")]
+public readonly partial record struct SpellEvent(
     EntityHandle Caster,
     EntityHandle Target,
     ContentId<SpellDefinition> SpellId,

@@ -1,3 +1,4 @@
+using CryBits.Contracts.Spells;
 using CryBits.Content.Formulas;
 using CryBits.Simulation.Formulas;
 using CryBits.Content.Catalogs;

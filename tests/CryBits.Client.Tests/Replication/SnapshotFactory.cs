@@ -1,3 +1,4 @@
+using CryBits.Contracts.Spells;
 using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Components;
@@ -187,7 +188,7 @@ internal static class SnapshotFactory
 
     public static byte[] Spellbook(params Guid[] known)
     {
-        var book = Contracts.Components.Spellbook.Empty;
+        var book = Contracts.Spells.Spellbook.Empty;
         foreach (var spell in known)
         {
             _ = book.TryLearn(new ContentId<SpellDefinition>(spell), out book);

@@ -83,12 +83,6 @@ public enum GameplayCommandKind : byte
     /// <summary>Cancel one of your own positive status effects (<c>CancelStatusCommand</c>).</summary>
     CancelStatus = 24,
 
-    /// <summary>Cast a spell.</summary>
-    CastSpell = 25,
-
-    /// <summary>Put a spell on the hotbar.</summary>
-    BindSpell = 26,
-
     /// <summary>Use a map event (<c>EventInteractCommand</c>).</summary>
     EventInteract = 27,
 

@@ -1,3 +1,4 @@
+using CryBits.Contracts.Spells;
 using CryBits.Simulation.Zones;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;

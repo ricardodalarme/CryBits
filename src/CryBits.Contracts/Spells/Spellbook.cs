@@ -1,3 +1,4 @@
+using CryBits.Contracts.Components;
 using System.Collections.Immutable;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -7,7 +8,7 @@ using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 
-namespace CryBits.Contracts.Components;
+namespace CryBits.Contracts.Spells;
 
 /// <summary>One known spell and the tick it can be cast again.</summary>
 /// <param name="Spell">The spell, or empty for a free slot.</param>

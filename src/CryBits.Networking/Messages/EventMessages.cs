@@ -26,10 +26,6 @@ public readonly partial record struct DamageDealt(
     int ShieldAbsorbed = 0,
     DamageSource Source = DamageSource.Swing);
 
-/// <summary>A spell was started, cast, interrupted or learned.</summary>
-[Message("rpg.spell_notice")]
-public readonly partial record struct SpellNotice(uint Caster, uint Target, Guid SpellId, byte Kind, ulong Tick);
-
 /// <summary>A map event showed or played something.</summary>
 [Message("rpg.event_cue")]
 public readonly partial record struct EventCue(

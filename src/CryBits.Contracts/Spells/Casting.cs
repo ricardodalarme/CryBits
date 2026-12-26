@@ -1,10 +1,11 @@
+using CryBits.Contracts.Components;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 
-namespace CryBits.Contracts.Components;
+namespace CryBits.Contracts.Spells;
 
 /// <summary>A projectile of a spell or a weapon in flight, owned by the character that threw it.</summary>
 /// <param name="Source">

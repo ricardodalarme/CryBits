@@ -1,3 +1,5 @@
+using CryBits.Client.Events;
+using CryBits.Contracts.Spells;
 using CryBits.Client.Modules;
 using CryBits.Client.Screens.Boss;
 using CryBits.Client.Screens.CastBar;
@@ -36,6 +38,12 @@ public sealed class BuiltInWindows : IClientModule
 
     /// <inheritdoc />
     public void Configure(ClientBuilder client) => client
+        .HandleEvent<SpellEvent>(static (spell, events) => events.Publish(ClientEvent.Spell(
+            (ulong)spell.Tick.Value,
+            events.KeyOf(spell.Caster),
+            events.KeyOf(spell.Target),
+            spell.SpellId.Value,
+            spell.Kind)))
         .AddWindow("rpg.menus", context => new MenusWindow(context))
         .AddWindow("rpg.combat_log", context => new CombatLogWindow(context))
         .AddWindow("rpg.statuses", context => new StatusesWindow(context))

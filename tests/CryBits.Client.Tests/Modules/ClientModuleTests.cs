@@ -40,6 +40,12 @@ public sealed class ClientModuleTests
 
         public void Log(string message) => Lines.Add(message);
 
+        public EntityKey KeyOf(EntityHandle entity) => EntityKey.Empty;
+
+        public void Publish(CryBits.Client.Events.ClientEvent raised)
+        {
+        }
+
         public string Text(LocalizationKey key) => "Mined {0} (+{1} experience, mining level {2}).";
 
         public string NameOf<T>(ContentId<T> id)

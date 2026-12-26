@@ -1,3 +1,5 @@
+using CryBits.Contracts.Spells;
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Components;
@@ -641,8 +643,8 @@ internal sealed class LearnSpellEffectHandler : IEffectHandler<LearnSpellEffect>
             return false;
         }
 
-        context.Events?.Emit(new SpellEvent(
-            context.Target, EntityHandle.None, spell.Id, SpellEventKind.Learned, context.Tick.Tick));
+        context.Events?.Emit(new ToZone<SpellEvent>(new SpellEvent(
+            context.Target, EntityHandle.None, spell.Id, SpellEventKind.Learned, context.Tick.Tick)));
         return true;
     }
 }

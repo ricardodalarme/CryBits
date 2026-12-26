@@ -1,3 +1,4 @@
+using CryBits.Contracts.Spells;
 using CryBits.Client.Audio;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Events;

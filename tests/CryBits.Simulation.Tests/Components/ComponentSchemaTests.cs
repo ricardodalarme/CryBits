@@ -1,3 +1,4 @@
+using CryBits.Contracts.Spells;
 using CryBits.Contracts.Components;
 using System.Runtime.CompilerServices;
 using MovementComponent = CryBits.Contracts.Components.Movement;

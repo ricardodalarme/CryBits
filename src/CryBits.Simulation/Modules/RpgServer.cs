@@ -248,13 +248,7 @@ public sealed class RpgServer : IServerModule
                 services => new EventTriggerSystem(Optional<VariableStore>(services)), name: SystemNames.EventTriggers),
             static s => s.AddSystem(
                 services => new CombatSystem(Require<PartyRegistry>(services), Optional<VariableStore>(services))),
-            static s => s.AddSystem(
-                services => new SpellSystem(
-                    Require<PartyRegistry>(services),
-                    Optional<VariableStore>(services),
-                    Require<TradeRegistry>(services),
-                    Optional<IGameDay>(services)),
-                name: SystemNames.Spells),
+            static s => s.Game.AddServer<SpellsServer>(),
             static s => s.AddSystem<AggroSystem>(),
             static s => s.AddSystem<NpcBrainSystem>(),
             static s => s.AddSystem<ThreatSystem>(name: SystemNames.Threat),

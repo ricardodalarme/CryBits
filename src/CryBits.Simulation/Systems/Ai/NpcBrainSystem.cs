@@ -1,3 +1,4 @@
+using CryBits.Contracts.Spells;
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;

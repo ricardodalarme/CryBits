@@ -1,3 +1,4 @@
+using CryBits.Contracts.Spells;
 using CryBits.Client.Interface;
 using CryBits.Contracts.Components;
 

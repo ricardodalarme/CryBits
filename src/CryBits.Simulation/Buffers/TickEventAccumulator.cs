@@ -128,7 +128,6 @@ public sealed class TickEventAccumulator : IPhaseEventSink
         Append(events.Read<ChatMessageEvent>());
         Append(events.Read<CommandRejectedEvent>());
         Append(events.Read<DamageDealtEvent>());
-        Append(events.Read<SpellEvent>());
         Append(events.Read<EntityDiedEvent>());
         Append(events.Read<EntityRespawnedEvent>());
         Append(events.Read<ExperienceAwardedEvent>());

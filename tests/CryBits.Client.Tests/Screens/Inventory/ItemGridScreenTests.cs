@@ -1,3 +1,7 @@
+using CryBits.Core.Time;
+using CryBits.Contracts.Modules;
+using CryBits.Contracts.Modules.Wire;
+using CryBits.Contracts.Spells;
 using CryBits.Client;
 using CryBits.Client.Content;
 using CryBits.Client.Events;
@@ -176,10 +180,30 @@ public sealed class ItemGridScreenTests
         fixture.Screens.Bindings.GridDrops[ItemGridNames.Spells](new ItemGridDrop(
             ItemGridNames.Spells, 0, HotbarWindow.HotbarGrid, 3, Split: false));
 
-        FakeClientConnection.SentFrame frame = await fixture.SingleSentAsync(MessageIds.BindSpell);
-        Assert.True(MessageRegistry.TryRead(MessageIds.BindSpell, frame.Payload, out object? decoded));
-        var bind = Assert.IsType<BindSpell>(decoded);
-        Assert.Equal((3, ClientContentFixture.Firebolt.Value), (bind.HotbarSlot, bind.SpellId));
+        var bind = ReadBindSpell(await fixture.SingleSentAsync(MessageIds.ModuleCommand));
+        Assert.Equal((3, ClientContentFixture.Firebolt.Value), (bind.HotbarSlot, bind.Spell.Value));
+    }
+
+    [Fact]
+    public async Task An_interrupted_spell_from_the_spells_module_is_told_in_the_chat()
+    {
+        await using ScreenFixture fixture = await ScreenFixture.StartAsync(InventorySlots());
+        var model = new GameBuilder().Add<RpgShared>().Build();
+        var fact = new SpellEvent(
+            new EntityHandle(7, 1), EntityHandle.None, ClientContentFixture.Firebolt, SpellEventKind.Interrupted, new Tick(101));
+        var payload = new ArrayBufferWriter<byte>(64);
+        Assert.True(MessageRegistry.TryWrite(
+            MessageIds.ModuleEvent,
+            new ModuleEvent(
+                model.Events.NumberOf<SpellEvent>(), 0, ModuleEventAudience.Zone, 101, WireContract.ToBytes(in fact)),
+            payload));
+
+        fixture.Connection.EnqueueRaw(
+            ChannelKind.Control, MessageIds.ModuleEvent, MessageChannel.Control, payload.WrittenSpan.ToArray());
+
+        await fixture.WaitUntilAsync(
+            () => fixture.Screens.Bindings.Values["chat.log"]().Contains("interrupted", StringComparison.Ordinal),
+            "the interrupted spell was never told");
     }
 
     [Fact]
@@ -197,12 +221,11 @@ public sealed class ItemGridScreenTests
             HotbarWindow.HotbarGrid, 0, HotbarWindow.HotbarGrid, 1, Split: false)));
 
         FakeClientConnection.SentFrame item = await fixture.SingleSentAsync(MessageIds.BindHotbar);
-        FakeClientConnection.SentFrame spell = await fixture.SingleSentAsync(MessageIds.BindSpell);
+        FakeClientConnection.SentFrame spell = await fixture.SingleSentAsync(MessageIds.ModuleCommand);
         Assert.True(MessageRegistry.TryRead(MessageIds.BindHotbar, item.Payload, out object? first));
-        Assert.True(MessageRegistry.TryRead(MessageIds.BindSpell, spell.Payload, out object? second));
         var toSecond = Assert.IsType<BindHotbar>(first);
         Assert.Equal((1, 4), (toSecond.HotbarSlot, toSecond.InventorySlot));
-        Assert.Equal(0, Assert.IsType<BindSpell>(second).HotbarSlot);
+        Assert.Equal(0, ReadBindSpell(spell).HotbarSlot);
     }
 
     [Fact]
@@ -770,5 +793,13 @@ public sealed class ItemGridScreenTests
             Assert.True(_cache.Store(revision, hash, _bundle).Success);
             return Task.FromResult(ContentSnapshotLoadResult.Ok(_content, hash));
         }
+    }
+
+    private static BindSpell ReadBindSpell(FakeClientConnection.SentFrame frame)
+    {
+        Assert.True(MessageRegistry.TryRead(MessageIds.ModuleCommand, frame.Payload, out object? decoded));
+        var command = Assert.IsType<ModuleCommand>(decoded);
+        Assert.True(WireContract.TryRead<BindSpell>(command.Payload.Span, null, out var bind));
+        return bind;
     }
 }

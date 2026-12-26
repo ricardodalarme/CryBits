@@ -1,3 +1,5 @@
+using CryBits.Contracts.Modules;
+using CryBits.Contracts.Spells;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Content.Maps;
 using System.Collections.Immutable;
@@ -113,7 +115,7 @@ public sealed class SpellSystemTests
 
         internal void Cast(EntityHandle caster, SpellDefinition spell, EntityHandle target, long tick)
         {
-            Zone.AddCommand(new CastSpellCommand(caster, 1, spell.Id, target));
+            Zone.AddCommand(new PlayerCommand<CastSpell>(caster, 1, new CastSpell(spell.Id, target)));
             Run(tick);
         }
 

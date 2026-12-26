@@ -1,3 +1,4 @@
+using CryBits.Contracts.Spells;
 using CryBits.Contracts.Components;
 
 namespace CryBits.Contracts.Modules;
@@ -14,6 +15,7 @@ public sealed class RpgShared : IGameModule
         ArgumentNullException.ThrowIfNull(game);
         VisitSchemas(new BuilderSink(game));
         game.AddCommand<SetMapNote>();
+        game.Add<Spells.SpellsModule>();
     }
 
     /// <summary>Visits every engine component with its module name and stable number.</summary>

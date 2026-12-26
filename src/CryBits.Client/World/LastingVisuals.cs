@@ -1,3 +1,4 @@
+using CryBits.Contracts.Spells;
 using CryBits.Client.Game;
 using CryBits.Contracts.Components;
 using CryBits.Content.Catalogs;

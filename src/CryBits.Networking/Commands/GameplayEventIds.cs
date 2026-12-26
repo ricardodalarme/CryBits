@@ -52,7 +52,6 @@ public static class GameplayEventIds
         GameplayEventKind.DialogueClosed => MessageIds.DialogueClosed,
         GameplayEventKind.PartyRoster => MessageIds.PartyRoster,
         GameplayEventKind.TradeUpdated => MessageIds.TradeUpdated,
-        GameplayEventKind.SpellNotice => MessageIds.SpellNotice,
         GameplayEventKind.EventCue => MessageIds.EventCue,
         GameplayEventKind.VisualCue => MessageIds.VisualCue,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "The event kind is not declared by the gameplay schema."),
@@ -142,9 +141,6 @@ public static class GameplayEventIds
                 return true;
             case MessageIds.VisualCue:
                 kind = GameplayEventKind.VisualCue;
-                return true;
-            case MessageIds.SpellNotice:
-                kind = GameplayEventKind.SpellNotice;
                 return true;
             default:
                 kind = default;

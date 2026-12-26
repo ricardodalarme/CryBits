@@ -1,3 +1,4 @@
+using CryBits.Contracts.Spells;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Networking.Commands;
@@ -143,8 +144,6 @@ public sealed class GameplayDecodeTests
             (MessageIds.BindHotbar, new BindHotbar(actor, 23, 0, 1), b => b.Get<BindHotbarCommand>().Length),
             (MessageIds.DialogueChoose, new DialogueChoose(actor, 24, 1, -1), b => b.Get<DialogueChooseCommand>().Length),
             (MessageIds.CancelStatus, new CancelStatus(actor, 25, Guid.Parse("e2203000-0000-4000-8000-000000000002")), b => b.Get<CancelStatusCommand>().Length),
-            (MessageIds.CastSpell, new CastSpell(actor, 26, Guid.Parse("e2203000-0000-4000-8000-000000000003"), 0), b => b.Get<CastSpellCommand>().Length),
-            (MessageIds.BindSpell, new BindSpell(actor, 27, 0, Guid.Parse("e2203000-0000-4000-8000-000000000003")), b => b.Get<BindSpellCommand>().Length),
             (MessageIds.EventInteract, new EventInteract(actor, 28, 0), b => b.Get<EventInteractCommand>().Length),
             (MessageIds.EventAnswer, new EventAnswer(actor, 29, 0, -1), b => b.Get<EventAnswerCommand>().Length),
         };
@@ -170,10 +169,10 @@ public sealed class GameplayDecodeTests
         var decoder = Decoder(harness);
         object[] payloads =
         [
-            new CastSpell(first, 1, Guid.Parse("e2203000-0000-4000-8000-000000000003"), first),
+            new Interact(first, 1, first),
             new Attack(first, 2, first),
         ];
-        ushort[] ids = [MessageIds.CastSpell, MessageIds.Attack];
+        ushort[] ids = [MessageIds.Interact, MessageIds.Attack];
 
         for (var index = 0; index < ids.Length; index++)
         {
@@ -181,7 +180,7 @@ public sealed class GameplayDecodeTests
             Assert.Equal(CommandDecodeStatus.Decoded, decoder.Decode(frame, buffer));
         }
 
-        Assert.Equal(harness.LocalPlayer, buffer.Get<CastSpellCommand>()[0].Target);
+        Assert.Equal(harness.LocalPlayer, buffer.Get<InteractCommand>()[0].Target);
         Assert.Equal(harness.LocalPlayer, buffer.Get<AttackCommand>()[0].Target);
     }
 
@@ -441,8 +440,6 @@ public sealed class GameplayDecodeTests
         TradeConfirm confirm => confirm.Sequence,
         TradeCancel cancel => cancel.Sequence,
         CancelStatus cancel => cancel.Sequence,
-        CastSpell cast => cast.Sequence,
-        BindSpell bind => bind.Sequence,
         EventInteract use => use.Sequence,
         EventAnswer answer => answer.Sequence,
         _ => 0,

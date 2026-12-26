@@ -1,3 +1,4 @@
+using CryBits.Contracts.Spells;
 using CryBits.Client.Commands;
 using CryBits.Client.Connection;
 using CryBits.Client.Events;
@@ -252,30 +253,24 @@ public sealed class ClientCommands : ICommandSink
     /// <returns>Success when the request was sent.</returns>
     public Task<ClientCommandResult> CastSpellAsync(
         ContentId<SpellDefinition> spellId, EntityKey target, CancellationToken cancellationToken = default) =>
-        target.IsEmpty || !_runtime.Synchronizer.World.TryGet(target, out _)
-            ? SendAsync((actor, sequence) => new CastSpellCommand(actor, sequence, spellId, EntityHandle.None), "spell cast", cancellationToken)
-            : SendTargetAsync(target, (actor, sequence, handle) => new CastSpellCommand(actor, sequence, spellId, handle), "spell cast", cancellationToken);
+        SendModuleCommandAsync(
+            new CastSpell(
+                spellId,
+                !target.IsEmpty && _runtime.Synchronizer.World.TryGet(target, out ReplicaEntity? aimed)
+                    ? new EntityHandle(aimed.WireId.Value, 1)
+                    : EntityHandle.None),
+            cancellationToken);
 
     /// <summary>Requests that a known spell be put on a hotbar position.</summary>
     /// <param name="hotbarSlot">The hotbar position.</param>
     /// <param name="spellId">The spell.</param>
     /// <param name="cancellationToken">Cancels the send.</param>
     /// <returns>Success when the request was sent.</returns>
-    public async Task<ClientCommandResult> BindSpellAsync(
+    public Task<ClientCommandResult> BindSpellAsync(
         int hotbarSlot,
         ContentId<SpellDefinition> spellId,
-        CancellationToken cancellationToken = default)
-    {
-        if (!_session.CanSendCommands || _link.Connection is null)
-        {
-            return ClientCommandResult.Fail("The session is not live.");
-        }
-
-        return await SendCommandAsync(
-            (actor, sequence) => new BindSpellCommand(actor, sequence, hotbarSlot, spellId),
-            "spell binding",
-            cancellationToken).ConfigureAwait(false);
-    }
+        CancellationToken cancellationToken = default) =>
+        SendModuleCommandAsync(new BindSpell(hotbarSlot, spellId), cancellationToken);
 
     /// <summary>Picks up an item lying on the ground.</summary>
     public Task<ClientCommandResult> PickUpAsync(EntityKey groundItem, CancellationToken cancellationToken = default) =>

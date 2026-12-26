@@ -166,6 +166,9 @@ event; the server skips an event whose entity handle is not visible to that obse
 emitter refuses an envelope over the control-channel limit. The client runs the registered
 `HandleEvent` handlers and falls back to a system chat line when none is registered.
 
+The engine's spells are built this way: `SpellsModule` adds the commands and the event, `SpellsServer`
+adds the system, and the client handles `SpellEvent` like any module's event.
+
 A component is declared once, on its struct, and saving, sending and hashing read that declaration:
 
 ```csharp

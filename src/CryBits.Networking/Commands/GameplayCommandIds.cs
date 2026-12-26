@@ -51,8 +51,6 @@ public static class GameplayCommandIds
         GameplayCommandKind.BindHotbar => MessageIds.BindHotbar,
         GameplayCommandKind.DialogueChoose => MessageIds.DialogueChoose,
         GameplayCommandKind.CancelStatus => MessageIds.CancelStatus,
-        GameplayCommandKind.CastSpell => MessageIds.CastSpell,
-        GameplayCommandKind.BindSpell => MessageIds.BindSpell,
         GameplayCommandKind.EventInteract => MessageIds.EventInteract,
         GameplayCommandKind.EventAnswer => MessageIds.EventAnswer,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "The command kind is not declared by the gameplay schema."),
@@ -142,12 +140,6 @@ public static class GameplayCommandIds
                 return true;
             case MessageIds.CancelStatus:
                 kind = GameplayCommandKind.CancelStatus;
-                return true;
-            case MessageIds.CastSpell:
-                kind = GameplayCommandKind.CastSpell;
-                return true;
-            case MessageIds.BindSpell:
-                kind = GameplayCommandKind.BindSpell;
                 return true;
             case MessageIds.EventInteract:
                 kind = GameplayCommandKind.EventInteract;

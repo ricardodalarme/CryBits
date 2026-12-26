@@ -1,3 +1,4 @@
+using CryBits.Contracts.Spells;
 using CryBits.Client.Tests.Replication;
 using CryBits.Client.World;
 using CryBits.Contracts.Components;
@@ -114,7 +115,7 @@ public sealed class LastingVisualsTests
 
     private static byte[] Casting(ContentId<SpellDefinition> preparing, (int X, int Y, int Vx, int Vy)[] shots)
     {
-        var casting = Contracts.Components.Casting.Empty.Begin(preparing, default, 0, 0, 0, 0);
+        var casting = Contracts.Spells.Casting.Empty.Begin(preparing, default, 0, 0, 0, 0);
         for (var index = 0; index < shots.Length; index++)
         {
             var (x, y, vx, vy) = shots[index];

@@ -1,3 +1,4 @@
+using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
@@ -38,6 +39,14 @@ public interface IClientEventSink
     /// <summary>Shows one line to the player.</summary>
     /// <param name="message">The text to show.</param>
     void Log(string message);
+
+    /// <summary>The client's key of an entity an event names, or an empty key when it names none.</summary>
+    /// <param name="entity">A handle from the event.</param>
+    EntityKey KeyOf(EntityHandle entity);
+
+    /// <summary>Tells the screens, sounds and effects that something happened.</summary>
+    /// <param name="raised">What happened.</param>
+    void Publish(ClientEvent raised);
 
     /// <summary>The game's text for a key, so a module's messages can be translated.</summary>
     /// <param name="key">The localization key.</param>

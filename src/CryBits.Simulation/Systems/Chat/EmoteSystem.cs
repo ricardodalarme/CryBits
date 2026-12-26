@@ -1,3 +1,4 @@
+using CryBits.Contracts.Spells;
 using CryBits.Simulation.Systems.Common;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;

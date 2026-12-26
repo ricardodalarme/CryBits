@@ -1,8 +1,11 @@
+using CryBits.Contracts.Spells;
 using CryBits.Simulation.Systems.Quests;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Commands;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
+using CryBits.Contracts.Modules;
+using CryBits.Simulation.Modules;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Core.Ids;
@@ -65,6 +68,8 @@ namespace CryBits.Simulation.Systems.Spells;
     Before = [typeof(EffectSystem)],
     RunsBefore = [SystemNames.VitalsRegen, SystemNames.CustomVitals],
     Cadence = 1)]
+[Handles(typeof(CastSpell))]
+[Handles(typeof(BindSpell))]
 public sealed class SpellSystem : ISystem
 {
     private const int LevelCheckTicks = 10;
@@ -118,23 +123,23 @@ public sealed class SpellSystem : ISystem
 
         if (context.Commands is { } commands)
         {
-            var binds = commands.Get<BindSpellCommand>();
+            var binds = commands.Get<PlayerCommand<BindSpell>>();
             for (var i = 0; i < binds.Length; i++)
             {
                 Bind(context, world, binds[i]);
             }
 
-            var casts = commands.Get<CastSpellCommand>();
+            var casts = commands.Get<PlayerCommand<CastSpell>>();
             for (var i = 0; i < casts.Length; i++)
             {
                 var command = casts[i];
-                if (!context.Content.Definitions.Spells.TryGet(command.SpellId, out var spell))
+                if (!context.Content.Definitions.Spells.TryGet(command.Command.Spell, out var spell))
                 {
                     Reject(context, command.Actor, command.Sequence, CommandRejectionReason.UnknownSpell);
                     continue;
                 }
 
-                if (!TryStart(context, world, command.Actor, spell, command.Target, command.Sequence, out var reason))
+                if (!TryStart(context, world, command.Actor, spell, command.Command.Target, command.Sequence, out var reason))
                 {
                     Reject(context, command.Actor, command.Sequence, reason);
                 }
@@ -153,32 +158,39 @@ public sealed class SpellSystem : ISystem
             {
                 if (spell.LearnAtLevel > 0 && spell.LearnAtLevel <= level && SpellRules.TryTeach(world, player, spell))
                 {
-                    context.Events?.Emit(new SpellEvent(
-                        player, EntityHandle.None, spell.Id, SpellEventKind.Learned, context.Tick.Tick));
+                    context.Events?.Emit(new ToZone<SpellEvent>(new SpellEvent(
+                        player, EntityHandle.None, spell.Id, SpellEventKind.Learned, context.Tick.Tick)));
                 }
             }
         }
     }
 
-    private static void Bind(in SystemContext context, World world, in BindSpellCommand command)
+    private static void Bind(in SystemContext context, World world, in PlayerCommand<BindSpell> command)
     {
+        var (slot, spellId) = command.Command;
+        if ((uint)slot >= HotbarState.Capacity)
+        {
+            Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState);
+            return;
+        }
+
         if (!world.Entities.IsAlive(command.Actor)
             || !world.Has<HotbarState>(command.Actor)
             || !world.Has<Spellbook>(command.Actor)
-            || world.Read<Spellbook>(command.Actor).IndexOf(command.SpellId) < 0)
+            || world.Read<Spellbook>(command.Actor).IndexOf(spellId) < 0)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.UnknownSpell);
             return;
         }
 
-        var binding = new HotbarSlot(new ContentId<ItemDefinition>(command.SpellId.Value), SlotType.Spell);
-        if (world.Read<HotbarState>(command.Actor).Get(command.HotbarSlot).Equals(binding))
+        var binding = new HotbarSlot(new ContentId<ItemDefinition>(spellId.Value), SlotType.Spell);
+        if (world.Read<HotbarState>(command.Actor).Get(slot).Equals(binding))
         {
             return;
         }
 
         using var write = world.Write<HotbarState>(command.Actor);
-        write.Value = write.Value.With(command.HotbarSlot, binding);
+        write.Value = write.Value.With(slot, binding);
     }
 
     /// <summary>Checks a request and either starts the cast time or casts at once.</summary>
@@ -210,7 +222,7 @@ public sealed class SpellSystem : ISystem
                 spell.Id, target, tick, tick + spell.CastTicks, position.World.X, position.World.Y);
         }
 
-        context.Events?.Emit(new SpellEvent(caster, target, spell.Id, SpellEventKind.Started, context.Tick.Tick));
+        context.Events?.Emit(new ToZone<SpellEvent>(new SpellEvent(caster, target, spell.Id, SpellEventKind.Started, context.Tick.Tick)));
         return true;
     }
 
@@ -477,8 +489,8 @@ public sealed class SpellSystem : ISystem
             if (!context.Content.Definitions.Spells.TryGet(casting.Spell, out var spell) || Broken(context, world, caster, casting, spell))
             {
                 Stop(world, caster);
-                context.Events?.Emit(new SpellEvent(
-                    caster, casting.Target, casting.Spell, SpellEventKind.Interrupted, context.Tick.Tick));
+                context.Events?.Emit(new ToZone<SpellEvent>(new SpellEvent(
+                    caster, casting.Target, casting.Spell, SpellEventKind.Interrupted, context.Tick.Tick)));
                 continue;
             }
 
@@ -498,8 +510,8 @@ public sealed class SpellSystem : ISystem
             else
             {
                 context.Events?.Emit(new CommandRejectedEvent(caster, 0, reason, context.Tick.Tick));
-                context.Events?.Emit(new SpellEvent(
-                    caster, casting.Target, casting.Spell, SpellEventKind.Interrupted, context.Tick.Tick));
+                context.Events?.Emit(new ToZone<SpellEvent>(new SpellEvent(
+                    caster, casting.Target, casting.Spell, SpellEventKind.Interrupted, context.Tick.Tick)));
             }
         }
     }
@@ -546,7 +558,7 @@ public sealed class SpellSystem : ISystem
         Pay(context, world, caster, spell);
         StartCooldown(context, world, caster, spell, tick + spell.CooldownTicks);
         var position = Face(world, caster, target);
-        context.Events?.Emit(new SpellEvent(caster, target, spell.Id, SpellEventKind.Cast, context.Tick.Tick));
+        context.Events?.Emit(new ToZone<SpellEvent>(new SpellEvent(caster, target, spell.Id, SpellEventKind.Cast, context.Tick.Tick)));
         Enqueue(context, caster, caster, spell.CasterEffects);
 
         if (spell.ProjectileSpeed > 0)

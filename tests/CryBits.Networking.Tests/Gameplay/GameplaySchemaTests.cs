@@ -19,7 +19,7 @@ public sealed class GameplaySchemaTests
     {
         Assert.Equal(11, GameplayCommandIds.First);
         Assert.Equal(62, GameplayCommandIds.Last);
-        Assert.Equal(28, Enum.GetValues<GameplayCommandKind>().Length);
+        Assert.Equal(26, Enum.GetValues<GameplayCommandKind>().Length);
 
         int expected = GameplayCommandIds.First;
         foreach (GameplayCommandKind kind in Enum.GetValues<GameplayCommandKind>())
@@ -35,7 +35,7 @@ public sealed class GameplaySchemaTests
                 47 => 50,
                 51 => 54,
                 54 => 57,
-                59 => 61,
+                57 => 61,
                 _ => expected + 1,
             };
         }
@@ -48,7 +48,7 @@ public sealed class GameplaySchemaTests
     {
         Assert.Equal(30, GameplayEventIds.First);
         Assert.Equal(64, GameplayEventIds.Last);
-        Assert.Equal(25, Enum.GetValues<GameplayEventKind>().Length);
+        Assert.Equal(24, Enum.GetValues<GameplayEventKind>().Length);
 
         int expected = GameplayEventIds.First;
         foreach (GameplayEventKind kind in Enum.GetValues<GameplayEventKind>())
@@ -56,14 +56,13 @@ public sealed class GameplaySchemaTests
             Assert.Equal(expected, GameplayEventIds.MessageId(kind));
             Assert.True(GameplayEventIds.TryGetKind((ushort)expected, out GameplayEventKind actual));
             Assert.Equal(kind, actual);
-            // 46, 47, 50, 51, 57..59, 61 and 62 are commands.
+            // 46, 47, 50, 51, 57, 61 and 62 are commands.
             expected = expected switch
             {
                 45 => 48,
                 49 => 52,
                 53 => 55,
-                56 => 60,
-                60 => 63,
+                56 => 63,
                 _ => expected + 1,
             };
         }
@@ -104,7 +103,7 @@ public sealed class GameplaySchemaTests
 
         Assert.True(ids.Add(GameplayEventIds.KeyframeRequest));
         Assert.True(ids.Add(GameplayEventIds.KeyframeResponse));
-        Assert.Equal(55, ids.Count);
+        Assert.Equal(52, ids.Count);
     }
 
     [Fact]
