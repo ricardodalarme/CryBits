@@ -128,7 +128,7 @@ public sealed class ModuleDefinitionFileTests : IDisposable
 
         session.Apply(new UpdateDefinitionEdit<ItemDefinition>(item.Id, item with { Price = item.Price + 1 }));
         Assert.True(session.TryGetDraftSnapshot(out var draft));
-        Assert.NotNull(draft.Definitions.GetModuleCatalog(typeof(OreDefinition)));
+        Assert.NotNull(draft.Definitions.Find(typeof(OreDefinition)));
         var saved = await session.SaveAsync(TestContext.Current.CancellationToken);
 
         Assert.Equal(EditorSaveOutcome.Saved, saved.Outcome);

@@ -12,6 +12,7 @@ namespace CryBits.Content.Definitions;
 /// sits in the equipment window, and which layer of the character's look it draws. A slot with
 /// <see cref="Copies"/> two allows two items of the same category to be worn at once.
 /// </remarks>
+[Definition("slot", List = "equipmentSlots", Title = "Slots")]
 public sealed record EquipmentSlotDefinition : Definition<EquipmentSlotDefinition>
 {
     /// <summary>The highest number of content-defined equipment slots one game can hold.</summary>

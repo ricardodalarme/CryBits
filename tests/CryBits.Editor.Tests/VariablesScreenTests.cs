@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using Avalonia.Headless;
 using CryBits.Content.Definitions;
 using CryBits.Editor.Composition;
@@ -41,17 +42,17 @@ public sealed class VariablesScreenTests : IDisposable
 
         var defs = (DefinitionEditorViewModel)shell.Modules.Single(m => m.Id == "definitions");
         shell.SelectedModule = defs;
-        defs.SelectedKind = DefinitionEditorKind.Variable;
+        defs.SelectedKind = ContentType.Of<VariableDefinition>();
         AvaloniaTestHost.Pump();
 
         defs.StartNew();
         AvaloniaTestHost.Pump();
 
-        defs.VariableForm.SetValue("Name", "Guild banner");
-        defs.VariableForm.SetValue("Key", "guild_banner");
-        defs.VariableForm.SetValue("Kind", VariableType.Number);
-        defs.VariableForm.SetValue("Scope", VariableScope.World);
-        defs.VariableForm.SetValue("DefaultNumber", 0);
+        defs.Form<VariableDefinition>().SetValue("Name", "Guild banner");
+        defs.Form<VariableDefinition>().SetValue("Key", "guild_banner");
+        defs.Form<VariableDefinition>().SetValue("Kind", VariableType.Number);
+        defs.Form<VariableDefinition>().SetValue("Scope", VariableScope.World);
+        defs.Form<VariableDefinition>().SetValue("DefaultNumber", 0);
         defs.Save();
         AvaloniaTestHost.Pump();
 

@@ -23,6 +23,7 @@ namespace CryBits.Content.Definitions;
 /// reserved for the engine's own attributes.
 /// </para>
 /// </remarks>
+[Definition("stat", List = "stats", Title = "Stats")]
 public sealed record StatDefinition : Definition<StatDefinition>
 {
     /// <summary>The highest number of content-defined stats one game can hold.</summary>

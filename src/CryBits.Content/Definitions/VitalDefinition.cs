@@ -34,6 +34,7 @@ public readonly record struct VitalRegenRules(int Amount = 0, int PercentPerMill
 /// this definition; each has a colour, a maximum, a starting amount, what happens at zero, regeneration
 /// rules for combat, resting and moving, and optional decay.
 /// </remarks>
+[Definition("vital", List = "vitals", Title = "Vitals")]
 public sealed record VitalDefinition : Definition<VitalDefinition>
 {
     /// <summary>The highest number of content-defined vitals one game can hold.</summary>

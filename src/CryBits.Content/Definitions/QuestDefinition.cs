@@ -10,6 +10,7 @@ namespace CryBits.Content.Definitions;
     NameHelp = "The quest name players read in their quest log.",
     DescriptionHelp = "A short sentence that explains the goal of the quest.",
     Groups = ["General", "Requirements", "Objectives", "Rewards"])]
+[Definition("quest", List = "quests", Title = "Quests")]
 public sealed record QuestDefinition : Definition<QuestDefinition>
 {
     /// <summary>The most objectives one quest can have.</summary>

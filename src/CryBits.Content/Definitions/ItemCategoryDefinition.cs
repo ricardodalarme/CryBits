@@ -9,6 +9,7 @@ namespace CryBits.Content.Definitions;
 /// A rule that applies to a category also applies to its children, so a rule for <c>weapon</c> covers
 /// <c>sword</c>. The category can appear as a filter in the inventory, shop and auction house.
 /// </remarks>
+[Definition("category", List = "itemCategories", Title = "Categories")]
 public sealed record ItemCategoryDefinition : Definition<ItemCategoryDefinition>
 {
     /// <summary>The highest number of item categories one game can hold.</summary>

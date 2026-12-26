@@ -11,6 +11,7 @@ namespace CryBits.Content.Definitions;
     NameHelp = "The shop name players read when they open it.",
     DescriptionHelp = "A short sentence about what the shop sells.",
     Groups = ["General", "Stock", "Access"])]
+[Definition("shop", List = "shops", Title = "Shops")]
 public sealed record ShopDefinition : Definition<ShopDefinition>
 {
     private readonly ImmutableArray<ShopItem> _items = [];

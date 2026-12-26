@@ -298,7 +298,7 @@ public sealed class ProjectFolder
                      .Distinct()
                      .OrderBy(static candidate => candidate.FullName, StringComparer.Ordinal))
         {
-            var name = DefinitionTypeNames.Of(type);
+            var name = ContentType.Of(type).Name;
             if (!names.Add(name))
             {
                 errors.Add(
@@ -332,7 +332,7 @@ public sealed class ProjectFolder
                     continue;
                 }
 
-                var id = ModuleDefinitionCatalogs.IdOf(definition);
+                var id = ContentType.Of(definition.GetType()).IdOf(definition);
                 if (id == Guid.Empty)
                 {
                     errors.Add($"{relative}: field 'id' is empty. Give it a new UUID.");
@@ -349,7 +349,7 @@ public sealed class ProjectFolder
                 items.Add(definition);
             }
 
-            definitions = definitions.WithModuleCatalog(ModuleDefinitionCatalogs.Create(type, items));
+            definitions = definitions.WithCatalog(ContentType.Of(type).CreateCatalog(items));
         }
 
         if (errors.Count > 0)
@@ -376,9 +376,9 @@ public sealed class ProjectFolder
 
         foreach (var type in types.OrderBy(static candidate => candidate.FullName, StringComparer.Ordinal))
         {
-            var name = DefinitionTypeNames.Of(type);
-            var before = DefinitionsById(Snapshot.Definitions.GetModuleCatalog(type));
-            var after = DefinitionsById(draft.Definitions.GetModuleCatalog(type));
+            var name = ContentType.Of(type).Name;
+            var before = DefinitionsById(Snapshot.Definitions.Find(type));
+            var after = DefinitionsById(draft.Definitions.Find(type));
             if (before.Count == 0 && after.Count == 0)
             {
                 continue;
@@ -432,7 +432,7 @@ public sealed class ProjectFolder
 
         foreach (var definition in catalog.Definitions)
         {
-            definitions[ModuleDefinitionCatalogs.IdOf(definition)] = definition;
+            definitions[ContentType.Of(definition.GetType()).IdOf(definition)] = definition;
         }
 
         return definitions;
@@ -450,7 +450,7 @@ public sealed class ProjectFolder
         }
 
         // Writing a second file with the same id would stop the project from opening.
-        if (Files($"definitions/{DefinitionTypeNames.Of(type)}").FirstOrDefault(found => Holds(found, id)) is { } renamed)
+        if (Files($"definitions/{ContentType.Of(type).Name}").FirstOrDefault(found => Holds(found, id)) is { } renamed)
         {
             _moduleFiles[(type, id)] = renamed;
             return renamed;

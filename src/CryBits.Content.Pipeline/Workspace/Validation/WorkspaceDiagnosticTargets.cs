@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Diagnostics;
@@ -94,24 +95,13 @@ internal static class WorkspaceDiagnosticTargets
             return false;
         }
 
-        var kind = parts[0] switch
-        {
-            "class" => DefinitionKind.Class,
-            "item" => DefinitionKind.Item,
-            "npc" => DefinitionKind.Npc,
-            "shop" => DefinitionKind.Shop,
-            "tileset" => DefinitionKind.Tileset,
-            "dialogue" => DefinitionKind.Dialogue,
-            "quest" => DefinitionKind.Quest,
-            _ => DefinitionKind.None,
-        };
-
-        if (kind == DefinitionKind.None)
+        var type = ContentType.BuiltIn.FirstOrDefault(candidate => candidate.Name == parts[0]);
+        if (type is null)
         {
             return false;
         }
 
-        path = DocumentPath.ForDefinition(kind, id);
+        path = DocumentPath.Definition(type, id);
         return true;
     }
 }

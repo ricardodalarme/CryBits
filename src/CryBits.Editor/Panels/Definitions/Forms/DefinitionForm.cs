@@ -255,7 +255,7 @@ public sealed class DefinitionForm : ViewModelBase
             return null;
         }
 
-        return DefinitionEditFactory.Remove(_definitionType, _id);
+        return DefinitionEdit.Remove(ContentType.Of(_definitionType), _id);
     }
 
     private void OnSessionStateChanged(object? sender, EventArgs e)
@@ -563,8 +563,8 @@ public sealed class DefinitionForm : ViewModelBase
             return next;
         }
         WorkspaceEdit definitionEdit = _isNew || !_existsInDraft
-            ? DefinitionEditFactory.Add(_definitionType, next)
-            : DefinitionEditFactory.Update(_definitionType, _id, next);
+            ? DefinitionEdit.Add(next)
+            : DefinitionEdit.Update(_id, next);
         var all = new List<WorkspaceEdit>(extra.Count + 1);
         all.AddRange(extra);
         all.Add(definitionEdit);
@@ -1086,7 +1086,7 @@ public sealed class DefinitionForm : ViewModelBase
                 break;
 
             case DefinitionReferenceKind.Definition when spec.ReferenceType is { } target:
-                foreach (var definition in DefinitionCatalogs.All(_draft, target))
+                foreach (var definition in ContentType.Of(target).Items(_draft.Definitions))
                 {
                     var id = ReadId(definition);
                     var name = ReadName(definition);
@@ -1384,109 +1384,5 @@ public sealed class DefinitionForm : ViewModelBase
     {
         var property = definition.GetType().GetProperty("Name");
         return property?.GetValue(definition) is LocalizationKey key ? key : LocalizationKey.Empty;
-    }
-
-    /// <summary>Creates typed workspace edits for any definition type through reflection.</summary>
-    internal static class DefinitionEditFactory
-    {
-        /// <summary>Creates an add edit.</summary>
-        public static WorkspaceEdit Add(Type definitionType, object definition) =>
-            Invoke(nameof(AddCore), definitionType, [definition]);
-
-        /// <summary>Creates an update edit.</summary>
-        public static WorkspaceEdit Update(Type definitionType, Guid id, object definition) =>
-            Invoke(nameof(UpdateCore), definitionType, [CreateContentId(definitionType, id), definition]);
-
-        /// <summary>Creates a remove edit.</summary>
-        public static WorkspaceEdit Remove(Type definitionType, Guid id) =>
-            Invoke(nameof(RemoveCore), definitionType, [CreateContentId(definitionType, id)]);
-
-        private static WorkspaceEdit Invoke(string name, Type definitionType, object?[] arguments)
-        {
-            var method = typeof(DefinitionEditFactory).GetMethod(name, BindingFlags.Static | BindingFlags.NonPublic)!
-                .MakeGenericMethod(definitionType);
-            try
-            {
-                return (WorkspaceEdit)method.Invoke(null, arguments)!;
-            }
-            catch (TargetInvocationException exception) when (exception.InnerException is not null)
-            {
-                throw exception.InnerException;
-            }
-        }
-
-        private static object CreateContentId(Type definitionType, Guid id)
-        {
-            var idType = typeof(ContentId<>).MakeGenericType(definitionType);
-            return Activator.CreateInstance(idType, id)!;
-        }
-
-        private static WorkspaceEdit AddCore<T>(T definition)
-            where T : Definition<T> =>
-            new AddDefinitionEdit<T>(definition);
-
-        private static WorkspaceEdit UpdateCore<T>(ContentId<T> id, T definition)
-            where T : Definition<T> =>
-            new UpdateDefinitionEdit<T>(id, definition);
-
-        private static WorkspaceEdit RemoveCore<T>(ContentId<T> id)
-            where T : Definition<T> =>
-            new RemoveDefinitionEdit<T>(id);
-    }
-}
-
-/// <summary>Reads the module catalogs of a snapshot without knowing their definition type at compile time.</summary>
-internal static class DefinitionCatalogs
-{
-    public static IEnumerable<object> All(ContentSnapshot snapshot, Type definitionType)
-    {
-        ArgumentNullException.ThrowIfNull(snapshot);
-        var set = snapshot.Definitions;
-        object? catalog = null;
-        if (definitionType == typeof(ClassDefinition))
-        {
-            catalog = set.Classes;
-        }
-        else if (definitionType == typeof(ItemDefinition))
-        {
-            catalog = set.Items;
-        }
-        else if (definitionType == typeof(NpcDefinition))
-        {
-            catalog = set.Npcs;
-        }
-        else if (definitionType == typeof(ShopDefinition))
-        {
-            catalog = set.Shops;
-        }
-        else if (definitionType == typeof(TilesetDefinition))
-        {
-            catalog = set.Tilesets;
-        }
-        else
-        {
-            var method = typeof(DefinitionSet).GetMethod(nameof(DefinitionSet.Get))!
-                .MakeGenericMethod(definitionType);
-            catalog = method.Invoke(set, null);
-        }
-
-        if (catalog is null)
-        {
-            yield break;
-        }
-
-        var items = catalog.GetType().GetProperty("Items")?.GetValue(catalog) as System.Collections.IEnumerable;
-        if (items is null)
-        {
-            yield break;
-        }
-
-        foreach (var item in items)
-        {
-            if (item is not null)
-            {
-                yield return item;
-            }
-        }
     }
 }

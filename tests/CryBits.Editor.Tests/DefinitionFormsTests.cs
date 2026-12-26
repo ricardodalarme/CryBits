@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using Avalonia;
 using Avalonia.Automation;
 using Avalonia.Controls;
@@ -37,7 +38,7 @@ public sealed class DefinitionFormsTests
         using var module = new DefinitionEditorViewModel(
             assetName: id => id == EditorTestData.IconId ? "icon.png" : "tiles.png");
         module.AttachSession(session);
-        module.SelectedKind = DefinitionEditorKind.Item;
+        module.SelectedKind = ContentType.Of<ItemDefinition>();
         var view = new DefinitionModuleView { DataContext = module };
         var window = new Window { Content = view, Width = 1440, Height = 900 };
         window.Show();
@@ -137,7 +138,7 @@ public sealed class DefinitionFormsTests
         using var session = new EditorWorkspaceSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
-        module.SelectedKind = DefinitionEditorKind.Dialogue;
+        module.SelectedKind = ContentType.Of<DialogueDefinition>();
         module.StartNew();
         var dialogueId = module.DialogueForm.Id;
         var view = new DefinitionModuleView { DataContext = module };
@@ -181,9 +182,9 @@ public sealed class DefinitionFormsTests
         Assert.Equal("Follow me.", draft.Localization.Get(dialogue.Nodes[0].Choices[0].Text));
 
         // Switch to quests: the property grid shows the generated quest fields.
-        module.SelectedKind = DefinitionEditorKind.Quest;
+        module.SelectedKind = ContentType.Of<QuestDefinition>();
         module.StartNew();
-        var questId = module.QuestForm.Id;
+        var questId = module.Form<QuestDefinition>().Id;
         AvaloniaTestHost.Pump();
         var grid = Assert.IsType<PropertyGrid>(view.FindControl<PropertyGrid>("DefinitionPropertyGrid"));
         Assert.NotNull(CellFor(grid, "Name"));
@@ -253,55 +254,55 @@ public sealed class DefinitionFormsTests
             var module = Assert.IsType<DefinitionEditorViewModel>(
                 shell.Modules.Single(static candidate => candidate.Id == "definitions"));
 
-            module.SelectedKind = DefinitionEditorKind.Class;
+            module.SelectedKind = ContentType.Of<ClassDefinition>();
             var classEntry = module.Definitions[0];
             module.SelectedDefinition = classEntry;
-            var classStrength = (int)module.ClassForm.GetValue("BaseStats.Strength")!;
-            module.ClassForm.SetValue("BaseStats.Strength", classStrength + 2);
-            Assert.Equal(classStrength + 2, module.ClassForm.GetValue("BaseStats.Strength"));
+            var classStrength = (int)module.Form<ClassDefinition>().GetValue("BaseStats.Strength")!;
+            module.Form<ClassDefinition>().SetValue("BaseStats.Strength", classStrength + 2);
+            Assert.Equal(classStrength + 2, module.Form<ClassDefinition>().GetValue("BaseStats.Strength"));
             shell.Undo();
             AvaloniaTestHost.Pump();
-            Assert.Equal(classStrength, module.ClassForm.GetValue("BaseStats.Strength"));
+            Assert.Equal(classStrength, module.Form<ClassDefinition>().GetValue("BaseStats.Strength"));
             shell.Redo();
             AvaloniaTestHost.Pump();
-            Assert.Equal(classStrength + 2, module.ClassForm.GetValue("BaseStats.Strength"));
+            Assert.Equal(classStrength + 2, module.Form<ClassDefinition>().GetValue("BaseStats.Strength"));
 
-            module.SelectedKind = DefinitionEditorKind.Item;
+            module.SelectedKind = ContentType.Of<ItemDefinition>();
             var itemEntry = module.Definitions[0];
             module.SelectedDefinition = itemEntry;
-            var price = (int)module.ItemForm.GetValue("Price")!;
-            module.ItemForm.SetValue("Price", price + 3);
+            var price = (int)module.Form<ItemDefinition>().GetValue("Price")!;
+            module.Form<ItemDefinition>().SetValue("Price", price + 3);
             shell.Undo();
             shell.Redo();
-            Assert.Equal(price + 3, module.ItemForm.GetValue("Price"));
+            Assert.Equal(price + 3, module.Form<ItemDefinition>().GetValue("Price"));
 
-            module.SelectedKind = DefinitionEditorKind.Npc;
+            module.SelectedKind = ContentType.Of<NpcDefinition>();
             var npcEntry = module.Definitions[0];
             module.SelectedDefinition = npcEntry;
-            var speed = (int)module.NpcForm.GetValue("MovementSpeed")!;
-            module.NpcForm.SetValue("MovementSpeed", speed + 1);
+            var speed = (int)module.Form<NpcDefinition>().GetValue("MovementSpeed")!;
+            module.Form<NpcDefinition>().SetValue("MovementSpeed", speed + 1);
             shell.Undo();
             shell.Redo();
-            Assert.Equal(speed + 1, module.NpcForm.GetValue("MovementSpeed"));
+            Assert.Equal(speed + 1, module.Form<NpcDefinition>().GetValue("MovementSpeed"));
 
-            module.SelectedKind = DefinitionEditorKind.Shop;
+            module.SelectedKind = ContentType.Of<ShopDefinition>();
             var shopEntry = module.Definitions[0];
             module.SelectedDefinition = shopEntry;
-            var stock = Assert.IsType<PropertyGridListValue>(module.ShopForm.GetValue("Items"));
+            var stock = Assert.IsType<PropertyGridListValue>(module.Form<ShopDefinition>().GetValue("Items"));
             var rows = stock.Rows.Select(static row => new PropertyGridListRow([.. row.Values])).ToArray();
             var buyPrice = (int)rows[0].Values[1]!;
             rows[0].Values[1] = buyPrice + 4;
-            module.ShopForm.SetValue("Items", new PropertyGridListValue(rows));
+            module.Form<ShopDefinition>().SetValue("Items", new PropertyGridListValue(rows));
             shell.Undo();
             AvaloniaTestHost.Pump();
             Assert.Equal(
                 buyPrice,
-                Assert.IsType<PropertyGridListValue>(module.ShopForm.GetValue("Items")).Rows[0].Values[1]);
+                Assert.IsType<PropertyGridListValue>(module.Form<ShopDefinition>().GetValue("Items")).Rows[0].Values[1]);
             shell.Redo();
             AvaloniaTestHost.Pump();
             Assert.Equal(
                 buyPrice + 4,
-                Assert.IsType<PropertyGridListValue>(module.ShopForm.GetValue("Items")).Rows[0].Values[1]);
+                Assert.IsType<PropertyGridListValue>(module.Form<ShopDefinition>().GetValue("Items")).Rows[0].Values[1]);
 
             await shell.SaveAsync(ct);
             Assert.Equal("Saved.", shell.StatusMessage);

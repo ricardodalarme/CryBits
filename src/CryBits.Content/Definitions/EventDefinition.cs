@@ -75,6 +75,7 @@ public enum EventLayer : byte
 /// different pages at the same place. A map places an event as often as it likes; every placement keeps its
 /// own <c>self.</c> variables.
 /// </remarks>
+[Definition("event", List = "events", Title = "Events")]
 public sealed record EventDefinition : Definition<EventDefinition>
 {
     /// <summary>The most pages an event can have.</summary>

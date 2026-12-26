@@ -31,82 +31,73 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
 {
     private DocumentPath(
         DocumentKind kind,
-        DefinitionKind definitionKind,
+        ContentType? type,
         Guid id,
         ChunkCoord chunkCoord,
         bool hasChunkCoord,
         string locale,
-        LocalizationKey key,
-        string definitionName = "")
+        LocalizationKey key)
     {
         Kind = kind;
-        DefinitionKind = definitionKind;
+        Type = type;
         Id = id;
         ChunkCoord = chunkCoord;
         HasChunkCoord = hasChunkCoord;
         Locale = locale;
         Key = key;
-        DefinitionName = definitionName;
     }
 
-    /// <summary>The kind of document this path addresses.</summary>
+    /// <summary>What the path addresses.</summary>
     public DocumentKind Kind { get; }
 
-    /// <summary>
-    /// The definition kind when <see cref="Kind"/> is <see cref="DocumentKind.Definition"/>; otherwise
-    /// <see cref="DefinitionKind.None"/>.
-    /// </summary>
-    public DefinitionKind DefinitionKind { get; }
+    /// <summary>The content type of a definition path, otherwise <see langword="null"/>.</summary>
+    public ContentType? Type { get; }
 
-    /// <summary>
-    /// The content name of a module definition, such as <c>mygame.ore</c>, when
-    /// <see cref="DefinitionKind"/> is <see cref="DefinitionKind.Module"/>; otherwise the empty string.
-    /// </summary>
-    public string DefinitionName { get; }
-
-    /// <summary>
-    /// The stable identity of the document: a definition identity, a map identity, or a UI document
-    /// identity. <see cref="Guid.Empty"/> for rules and localization paths.
-    /// </summary>
+    /// <summary>The identity of the document.</summary>
     public Guid Id { get; }
 
-    /// <summary>The chunk coordinate when <see cref="Kind"/> is <see cref="DocumentKind.MapChunk"/>.</summary>
+    /// <summary>The chunk of a chunk path.</summary>
     public ChunkCoord ChunkCoord { get; }
 
-    /// <summary>Returns <see langword="true"/> when <see cref="ChunkCoord"/> is meaningful for this path.</summary>
+    /// <summary>Whether the path names a chunk.</summary>
     public bool HasChunkCoord { get; }
 
-    /// <summary>The locale code when <see cref="Kind"/> is <see cref="DocumentKind.Localization"/>; otherwise the empty string.</summary>
+    /// <summary>The locale of a text path.</summary>
     public string Locale { get; }
 
-    /// <summary>The localization key when <see cref="Kind"/> is <see cref="DocumentKind.Localization"/>.</summary>
+    /// <summary>The key of a text path.</summary>
     public LocalizationKey Key { get; }
 
-    /// <summary>Creates the path of one definition document.</summary>
-    /// <typeparam name="T">The definition type of the identity.</typeparam>
-    /// <param name="id">The definition identity.</param>
-    /// <returns>The definition path.</returns>
+    /// <summary>The path of one definition.</summary>
+    /// <typeparam name="T">The definition type.</typeparam>
+    /// <param name="id">Its identity.</param>
     public static DocumentPath Definition<T>(ContentId<T> id)
         where T : Definition<T> =>
-        ForDefinition(DefinitionKinds.Of<T>(), id.Value, DefinitionTypeNames.Of(typeof(T)));
+        Definition(ContentType.Of<T>(), id.Value);
 
-    /// <summary>Creates the path of one map metadata document.</summary>
-    /// <param name="id">The map identity.</param>
-    /// <returns>The map path.</returns>
+    /// <summary>The path of one definition.</summary>
+    /// <param name="type">The content type.</param>
+    /// <param name="id">Its identity.</param>
+    public static DocumentPath Definition(ContentType type, Guid id)
+    {
+        ArgumentNullException.ThrowIfNull(type);
+        return new(DocumentKind.Definition, type, id, default, false, string.Empty, default);
+    }
+
     public static DocumentPath Map(MapId id) =>
-        new(DocumentKind.Map, DefinitionKind.None, id.Value, default, false, string.Empty, default);
+        new(DocumentKind.Map, null, id.Value, default, false, string.Empty, default);
 
     /// <summary>Creates the path of one map chunk document.</summary>
     /// <param name="map">The owning map identity.</param>
     /// <param name="coord">The chunk coordinate.</param>
     /// <returns>The chunk path.</returns>
     public static DocumentPath Chunk(MapId map, ChunkCoord coord) =>
-        new(DocumentKind.MapChunk, DefinitionKind.None, map.Value, coord, true, string.Empty, default);
+        new(DocumentKind.MapChunk, null, map.Value, coord, true, string.Empty, default);
 
     /// <summary>Creates the path of the game rules document.</summary>
     /// <returns>The rules path.</returns>
     public static DocumentPath Rules() =>
-        new(DocumentKind.Rules, DefinitionKind.None, Guid.Empty, default, false, string.Empty, default);
+        new(DocumentKind.Rules, null, Guid.Empty, default, false, string.Empty, default);
 
     /// <summary>Creates the path of one localization entry.</summary>
     /// <param name="locale">The locale code.</param>
@@ -119,7 +110,7 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
 
         return new(
             DocumentKind.Localization,
-            DefinitionKind.None,
+            null,
             Guid.Empty,
             default,
             false,
@@ -131,41 +122,13 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
     /// <param name="id">The UI document identity.</param>
     /// <returns>The UI document path.</returns>
     public static DocumentPath UiDocument(UiDocumentId id) =>
-        new(DocumentKind.UiDocument, DefinitionKind.None, id.Value, default, false, string.Empty, default);
+        new(DocumentKind.UiDocument, null, id.Value, default, false, string.Empty, default);
 
     /// <summary>The path of an asset's metadata.</summary>
     /// <param name="id">The asset identity.</param>
     public static DocumentPath Asset(AssetId id) =>
-        new(DocumentKind.Asset, DefinitionKind.None, id.Value, default, false, string.Empty, default);
+        new(DocumentKind.Asset, null, id.Value, default, false, string.Empty, default);
 
-    /// <summary>Creates the path of one definition document a module adds.</summary>
-    /// <param name="definitionType">The definition type.</param>
-    /// <param name="id">The definition identity.</param>
-    /// <returns>The module definition path.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="definitionType"/> is <see langword="null"/>.</exception>
-    public static DocumentPath ModuleDefinition(Type definitionType, Guid id)
-    {
-        ArgumentNullException.ThrowIfNull(definitionType);
-        return ForDefinition(DefinitionKind.Module, id, DefinitionTypeNames.Of(definitionType));
-    }
-
-    /// <summary>Creates a definition path from its runtime discriminator.</summary>
-    /// <param name="kind">The definition kind.</param>
-    /// <param name="id">The definition identity.</param>
-    /// <param name="definitionName">The content name when the kind is <see cref="DefinitionKind.Module"/>.</param>
-    /// <returns>The definition path.</returns>
-    internal static DocumentPath ForDefinition(DefinitionKind kind, Guid id, string definitionName = "") =>
-        new(
-            DocumentKind.Definition,
-            kind,
-            id,
-            default,
-            false,
-            string.Empty,
-            default,
-            kind == DefinitionKind.Module ? definitionName : string.Empty);
-
-    /// <inheritdoc />
     public int CompareTo(DocumentPath other)
     {
         var result = Kind.CompareTo(other.Kind);
@@ -174,13 +137,13 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
             return result;
         }
 
-        result = DefinitionKind.CompareTo(other.DefinitionKind);
+        result = (Type?.Order ?? -1).CompareTo(other.Type?.Order ?? -1);
         if (result != 0)
         {
             return result;
         }
 
-        result = string.CompareOrdinal(DefinitionName, other.DefinitionName);
+        result = string.CompareOrdinal(Type?.Name, other.Type?.Name);
         if (result != 0)
         {
             return result;
@@ -213,10 +176,7 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
     public override string ToString() =>
         Kind switch
         {
-            DocumentKind.Definition when DefinitionKind == DefinitionKind.Module => FormattableString.Invariant(
-                $"{DefinitionName}/{Id:D}"),
-            DocumentKind.Definition => FormattableString.Invariant(
-                $"{KindName(DefinitionKind)}/{Id:D}"),
+            DocumentKind.Definition => FormattableString.Invariant($"{Type!.Name}/{Id:D}"),
             DocumentKind.Map => FormattableString.Invariant($"map/{Id:D}"),
             DocumentKind.MapChunk => FormattableString.Invariant(
                 $"map/{Id:D}/chunk/{ChunkCoord.X},{ChunkCoord.Y}"),
@@ -226,31 +186,5 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
             DocumentKind.UiDocument => FormattableString.Invariant($"ui/{Id:D}"),
             DocumentKind.Asset => FormattableString.Invariant($"asset/{Id:D}"),
             _ => "none",
-        };
-
-    private static string KindName(DefinitionKind kind) =>
-        kind switch
-        {
-            DefinitionKind.Class => "class",
-            DefinitionKind.Item => "item",
-            DefinitionKind.Npc => "npc",
-            DefinitionKind.Shop => "shop",
-            DefinitionKind.Tileset => "tileset",
-            DefinitionKind.Dialogue => "dialogue",
-            DefinitionKind.Quest => "quest",
-            DefinitionKind.Stat => "stat",
-            DefinitionKind.Vital => "vital",
-            DefinitionKind.EquipmentSlot => "slot",
-            DefinitionKind.ItemCategory => "category",
-            DefinitionKind.DamageType => "damageType",
-            DefinitionKind.Rarity => "rarity",
-            DefinitionKind.Weather => "weather",
-            DefinitionKind.Variable => "variable",
-            DefinitionKind.Status => "status",
-            DefinitionKind.Spell => "spell",
-            DefinitionKind.LootTable => "loot-table",
-            DefinitionKind.Event => "event",
-            DefinitionKind.VisualEffect => "visual-effect",
-            _ => "definition",
         };
 }

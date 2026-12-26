@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using System.Text.Json.Nodes;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -43,9 +44,9 @@ public sealed class EditorCustomEffectTests : IDisposable
             registry);
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(editing);
-        module.SelectedKind = DefinitionEditorKind.Item;
+        module.SelectedKind = ContentType.Of<ItemDefinition>();
         module.SelectedDefinition = module.Definitions.Single(entry => entry.Id == HealthPotion.Value);
-        var form = module.ItemForm;
+        var form = module.Form<ItemDefinition>();
         Assert.Single(Assert.IsType<PropertyGridListValue>(form.GetValue("Effects")).Rows);
         form.SetValue("Price", item.Price + 1);
         Assert.True(editing.TryGetDraftSnapshot(out var draft));

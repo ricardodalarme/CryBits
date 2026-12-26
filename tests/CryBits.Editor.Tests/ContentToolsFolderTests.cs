@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
@@ -32,7 +33,7 @@ public sealed class ContentToolsFolderTests : IDisposable
         var project = ContentProject.Create(game, ContentProjectTemplate.Starter);
         var itemId = Guid.Parse("7c1a2d9e-3b84-4c55-8f16-9a0d4e2b6c02");
 
-        var changed = project.ChangeDefinition(DefinitionKind.Item, itemId, new JsonObject { ["price"] = 40 });
+        var changed = project.ChangeDefinition(ContentType.Of<ItemDefinition>(), itemId, new JsonObject { ["price"] = 40 });
 
         Assert.True(changed.Saved);
         Assert.False(changed.Validation.HasErrors);
@@ -80,7 +81,7 @@ public sealed class ContentToolsFolderTests : IDisposable
         var tilesetId = Guid.Parse("aaaaaaaa-1111-4111-8111-111111111111");
         project.SetLocalization("en", "tileset.test.name", "Test tileset");
         project.SetLocalization("en", "map.editor.name", "Editor map");
-        var added = project.AddDefinition(DefinitionKind.Tileset, new JsonObject
+        var added = project.AddDefinition(ContentType.Of<TilesetDefinition>(), new JsonObject
         {
             ["id"] = tilesetId.ToString("D"),
             ["name"] = "tileset.test.name",

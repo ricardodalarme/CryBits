@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Tests;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
@@ -40,13 +41,13 @@ public sealed class WorkspaceValidationTests
             new Diagnostic(ValidationCodes.InvalidDialogue, DiagnosticSeverity.Error, "bad dialogue", $"dialogue/{dialogueId:D}"),
             out var dialoguePath));
         Assert.Equal(DocumentPath.Definition(ValidationTestData.DialogueId), dialoguePath);
-        Assert.Equal(DefinitionKind.Dialogue, dialoguePath.DefinitionKind);
+        Assert.Equal(ContentType.Of<DialogueDefinition>(), dialoguePath.Type);
 
         Assert.True(workspace.TryResolveDiagnostic(
             new Diagnostic(ValidationCodes.InvalidQuest, DiagnosticSeverity.Error, "bad quest", $"quest/{questId:D}"),
             out var questPath));
         Assert.Equal(DocumentPath.Definition(ValidationTestData.QuestId), questPath);
-        Assert.Equal(DefinitionKind.Quest, questPath.DefinitionKind);
+        Assert.Equal(ContentType.Of<QuestDefinition>(), questPath.Type);
     }
 
     /// <summary>Invalid content becomes diagnostics instead of an exception.</summary>

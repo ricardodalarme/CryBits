@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Content.Validation;
@@ -314,7 +315,7 @@ public sealed class EventEditorTests : IDisposable
     {
         var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
-        module.SelectedKind = DefinitionEditorKind.Event;
+        module.SelectedKind = ContentType.Of<EventDefinition>();
         return module;
     }
 

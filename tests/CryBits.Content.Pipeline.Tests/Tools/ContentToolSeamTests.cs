@@ -30,7 +30,7 @@ public sealed class ContentToolSeamTests : IDisposable
         var project = ContentProject.Create(Path.Combine(_root, "game"), ContentProjectTemplate.Starter);
         project.SetLocalization("en", "shop.test.name", "Test shop");
         var shop = project.AddDefinition(
-            DefinitionKind.Shop,
+            ContentType.Of<ShopDefinition>(),
             new JsonObject
             {
                 ["id"] = "44444444-4444-4444-8444-444444444444",
@@ -61,10 +61,10 @@ public sealed class ContentToolSeamTests : IDisposable
             ["name"] = "stat.luck.name",
             ["startingValue"] = 1,
         };
-        var added = project.AddDefinition(DefinitionKind.Stat, stat);
+        var added = project.AddDefinition(ContentType.Of<StatDefinition>(), stat);
         Assert.True(added.Result.IsValid);
         var derived = project.AddDefinition(
-            DefinitionKind.Stat,
+            ContentType.Of<StatDefinition>(),
             new JsonObject
             {
                 ["id"] = "91000000-0000-4000-8000-000000000002",
@@ -74,7 +74,7 @@ public sealed class ContentToolSeamTests : IDisposable
             });
         Assert.True(derived.Result.IsValid);
         var item = project.AddDefinition(
-            DefinitionKind.Item,
+            ContentType.Of<ItemDefinition>(),
             new JsonObject
             {
                 ["id"] = "91000000-0000-4000-8000-000000000003",
@@ -189,9 +189,9 @@ public sealed class ContentToolSeamTests : IDisposable
         var game = Path.Combine(_root, "undo");
         var project = ContentProject.Create(game, ContentProjectTemplate.Starter);
         var itemId = Guid.Parse("7c1a2d9e-3b84-4c55-8f16-9a0d4e2b6c02");
-        var invalid = project.ChangeDefinition(DefinitionKind.Item, itemId, new JsonObject { ["price"] = -5 });
+        var invalid = project.ChangeDefinition(ContentType.Of<ItemDefinition>(), itemId, new JsonObject { ["price"] = -5 });
         Assert.False(invalid.IsValid);
-        var valid = project.ChangeDefinition(DefinitionKind.Item, itemId, new JsonObject { ["price"] = 40 });
+        var valid = project.ChangeDefinition(ContentType.Of<ItemDefinition>(), itemId, new JsonObject { ["price"] = 40 });
         Assert.True(valid.Saved);
 
         var refused = Assert.Throws<ContentToolException>(() => project.Undo());

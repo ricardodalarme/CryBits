@@ -331,7 +331,7 @@ public static class ContentSchema
         {
             if (string.Equals(
                     attribute.AttributeType.FullName,
-                    "CryBits.Contracts.Modules.DefinitionAttribute",
+                    typeof(DefinitionAttribute).FullName,
                     StringComparison.Ordinal) &&
                 attribute.ConstructorArguments.Count == 1 &&
                 attribute.ConstructorArguments[0].Value is string name)

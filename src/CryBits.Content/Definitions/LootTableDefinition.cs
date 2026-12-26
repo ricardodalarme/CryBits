@@ -10,6 +10,7 @@ namespace CryBits.Content.Definitions;
 [FormType(TextKey = "loot",
     NameHelp = "The name of the table, shown only in the editor.",
     Groups = ["General", "Entries"])]
+[Definition("loot-table", List = "lootTables", Title = "Loot")]
 public sealed record LootTableDefinition : Definition<LootTableDefinition>
 {
     /// <summary>The most picks one table can make.</summary>

@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Workspace.Diffs;
 using CryBits.Content.Pipeline.Workspace.Documents;
@@ -571,7 +572,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
 
         switch (path.Kind)
         {
-            case DocumentKind.Definition when path.DefinitionKind == DefinitionKind.Tileset:
+            case DocumentKind.Definition when path.Type == ContentType.Of<TilesetDefinition>():
                 _tilesetModule.Select(path);
                 break;
             case DocumentKind.Definition:
@@ -597,7 +598,7 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
     private static string ModuleFor(DocumentPath path) =>
         path.Kind switch
         {
-            DocumentKind.Definition when path.DefinitionKind == DefinitionKind.Tileset => "tilesets",
+            DocumentKind.Definition when path.Type == ContentType.Of<TilesetDefinition>() => "tilesets",
             DocumentKind.Definition => "definitions",
             DocumentKind.Map or DocumentKind.MapChunk => "maps",
             DocumentKind.Localization => "localization",

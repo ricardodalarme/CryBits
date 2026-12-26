@@ -51,7 +51,7 @@ internal static class ContentSnapshotFactory
         ArgumentNullException.ThrowIfNull(diagnostics);
 
         var definitions = DefinitionSet.Empty;
-        foreach (var list in DefinitionList.All)
+        foreach (var list in ContentType.BuiltIn)
         {
             definitions = list.With(definitions, Unique(list, authoring.Definitions[list], diagnostics));
         }
@@ -104,7 +104,7 @@ internal static class ContentSnapshotFactory
         }
     }
 
-    private static List<object> Unique(DefinitionList list, IEnumerable<object> definitions, CompileDiagnosticBag diagnostics)
+    private static List<object> Unique(ContentType list, IEnumerable<object> definitions, CompileDiagnosticBag diagnostics)
     {
         var unique = new List<object>();
         var seen = new HashSet<Guid>();
@@ -115,8 +115,8 @@ internal static class ContentSnapshotFactory
             {
                 diagnostics.Error(
                     CompileDiagnosticCodes.DuplicateId,
-                    FormattableString.Invariant($"Two entries of '{list.Name}' share the identity '{id:D}'."),
-                    FormattableString.Invariant($"{list.Name}/{id:D}"),
+                    FormattableString.Invariant($"Two entries of '{list.ListName}' share the identity '{id:D}'."),
+                    FormattableString.Invariant($"{list.ListName}/{id:D}"),
                     "Keep one definition per identity.");
                 continue;
             }

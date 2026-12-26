@@ -2,7 +2,6 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
-using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Ids;
 using System.Collections;
 using System.Reflection;
@@ -73,9 +72,9 @@ public sealed partial class ContentProject
         var snapshot = Snapshot;
         var references = new List<ReferenceUsage>();
 
-        if (ContentKinds.TryParse(kind, out var definitionKind))
+        if (ContentType.Find(kind, ModuleTypes) is { } type)
         {
-            if (definitionKind == DefinitionKind.Stat
+            if (type.RecordType == typeof(StatDefinition)
                 && (!Guid.TryParse(target, out var statId) || statId == Guid.Empty))
             {
                 if (string.IsNullOrWhiteSpace(target) || target.Length > StatDefinition.MaxCount * 32)
@@ -105,7 +104,7 @@ public sealed partial class ContentProject
             else
             {
                 var id = ParseTargetId(kind, target);
-                var targetType = DefinitionTypeOf(definitionKind);
+                var targetType = type.RecordType;
                 foreach (var root in Roots(snapshot))
                 {
                     Walk(root, root.Value, null, 0, value =>
@@ -185,8 +184,6 @@ public sealed partial class ContentProject
 
         return false;
     }
-
-    private static Type DefinitionTypeOf(DefinitionKind kind) => DefinitionKinds.TypeOf(kind);
 
     private static bool MatchesStatKey(object value, string key) =>
         value is StatModifier modifier && string.Equals(modifier.StatKey, key, StringComparison.Ordinal);

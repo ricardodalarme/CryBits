@@ -1,3 +1,5 @@
+using CryBits.Content.Definitions;
+using CryBits.Content.Catalogs;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
@@ -137,7 +139,7 @@ public sealed partial class NoxThemeTests
         using var session = new EditorWorkspaceSession(baseSnapshot, new FakeContentStore { BaseSnapshot = baseSnapshot });
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
-        module.SelectedKind = DefinitionEditorKind.Item;
+        module.SelectedKind = ContentType.Of<ItemDefinition>();
         var view = new DefinitionModuleView { DataContext = module };
         var window = new Window { Content = view, Width = width, Height = height };
         window.Show();

@@ -43,9 +43,9 @@ public sealed class DialogueQuestEditorTests : IDisposable
         module.AttachSession(session);
 
         // Create a quest with one objective and one reward.
-        module.SelectedKind = DefinitionEditorKind.Quest;
+        module.SelectedKind = ContentType.Of<QuestDefinition>();
         module.StartNew();
-        var questForm = module.QuestForm;
+        var questForm = module.Form<QuestDefinition>();
         var questId = questForm.Id;
         var itemId = folder.Snapshot.Definitions.Items.Items[0].Id;
         questForm.SetValue("Name", "Find the lost ring");
@@ -89,7 +89,7 @@ public sealed class DialogueQuestEditorTests : IDisposable
         Assert.Equal(50, questForm.GetValue("Experience"));
 
         // Create a dialogue whose answer starts the quest and opens the shop, then continues to a node.
-        module.SelectedKind = DefinitionEditorKind.Dialogue;
+        module.SelectedKind = ContentType.Of<DialogueDefinition>();
         module.StartNew();
         var dialogueForm = module.DialogueForm;
         var dialogueId = dialogueForm.Id;
@@ -131,10 +131,10 @@ public sealed class DialogueQuestEditorTests : IDisposable
         Assert.Equal("Welcome, friend.", dialogueForm.Nodes[0].Text);
 
         // Set an NPC's conversation reference from the generator's searchable picker.
-        module.SelectedKind = DefinitionEditorKind.Npc;
+        module.SelectedKind = ContentType.Of<NpcDefinition>();
         var npcEntry = module.Definitions[0];
         module.SelectedDefinition = npcEntry;
-        module.NpcForm.SelectReference("Conversation", dialogueId);
+        module.Form<NpcDefinition>().SelectReference("Conversation", dialogueId);
         Assert.True(session.TryGetDraftSnapshot(out draft));
         var npc = draft!.Definitions.Npcs.Get(new ContentId<NpcDefinition>(npcEntry.Id));
         Assert.Equal(new ContentId<DialogueDefinition>(dialogueId), npc.Conversation);
@@ -166,7 +166,7 @@ public sealed class DialogueQuestEditorTests : IDisposable
         using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder));
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
-        module.SelectedKind = DefinitionEditorKind.Dialogue;
+        module.SelectedKind = ContentType.Of<DialogueDefinition>();
         module.StartNew();
         var form = module.DialogueForm;
         var itemId = folder.Snapshot.Definitions.Items.Items[0].Id;
@@ -241,7 +241,7 @@ public sealed class DialogueQuestEditorTests : IDisposable
         using var session = new EditorWorkspaceSession(snapshot, gateway);
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
-        module.SelectedKind = DefinitionEditorKind.Dialogue;
+        module.SelectedKind = ContentType.Of<DialogueDefinition>();
 
         Assert.Contains(module.EditorDiagnostics, diagnostic =>
             diagnostic.Code == DefinitionFormIssue.BrokenChoiceTarget);
@@ -307,11 +307,11 @@ public sealed class DialogueQuestEditorTests : IDisposable
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
 
-        module.SelectedKind = DefinitionEditorKind.Dialogue;
+        module.SelectedKind = ContentType.Of<DialogueDefinition>();
         Assert.Contains(module.EditorDiagnostics, diagnostic =>
             diagnostic.Code == DefinitionFormIssue.MissingReference);
 
-        module.SelectedKind = DefinitionEditorKind.Quest;
+        module.SelectedKind = ContentType.Of<QuestDefinition>();
         Assert.Contains(module.EditorDiagnostics, diagnostic =>
             diagnostic.Code == DefinitionFormIssue.MissingReference);
 
@@ -326,7 +326,7 @@ public sealed class DialogueQuestEditorTests : IDisposable
         using var session = CreateSession(StorySnapshot(nodes: []));
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
-        module.SelectedKind = DefinitionEditorKind.Dialogue;
+        module.SelectedKind = ContentType.Of<DialogueDefinition>();
         module.StartNew();
 
         Assert.Equal("start", module.DialogueForm.Nodes.Single().Key);
@@ -336,13 +336,13 @@ public sealed class DialogueQuestEditorTests : IDisposable
         module.DialogueForm.Nodes[0].Text = "Hello.";
         module.CommitActive();
         Assert.Contains(module.Definitions, entry => entry.Id == module.DialogueForm.Id);
-        Assert.Single(session.Diff().Changes, change => change.Path.DefinitionKind == DefinitionKind.Dialogue);
+        Assert.Single(session.Diff().Changes, change => change.Path.Type == ContentType.Of<DialogueDefinition>());
 
         var dialogueId = module.DialogueForm.Id;
         module.SelectedDefinition = module.Definitions.Single(entry => entry.Id == dialogueId);
         module.Delete();
         Assert.DoesNotContain(module.Definitions, entry => entry.Id == dialogueId);
-        Assert.DoesNotContain(session.Diff().Changes, change => change.Path.DefinitionKind == DefinitionKind.Dialogue);
+        Assert.DoesNotContain(session.Diff().Changes, change => change.Path.Type == ContentType.Of<DialogueDefinition>());
     }
 
     private static readonly ContentId<QuestDefinition> TestQuestId =

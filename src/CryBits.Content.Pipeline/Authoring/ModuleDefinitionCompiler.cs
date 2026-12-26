@@ -21,7 +21,7 @@ internal static class ModuleDefinitionCompiler
         ContentSnapshot snapshot,
         CompileDiagnosticBag diagnostics)
     {
-        var byName = types.Distinct().ToDictionary(DefinitionTypeNames.Of, StringComparer.Ordinal);
+        var byName = types.Distinct().ToDictionary((type => ContentType.Of(type).Name), StringComparer.Ordinal);
         RefuseUnknownFolders(roots, byName.Keys, diagnostics);
         if (byName.Count == 0)
         {
@@ -58,7 +58,7 @@ internal static class ModuleDefinitionCompiler
 
                 if (definition is not null)
                 {
-                    var id = ModuleDefinitionCatalogs.IdOf(definition);
+                    var id = ContentType.Of(definition.GetType()).IdOf(definition);
                     if (id == Guid.Empty)
                     {
                         errors.Add($"{file}: field 'id' is empty. Give it a new UUID.");
@@ -82,7 +82,7 @@ internal static class ModuleDefinitionCompiler
                 }
             }
 
-            definitions = definitions.WithModuleCatalog(ModuleDefinitionCatalogs.Create(type, items));
+            definitions = definitions.WithCatalog(ContentType.Of(type).CreateCatalog(items));
         }
 
         foreach (var (file, definition) in loaded)

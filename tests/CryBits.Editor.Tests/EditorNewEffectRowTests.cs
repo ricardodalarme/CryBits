@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Properties;
@@ -27,9 +28,9 @@ public sealed class EditorNewEffectRowTests : IDisposable
             new FakeContentStore { BaseSnapshot = folder.Snapshot });
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(editing);
-        module.SelectedKind = DefinitionEditorKind.Item;
+        module.SelectedKind = ContentType.Of<ItemDefinition>();
         module.SelectedDefinition = module.Definitions.Single(entry => entry.Id == HealthPotion.Value);
-        var form = module.ItemForm;
+        var form = module.Form<ItemDefinition>();
         var columns = form.Fields.Single(static field => field.Name == "Effects").ListColumns!;
         var rows = Assert.IsType<PropertyGridListValue>(form.GetValue("Effects")).Rows.ToList();
 

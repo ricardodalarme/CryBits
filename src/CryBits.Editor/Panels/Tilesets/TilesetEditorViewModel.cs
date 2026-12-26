@@ -334,7 +334,7 @@ public sealed class TilesetEditorViewModel : EditorModuleViewModel, IDisposable
     /// </remarks>
     public bool Select(DocumentPath path)
     {
-        if (path.Kind != DocumentKind.Definition || path.DefinitionKind != DefinitionKind.Tileset)
+        if (path.Kind != DocumentKind.Definition || path.Type != ContentType.Of<TilesetDefinition>())
         {
             return false;
         }

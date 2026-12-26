@@ -6,6 +6,7 @@ namespace CryBits.Content.Definitions;
 /// <summary>
 /// A texture atlas and the tiles cut out of it.
 /// </summary>
+[Definition("tileset", List = "tilesets", Title = "Tilesets", OwnScreen = true)]
 public sealed record TilesetDefinition : Definition<TilesetDefinition>
 {
     private readonly ImmutableArray<TilesetTile> _tiles = [];

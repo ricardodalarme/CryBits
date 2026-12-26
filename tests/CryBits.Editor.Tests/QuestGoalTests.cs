@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Editor.Folders;
 using CryBits.Editor.Panels.Definitions;
@@ -21,11 +22,11 @@ public sealed class QuestGoalTests : IDisposable
         using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
-        module.SelectedKind = DefinitionEditorKind.Quest;
+        module.SelectedKind = ContentType.Of<QuestDefinition>();
         var quest = folder.Snapshot.Definitions.Get<QuestDefinition>().Items[0];
         module.SelectedDefinition = module.Definitions.First(entry => entry.Id == quest.Id.Value);
 
-        var form = module.QuestForm;
+        var form = module.Form<QuestDefinition>();
         var goals = Assert.IsType<PropertyGridListValue>(form.GetValue("Objectives"));
         Assert.False(session.HasChanges);
         var columns = form.Field("Objectives").ListColumns!.Select(static column => column.Name).ToList();

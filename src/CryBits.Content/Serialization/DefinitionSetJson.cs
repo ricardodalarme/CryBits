@@ -17,9 +17,10 @@ public static class DefinitionSetJson
         JsonSerializerOptions options = ContentJson.Options(effects);
         using var writer = new Utf8JsonWriter(output, new JsonWriterOptions { Encoder = options.Encoder });
         writer.WriteStartObject();
-        foreach (DefinitionList list in DefinitionList.All)
+        foreach (ContentType type in ContentType.BuiltIn)
         {
-            list.Write(writer, set, options);
+            writer.WritePropertyName(type.ListName);
+            type.Write(writer, set, options);
         }
 
         writer.WriteEndObject();
@@ -35,15 +36,15 @@ public static class DefinitionSetJson
         var reader = new Utf8JsonReader(json);
         DefinitionSet set = DefinitionSet.Empty;
         Expect(ref reader, JsonTokenType.StartObject);
-        foreach (DefinitionList list in DefinitionList.All)
+        foreach (ContentType type in ContentType.BuiltIn)
         {
             Expect(ref reader, JsonTokenType.PropertyName);
-            if (!reader.ValueTextEquals(list.Name))
+            if (!reader.ValueTextEquals(type.ListName))
             {
-                throw new JsonException($"Expected the list '{list.Name}', but found '{reader.GetString()}'.");
+                throw new JsonException($"Expected the list '{type.ListName}', but found '{reader.GetString()}'.");
             }
 
-            set = list.Read(ref reader, set, options);
+            set = type.Read(ref reader, set, options);
         }
 
         Expect(ref reader, JsonTokenType.EndObject);

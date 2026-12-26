@@ -190,6 +190,7 @@ public enum StatusRestriction : ushort
     NameHelp = "Display name shown in the HUD tooltip and combat log.",
     DescriptionHelp = "Tooltip text explaining what this status does.",
     Groups = ["General", "Classification", "Timing & Stacking", "Effects", "Periodic", "Fairness", "Hooks", "Presentation"])]
+[Definition("status", List = "statuses", Title = "Statuses")]
 public sealed partial record StatusDefinition : Definition<StatusDefinition>
 {
     /// <summary>Maximum length of a status key in characters.</summary>

@@ -5,6 +5,7 @@ namespace CryBits.Content.Definitions;
 /// <summary>
 /// A kind of damage, such as fire or poison, with the colour, icon, sound and effect of its hits.
 /// </summary>
+[Definition("damageType", List = "damageTypes", Title = "Damage")]
 public sealed record DamageTypeDefinition : Definition<DamageTypeDefinition>
 {
     /// <summary>The highest number of damage types one game can hold.</summary>

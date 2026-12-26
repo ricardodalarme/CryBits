@@ -8,6 +8,7 @@ namespace CryBits.Content.Definitions;
 /// One kind of weather a maker puts on maps: falling particles, darker sky, drifting fog, lightning and
 /// sound. Rain, snow, a sandstorm and falling leaves are the same thing with other values.
 /// </summary>
+[Definition("weather", List = "weathers", Title = "Weather")]
 public sealed record WeatherDefinition : Definition<WeatherDefinition>
 {
     /// <summary>The most particles one weather puts on a screen.</summary>

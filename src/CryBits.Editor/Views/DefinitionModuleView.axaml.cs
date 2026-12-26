@@ -75,7 +75,7 @@ public sealed partial class DefinitionModuleView : UserControl
         }
 
         var module = Module;
-        var builtInCount = module?.Kinds.Count(static kind => !kind.IsModule) ?? 12;
+        var builtInCount = module?.Kinds.Count(static kind => kind.IsBuiltIn) ?? 12;
         var extraKinds = module is null ? [] : module.Kinds.Skip(builtInCount).ToArray();
         var existing = tabs.Items.OfType<TabItem>().Skip(builtInCount)
             .Select(static tab => tab.Header?.ToString() ?? string.Empty)

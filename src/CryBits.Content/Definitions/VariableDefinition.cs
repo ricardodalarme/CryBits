@@ -92,6 +92,7 @@ public enum VariableOperation
     NameHelp = "Human-readable display name for this variable or switch.",
     DescriptionHelp = "Optional note explaining what this variable tracks.",
     Groups = ["General", "Storage", "Defaults", "Visibility"])]
+[Definition("variable", List = "variables", Title = "Variables")]
 public sealed partial record VariableDefinition : Definition<VariableDefinition>
 {
     /// <summary>The maximum length of a variable key in characters.</summary>

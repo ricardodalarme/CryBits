@@ -302,7 +302,7 @@ internal static class ReferenceRules
             {
                 var id = idProperty.GetValue(definition)!;
                 var value = (Guid)id.GetType().GetProperty(nameof(ContentId<ItemDefinition>.Value))!.GetValue(id)!;
-                var source = ValidationSources.Definition(DefinitionTypeNames.Of(catalog.DefinitionType), value);
+                var source = ValidationSources.Definition(ContentType.Of(catalog.DefinitionType).Name, value);
                 foreach (var problem in ModuleReferences.Problems(definition))
                 {
                     context.Error(ValidationCodes.InvalidModuleDefinition, problem, source);

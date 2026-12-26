@@ -1,3 +1,5 @@
+using CryBits.Content.Definitions;
+using CryBits.Content.Catalogs;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using CryBits.Editor.Panels.Definitions;
@@ -58,7 +60,7 @@ public sealed class EffectPreviewTests : IDisposable
         var before = preview.BuildFrame(380, 300)!.DrawList.Commands.ToArray();
         Assert.Equal(before, preview.BuildFrame(380, 300)!.DrawList.Commands.ToArray());
 
-        module.VisualEffectForm.SetValue("LightRadius", 9);
+        module.Form<VisualEffectDefinition>().SetValue("LightRadius", 9);
         preview.Advance(0.1);
 
         Assert.Equal(0, preview.Time);
@@ -115,7 +117,7 @@ public sealed class EffectPreviewTests : IDisposable
         await shell.SaveCommand.ExecuteAsync();
         await shell.OpenProjectAsync(_game, ct);
         module = shell.Modules.OfType<DefinitionEditorViewModel>().Single();
-        module.SelectedKind = DefinitionEditorKind.VisualEffect;
+        module.SelectedKind = ContentType.Of<VisualEffectDefinition>();
 
         module.Search = "ice b";
         Assert.Contains(module.Definitions, entry => entry.Label == "Ice burst");
@@ -191,7 +193,7 @@ public sealed class EffectPreviewTests : IDisposable
         await shell.OpenProjectAsync(_game, TestContext.Current.CancellationToken);
         var module = shell.Modules.OfType<DefinitionEditorViewModel>().Single();
         shell.SelectedModule = module;
-        module.SelectedKind = DefinitionEditorKind.VisualEffect;
+        module.SelectedKind = ContentType.Of<VisualEffectDefinition>();
         return module;
     }
 

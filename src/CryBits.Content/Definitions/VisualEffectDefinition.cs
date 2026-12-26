@@ -87,6 +87,7 @@ public enum VisualEffectMoment : byte
 [FormType(TextKey = "effect",
     NameHelp = "The name of the effect, shown only in the editor.",
     Groups = ["General", "Hit", "Pictures", "Particles", "Light", "Screen", "Sound"])]
+[Definition("visual-effect", List = "visualEffects", Title = "Effects")]
 public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
 {
     /// <summary>The most groups of particles one effect holds.</summary>

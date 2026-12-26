@@ -276,7 +276,7 @@ public sealed class DefinitionLookEditorTests
         using var session = new EditorWorkspaceSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
         using var module = new DefinitionEditorViewModel(assetName: static id => id.Value.ToString("N"));
         module.AttachSession(session);
-        module.SelectedKind = DefinitionEditorKind.Class;
+        module.SelectedKind = ContentType.Of<ClassDefinition>();
         module.SelectedDefinition = module.Definitions.Single();
         var view = new DefinitionModuleView { DataContext = module };
         var window = new Window { Content = view, Width = 1440, Height = 2400 };
@@ -284,7 +284,7 @@ public sealed class DefinitionLookEditorTests
         AvaloniaTestHost.Pump();
 
         var grid = Assert.IsType<PropertyGrid>(view.FindControl<PropertyGrid>("DefinitionPropertyGrid"));
-        Assert.NotNull(module.ClassForm.GetValue("Looks"));
+        Assert.NotNull(module.Form<ClassDefinition>().GetValue("Looks"));
         var looksControl = LooksControl(grid);
 
         // Add a second look.

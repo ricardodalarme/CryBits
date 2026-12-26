@@ -42,27 +42,6 @@ internal sealed class DocumentSet
 
         var documents = new Dictionary<DocumentPath, object?>();
 
-        AddDefinitions(documents, DefinitionKind.Class, snapshot.Definitions.Classes);
-        AddDefinitions(documents, DefinitionKind.Item, snapshot.Definitions.Items);
-        AddDefinitions(documents, DefinitionKind.Npc, snapshot.Definitions.Npcs);
-        AddDefinitions(documents, DefinitionKind.Shop, snapshot.Definitions.Shops);
-        AddDefinitions(documents, DefinitionKind.Tileset, snapshot.Definitions.Tilesets);
-        AddDefinitions(documents, DefinitionKind.Dialogue, snapshot.Definitions.Get<DialogueDefinition>());
-        AddDefinitions(documents, DefinitionKind.Quest, snapshot.Definitions.Get<QuestDefinition>());
-        AddDefinitions(documents, DefinitionKind.Stat, snapshot.Definitions.Stats);
-        AddDefinitions(documents, DefinitionKind.Vital, snapshot.Definitions.Vitals);
-        AddDefinitions(documents, DefinitionKind.EquipmentSlot, snapshot.Definitions.EquipmentSlots);
-        AddDefinitions(documents, DefinitionKind.ItemCategory, snapshot.Definitions.ItemCategories);
-        AddDefinitions(documents, DefinitionKind.DamageType, snapshot.Definitions.DamageTypes);
-        AddDefinitions(documents, DefinitionKind.Rarity, snapshot.Definitions.Rarities);
-        AddDefinitions(documents, DefinitionKind.Weather, snapshot.Definitions.Weathers);
-        AddDefinitions(documents, DefinitionKind.Variable, snapshot.Definitions.Variables);
-        AddDefinitions(documents, DefinitionKind.Status, snapshot.Definitions.Statuses);
-        AddDefinitions(documents, DefinitionKind.Spell, snapshot.Definitions.Spells);
-        AddDefinitions(documents, DefinitionKind.LootTable, snapshot.Definitions.LootTables);
-        AddDefinitions(documents, DefinitionKind.Event, snapshot.Definitions.Events);
-        AddDefinitions(documents, DefinitionKind.VisualEffect, snapshot.Definitions.VisualEffects);
-
         foreach (var map in snapshot.Maps.Items)
         {
             documents.Add(DocumentPath.Map(map.Definition.Id), map.Definition);
@@ -72,14 +51,12 @@ internal sealed class DocumentSet
             }
         }
 
-        foreach (var catalog in snapshot.Definitions.ModuleCatalogs)
+        foreach (var catalog in snapshot.Definitions.Catalogs)
         {
-            var name = DefinitionTypeNames.Of(catalog.DefinitionType);
+            var type = ContentType.Of(catalog.DefinitionType);
             foreach (var definition in catalog.Definitions)
             {
-                documents.Add(
-                    DocumentPath.ForDefinition(DefinitionKind.Module, ModuleDefinitionCatalogs.IdOf(definition), name),
-                    definition);
+                documents.Add(DocumentPath.Definition(type, type.IdOf(definition)), definition);
             }
         }
 
@@ -102,43 +79,10 @@ internal sealed class DocumentSet
         return new DocumentSet(documents);
     }
 
-    /// <summary>Creates a document set from already resolved entries.</summary>
-    /// <param name="documents">The resolved entries. Null values mean "absent" and are dropped.</param>
-    /// <returns>The document set.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="documents"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">Two entries share the same path.</exception>
-    internal static DocumentSet FromDocuments(IEnumerable<KeyValuePair<DocumentPath, object?>> documents)
-    {
-        ArgumentNullException.ThrowIfNull(documents);
-
-        var map = new Dictionary<DocumentPath, object?>();
-        foreach (var pair in documents)
-        {
-            if (pair.Value is not null)
-            {
-                map.Add(pair.Key, pair.Value);
-            }
-        }
-
-        return new DocumentSet(map);
-    }
-
     /// <summary>Attempts to read one document.</summary>
     /// <param name="path">The document path.</param>
     /// <param name="value">The document value when present.</param>
     /// <returns><see langword="true"/> when the snapshot holds the document.</returns>
     internal bool TryGetValue(DocumentPath path, out object? value) =>
         _documents.TryGetValue(path, out value);
-
-    private static void AddDefinitions<T>(
-        Dictionary<DocumentPath, object?> documents,
-        DefinitionKind kind,
-        DefinitionCatalog<T> catalog)
-        where T : CryBits.Content.Definitions.Definition<T>
-    {
-        foreach (var definition in catalog.Items)
-        {
-            documents.Add(DocumentPath.ForDefinition(kind, definition.Id.Value), definition);
-        }
-    }
 }

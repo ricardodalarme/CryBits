@@ -9,6 +9,7 @@ namespace CryBits.Content.Definitions;
 /// The conversation starts at the first node whose <see cref="DialogueNode.When"/> holds, so greetings that
 /// depend on a quest go before the plain one. A choice then jumps to a node by its key.
 /// </remarks>
+[Definition("dialogue", List = "dialogues", Title = "Dialogues")]
 public sealed record DialogueDefinition : Definition<DialogueDefinition>
 {
     /// <summary>The most choices one node can offer.</summary>

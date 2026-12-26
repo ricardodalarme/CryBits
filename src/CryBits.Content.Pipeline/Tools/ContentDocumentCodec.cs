@@ -23,14 +23,14 @@ internal static class ContentDocumentCodec
     private static readonly Dictionary<Type, Dictionary<string, Type>> FieldCache = [];
 
     internal static object ParseDefinition(
-        DefinitionKind kind,
+        ContentType kind,
         JsonObject fields,
         EffectRegistry effects,
         string source)
     {
         ArgumentNullException.ThrowIfNull(fields);
         ArgumentNullException.ThrowIfNull(effects);
-        var list = ListOf(kind);
+        var list = kind;
         RequireKnownNames(list, fields, effects);
         var diagnostics = new CompileDiagnosticBag();
         var element = JsonSerializer.SerializeToElement(fields);
@@ -52,14 +52,8 @@ internal static class ContentDocumentCodec
         return DefinitionJson.WriteOne(definition, effects);
     }
 
-    private static DefinitionList ListOf(DefinitionKind kind) =>
-        DefinitionList.All.FirstOrDefault(list => list.RecordType.Name == kind + "Definition")
-        ?? throw new ContentToolException(
-            "content.kind.unknown",
-            FormattableString.Invariant($"'{kind}' is not a definition kind."));
-
     // The reader refuses unknown names too, but a patch that removes a field never reaches it.
-    private static void RequireKnownNames(DefinitionList list, JsonObject fields, EffectRegistry? effects = null)
+    private static void RequireKnownNames(ContentType list, JsonObject fields, EffectRegistry? effects = null)
     {
         var known = FieldNames(list, effects);
         foreach (var pair in fields)
@@ -69,12 +63,12 @@ internal static class ContentDocumentCodec
                 throw new ContentToolException(
                     "content.field.unknown",
                     FormattableString.Invariant(
-                        $"The field '{pair.Key}' is not part of {list.Name}. Fields: {string.Join(", ", known.Order(StringComparer.Ordinal))}. Call describe_fields for details."));
+                        $"The field '{pair.Key}' is not part of {list.ListName}. Fields: {string.Join(", ", known.Order(StringComparer.Ordinal))}. Call describe_fields for details."));
             }
         }
     }
 
-    private static string[] FieldNames(DefinitionList list, EffectRegistry? effects = null) =>
+    private static string[] FieldNames(ContentType list, EffectRegistry? effects = null) =>
         [.. ContentJson.Options(effects).GetTypeInfo(list.RecordType).Properties.Select(static property => property.Name)];
 
     internal static GameRules ParseRules(JsonObject fields, string source)
@@ -116,7 +110,7 @@ internal static class ContentDocumentCodec
     /// <summary>Returns the authoring field names accepted for a definition kind.</summary>
     /// <param name="kind">The definition kind.</param>
     /// <returns>The accepted camelCase top-level field names.</returns>
-    internal static IReadOnlyList<string> FieldsOf(DefinitionKind kind) => FieldNames(ListOf(kind));
+    internal static IReadOnlyList<string> FieldsOf(ContentType kind) => FieldNames(kind);
 
     internal static void ApplyPatch(JsonObject target, JsonObject changes)
     {
@@ -144,10 +138,10 @@ internal static class ContentDocumentCodec
     /// <summary>Applies patch and checks no unknown top-level field was introduced.</summary>
     /// <param name="kind">The definition kind.</param>
     /// <param name="changes">The patch to validate.</param>
-    internal static void RequireKnownPatch(DefinitionKind kind, JsonObject changes)
+    internal static void RequireKnownPatch(ContentType kind, JsonObject changes)
     {
         ArgumentNullException.ThrowIfNull(changes);
-        RequireKnownNames(ListOf(kind), changes);
+        RequireKnownNames(kind, changes);
     }
 
     internal static void RequireKnownRulesPatch(JsonObject fields)

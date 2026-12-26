@@ -97,7 +97,6 @@ CryBits.Client: World -> Game
 CryBits.Client: World -> Maps
 CryBits.Client: World -> Modules
 CryBits.Content.Pipeline: Authoring -> Folders
-CryBits.Content.Pipeline: Authoring -> Workspace
 CryBits.Content.Pipeline: Folders -> Authoring
 CryBits.Content.Pipeline: Folders -> Tools
 CryBits.Content.Pipeline: Folders -> Workspace

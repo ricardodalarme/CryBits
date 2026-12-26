@@ -20,7 +20,7 @@ internal static partial class DefinitionJson
         string relativePath,
         EffectRegistry effects,
         CompileDiagnosticBag diagnostics,
-        IReadOnlyDictionary<DefinitionList, List<object>> into)
+        IReadOnlyDictionary<ContentType, List<object>> into)
     {
         var source = CompileSources.Document(relativePath);
         byte[] bytes;
@@ -49,21 +49,21 @@ internal static partial class DefinitionJson
 
         foreach (var property in document.RootElement.EnumerateObject())
         {
-            var list = DefinitionList.All.FirstOrDefault(found => found.Name == property.Name);
+            var list = ContentType.BuiltIn.FirstOrDefault(found => found.ListName == property.Name);
             if (list is null || property.Value.ValueKind != JsonValueKind.Array)
             {
                 diagnostics.Error(
                     CompileDiagnosticCodes.InvalidDocument,
                     FormattableString.Invariant($"'{property.Name}' is not a list of definitions."),
                     source,
-                    "Use one of: " + string.Join(", ", DefinitionList.All.Select(static found => found.Name)) + ".");
+                    "Use one of: " + string.Join(", ", ContentType.BuiltIn.Select(static found => found.ListName)) + ".");
                 continue;
             }
 
             var index = 0;
             foreach (var entry in property.Value.EnumerateArray())
             {
-                var at = CompileSources.Entry(relativePath, FormattableString.Invariant($"{list.Name}[{index++}]"));
+                var at = CompileSources.Entry(relativePath, FormattableString.Invariant($"{list.ListName}[{index++}]"));
                 if (ReadOne(entry, list, at, effects, diagnostics) is { } definition)
                 {
                     into[list].Add(definition);
@@ -75,7 +75,7 @@ internal static partial class DefinitionJson
     /// <summary>Reads one entry, or reports why it cannot be read.</summary>
     internal static object? ReadOne(
         JsonElement entry,
-        DefinitionList list,
+        ContentType list,
         string source,
         EffectRegistry effects,
         CompileDiagnosticBag diagnostics)
@@ -136,11 +136,11 @@ internal static partial class DefinitionJson
     internal static Dictionary<(string List, Guid Id), JsonObject> All(DefinitionSet set, EffectRegistry effects)
     {
         var all = new Dictionary<(string, Guid), JsonObject>();
-        foreach (var list in DefinitionList.All)
+        foreach (var list in ContentType.BuiltIn)
         {
             foreach (var definition in list.Items(set))
             {
-                all.Add((list.Name, list.IdOf(definition)), WriteOne(definition, effects));
+                all.Add((list.ListName, list.IdOf(definition)), WriteOne(definition, effects));
             }
         }
 

@@ -50,140 +50,14 @@ internal static class ContentMaterializer
         ArgumentNullException.ThrowIfNull(baseSnapshot);
         ArgumentNullException.ThrowIfNull(overlay);
 
-        var definitions = baseSnapshot.Definitions;
-        var materializedDefinitions = new DefinitionSet(
-            MaterializeCatalog(definitions.Classes, DefinitionKind.Class, overlay),
-            MaterializeCatalog(definitions.Items, DefinitionKind.Item, overlay),
-            MaterializeCatalog(definitions.Npcs, DefinitionKind.Npc, overlay),
-            MaterializeCatalog(definitions.Shops, DefinitionKind.Shop, overlay),
-            MaterializeCatalog(definitions.Tilesets, DefinitionKind.Tileset, overlay))
-        {
-            Dialogues = MaterializeCatalog(definitions.Dialogues, DefinitionKind.Dialogue, overlay),
-            Quests = MaterializeCatalog(definitions.Quests, DefinitionKind.Quest, overlay),
-            Stats = MaterializeCatalog(definitions.Stats, DefinitionKind.Stat, overlay),
-            Vitals = MaterializeCatalog(definitions.Vitals, DefinitionKind.Vital, overlay),
-            EquipmentSlots = MaterializeCatalog(definitions.EquipmentSlots, DefinitionKind.EquipmentSlot, overlay),
-            ItemCategories = MaterializeCatalog(definitions.ItemCategories, DefinitionKind.ItemCategory, overlay),
-            DamageTypes = MaterializeCatalog(definitions.DamageTypes, DefinitionKind.DamageType, overlay),
-            Rarities = MaterializeCatalog(definitions.Rarities, DefinitionKind.Rarity, overlay),
-            Weathers = MaterializeCatalog(definitions.Weathers, DefinitionKind.Weather, overlay),
-            Variables = MaterializeCatalog(definitions.Variables, DefinitionKind.Variable, overlay),
-            Statuses = MaterializeCatalog(definitions.Statuses, DefinitionKind.Status, overlay),
-            Spells = MaterializeCatalog(definitions.Spells, DefinitionKind.Spell, overlay),
-            LootTables = MaterializeCatalog(definitions.LootTables, DefinitionKind.LootTable, overlay),
-            Events = MaterializeCatalog(definitions.Events, DefinitionKind.Event, overlay),
-            VisualEffects = MaterializeCatalog(definitions.VisualEffects, DefinitionKind.VisualEffect, overlay),
-        };
-
-        materializedDefinitions = MaterializeModuleCatalogs(definitions, materializedDefinitions, overlay);
-
         return new ContentSnapshot(
             revision,
             baseSnapshot.SchemaVersion,
-            materializedDefinitions,
+            MaterializeDefinitions(baseSnapshot.Definitions, overlay),
             MaterializeMaps(baseSnapshot.Maps, overlay),
             MaterializeAssets(baseSnapshot.Assets, overlay),
             MaterializeRules(baseSnapshot.Rules, overlay),
             MaterializeLocalization(baseSnapshot.Localization, overlay));
-    }
-
-    /// <summary>Materializes a snapshot from a complete, resolved document set.</summary>
-    /// <param name="source">The snapshot that supplies assets, schema version, and the fallback locale.</param>
-    /// <param name="documents">The resolved documents. Null values are absent and are ignored.</param>
-    /// <param name="revision">The revision the snapshot reports.</param>
-    /// <returns>The immutable snapshot.</returns>
-    internal static ContentSnapshot FromDocuments(
-        ContentSnapshot source,
-        DocumentSet documents,
-        ContentRevision revision)
-    {
-        ArgumentNullException.ThrowIfNull(source);
-        ArgumentNullException.ThrowIfNull(documents);
-
-        var definitions = new DefinitionSet(
-            BuildCatalog<ClassDefinition>(documents, DefinitionKind.Class),
-            BuildCatalog<ItemDefinition>(documents, DefinitionKind.Item),
-            BuildCatalog<NpcDefinition>(documents, DefinitionKind.Npc),
-            BuildCatalog<ShopDefinition>(documents, DefinitionKind.Shop),
-            BuildCatalog<TilesetDefinition>(documents, DefinitionKind.Tileset))
-        {
-            Dialogues = BuildCatalog<DialogueDefinition>(documents, DefinitionKind.Dialogue),
-            Quests = BuildCatalog<QuestDefinition>(documents, DefinitionKind.Quest),
-            Stats = BuildCatalog<StatDefinition>(documents, DefinitionKind.Stat),
-            Vitals = BuildCatalog<VitalDefinition>(documents, DefinitionKind.Vital),
-            EquipmentSlots = BuildCatalog<EquipmentSlotDefinition>(documents, DefinitionKind.EquipmentSlot),
-            ItemCategories = BuildCatalog<ItemCategoryDefinition>(documents, DefinitionKind.ItemCategory),
-            DamageTypes = BuildCatalog<DamageTypeDefinition>(documents, DefinitionKind.DamageType),
-            Rarities = BuildCatalog<RarityDefinition>(documents, DefinitionKind.Rarity),
-            Weathers = BuildCatalog<WeatherDefinition>(documents, DefinitionKind.Weather),
-            Variables = BuildCatalog<VariableDefinition>(documents, DefinitionKind.Variable),
-            Statuses = BuildCatalog<StatusDefinition>(documents, DefinitionKind.Status),
-            Spells = BuildCatalog<SpellDefinition>(documents, DefinitionKind.Spell),
-            LootTables = BuildCatalog<LootTableDefinition>(documents, DefinitionKind.LootTable),
-            Events = BuildCatalog<EventDefinition>(documents, DefinitionKind.Event),
-            VisualEffects = BuildCatalog<VisualEffectDefinition>(documents, DefinitionKind.VisualEffect),
-        };
-
-        foreach (var catalog in source.Definitions.ModuleCatalogs)
-        {
-            var name = DefinitionTypeNames.Of(catalog.DefinitionType);
-            var items = new List<object>();
-            foreach (var pair in documents.Documents)
-            {
-                if (pair.Key.Kind == DocumentKind.Definition &&
-                    pair.Key.DefinitionKind == DefinitionKind.Module &&
-                    string.Equals(pair.Key.DefinitionName, name, StringComparison.Ordinal) &&
-                    pair.Value is not null)
-                {
-                    items.Add(pair.Value);
-                }
-            }
-
-            definitions = definitions.WithModuleCatalog(
-                ModuleDefinitionCatalogs.Create(catalog.DefinitionType, items));
-        }
-
-        var maps = new List<MapContent>();
-        var definitionsById = new Dictionary<MapId, MapDefinition>();
-        var chunksById = new Dictionary<MapId, List<MapChunk>>();
-        foreach (var pair in documents.Documents)
-        {
-            if (pair.Key.Kind == DocumentKind.Map && pair.Value is MapDefinition definition)
-            {
-                definitionsById[new MapId(pair.Key.Id)] = definition;
-            }
-            else if (pair.Key.Kind == DocumentKind.MapChunk && pair.Value is MapChunk chunk)
-            {
-                var id = new MapId(pair.Key.Id);
-                if (!chunksById.TryGetValue(id, out var chunks))
-                {
-                    chunks = [];
-                    chunksById.Add(id, chunks);
-                }
-
-                chunks.Add(chunk);
-            }
-        }
-
-        foreach (var mapId in definitionsById.Keys.Order().ToArray())
-        {
-            chunksById.TryGetValue(mapId, out var chunks);
-            maps.Add(BuildMapContent(definitionsById[mapId], chunks ?? []));
-        }
-
-        var rules = documents.TryGetValue(DocumentPath.Rules(), out var rulesValue) &&
-            rulesValue is GameRules gameRules
-            ? gameRules
-            : source.Rules;
-
-        return new ContentSnapshot(
-            revision,
-            source.SchemaVersion,
-            definitions,
-            new MapCatalog(maps),
-            new AssetCatalog(documents.Documents.Values.OfType<AssetDescriptor>()),
-            rules,
-            BuildLocalization(source.Localization.FallbackLocale, documents));
     }
 
     // Edits change what an asset says about itself; only an import adds or removes one.
@@ -195,106 +69,41 @@ internal static class ContentMaterializer
                 overlay.GetValueOrDefault(DocumentPath.Asset(asset.Id)) as AssetDescriptor ?? asset))
             : baseAssets;
 
-    private static DefinitionSet MaterializeModuleCatalogs(
+    // A catalog left out of the draft would be read as removed, and saving would delete its files, so
+    // untouched catalogs stay.
+    private static DefinitionSet MaterializeDefinitions(
         DefinitionSet baseDefinitions,
-        DefinitionSet materialized,
         IReadOnlyDictionary<DocumentPath, object?> overlay)
     {
-        var result = materialized;
-        foreach (var catalog in baseDefinitions.ModuleCatalogs)
+        var result = baseDefinitions;
+        foreach (var group in overlay.Where(static pair => pair.Key.Kind == DocumentKind.Definition)
+                     .GroupBy(static pair => pair.Key.Type!))
         {
-            var name = DefinitionTypeNames.Of(catalog.DefinitionType);
-            var changed = false;
-            var definitions = new List<object>(catalog.Definitions);
-            foreach (var pair in overlay)
+            var type = group.Key;
+            var changed = group.ToDictionary(static pair => pair.Key.Id, static pair => pair.Value);
+            var definitions = type.Items(baseDefinitions)
+                .Where(definition => !changed.ContainsKey(type.IdOf(definition)))
+                .ToList();
+            foreach (var (id, value) in changed)
             {
-                if (pair.Key.Kind != DocumentKind.Definition ||
-                    pair.Key.DefinitionKind != DefinitionKind.Module ||
-                    !string.Equals(pair.Key.DefinitionName, name, StringComparison.Ordinal))
+                if (value is null)
                 {
                     continue;
                 }
 
-                changed = true;
-                definitions.RemoveAll(definition => ModuleDefinitionCatalogs.IdOf(definition) == pair.Key.Id);
-                if (pair.Value is null)
-                {
-                    continue;
-                }
-
-                if (!catalog.DefinitionType.IsInstanceOfType(pair.Value))
+                if (!type.RecordType.IsInstanceOfType(value))
                 {
                     throw new InvalidOperationException(
-                        FormattableString.Invariant(
-                            $"The overlay value for '{pair.Key}' is not a '{catalog.DefinitionType.Name}'."));
+                        FormattableString.Invariant($"The value for '{type.Name}/{id:D}' is not a '{type.RecordType.Name}'."));
                 }
 
-                definitions.Add(pair.Value);
+                definitions.Add(value);
             }
 
-            // A catalog left out of the draft would be read as removed, and saving would delete its files.
-            result = result.WithModuleCatalog(
-                changed ? ModuleDefinitionCatalogs.Create(catalog.DefinitionType, definitions) : catalog);
+            result = result.WithCatalog(type.CreateCatalog(definitions));
         }
 
         return result;
-    }
-
-    private static DefinitionCatalog<T> MaterializeCatalog<T>(
-        DefinitionCatalog<T> baseCatalog,
-        DefinitionKind kind,
-        IReadOnlyDictionary<DocumentPath, object?> overlay)
-        where T : Definition<T>
-    {
-        var changed = false;
-        var definitions = new List<T>(baseCatalog.Count);
-        foreach (var definition in baseCatalog.Items)
-        {
-            definitions.Add(definition);
-        }
-
-        foreach (var pair in overlay)
-        {
-            if (pair.Key.Kind != DocumentKind.Definition || pair.Key.DefinitionKind != kind)
-            {
-                continue;
-            }
-
-            changed = true;
-            definitions.RemoveAll(definition => definition.Id.Value == pair.Key.Id);
-            if (pair.Value is null)
-            {
-                continue;
-            }
-
-            if (pair.Value is not T definition)
-            {
-                throw new InvalidOperationException(
-                    FormattableString.Invariant(
-                        $"The overlay value for '{pair.Key}' is not a '{typeof(T).Name}'."));
-            }
-
-            definitions.Add(definition);
-        }
-
-        return changed ? new DefinitionCatalog<T>(definitions) : baseCatalog;
-    }
-
-    private static DefinitionCatalog<T> BuildCatalog<T>(DocumentSet documents, DefinitionKind kind)
-        where T : Definition<T>
-    {
-        var definitions = new List<T>();
-        foreach (var pair in documents.Documents)
-        {
-            if (pair.Key.Kind == DocumentKind.Definition &&
-                pair.Key.DefinitionKind == kind &&
-                pair.Value is T definition)
-            {
-                definitions.Add(definition);
-            }
-        }
-
-        return new DefinitionCatalog<T>(definitions);
     }
 
     private static MapCatalog MaterializeMaps(
@@ -439,34 +248,6 @@ internal static class ContentMaterializer
         }
 
         return BuildLocalizationSet(locales, baseSet.FallbackLocale);
-    }
-
-    private static LocalizationSet BuildLocalization(string fallbackLocale, DocumentSet documents)
-    {
-        var locales = ImmutableDictionary.CreateBuilder<string, LocalizationCatalog>();
-        var entries = new Dictionary<string, ImmutableDictionary<LocalizationKey, string>.Builder>();
-        foreach (var pair in documents.Documents)
-        {
-            if (pair.Key.Kind != DocumentKind.Localization || pair.Value is not string text)
-            {
-                continue;
-            }
-
-            if (!entries.TryGetValue(pair.Key.Locale, out var localeEntries))
-            {
-                localeEntries = ImmutableDictionary.CreateBuilder<LocalizationKey, string>();
-                entries.Add(pair.Key.Locale, localeEntries);
-            }
-
-            localeEntries[pair.Key.Key] = text;
-        }
-
-        foreach (var pair in entries)
-        {
-            locales.Add(pair.Key, new LocalizationCatalog(pair.Key, pair.Value.ToImmutable()));
-        }
-
-        return BuildLocalizationSet(locales, fallbackLocale);
     }
 
     private static LocalizationSet BuildLocalizationSet(

@@ -22,180 +22,11 @@ using System.Reflection;
 
 namespace CryBits.Editor.Panels.Definitions;
 
-/// <summary>
-/// One definition kind the module can author: one of the engine's kinds or a definition type a module
-/// adds.
-/// </summary>
-public readonly record struct DefinitionEditorKind
-{
-    private DefinitionEditorKind(
-        string title,
-        string sourcePrefix,
-        string definitionName,
-        Type definitionType,
-        DefinitionKind builtIn)
-    {
-        Title = title;
-        SourcePrefix = sourcePrefix;
-        DefinitionName = definitionName;
-        DefinitionType = definitionType;
-        BuiltIn = builtIn;
-    }
-
-    /// <summary>The tab label a game maker reads.</summary>
-    public string Title { get; }
-
-    /// <summary>The prefix diagnostics use for this kind.</summary>
-    public string SourcePrefix { get; }
-
-    /// <summary>The content name modules use, or the built-in name when not a module definition.</summary>
-    public string DefinitionName { get; }
-
-    /// <summary>The CLR definition type the kind edits.</summary>
-    public Type DefinitionType { get; }
-
-    /// <summary>The content document discriminator of the kind.</summary>
-    public DefinitionKind BuiltIn { get; }
-
-    /// <summary>Whether the kind is a definition type a module adds.</summary>
-    public bool IsModule => BuiltIn == DefinitionKind.Module;
-
-    /// <summary>A playable archetype.</summary>
-    public static readonly DefinitionEditorKind Class =
-        new("Classes", "class", "class", typeof(ClassDefinition), DefinitionKind.Class);
-
-    /// <summary>A carryable, equippable, or consumable item.</summary>
-    public static readonly DefinitionEditorKind Item =
-        new("Items", "item", "item", typeof(ItemDefinition), DefinitionKind.Item);
-
-    /// <summary>A non-player character archetype.</summary>
-    public static readonly DefinitionEditorKind Npc =
-        new("NPCs", "npc", "npc", typeof(NpcDefinition), DefinitionKind.Npc);
-
-    /// <summary>A shop.</summary>
-    public static readonly DefinitionEditorKind Shop =
-        new("Shops", "shop", "shop", typeof(ShopDefinition), DefinitionKind.Shop);
-
-    /// <summary>A dialogue tree.</summary>
-    public static readonly DefinitionEditorKind Event =
-        new("Events", "event", "event", typeof(EventDefinition), DefinitionKind.Event);
-
-    /// <summary>Conversations.</summary>
-    public static readonly DefinitionEditorKind Dialogue =
-        new("Dialogues", "dialogue", "dialogue", typeof(DialogueDefinition), DefinitionKind.Dialogue);
-
-    /// <summary>A quest.</summary>
-    public static readonly DefinitionEditorKind Quest =
-        new("Quests", "quest", "quest", typeof(QuestDefinition), DefinitionKind.Quest);
-
-    /// <summary>A content-defined stat.</summary>
-    public static readonly DefinitionEditorKind Stat =
-        new("Stats", "stat", "stat", typeof(StatDefinition), DefinitionKind.Stat);
-
-    /// <summary>A content-defined vital.</summary>
-    public static readonly DefinitionEditorKind Vital =
-        new("Vitals", "vital", "vital", typeof(VitalDefinition), DefinitionKind.Vital);
-
-    /// <summary>A content-defined equipment slot.</summary>
-    public static readonly DefinitionEditorKind EquipmentSlot =
-        new("Slots", "slot", "slot", typeof(EquipmentSlotDefinition), DefinitionKind.EquipmentSlot);
-
-    /// <summary>An item category.</summary>
-    public static readonly DefinitionEditorKind ItemCategory =
-        new("Categories", "category", "category", typeof(ItemCategoryDefinition), DefinitionKind.ItemCategory);
-
-    /// <summary>A damage type.</summary>
-    public static readonly DefinitionEditorKind DamageType =
-        new("Damage", "damageType", "damageType", typeof(DamageTypeDefinition), DefinitionKind.DamageType);
-
-    /// <summary>An item rarity.</summary>
-    public static readonly DefinitionEditorKind Rarity =
-        new("Rarities", "rarity", "rarity", typeof(RarityDefinition), DefinitionKind.Rarity);
-
-    /// <summary>A weather.</summary>
-    public static readonly DefinitionEditorKind Weather =
-        new("Weather", "weather", "weather", typeof(WeatherDefinition), DefinitionKind.Weather);
-    /// <summary>A named variable or switch.</summary>
-    public static readonly DefinitionEditorKind Variable =
-        new("Variables", "variable", "variable", typeof(VariableDefinition), DefinitionKind.Variable);
-
-    /// <summary>A status effect (buff, debuff, poison, stun, shield).</summary>
-    public static readonly DefinitionEditorKind Status =
-        new("Statuses", "status", "status", typeof(StatusDefinition), DefinitionKind.Status);
-
-    /// <summary>A spell players and NPCs cast.</summary>
-    public static readonly DefinitionEditorKind Spell =
-        new("Spells", "spell", "spell", typeof(SpellDefinition), DefinitionKind.Spell);
-
-    /// <summary>A shared loot table.</summary>
-    public static readonly DefinitionEditorKind LootTable =
-        new("Loot", "lootTable", "loot-table", typeof(LootTableDefinition), DefinitionKind.LootTable);
-
-    /// <summary>A visual effect.</summary>
-    public static readonly DefinitionEditorKind VisualEffect =
-        new("Effects", "visualEffect", "visual-effect", typeof(VisualEffectDefinition), DefinitionKind.VisualEffect);
-
-    /// <summary>The kind of a definition type a module adds.</summary>
-    /// <param name="definitionType">The definition type the module registered.</param>
-    /// <returns>The kind named by the type's definition attribute, or its type name.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="definitionType"/> is <see langword="null"/>.</exception>
-    public static DefinitionEditorKind ForModule(Type definitionType)
-    {
-        ArgumentNullException.ThrowIfNull(definitionType);
-        var attribute = definitionType.GetCustomAttribute<DefinitionAttribute>(inherit: false);
-        var name = attribute?.Name ?? definitionType.Name;
-        // "mygame.ore_node" reads as "Ore node": the prefix only keeps modules apart.
-        var title = attribute is null
-            ? DefinitionFormSchema.Humanize(definitionType.Name.EndsWith("Definition", StringComparison.Ordinal)
-                ? definitionType.Name[..^"Definition".Length]
-                : definitionType.Name)
-            : Sentence(name[(name.LastIndexOf('.') + 1)..]);
-        return new DefinitionEditorKind(title, name, name, definitionType, DefinitionKind.Module);
-    }
-
-    private static string Sentence(string words)
-    {
-        var text = words.Replace('_', ' ');
-        return text.Length == 0 ? text : char.ToUpperInvariant(text[0]) + text[1..];
-    }
-
-    /// <summary>The built-in kind of a content document discriminator, or <see langword="null"/>.</summary>
-    /// <param name="kind">The discriminator.</param>
-    /// <returns>The built-in kind.</returns>
-    public static DefinitionEditorKind? FromBuiltIn(DefinitionKind kind) =>
-        kind switch
-        {
-            DefinitionKind.Class => Class,
-            DefinitionKind.Item => Item,
-            DefinitionKind.Npc => Npc,
-            DefinitionKind.Shop => Shop,
-            DefinitionKind.Dialogue => Dialogue,
-            DefinitionKind.Quest => Quest,
-            DefinitionKind.Stat => Stat,
-            DefinitionKind.Vital => Vital,
-            DefinitionKind.EquipmentSlot => EquipmentSlot,
-            DefinitionKind.ItemCategory => ItemCategory,
-            DefinitionKind.DamageType => DamageType,
-            DefinitionKind.Rarity => Rarity,
-            DefinitionKind.Weather => Weather,
-            DefinitionKind.Variable => Variable,
-            DefinitionKind.Status => Status,
-            DefinitionKind.Spell => Spell,
-            DefinitionKind.LootTable => LootTable,
-            DefinitionKind.VisualEffect => VisualEffect,
-            DefinitionKind.Event => Event,
-            _ => null,
-        };
-
-    /// <inheritdoc />
-    public override string ToString() => Title;
-}
-
 /// <summary>One entry in the definition list.</summary>
 /// <param name="Kind">The definition kind.</param>
 /// <param name="Id">The definition identity.</param>
 /// <param name="Label">The display label.</param>
-public sealed record DefinitionListEntry(DefinitionEditorKind Kind, Guid Id, string Label)
+public sealed record DefinitionListEntry(ContentType Kind, Guid Id, string Label)
 {
     /// <inheritdoc />
     public override string ToString() => Label;
@@ -219,39 +50,20 @@ public sealed record DefinitionListEntry(DefinitionEditorKind Kind, Guid Id, str
 /// </remarks>
 public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposable
 {
-    private static readonly DefinitionEditorKind[] BuiltInKinds =
-    [
-        DefinitionEditorKind.Class,
-        DefinitionEditorKind.Item,
-        DefinitionEditorKind.Npc,
-        DefinitionEditorKind.Shop,
-        DefinitionEditorKind.Dialogue,
-        DefinitionEditorKind.Quest,
-        DefinitionEditorKind.Stat,
-        DefinitionEditorKind.Vital,
-        DefinitionEditorKind.EquipmentSlot,
-        DefinitionEditorKind.ItemCategory,
-        DefinitionEditorKind.DamageType,
-        DefinitionEditorKind.Rarity,
-        DefinitionEditorKind.Weather,
-        DefinitionEditorKind.Variable,
-        DefinitionEditorKind.Status,
-        DefinitionEditorKind.Spell,
-        DefinitionEditorKind.LootTable,
-        DefinitionEditorKind.VisualEffect,
-        DefinitionEditorKind.Event,
-    ];
+    private static readonly ContentType[] BuiltInKinds =
+        // Events have a screen of their own shape, so their tab comes last.
+        [.. ContentType.BuiltIn.Where(static type => !type.OwnScreen).OrderBy(static type => type.RecordType == typeof(EventDefinition))];
 
     private readonly ObservableCollection<DefinitionListEntry> _definitions = [];
-    private readonly List<DefinitionEditorKind> _kinds = [.. BuiltInKinds];
-    private readonly Dictionary<Type, DefinitionForm> _moduleForms = [];
+    private readonly List<ContentType> _kinds = [.. BuiltInKinds];
+    private readonly Dictionary<Type, DefinitionForm> _forms = [];
     private readonly DefinitionFormRegistry _registry;
     private readonly Func<AssetId, string?>? _assetName;
     private readonly Func<AssetId, string?>? _assetThumbnail;
 
     private IEditorWorkspaceSession? _session;
     private ContentSnapshot? _draft;
-    private DefinitionEditorKind _kind = DefinitionEditorKind.Item;
+    private ContentType _kind = ContentType.Of<ItemDefinition>();
     private DefinitionListEntry? _selected;
     private object? _loadedDefinition;
     private ImmutableArray<Diagnostic> _diagnostics = [];
@@ -279,25 +91,16 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         _assetName = assetName;
         _assetThumbnail = assetThumbnail;
         EffectPreview = new EffectPreviewViewModel(
-            () => (_draft, IsEffectKind ? VisualEffectForm?.Record as VisualEffectDefinition : null),
+            () => (_draft, IsEffectKind ? Form<VisualEffectDefinition>()?.Record as VisualEffectDefinition : null),
             images ?? EditorAssetImageSource.Empty);
-        ClassForm = new DefinitionForm(typeof(ClassDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
-        ItemForm = new DefinitionForm(typeof(ItemDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
-        NpcForm = new DefinitionForm(typeof(NpcDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
-        ShopForm = new DefinitionForm(typeof(ShopDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
-        QuestForm = new DefinitionForm(typeof(QuestDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
-        StatForm = new DefinitionForm(typeof(StatDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
-        VitalForm = new DefinitionForm(typeof(VitalDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
-        EquipmentSlotForm = new DefinitionForm(typeof(EquipmentSlotDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
-        ItemCategoryForm = new DefinitionForm(typeof(ItemCategoryDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
-        DamageTypeForm = new DefinitionForm(typeof(DamageTypeDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
-        RarityForm = new DefinitionForm(typeof(RarityDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
-        WeatherForm = new DefinitionForm(typeof(WeatherDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
-        VariableForm = new DefinitionForm(typeof(VariableDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
-        StatusForm = new DefinitionForm(typeof(StatusDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
-        SpellForm = new DefinitionForm(typeof(SpellDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
-        LootTableForm = new DefinitionForm(typeof(LootTableDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
-        VisualEffectForm = new DefinitionForm(typeof(VisualEffectDefinition), _registry, assetName: assetName, assetThumbnail: assetThumbnail);
+        foreach (var type in BuiltInKinds)
+        {
+            if (type.RecordType != typeof(DialogueDefinition) && type.RecordType != typeof(EventDefinition))
+            {
+                _forms.Add(type.RecordType, new DefinitionForm(type.RecordType, _registry, assetName: assetName, assetThumbnail: assetThumbnail));
+            }
+        }
+
         DialogueForm = new DialogueEditorForm();
         EventForm = new EventEditorForm(assetName);
         EventForm.EditStaged += OnFormEditStaged;
@@ -364,10 +167,10 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     public EffectPreviewViewModel EffectPreview { get; }
 
     /// <summary>Whether visual effects are being edited.</summary>
-    public bool IsEffectKind => _kind == DefinitionEditorKind.VisualEffect;
+    public bool IsEffectKind => _kind == ContentType.Of<VisualEffectDefinition>();
 
     /// <summary>The definition kinds the module can author, including definition types modules add.</summary>
-    public IReadOnlyList<DefinitionEditorKind> Kinds => _kinds;
+    public IReadOnlyList<ContentType> Kinds => _kinds;
 
     /// <summary>The definitions of the selected kind.</summary>
     public IReadOnlyList<DefinitionListEntry> Definitions => _definitions;
@@ -396,7 +199,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     }
 
     /// <summary>The kind currently being authored.</summary>
-    public DefinitionEditorKind SelectedKind
+    public ContentType SelectedKind
     {
         get => _kind;
         set
@@ -428,22 +231,22 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     }
 
     /// <summary>Whether the class form is active.</summary>
-    public bool IsClassKind => SelectedKind == DefinitionEditorKind.Class;
+    public bool IsClassKind => SelectedKind == ContentType.Of<ClassDefinition>();
 
     /// <summary>Whether the item form is active.</summary>
-    public bool IsItemKind => SelectedKind == DefinitionEditorKind.Item;
+    public bool IsItemKind => SelectedKind == ContentType.Of<ItemDefinition>();
 
     /// <summary>Whether the NPC form is active.</summary>
-    public bool IsNpcKind => SelectedKind == DefinitionEditorKind.Npc;
+    public bool IsNpcKind => SelectedKind == ContentType.Of<NpcDefinition>();
 
     /// <summary>Whether the shop form is active.</summary>
-    public bool IsShopKind => SelectedKind == DefinitionEditorKind.Shop;
+    public bool IsShopKind => SelectedKind == ContentType.Of<ShopDefinition>();
 
     /// <summary>Whether the dialogue editor is active.</summary>
-    public bool IsDialogueKind => SelectedKind == DefinitionEditorKind.Dialogue;
+    public bool IsDialogueKind => SelectedKind == ContentType.Of<DialogueDefinition>();
 
     /// <summary>Whether the event editor is active.</summary>
-    public bool IsEventKind => SelectedKind == DefinitionEditorKind.Event;
+    public bool IsEventKind => SelectedKind == ContentType.Of<EventDefinition>();
 
     /// <summary>Whether a generated form is active rather than a purpose-built editor.</summary>
     public bool IsGeneratedKind => !IsDialogueKind && !IsEventKind;
@@ -452,10 +255,10 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     public EventEditorForm EventForm { get; }
 
     /// <summary>Whether the quest form is active.</summary>
-    public bool IsQuestKind => SelectedKind == DefinitionEditorKind.Quest;
+    public bool IsQuestKind => SelectedKind == ContentType.Of<QuestDefinition>();
 
     /// <summary>Whether the stats page is active.</summary>
-    public bool IsStatKind => SelectedKind == DefinitionEditorKind.Stat;
+    public bool IsStatKind => SelectedKind == ContentType.Of<StatDefinition>();
 
     /// <summary>The live example character values of the stats page.</summary>
     public IReadOnlyList<DefinitionExampleRow> StatExamples => BuildStatExamples();
@@ -463,58 +266,13 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     /// <summary>Every item and derived stat that uses the selected stat key.</summary>
     public IReadOnlyList<string> StatUsages => BuildStatUsages();
 
-    /// <summary>The class form.</summary>
-    public DefinitionForm ClassForm { get; }
-
-    /// <summary>The item form.</summary>
-    public DefinitionForm ItemForm { get; }
-
-    /// <summary>The NPC form.</summary>
-    public DefinitionForm NpcForm { get; }
-
-    /// <summary>The shop form.</summary>
-    public DefinitionForm ShopForm { get; }
-
-    /// <summary>The quest form.</summary>
-    public DefinitionForm QuestForm { get; }
-
-    /// <summary>The stat form.</summary>
-    public DefinitionForm StatForm { get; }
-
-    /// <summary>The vital form.</summary>
-    public DefinitionForm VitalForm { get; }
-
-    /// <summary>The equipment slot form.</summary>
-    public DefinitionForm EquipmentSlotForm { get; }
-
-    /// <summary>The item category form.</summary>
-    public DefinitionForm ItemCategoryForm { get; }
-
-    /// <summary>The damage type form.</summary>
-    public DefinitionForm DamageTypeForm { get; }
-
-    /// <summary>The rarity form.</summary>
-    public DefinitionForm RarityForm { get; }
-
-    /// <summary>The weather form.</summary>
-    public DefinitionForm WeatherForm { get; }
-    /// <summary>The variable and switch form.</summary>
-    public DefinitionForm VariableForm { get; }
-
-    /// <summary>The status effect form.</summary>
-    public DefinitionForm StatusForm { get; }
-
-    /// <summary>The spell form.</summary>
-    public DefinitionForm SpellForm { get; }
-
-    /// <summary>The loot table form.</summary>
-    public DefinitionForm LootTableForm { get; }
-
-    /// <summary>The visual effect form.</summary>
-    public DefinitionForm VisualEffectForm { get; }
+    /// <summary>The generated form of a definition type.</summary>
+    /// <typeparam name="T">The definition type.</typeparam>
+    public DefinitionForm Form<T>()
+        where T : Definition<T> => _forms[typeof(T)];
 
     /// <summary>Whether the selection drops loot that can be test rolled.</summary>
-    public bool CanRollLoot => SelectedKind == DefinitionEditorKind.LootTable || SelectedKind == DefinitionEditorKind.Npc;
+    public bool CanRollLoot => SelectedKind == ContentType.Of<LootTableDefinition>() || SelectedKind == ContentType.Of<NpcDefinition>();
 
     /// <summary>What the last test roll gave, one line per item.</summary>
     public IReadOnlyList<string> LootRollLines => _lootRollLines;
@@ -528,49 +286,19 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     /// <summary>The generated property-grid adapter of the active definition, or <see langword="null"/>.</summary>
     public ImmutableRecordAdapter? ActiveAdapter => CurrentGeneratedForm?.Adapter;
 
-    /// <summary>The generated form of the selected kind, or <see langword="null"/> for dialogues.</summary>
-    public DefinitionForm? CurrentGeneratedForm => _kind.BuiltIn switch
-    {
-        DefinitionKind.Class => ClassForm,
-        DefinitionKind.Item => ItemForm,
-        DefinitionKind.Npc => NpcForm,
-        DefinitionKind.Shop => ShopForm,
-        DefinitionKind.Quest => QuestForm,
-        DefinitionKind.Stat => StatForm,
-        DefinitionKind.Vital => VitalForm,
-        DefinitionKind.EquipmentSlot => EquipmentSlotForm,
-        DefinitionKind.ItemCategory => ItemCategoryForm,
-        DefinitionKind.DamageType => DamageTypeForm,
-        DefinitionKind.Rarity => RarityForm,
-        DefinitionKind.Weather => WeatherForm,
-        DefinitionKind.Variable => VariableForm,
-        DefinitionKind.Status => StatusForm,
-        DefinitionKind.Spell => SpellForm,
-        DefinitionKind.LootTable => LootTableForm,
-        DefinitionKind.VisualEffect => VisualEffectForm,
-        DefinitionKind.Module => ModuleFormFor(_kind.DefinitionType),
-        _ => null,
-    };
+    /// <summary>The generated form of the selected kind, or <see langword="null"/> for dialogues and events.</summary>
+    public DefinitionForm? CurrentGeneratedForm => _forms.GetValueOrDefault(_kind.RecordType);
 
     /// <summary>The form diagnostics of the selected definition.</summary>
     public IReadOnlyList<Diagnostic> EditorDiagnostics => _diagnostics;
 
     /// <summary>Whether the selected form edits a definition that does not exist in the draft yet.</summary>
     public bool IsNewSelection =>
-        SelectedKind == DefinitionEditorKind.Dialogue ? DialogueForm.IsNew
-        : SelectedKind == DefinitionEditorKind.Event ? EventForm.IsNew
+        SelectedKind == ContentType.Of<DialogueDefinition>() ? DialogueForm.IsNew
+        : SelectedKind == ContentType.Of<EventDefinition>() ? EventForm.IsNew
         : CurrentGeneratedForm?.IsNew == true;
 
-    private IEnumerable<DefinitionForm> GeneratedForms =>
-        new[]
-        {
-            ClassForm, ItemForm, NpcForm, ShopForm, QuestForm, StatForm, VitalForm, EquipmentSlotForm,
-            ItemCategoryForm, DamageTypeForm, RarityForm, WeatherForm, VariableForm, StatusForm, SpellForm,
-            LootTableForm, VisualEffectForm,
-        }.Concat(_moduleForms.Values);
-
-    private DefinitionForm? ModuleFormFor(Type definitionType) =>
-        _moduleForms.TryGetValue(definitionType, out var form) ? form : null;
+    private IEnumerable<DefinitionForm> GeneratedForms => _forms.Values;
 
     /// <summary>Selects the definition a document path addresses.</summary>
     public bool Select(DocumentPath path)
@@ -580,24 +308,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             return false;
         }
 
-        DefinitionEditorKind? kind = null;
-        if (path.DefinitionKind == DefinitionKind.Module)
-        {
-            foreach (var candidate in _kinds)
-            {
-                if (candidate.IsModule &&
-                    string.Equals(candidate.DefinitionName, path.DefinitionName, StringComparison.Ordinal))
-                {
-                    kind = candidate;
-                    break;
-                }
-            }
-        }
-        else
-        {
-            kind = DefinitionEditorKind.FromBuiltIn(path.DefinitionKind);
-        }
-
+        var kind = _kinds.FirstOrDefault(candidate => candidate == path.Type);
         if (kind is not { } selectedKind)
         {
             return false;
@@ -628,7 +339,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     public RelayCommand DeleteCommand { get; }
 
     /// <summary>The prefix used by diagnostics sources for the selected kind.</summary>
-    public string SourcePrefix => _kind.SourcePrefix;
+    public string SourcePrefix => _kind.Name;
 
     /// <summary>Attaches a workspace session and loads the draft.</summary>
     public void AttachSession(IEditorWorkspaceSession session)
@@ -670,13 +381,12 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             form.Clear();
         }
 
-        foreach (var form in _moduleForms.Values)
+        foreach (var type in _forms.Keys.Where(static type => !ContentType.Of(type).IsBuiltIn).ToArray())
         {
-            form.EditStaged -= OnFormEditStaged;
-            form.PropertyChanged -= OnFormPropertyChanged;
+            _forms[type].EditStaged -= OnFormEditStaged;
+            _forms[type].PropertyChanged -= OnFormPropertyChanged;
+            _forms.Remove(type);
         }
-
-        _moduleForms.Clear();
         DialogueForm.AttachSession(null);
         DialogueForm.Clear();
         EventForm.AttachSession(null);
@@ -684,9 +394,9 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         _draft = null;
         _kinds.Clear();
         _kinds.AddRange(BuiltInKinds);
-        if (_kind.IsModule)
+        if (!_kind.IsBuiltIn)
         {
-            _kind = DefinitionEditorKind.Item;
+            _kind = ContentType.Of<ItemDefinition>();
             OnPropertyChanged(nameof(SelectedKind));
             RaiseKindFlags();
         }
@@ -729,7 +439,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             return;
         }
 
-        if (SelectedKind == DefinitionEditorKind.Dialogue)
+        if (SelectedKind == ContentType.Of<DialogueDefinition>())
         {
             var staged = DialogueForm.Commit();
             Status = staged ? "Dialogue changes staged." : "No dialogue changes.";
@@ -737,7 +447,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             return;
         }
 
-        if (SelectedKind == DefinitionEditorKind.Event)
+        if (SelectedKind == ContentType.Of<EventDefinition>())
         {
             Status = EventForm.Commit() ? "Event added." : "Changes are staged as you edit.";
             return;
@@ -749,7 +459,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     /// <summary>Commits pending edits in the active form, used by keyboard and focus handlers in the view.</summary>
     public void CommitActive()
     {
-        if (SelectedKind == DefinitionEditorKind.Dialogue)
+        if (SelectedKind == ContentType.Of<DialogueDefinition>())
         {
             if (DialogueForm.Commit())
             {
@@ -768,7 +478,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
     private void Duplicate()
     {
-        if (SelectedDefinition is { } selection && VisualEffectForm.Record is VisualEffectDefinition effect)
+        if (SelectedDefinition is { } selection && Form<VisualEffectDefinition>().Record is VisualEffectDefinition effect)
         {
             Search = string.Empty;
             AddEffect(effect, selection.Label + " copy");
@@ -792,8 +502,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
         var (key, text) = GameText.Write(_draft.Localization, LocalizationKey.Empty, name, "effect", "name");
         var id = Guid.CreateVersion7();
-        var added = DefinitionForm.DefinitionEditFactory.Add(
-            typeof(VisualEffectDefinition),
+        var added = DefinitionEdit.Add(
             template with { Id = new ContentId<VisualEffectDefinition>(id), Name = key });
         _session.ApplyAll(text is null ? [added] : [text, added]);
         Reload(reloadForm: false);
@@ -813,9 +522,9 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
         try
         {
-            WorkspaceEdit edit = DefinitionForm.DefinitionEditFactory.Remove(_kind.DefinitionType, selection.Id);
+            WorkspaceEdit edit = DefinitionEdit.Remove(_kind, selection.Id);
             _session.Apply(edit);
-            var usageSuffix = _kind == DefinitionEditorKind.Stat && StatUsages is { Count: > 0 } usages
+            var usageSuffix = _kind == ContentType.Of<StatDefinition>() && StatUsages is { Count: > 0 } usages
                 ? FormattableString.Invariant($" Used by: {string.Join("; ", usages)}.")
                 : string.Empty;
             Status = FormattableString.Invariant($"Staged removal of {selection.Label}.{usageSuffix}");
@@ -842,7 +551,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             form.PropertyChanged -= OnFormPropertyChanged;
         }
 
-        foreach (var form in _moduleForms.Values)
+        foreach (var form in _forms.Values)
         {
             form.DetachSession();
         }
@@ -888,20 +597,20 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         var desiredTypes = catalogs
             .Select(static catalog => catalog.DefinitionType)
             .ToHashSet();
-        foreach (var type in _moduleForms.Keys.Where(type => !desiredTypes.Contains(type)).ToArray())
+        foreach (var type in _forms.Keys.Where(type => !ContentType.Of(type).IsBuiltIn && !desiredTypes.Contains(type)).ToArray())
         {
-            var form = _moduleForms[type];
+            var form = _forms[type];
             form.EditStaged -= OnFormEditStaged;
             form.PropertyChanged -= OnFormPropertyChanged;
             form.AttachSession(null);
             form.Clear();
             form.DetachSession();
-            _moduleForms.Remove(type);
+            _forms.Remove(type);
         }
 
         foreach (var type in catalogs.Select(static catalog => catalog.DefinitionType))
         {
-            if (_moduleForms.ContainsKey(type))
+            if (_forms.ContainsKey(type))
             {
                 continue;
             }
@@ -914,14 +623,14 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             form.EditStaged += OnFormEditStaged;
             form.PropertyChanged += OnFormPropertyChanged;
             form.AttachSession(_session);
-            _moduleForms.Add(type, form);
+            _forms.Add(type, form);
         }
 
-        var next = new List<DefinitionEditorKind>(BuiltInKinds.Length + catalogs.Length);
+        var next = new List<ContentType>(BuiltInKinds.Length + catalogs.Length);
         next.AddRange(BuiltInKinds);
         next.AddRange(catalogs
-            .Select(static catalog => DefinitionEditorKind.ForModule(catalog.DefinitionType))
-            .OrderBy(static kind => kind.DefinitionName, StringComparer.Ordinal));
+            .Select(static catalog => ContentType.Of(catalog.DefinitionType))
+            .OrderBy(static kind => kind.Name, StringComparer.Ordinal));
         if (_kinds.SequenceEqual(next))
         {
             return;
@@ -1044,12 +753,12 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
     private Guid ActiveId()
     {
-        if (SelectedKind == DefinitionEditorKind.Dialogue)
+        if (SelectedKind == ContentType.Of<DialogueDefinition>())
         {
             return DialogueForm.Id;
         }
 
-        if (SelectedKind == DefinitionEditorKind.Event)
+        if (SelectedKind == ContentType.Of<EventDefinition>())
         {
             return EventForm.Id;
         }
@@ -1059,290 +768,24 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
     private void PopulateEntries(ContentSnapshot draft)
     {
-        if (_kind.IsModule)
+        foreach (var definition in _kind.Items(draft.Definitions))
         {
-            var catalog = draft.Definitions.GetModuleCatalog(_kind.DefinitionType);
-            if (catalog is not null)
+            var id = _kind.IdOf(definition);
+            if (definition is DialogueDefinition dialogue)
             {
-                foreach (var definition in catalog.Definitions)
-                {
-                    AddEntry(
-                        _kind,
-                        DefinitionForm.ReadId(definition),
-                        DefinitionForm.ReadName(definition));
-                }
+                _definitions.Add(new DefinitionListEntry(_kind, id, DialogueLabel.For(dialogue, draft.Localization)));
+                continue;
             }
 
-            return;
-        }
-
-        switch (_kind.BuiltIn)
-        {
-            case DefinitionKind.Class:
-                foreach (var definition in draft.Definitions.Classes.Items)
-                {
-                    AddEntry(DefinitionEditorKind.Class, definition.Id.Value, definition.Name);
-                }
-
-                break;
-
-            case DefinitionKind.Npc:
-                foreach (var definition in draft.Definitions.Npcs.Items)
-                {
-                    AddEntry(DefinitionEditorKind.Npc, definition.Id.Value, definition.Name);
-                }
-
-                break;
-
-            case DefinitionKind.Shop:
-                foreach (var definition in draft.Definitions.Shops.Items)
-                {
-                    AddEntry(DefinitionEditorKind.Shop, definition.Id.Value, definition.Name);
-                }
-
-                break;
-
-            case DefinitionKind.Dialogue:
-                foreach (var definition in draft.Definitions.Get<DialogueDefinition>().Items)
-                {
-                    _definitions.Add(new DefinitionListEntry(
-                        DefinitionEditorKind.Dialogue,
-                        definition.Id.Value,
-                        DialogueLabel.For(definition, draft.Localization)));
-                }
-
-                break;
-
-            case DefinitionKind.Event:
-                foreach (var definition in draft.Definitions.Events.Items)
-                {
-                    AddEntry(DefinitionEditorKind.Event, definition.Id.Value, definition.Name);
-                }
-
-                break;
-
-            case DefinitionKind.Quest:
-                foreach (var definition in draft.Definitions.Get<QuestDefinition>().Items)
-                {
-                    AddEntry(DefinitionEditorKind.Quest, definition.Id.Value, definition.Name);
-                }
-
-                break;
-
-            case DefinitionKind.Stat:
-                foreach (var definition in draft.Definitions.Stats.Items)
-                {
-                    AddEntry(DefinitionEditorKind.Stat, definition.Id.Value, definition.Name);
-                }
-
-                break;
-
-            case DefinitionKind.Vital:
-                foreach (var definition in draft.Definitions.Vitals.Items)
-                {
-                    AddEntry(DefinitionEditorKind.Vital, definition.Id.Value, definition.Name);
-                }
-
-                break;
-
-            case DefinitionKind.EquipmentSlot:
-                foreach (var definition in draft.Definitions.EquipmentSlots.Items)
-                {
-                    AddEntry(DefinitionEditorKind.EquipmentSlot, definition.Id.Value, definition.Name);
-                }
-
-                break;
-
-            case DefinitionKind.ItemCategory:
-                foreach (var definition in draft.Definitions.ItemCategories.Items)
-                {
-                    AddEntry(DefinitionEditorKind.ItemCategory, definition.Id.Value, definition.Name);
-                }
-
-                break;
-
-            case DefinitionKind.DamageType:
-                foreach (var definition in draft.Definitions.DamageTypes.Items)
-                {
-                    AddEntry(DefinitionEditorKind.DamageType, definition.Id.Value, definition.Name);
-                }
-
-                break;
-
-            case DefinitionKind.Rarity:
-                foreach (var definition in draft.Definitions.Rarities.Items)
-                {
-                    AddEntry(DefinitionEditorKind.Rarity, definition.Id.Value, definition.Name);
-                }
-
-                break;
-
-            case DefinitionKind.Weather:
-                foreach (var definition in draft.Definitions.Weathers.Items)
-                {
-                    AddEntry(DefinitionEditorKind.Weather, definition.Id.Value, definition.Name);
-                }
-
-                break;
-
-            case DefinitionKind.Variable:
-                foreach (var definition in draft.Definitions.Variables.Items)
-                {
-                    AddEntry(DefinitionEditorKind.Variable, definition.Id.Value, definition.Name);
-                }
-
-                break;
-            case DefinitionKind.Status:
-                foreach (var definition in draft.Definitions.Statuses.Items)
-                {
-                    AddEntry(DefinitionEditorKind.Status, definition.Id.Value, definition.Name);
-                }
-
-                break;
-
-            case DefinitionKind.VisualEffect:
-                foreach (var definition in draft.Definitions.VisualEffects.Items)
-                {
-                    AddEntry(DefinitionEditorKind.VisualEffect, definition.Id.Value, definition.Name);
-                }
-
-                break;
-
-            case DefinitionKind.LootTable:
-                foreach (var definition in draft.Definitions.LootTables.Items)
-                {
-                    AddEntry(DefinitionEditorKind.LootTable, definition.Id.Value, definition.Name);
-                }
-
-                break;
-
-            case DefinitionKind.Spell:
-                foreach (var definition in draft.Definitions.Spells.Items)
-                {
-                    AddEntry(DefinitionEditorKind.Spell, definition.Id.Value, definition.Name);
-                }
-
-                break;
-
-            default:
-                foreach (var definition in draft.Definitions.Items.Items)
-                {
-                    AddEntry(DefinitionEditorKind.Item, definition.Id.Value, definition.Name);
-                }
-
-                break;
+            AddEntry(_kind, id, DefinitionForm.ReadName(definition));
         }
     }
 
-    private void AddEntry(DefinitionEditorKind kind, Guid id, LocalizationKey name) =>
+    private void AddEntry(ContentType kind, Guid id, LocalizationKey name) =>
         _definitions.Add(new DefinitionListEntry(kind, id, DefinitionLabel.For(id, name, _draft?.Localization)));
 
-    private object? FindDefinition(DefinitionListEntry entry)
-    {
-        if (_draft is null)
-        {
-            return null;
-        }
-
-        if (_kind.IsModule)
-        {
-            var catalog = _draft.Definitions.GetModuleCatalog(_kind.DefinitionType);
-            if (catalog is not null)
-            {
-                foreach (var definition in catalog.Definitions)
-                {
-                    if (DefinitionForm.ReadId(definition) == entry.Id)
-                    {
-                        return definition;
-                    }
-                }
-            }
-
-            return null;
-        }
-
-        switch (_kind.BuiltIn)
-        {
-            case DefinitionKind.Class:
-                return _draft.Definitions.Classes.TryGet(new ContentId<ClassDefinition>(entry.Id), out var classDefinition)
-                    ? classDefinition
-                    : null;
-            case DefinitionKind.Npc:
-                return _draft.Definitions.Npcs.TryGet(new ContentId<NpcDefinition>(entry.Id), out var npc)
-                    ? npc
-                    : null;
-            case DefinitionKind.Shop:
-                return _draft.Definitions.Shops.TryGet(new ContentId<ShopDefinition>(entry.Id), out var shop)
-                    ? shop
-                    : null;
-            case DefinitionKind.Dialogue:
-                return _draft.Definitions.Get<DialogueDefinition>()
-                    .TryGet(new ContentId<DialogueDefinition>(entry.Id), out var dialogue)
-                    ? dialogue
-                    : null;
-            case DefinitionKind.Event:
-                return _draft.Definitions.Events.TryGet(new ContentId<EventDefinition>(entry.Id), out var mapEvent)
-                    ? mapEvent
-                    : null;
-            case DefinitionKind.Quest:
-                return _draft.Definitions.Get<QuestDefinition>()
-                    .TryGet(new ContentId<QuestDefinition>(entry.Id), out var quest)
-                    ? quest
-                    : null;
-            case DefinitionKind.Stat:
-                return _draft.Definitions.Stats.TryGet(new ContentId<StatDefinition>(entry.Id), out var stat)
-                    ? stat
-                    : null;
-            case DefinitionKind.Vital:
-                return _draft.Definitions.Vitals.TryGet(new ContentId<VitalDefinition>(entry.Id), out var vital)
-                    ? vital
-                    : null;
-            case DefinitionKind.EquipmentSlot:
-                return _draft.Definitions.EquipmentSlots.TryGet(new ContentId<EquipmentSlotDefinition>(entry.Id), out var slot)
-                    ? slot
-                    : null;
-            case DefinitionKind.ItemCategory:
-                return _draft.Definitions.ItemCategories.TryGet(new ContentId<ItemCategoryDefinition>(entry.Id), out var category)
-                    ? category
-                    : null;
-            case DefinitionKind.DamageType:
-                return _draft.Definitions.DamageTypes.TryGet(new ContentId<DamageTypeDefinition>(entry.Id), out var damageType)
-                    ? damageType
-                    : null;
-            case DefinitionKind.Rarity:
-                return _draft.Definitions.Rarities.TryGet(new ContentId<RarityDefinition>(entry.Id), out var rarity)
-                    ? rarity
-                    : null;
-            case DefinitionKind.Weather:
-                return _draft.Definitions.Weathers.TryGet(new ContentId<WeatherDefinition>(entry.Id), out var weather)
-                    ? weather
-                    : null;
-            case DefinitionKind.Variable:
-                return _draft.Definitions.Variables.TryGet(new ContentId<VariableDefinition>(entry.Id), out var variable)
-                    ? variable
-                    : null;
-            case DefinitionKind.VisualEffect:
-                return _draft.Definitions.VisualEffects.TryGet(new ContentId<VisualEffectDefinition>(entry.Id), out var visual)
-                    ? visual
-                    : null;
-            case DefinitionKind.LootTable:
-                return _draft.Definitions.LootTables.TryGet(new ContentId<LootTableDefinition>(entry.Id), out var lootTable)
-                    ? lootTable
-                    : null;
-            case DefinitionKind.Spell:
-                return _draft.Definitions.Spells.TryGet(new ContentId<SpellDefinition>(entry.Id), out var spell)
-                    ? spell
-                    : null;
-            case DefinitionKind.Status:
-                return _draft.Definitions.Statuses.TryGet(new ContentId<StatusDefinition>(entry.Id), out var status)
-                    ? status
-                    : null;
-            default:
-                return _draft.Definitions.Items.TryGet(new ContentId<ItemDefinition>(entry.Id), out var item)
-                    ? item
-                    : null;
-        }
-    }
+    private object? FindDefinition(DefinitionListEntry entry) =>
+        _draft is null ? null : _kind.Items(_draft.Definitions).FirstOrDefault(definition => _kind.IdOf(definition) == entry.Id);
 
     private void LoadFormForSelection()
     {
@@ -1372,7 +815,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     private void LoadForm(object definition, DefinitionListEntry entry)
     {
         _loadedDefinition = definition;
-        if (_kind == DefinitionEditorKind.Dialogue)
+        if (_kind == ContentType.Of<DialogueDefinition>())
         {
             DialogueForm.LoadExisting((DialogueDefinition)definition, _draft!);
             OnPropertyChanged(nameof(ActiveAdapter));
@@ -1380,7 +823,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             return;
         }
 
-        if (_kind == DefinitionEditorKind.Event)
+        if (_kind == ContentType.Of<EventDefinition>())
         {
             EventForm.Load((EventDefinition)definition, _draft!);
             OnPropertyChanged(nameof(ActiveAdapter));
@@ -1401,7 +844,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
     private void SyncForms(object? definition, bool force)
     {
-        if (_kind == DefinitionEditorKind.Dialogue)
+        if (_kind == ContentType.Of<DialogueDefinition>())
         {
             DialogueForm.Sync(_draft, definition as DialogueDefinition, force);
             if (_selected is null && definition is null)
@@ -1413,7 +856,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             return;
         }
 
-        if (_kind == DefinitionEditorKind.Event)
+        if (_kind == ContentType.Of<EventDefinition>())
         {
             EventForm.Sync(_draft, definition as EventDefinition);
             return;
@@ -1443,7 +886,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         }
 
         _loadedDefinition = null;
-        if (_kind == DefinitionEditorKind.Dialogue)
+        if (_kind == ContentType.Of<DialogueDefinition>())
         {
             DialogueForm.StartNew(_draft);
             OnPropertyChanged(nameof(ActiveAdapter));
@@ -1452,7 +895,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             return;
         }
 
-        if (_kind == DefinitionEditorKind.Event)
+        if (_kind == ContentType.Of<EventDefinition>())
         {
             EventForm.StartNew(_draft);
             OnPropertyChanged(nameof(ActiveAdapter));
@@ -1475,10 +918,10 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
     private void RefreshDiagnostics()
     {
-        var issues = _kind == DefinitionEditorKind.Dialogue
+        var issues = _kind == ContentType.Of<DialogueDefinition>()
             ? DialogueForm.Issues
             : CurrentGeneratedForm is { IsPristine: false } form ? form.Issues : [];
-        var id = _kind == DefinitionEditorKind.Dialogue
+        var id = _kind == ContentType.Of<DialogueDefinition>()
             ? DialogueForm.Id
             : CurrentGeneratedForm?.Id ?? Guid.Empty;
 

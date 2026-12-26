@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Editor.Folders;
 using CryBits.Editor.Panels.Definitions;
@@ -19,7 +20,7 @@ public sealed class LockedChoiceTests : IDisposable
         using var session = new EditorWorkspaceSession(folder.Snapshot, new ProjectFolderStore(folder), folder.Effects);
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
-        module.SelectedKind = DefinitionEditorKind.Dialogue;
+        module.SelectedKind = ContentType.Of<DialogueDefinition>();
         module.SelectedDefinition = module.Definitions.First(
             entry => module.DialogueForm.Id == entry.Id || Dialogue(folder, entry.Id).Nodes.Any(static n => n.Choices.Length > 0));
         var id = module.DialogueForm.Id;

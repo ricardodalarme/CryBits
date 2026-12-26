@@ -11,6 +11,7 @@ namespace CryBits.Content.Definitions;
     NameHelp = "The class name players read when choosing a class.",
     DescriptionHelp = "A short sentence that explains the class.",
     Groups = ["General", "Appearance", "Base stats", "Base vitals", "Spawn", "Growth", "Class change"])]
+[Definition("class", List = "classes", Title = "Classes")]
 public sealed record ClassDefinition : Definition<ClassDefinition>
 {
     private readonly AssetId? _femaleSprite;

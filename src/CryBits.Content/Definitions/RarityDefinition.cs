@@ -5,6 +5,7 @@ namespace CryBits.Content.Definitions;
 /// <summary>
 /// A rarity of item, such as common or legendary, with its colour and drop feedback.
 /// </summary>
+[Definition("rarity", List = "rarities", Title = "Rarities")]
 public sealed record RarityDefinition : Definition<RarityDefinition>
 {
     /// <summary>The highest number of rarities one game can hold.</summary>

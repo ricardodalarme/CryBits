@@ -25,6 +25,7 @@ public enum SpellTarget : byte
     NameHelp = "The name players read in the spell book and on the hotbar.",
     DescriptionHelp = "A sentence that says what the spell does.",
     Groups = ["General", "Targeting", "Cost", "Timing", "Learning", "Effects", "Projectile", "Presentation"])]
+[Definition("spell", List = "spells", Title = "Spells")]
 public sealed partial record SpellDefinition : Definition<SpellDefinition>
 {
     /// <summary>The longest spell key.</summary>

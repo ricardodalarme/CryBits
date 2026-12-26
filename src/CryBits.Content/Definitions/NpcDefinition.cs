@@ -12,6 +12,7 @@ namespace CryBits.Content.Definitions;
     NameHelp = "The NPC name players read when they talk or fight.",
     DescriptionHelp = "A short sentence that explains the NPC.",
     Groups = ["General", "Appearance", "Behavior", "Rules", "Variation", "Stats", "Vitals", "Rewards", "Dialogue", "Attack"])]
+[Definition("npc", List = "npcs", Title = "NPCs")]
 public sealed record NpcDefinition : Definition<NpcDefinition>
 {
     private readonly ContentId<ShopDefinition>? _shop;

@@ -1,3 +1,5 @@
+using CryBits.Content.Definitions;
+using CryBits.Content.Catalogs;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Logging;
@@ -220,12 +222,12 @@ public sealed class ShellHeadlessTests
 
         var module = Assert.IsType<DefinitionEditorViewModel>(
             shell.Modules.Single(static candidate => candidate.Id == "definitions"));
-        (int Index, DefinitionEditorKind Kind, Guid ExpectedId)[] expectations =
+        (int Index, ContentType Kind, Guid ExpectedId)[] expectations =
         [
-            (0, DefinitionEditorKind.Class, EditorTestData.ClassId.Value),
-            (1, DefinitionEditorKind.Item, EditorTestData.ItemId.Value),
-            (2, DefinitionEditorKind.Npc, EditorTestData.NpcId.Value),
-            (3, DefinitionEditorKind.Shop, EditorTestData.ShopId.Value),
+            (0, ContentType.Of<ClassDefinition>(), EditorTestData.ClassId.Value),
+            (1, ContentType.Of<ItemDefinition>(), EditorTestData.ItemId.Value),
+            (2, ContentType.Of<NpcDefinition>(), EditorTestData.NpcId.Value),
+            (3, ContentType.Of<ShopDefinition>(), EditorTestData.ShopId.Value),
         ];
 
         foreach (var (index, kind, expectedId) in expectations)
@@ -236,15 +238,8 @@ public sealed class ShellHeadlessTests
             Assert.Equal(index, module.SelectedKindIndex);
             Assert.Equal(kind, module.SelectedKind);
             Assert.True(
-                kind.BuiltIn switch
-                {
-                    DefinitionKind.Class => module.IsClassKind && module.ClassForm.Id == expectedId,
-                    DefinitionKind.Item => module.IsItemKind && module.ItemForm.Id == expectedId,
-                    DefinitionKind.Shop => module.IsShopKind && module.ShopForm.Id == expectedId,
-                    _ => module.IsNpcKind && module.NpcForm.Id == expectedId,
-                },
-                FormattableString.Invariant(
-                    $"tab {index} selected kind {module.SelectedKind}; class {module.ClassForm.Id:D}; item {module.ItemForm.Id:D}; npc {module.NpcForm.Id:D}; shop {module.ShopForm.Id:D}; expected {expectedId:D}"));
+                module.SelectedKind == kind && module.CurrentGeneratedForm?.Id == expectedId,
+                FormattableString.Invariant($"tab {index} selected kind {module.SelectedKind}; expected {expectedId:D}"));
         }
 
         Assert.True(tabs.IsVisible);

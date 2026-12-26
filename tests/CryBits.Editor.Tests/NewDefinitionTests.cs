@@ -13,7 +13,7 @@ public sealed class NewDefinitionTests
     public void Every_new_definition_can_be_read_back()
     {
         var failures = new List<string>();
-        foreach (var list in DefinitionList.All)
+        foreach (var list in ContentType.BuiltIn)
         {
             var form = new DefinitionForm(list.RecordType, DefinitionFormRegistry.Default);
             try

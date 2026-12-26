@@ -26,12 +26,6 @@ public sealed record DefinitionSet
         DefinitionCatalog<ShopDefinition> shops,
         DefinitionCatalog<TilesetDefinition> tilesets)
     {
-        ArgumentNullException.ThrowIfNull(classes);
-        ArgumentNullException.ThrowIfNull(items);
-        ArgumentNullException.ThrowIfNull(npcs);
-        ArgumentNullException.ThrowIfNull(shops);
-        ArgumentNullException.ThrowIfNull(tilesets);
-
         Classes = classes;
         Items = items;
         Npcs = npcs;
@@ -39,7 +33,7 @@ public sealed record DefinitionSet
         Tilesets = tilesets;
     }
 
-    private ImmutableDictionary<Type, IDefinitionCatalog> ModuleCatalogByType { get; init; } =
+    private ImmutableDictionary<Type, IDefinitionCatalog> CatalogByType { get; init; } =
         ImmutableDictionary<Type, IDefinitionCatalog>.Empty;
 
     /// <summary>
@@ -49,129 +43,157 @@ public sealed record DefinitionSet
     public ImmutableArray<ModuleDefinitionDocument>? ModuleDocuments { get; init; }
 
     /// <summary>The dialogue catalog.</summary>
-    public DefinitionCatalog<DialogueDefinition> Dialogues { get; init; } =
-        DefinitionCatalog<DialogueDefinition>.Empty;
+    public DefinitionCatalog<DialogueDefinition> Dialogues
+    {
+        get => Get<DialogueDefinition>();
+        init => CatalogByType = Put(value);
+    }
 
     /// <summary>The quest catalog.</summary>
-    public DefinitionCatalog<QuestDefinition> Quests { get; init; } = DefinitionCatalog<QuestDefinition>.Empty;
+    public DefinitionCatalog<QuestDefinition> Quests
+    {
+        get => Get<QuestDefinition>();
+        init => CatalogByType = Put(value);
+    }
 
     /// <summary>The catalog of content-defined stats, such as Luck and Stamina.</summary>
-    public DefinitionCatalog<StatDefinition> Stats { get; init; } = DefinitionCatalog<StatDefinition>.Empty;
+    public DefinitionCatalog<StatDefinition> Stats
+    {
+        get => Get<StatDefinition>();
+        init => CatalogByType = Put(value);
+    }
 
     /// <summary>The catalog of content-defined vitals, such as Stamina or Hunger.</summary>
-    public DefinitionCatalog<VitalDefinition> Vitals { get; init; } = DefinitionCatalog<VitalDefinition>.Empty;
+    public DefinitionCatalog<VitalDefinition> Vitals
+    {
+        get => Get<VitalDefinition>();
+        init => CatalogByType = Put(value);
+    }
 
     /// <summary>The catalog of content-defined equipment slots, such as two ring slots.</summary>
-    public DefinitionCatalog<EquipmentSlotDefinition> EquipmentSlots { get; init; } =
-        DefinitionCatalog<EquipmentSlotDefinition>.Empty;
+    public DefinitionCatalog<EquipmentSlotDefinition> EquipmentSlots
+    {
+        get => Get<EquipmentSlotDefinition>();
+        init => CatalogByType = Put(value);
+    }
 
     /// <summary>The catalog of item categories.</summary>
-    public DefinitionCatalog<ItemCategoryDefinition> ItemCategories { get; init; } =
-        DefinitionCatalog<ItemCategoryDefinition>.Empty;
+    public DefinitionCatalog<ItemCategoryDefinition> ItemCategories
+    {
+        get => Get<ItemCategoryDefinition>();
+        init => CatalogByType = Put(value);
+    }
 
     /// <summary>The catalog of damage types, such as fire.</summary>
-    public DefinitionCatalog<DamageTypeDefinition> DamageTypes { get; init; } =
-        DefinitionCatalog<DamageTypeDefinition>.Empty;
+    public DefinitionCatalog<DamageTypeDefinition> DamageTypes
+    {
+        get => Get<DamageTypeDefinition>();
+        init => CatalogByType = Put(value);
+    }
 
     /// <summary>The catalog of item rarities.</summary>
-    public DefinitionCatalog<RarityDefinition> Rarities { get; init; } = DefinitionCatalog<RarityDefinition>.Empty;
+    public DefinitionCatalog<RarityDefinition> Rarities
+    {
+        get => Get<RarityDefinition>();
+        init => CatalogByType = Put(value);
+    }
 
     /// <summary>The catalog of weathers.</summary>
-    public DefinitionCatalog<WeatherDefinition> Weathers { get; init; } = DefinitionCatalog<WeatherDefinition>.Empty;
+    public DefinitionCatalog<WeatherDefinition> Weathers
+    {
+        get => Get<WeatherDefinition>();
+        init => CatalogByType = Put(value);
+    }
     /// <summary>The catalog of named game variables and switches.</summary>
-    public DefinitionCatalog<VariableDefinition> Variables { get; init; } = DefinitionCatalog<VariableDefinition>.Empty;
+    public DefinitionCatalog<VariableDefinition> Variables
+    {
+        get => Get<VariableDefinition>();
+        init => CatalogByType = Put(value);
+    }
 
     /// <summary>The catalog of status effects (buffs, debuffs, poisons, stuns, shields).</summary>
-    public DefinitionCatalog<StatusDefinition> Statuses { get; init; } = DefinitionCatalog<StatusDefinition>.Empty;
+    public DefinitionCatalog<StatusDefinition> Statuses
+    {
+        get => Get<StatusDefinition>();
+        init => CatalogByType = Put(value);
+    }
 
     /// <summary>The spells.</summary>
-    public DefinitionCatalog<SpellDefinition> Spells { get; init; } = DefinitionCatalog<SpellDefinition>.Empty;
+    public DefinitionCatalog<SpellDefinition> Spells
+    {
+        get => Get<SpellDefinition>();
+        init => CatalogByType = Put(value);
+    }
 
     /// <summary>The loot tables NPCs share.</summary>
-    public DefinitionCatalog<LootTableDefinition> LootTables { get; init; } =
-        DefinitionCatalog<LootTableDefinition>.Empty;
+    public DefinitionCatalog<LootTableDefinition> LootTables
+    {
+        get => Get<LootTableDefinition>();
+        init => CatalogByType = Put(value);
+    }
     /// <summary>Gets the map events.</summary>
-    public DefinitionCatalog<EventDefinition> Events { get; init; } = DefinitionCatalog<EventDefinition>.Empty;
+    public DefinitionCatalog<EventDefinition> Events
+    {
+        get => Get<EventDefinition>();
+        init => CatalogByType = Put(value);
+    }
 
     /// <summary>The visual effects.</summary>
-    public DefinitionCatalog<VisualEffectDefinition> VisualEffects { get; init; } =
-        DefinitionCatalog<VisualEffectDefinition>.Empty;
+    public DefinitionCatalog<VisualEffectDefinition> VisualEffects
+    {
+        get => Get<VisualEffectDefinition>();
+        init => CatalogByType = Put(value);
+    }
 
     /// <summary>The catalog of one definition type, including the types modules add.</summary>
     /// <typeparam name="T">The definition type.</typeparam>
     /// <returns>The catalog, empty when the content holds none of that type.</returns>
     public DefinitionCatalog<T> Get<T>()
         where T : Definition<T> =>
-        BuiltIn<T>()
-        ?? (ModuleCatalogByType.TryGetValue(typeof(T), out var catalog)
-            ? (DefinitionCatalog<T>)catalog
-            : DefinitionCatalog<T>.Empty);
+        CatalogByType.TryGetValue(typeof(T), out var catalog) ? (DefinitionCatalog<T>)catalog : DefinitionCatalog<T>.Empty;
+
+    /// <summary>The catalog of a definition type, or <see langword="null"/> when the set holds none.</summary>
+    /// <param name="definitionType">The definition type.</param>
+    public IDefinitionCatalog? Find(Type definitionType)
+    {
+        ArgumentNullException.ThrowIfNull(definitionType);
+        return CatalogByType.GetValueOrDefault(definitionType);
+    }
+
+    /// <summary>Every catalog the set holds, the engine's types first.</summary>
+    public IEnumerable<IDefinitionCatalog> Catalogs =>
+        CatalogByType.Values
+            .OrderBy(static catalog => ContentType.Of(catalog.DefinitionType).Order)
+            .ThenBy(static catalog => catalog.DefinitionType.FullName, StringComparer.Ordinal);
 
     /// <summary>The catalogs of definition types modules add, in ordinal type-name order.</summary>
     public IEnumerable<IDefinitionCatalog> ModuleCatalogs =>
-        ModuleCatalogByType.Values
-            .Where(static catalog => !IsBuiltInType(catalog.DefinitionType))
+        CatalogByType.Values
+            .Where(static catalog => !ContentType.Of(catalog.DefinitionType).IsBuiltIn)
             .OrderBy(static catalog => catalog.DefinitionType.FullName, StringComparer.Ordinal);
 
-    /// <summary>The catalog of a definition type a module adds.</summary>
-    /// <param name="definitionType">The definition type.</param>
-    /// <returns>The catalog, or <see langword="null"/> when the set holds none of that type.</returns>
-    public IDefinitionCatalog? GetModuleCatalog(Type definitionType)
-    {
-        ArgumentNullException.ThrowIfNull(definitionType);
-        return !IsBuiltInType(definitionType) && ModuleCatalogByType.TryGetValue(definitionType, out var catalog)
-            ? catalog
-            : null;
-    }
-
-    /// <summary>A copy of this set that also holds the catalog of a definition type a module adds.</summary>
+    /// <summary>A copy of this set that holds one definition type's catalog.</summary>
     /// <typeparam name="T">The definition type.</typeparam>
     /// <param name="catalog">The catalog, replacing any earlier one of the type.</param>
-    /// <exception cref="ArgumentException">The type is one of the engine's own catalogs.</exception>
     public DefinitionSet With<T>(DefinitionCatalog<T> catalog)
-        where T : Definition<T>
-    {
-        ArgumentNullException.ThrowIfNull(catalog);
-        if (BuiltIn<T>() is not null)
-        {
-            throw new ArgumentException($"{typeof(T).Name} has its own property on the set.", nameof(catalog));
-        }
+        where T : Definition<T> => WithCatalog(catalog);
 
-        return this with { ModuleCatalogByType = ModuleCatalogByType.SetItem(typeof(T), catalog) };
-    }
-
-    /// <summary>A copy of this set that also holds the catalog of a definition type a module adds.</summary>
+    /// <summary>A copy of this set with one catalog replaced.</summary>
     /// <param name="catalog">The catalog, replacing any earlier one of its definition type.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="catalog"/> is <see langword="null"/>.</exception>
-    /// <exception cref="ArgumentException">
-    /// The catalog is not for a definition type a module adds, or its type is one of the engine's own
-    /// catalogs.
-    /// </exception>
-    public DefinitionSet WithModuleCatalog(IDefinitionCatalog catalog)
+    public DefinitionSet WithCatalog(IDefinitionCatalog catalog)
     {
         ArgumentNullException.ThrowIfNull(catalog);
-        if (IsBuiltInType(catalog.DefinitionType))
-        {
-            throw new ArgumentException(
-                $"{catalog.DefinitionType.Name} has its own property on the set.",
-                nameof(catalog));
-        }
-
-        return this with { ModuleCatalogByType = ModuleCatalogByType.SetItem(catalog.DefinitionType, catalog) };
+        return this with { CatalogByType = CatalogByType.SetItem(catalog.DefinitionType, catalog) };
     }
 
-    private static bool IsBuiltInType(Type type) => DefinitionList.Holding(type) is not null;
+    internal bool? Knows(Type definitionType, Guid id) =>
+        Find(definitionType)?.Contains(id) ?? (ContentType.Of(definitionType).IsBuiltIn ? false : null);
 
-    internal bool? Knows(Type definitionType, Guid id)
+    private ImmutableDictionary<Type, IDefinitionCatalog> Put(IDefinitionCatalog catalog)
     {
-        IDefinitionCatalog? catalog =
-            DefinitionList.Holding(definitionType)?.Catalog(this) ?? GetModuleCatalog(definitionType);
-        return catalog?.Contains(id);
+        ArgumentNullException.ThrowIfNull(catalog);
+        return CatalogByType.SetItem(catalog.DefinitionType, catalog);
     }
-
-    private DefinitionCatalog<T>? BuiltIn<T>()
-        where T : Definition<T> =>
-        (DefinitionCatalog<T>?)DefinitionList.Holding(typeof(T))?.Catalog(this);
 
     /// <summary>A set whose catalogs are all empty.</summary>
     public static DefinitionSet Empty { get; } = new(
@@ -182,17 +204,37 @@ public sealed record DefinitionSet
         DefinitionCatalog<TilesetDefinition>.Empty);
 
     /// <summary>The class catalog.</summary>
-    public DefinitionCatalog<ClassDefinition> Classes { get; init; }
+    public DefinitionCatalog<ClassDefinition> Classes
+    {
+        get => Get<ClassDefinition>();
+        init => CatalogByType = Put(value);
+    }
 
     /// <summary>The item catalog.</summary>
-    public DefinitionCatalog<ItemDefinition> Items { get; init; }
+    public DefinitionCatalog<ItemDefinition> Items
+    {
+        get => Get<ItemDefinition>();
+        init => CatalogByType = Put(value);
+    }
 
     /// <summary>The NPC catalog.</summary>
-    public DefinitionCatalog<NpcDefinition> Npcs { get; init; }
+    public DefinitionCatalog<NpcDefinition> Npcs
+    {
+        get => Get<NpcDefinition>();
+        init => CatalogByType = Put(value);
+    }
 
     /// <summary>The shop catalog.</summary>
-    public DefinitionCatalog<ShopDefinition> Shops { get; init; }
+    public DefinitionCatalog<ShopDefinition> Shops
+    {
+        get => Get<ShopDefinition>();
+        init => CatalogByType = Put(value);
+    }
 
     /// <summary>The tileset catalog.</summary>
-    public DefinitionCatalog<TilesetDefinition> Tilesets { get; init; }
+    public DefinitionCatalog<TilesetDefinition> Tilesets
+    {
+        get => Get<TilesetDefinition>();
+        init => CatalogByType = Put(value);
+    }
 }

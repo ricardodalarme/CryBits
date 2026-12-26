@@ -57,7 +57,7 @@ public sealed class ProjectFolderTests : IDisposable
 
         await shell.OpenProjectAsync(Game, ct);
         SelectPotion(shell);
-        Assert.Equal(40, Module(shell).ItemForm.GetValue("Price"));
+        Assert.Equal(40, Module(shell).Form<ItemDefinition>().GetValue("Price"));
         Assert.Equal([Path.GetFullPath(Game)], shell.RecentProjects);
     });
 
@@ -284,7 +284,7 @@ public sealed class ProjectFolderTests : IDisposable
     private static void SetPrice(ShellViewModel shell, int price)
     {
         SelectPotion(shell);
-        Module(shell).ItemForm.SetValue("Price", price);
+        Module(shell).Form<ItemDefinition>().SetValue("Price", price);
     }
 
     private SortedDictionary<string, string> Snapshot() => new(

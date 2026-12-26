@@ -1,3 +1,5 @@
+using CryBits.Content.Definitions;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Tools;
 using CryBits.Content.Pipeline.Workspace.Documents;
@@ -35,7 +37,7 @@ public sealed class ContentRuleValidationTests : IDisposable
             var folder = Path.Combine(_root, Guid.NewGuid().ToString("N"));
             var project = ContentProject.Create(folder, ContentProjectTemplate.Starter);
 
-            var change = project.AddDefinition(DefinitionKind.Item, Item(
+            var change = project.AddDefinition(ContentType.Of<ItemDefinition>(), Item(
                 useConditions: new JsonArray(JsonNode.Parse(condition.Replace("ID", id, StringComparison.Ordinal))),
                 effects: new JsonArray()));
 
@@ -57,7 +59,7 @@ public sealed class ContentRuleValidationTests : IDisposable
             var project = ContentProject.Create(folder, ContentProjectTemplate.Starter);
 
             var change = project.AddDefinition(
-                DefinitionKind.Dialogue,
+                ContentType.Of<DialogueDefinition>(),
                 Dialogue(new JsonArray(), new JsonArray(JsonNode.Parse(effect.Replace("ID", id, StringComparison.Ordinal)))));
 
             Assert.False(change.Result.IsValid);
@@ -75,7 +77,7 @@ public sealed class ContentRuleValidationTests : IDisposable
         var project = ContentProject.Create(Path.Combine(_root, "formula"), ContentProjectTemplate.Starter);
 
         var change = project.AddDefinition(
-            DefinitionKind.Dialogue,
+            ContentType.Of<DialogueDefinition>(),
             Dialogue(new JsonArray(JsonNode.Parse(condition)), new JsonArray()));
 
         Assert.False(change.Result.IsValid);

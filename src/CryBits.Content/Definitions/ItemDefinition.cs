@@ -10,6 +10,7 @@ namespace CryBits.Content.Definitions;
     NameHelp = "The item name players read in the inventory.",
     DescriptionHelp = "A short sentence that explains what the item does.",
     Groups = ["General", "Appearance", "Inventory", "Equipment", "Attack", "Trade", "Use"])]
+[Definition("item", List = "items", Title = "Items")]
 public sealed record ItemDefinition : Definition<ItemDefinition>
 {
     private readonly ContentId<ClassDefinition>? _requiredClass;

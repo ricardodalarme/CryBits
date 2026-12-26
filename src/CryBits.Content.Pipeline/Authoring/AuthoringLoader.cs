@@ -24,7 +24,7 @@ namespace CryBits.Content.Pipeline.Authoring;
 /// <param name="UiFiles">The client-only Gum interface project files.</param>
 /// <param name="Assets">The asset requests in identity order.</param>
 internal sealed record LoadedAuthoring(
-    Dictionary<DefinitionList, List<object>> Definitions,
+    Dictionary<ContentType, List<object>> Definitions,
     ImmutableArray<MapMapper.MapDraft> Maps,
     GameRules Rules,
     string FallbackLocale,
@@ -95,7 +95,7 @@ internal static class AuthoringLoader
         }
 
         var rules = LoadRules(authoringRoot, diagnostics);
-        var definitions = DefinitionList.All.ToDictionary(static list => list, static _ => new List<object>());
+        var definitions = ContentType.BuiltIn.ToDictionary(static list => list, static _ => new List<object>());
 
         string[] contentRoots = [authoringRoot, .. overlays ?? []];
         foreach (var root in contentRoots)

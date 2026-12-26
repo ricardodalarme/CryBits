@@ -84,9 +84,9 @@ public sealed class ModuleDefinitionEditorTests
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
 
-        var kind = module.Kinds.Single(candidate => candidate.DefinitionType == typeof(OreDefinition));
-        Assert.Equal("mygame.ore", kind.DefinitionName);
-        Assert.True(kind.IsModule);
+        var kind = module.Kinds.Single(candidate => candidate.RecordType == typeof(OreDefinition));
+        Assert.Equal("mygame.ore", kind.Name);
+        Assert.False(kind.IsBuiltIn);
         module.SelectedKind = kind;
 
         Assert.Equal(2, module.Definitions.Count);
@@ -157,7 +157,7 @@ public sealed class ModuleDefinitionEditorTests
         Assert.Contains("Ore", headers);
         tabs.SelectedIndex = Array.IndexOf(headers, "Ore");
         AvaloniaTestHost.Pump();
-        Assert.Equal("mygame.ore", module.SelectedKind.DefinitionName);
+        Assert.Equal("mygame.ore", module.SelectedKind.Name);
         Assert.Single(module.Definitions);
 
         var grid = Assert.IsType<Avalonia.PropertyGrid.Controls.PropertyGrid>(
@@ -200,7 +200,7 @@ public sealed class ModuleDefinitionEditorTests
         using var session = new EditorWorkspaceSession(snapshot, new FakeContentStore { BaseSnapshot = snapshot });
         using var module = new DefinitionEditorViewModel();
         module.AttachSession(session);
-        module.SelectedKind = module.Kinds.Single(candidate => candidate.DefinitionType == typeof(OreDefinition));
+        module.SelectedKind = module.Kinds.Single(candidate => candidate.RecordType == typeof(OreDefinition));
         module.SelectedDefinition = module.Definitions.Single(entry => entry.Id == CopperId.Value);
         var form = Assert.IsType<DefinitionForm>(module.CurrentGeneratedForm);
 
@@ -229,7 +229,7 @@ public sealed class ModuleDefinitionEditorTests
             using var session = new EditorWorkspaceSession(folder.Snapshot, store, folder.Effects);
             using var module = new DefinitionEditorViewModel();
             module.AttachSession(session);
-            module.SelectedKind = module.Kinds.Single(candidate => candidate.DefinitionType == typeof(OreDefinition));
+            module.SelectedKind = module.Kinds.Single(candidate => candidate.RecordType == typeof(OreDefinition));
             module.SelectedDefinition = module.Definitions.Single(entry => entry.Id == CopperId.Value);
 
             var form = Assert.IsType<DefinitionForm>(module.CurrentGeneratedForm);

@@ -1,3 +1,4 @@
+using CryBits.Content.Catalogs;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.VisualTree;
@@ -79,9 +80,9 @@ public sealed class EmptyFolderTests : IDisposable
         Assert.False(maps.Draft.Map!.Definition.Environment.Indoors);
         shell.Redo();
 
-        definitions.SelectedKind = DefinitionEditorKind.Class;
+        definitions.SelectedKind = ContentType.Of<ClassDefinition>();
         definitions.StartNew();
-        var hero = definitions.ClassForm;
+        var hero = definitions.Form<ClassDefinition>();
         hero.SetValue("Name", "Hero");
         hero.SetValue(
             "Sprite",
@@ -93,8 +94,8 @@ public sealed class EmptyFolderTests : IDisposable
         hero.SetValue("BaseVitals.MaxHp", 100);
         Assert.Single(definitions.Definitions);
 
-        definitions.SelectedKind = DefinitionEditorKind.Item;
-        var potion = definitions.ItemForm;
+        definitions.SelectedKind = ContentType.Of<ItemDefinition>();
+        var potion = definitions.Form<ItemDefinition>();
         var modifiers = (CryBits.Editor.Panels.Properties.PropertyGridListValue)potion.GetValue("Modifiers")!;
         var modifierRows = modifiers.Rows
             .Select(static row => new CryBits.Editor.Panels.Properties.PropertyGridListRow([.. row.Values]))
@@ -103,9 +104,9 @@ public sealed class EmptyFolderTests : IDisposable
         potion.SetValue("Modifiers", new CryBits.Editor.Panels.Properties.PropertyGridListValue(modifierRows));
         potion.SetValue("Name", "Strong potion");
 
-        definitions.SelectedKind = DefinitionEditorKind.Npc;
+        definitions.SelectedKind = ContentType.Of<NpcDefinition>();
         definitions.StartNew();
-        var guard = definitions.NpcForm;
+        var guard = definitions.Form<NpcDefinition>();
         guard.SetValue("Name", "Guard");
         guard.SetValue("Dialogue", "Stay on the path.");
         guard.SetValue(
@@ -115,9 +116,9 @@ public sealed class EmptyFolderTests : IDisposable
         guard.SetValue("Vitals.MaxHp", 10);
         Assert.Single(definitions.Definitions);
 
-        definitions.SelectedKind = DefinitionEditorKind.Shop;
+        definitions.SelectedKind = ContentType.Of<ShopDefinition>();
         definitions.StartNew();
-        var shop = definitions.ShopForm;
+        var shop = definitions.Form<ShopDefinition>();
         shop.SetValue("Name", "Blacksmith");
         var itemChoice = shop.Field("Items").ListColumns![0].Choices!.First(static choice => !choice.IsNone);
         shop.SetValue(
@@ -151,7 +152,7 @@ public sealed class EmptyFolderTests : IDisposable
 
         maps.ActiveTool = MapToolKind.Paint;
         Screenshot(window, shell, "maps");
-        definitions.SelectedKind = DefinitionEditorKind.Item;
+        definitions.SelectedKind = ContentType.Of<ItemDefinition>();
         Screenshot(window, shell, "definitions");
         Screenshot(window, shell, "tilesets");
         Screenshot(window, shell, "assets");

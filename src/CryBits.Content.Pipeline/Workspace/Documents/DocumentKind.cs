@@ -13,7 +13,7 @@ public enum DocumentKind : byte
     /// <summary>No document. The value of <c>default</c> and never a valid path.</summary>
     None = 0,
 
-    /// <summary>One content definition, identified by <see cref="DefinitionKind"/> and identity.</summary>
+    /// <summary>One content definition, identified by its content type and identity.</summary>
     Definition = 1,
 
     /// <summary>The metadata document of one map.</summary>

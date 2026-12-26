@@ -92,14 +92,14 @@ public sealed class ContentTools(ContentSession projects)
             project,
             content =>
             {
-                DefinitionKind? filter = string.IsNullOrWhiteSpace(kind) ? null : ContentKinds.Parse(kind);
+                var filter = string.IsNullOrWhiteSpace(kind) ? null : content.ResolveType(kind);
                 var rows = content.ListDefinitions(filter);
                 var array = new JsonArray();
                 foreach (var row in rows)
                 {
                     array.Add(new JsonObject
                     {
-                        ["kind"] = ContentKinds.NameOf(row.Kind),
+                        ["kind"] = row.Type.Name,
                         ["id"] = row.Id.ToString("D"),
                         ["nameKey"] = row.NameKey,
                         ["nameText"] = row.NameText,
@@ -126,7 +126,7 @@ public sealed class ContentTools(ContentSession projects)
         CancellationToken cancellationToken = default) => Run(async () =>
         await projects.WithProjectAsync(
             project,
-            content => Pretty(content.ReadDefinition(ContentKinds.Parse(kind), ParseId(id, "definition"))),
+            content => Pretty(content.ReadDefinition(content.ResolveType(kind), ParseId(id, "definition"))),
             cancellationToken).ConfigureAwait(false));
 
     /// <summary>Creates one definition from authoring JSON fields.</summary>
@@ -145,9 +145,9 @@ public sealed class ContentTools(ContentSession projects)
             project,
             content =>
             {
-                var parsedKind = ContentKinds.Parse(kind);
+                var parsedKind = content.ResolveType(kind);
                 var change = content.AddDefinition(parsedKind, ParseObject(definition, "definition"));
-                return $"created {ContentKinds.NameOf(parsedKind)}/{change.Id:D}\n{Mutation("definition", change.Result)}";
+                return $"created {parsedKind.Name}/{change.Id:D}\n{Mutation("definition", change.Result)}";
             },
             cancellationToken).ConfigureAwait(false));
 
@@ -169,10 +169,10 @@ public sealed class ContentTools(ContentSession projects)
             project,
             content =>
             {
-                var parsedKind = ContentKinds.Parse(kind);
+                var parsedKind = content.ResolveType(kind);
                 var definitionId = ParseId(id, "definition");
                 var result = content.ChangeDefinition(parsedKind, definitionId, ParseObject(changes, "changes"));
-                return $"{Mutation($"{ContentKinds.NameOf(parsedKind)}/{definitionId:D}", result)}\n{Pretty(content.ReadDefinition(parsedKind, definitionId))}";
+                return $"{Mutation($"{parsedKind.Name}/{definitionId:D}", result)}\n{Pretty(content.ReadDefinition(parsedKind, definitionId))}";
             },
             cancellationToken).ConfigureAwait(false));
 
@@ -192,10 +192,10 @@ public sealed class ContentTools(ContentSession projects)
             project,
             content =>
             {
-                var parsedKind = ContentKinds.Parse(kind);
+                var parsedKind = content.ResolveType(kind);
                 var definitionId = ParseId(id, "definition");
                 var result = content.DeleteDefinition(parsedKind, definitionId);
-                return $"deleted {ContentKinds.NameOf(parsedKind)}/{definitionId:D}\n{Mutation("delete", result)}";
+                return $"deleted {parsedKind.Name}/{definitionId:D}\n{Mutation("delete", result)}";
             },
             cancellationToken).ConfigureAwait(false));
 
@@ -849,13 +849,6 @@ public sealed class ContentTools(ContentSession projects)
         {
             ["root"] = project.Root,
             ["revision"] = snapshot.Revision.Value.ToString("D"),
-            ["classes"] = snapshot.Definitions.Classes.Count,
-            ["items"] = snapshot.Definitions.Items.Count,
-            ["npcs"] = snapshot.Definitions.Npcs.Count,
-            ["shops"] = snapshot.Definitions.Shops.Count,
-            ["tilesets"] = snapshot.Definitions.Tilesets.Count,
-            ["dialogues"] = snapshot.Definitions.Get<DialogueDefinition>().Count,
-            ["quests"] = snapshot.Definitions.Get<QuestDefinition>().Count,
             ["maps"] = snapshot.Maps.Count,
             ["assets"] = snapshot.Assets.Count,
             ["fallbackLocale"] = snapshot.Localization.FallbackLocale,
@@ -864,6 +857,11 @@ public sealed class ContentTools(ContentSession projects)
             ["hasChanges"] = project.CanUndo,
             ["undoSteps"] = project.UndoDepth,
         };
+        foreach (var type in project.Types)
+        {
+            root[type.ListName] = type.Items(snapshot.Definitions).Count;
+        }
+
         return Pretty(root);
     }
 

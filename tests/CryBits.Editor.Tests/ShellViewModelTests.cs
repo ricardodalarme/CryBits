@@ -1,3 +1,5 @@
+using CryBits.Content.Definitions;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
@@ -229,7 +231,7 @@ public sealed class ShellViewModelTests
 
         var definitions = Assert.IsType<DefinitionEditorViewModel>(
             shell.Modules.Single(static module => module.Id == "definitions"));
-        Assert.Equal(DefinitionEditorKind.Npc, definitions.SelectedKind);
+        Assert.Equal(ContentType.Of<NpcDefinition>(), definitions.SelectedKind);
         Assert.Equal(EditorTestData.NpcId.Value, definitions.SelectedDefinition!.Id);
 
         var tilesetPath = DocumentPath.Definition(EditorTestData.TilesetId);
