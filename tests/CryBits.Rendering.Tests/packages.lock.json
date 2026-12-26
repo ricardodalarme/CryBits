@@ -242,11 +242,6 @@
         "resolved": "2.32.10.2",
         "contentHash": "mtnmWr50KgH2Ui9fPscHPMI3sXgb5NBRnPS7igi4ViJ23ROdP+MLi/j9CmLWX47KuXvI3Bp5BElCDVwRUlswgg=="
       },
-      "NVorbis": {
-        "type": "Transitive",
-        "resolved": "0.10.4",
-        "contentHash": "WYnil3DhQHzjCY0dM9I2B3r1vWip90AOuQd25KE4NrjPQBg0tBJFluRLm5YPnO5ZLDmwrfosY8jCQGQRmWI/Pg=="
-      },
       "SharpCompress": {
         "type": "Transitive",
         "resolved": "0.48.0",
@@ -364,7 +359,8 @@
           "CryBits.Networking": "[1.0.0, )",
           "CryBits.Rendering": "[1.0.0, )",
           "Gum.MonoGame": "[2026.12.2.1, )",
-          "MonoGame.Framework.DesktopGL": "[3.8.6.1, )"
+          "MonoGame.Framework.DesktopGL": "[3.8.6.1, )",
+          "NVorbis": "[0.10.4, )"
         }
       },
       "crybits.content": {
@@ -581,6 +577,12 @@
           "bodong.Avalonia.PropertyGrid": "12.0.4.1",
           "bodong.PropertyModels": "12.0.0"
         }
+      },
+      "NVorbis": {
+        "type": "CentralTransitive",
+        "requested": "[0.10.4, )",
+        "resolved": "0.10.4",
+        "contentHash": "WYnil3DhQHzjCY0dM9I2B3r1vWip90AOuQd25KE4NrjPQBg0tBJFluRLm5YPnO5ZLDmwrfosY8jCQGQRmWI/Pg=="
       },
       "SkiaSharp": {
         "type": "CentralTransitive",

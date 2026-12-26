@@ -22,8 +22,8 @@ internal readonly record struct ProcessedAudio(byte[] Bytes, AudioMetadata Metad
 /// </para>
 /// <para>
 /// OGG is deliberately not decoded or transcoded: the encoded bytes are stored as authored and their
-/// SHA-256 digest becomes the asset identity. Because an OGG container does not cheaply expose duration,
-/// the manifest must declare the sample rate, channel count, and duration for an OGG asset.
+/// SHA-256 digest becomes the asset identity. The sample rate, channel count and length are read from the
+/// file, so the manifest declares only loop points.
 /// </para>
 /// <para>
 /// The sample-rate policy is fixed: one canonical rate, integer resampling, and no dithering. A future
@@ -192,43 +192,18 @@ internal static class AudioProcessor
             return null;
         }
 
-        if (bytes.Length < 4
-            || !bytes.AsSpan(0, 4).SequenceEqual("OggS"u8))
+        if (!TryReadVorbis(bytes, out int sampleRate, out int channels, out int frameCount))
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.AudioInvalid,
-                "The file is not an OGG container.",
+                "The file is not an Ogg Vorbis sound with one or two channels.",
                 source,
-                "Export the file as a valid OGG stream or convert it to WAV.");
+                "Export the file as Ogg Vorbis, mono or stereo, or convert it to WAV.");
             return null;
         }
 
-        if (audio?.SampleRate is not { } sampleRate
-            || audio.Channels is not { } channels
-            || audio.DurationMs is not { } durationMs)
-        {
-            diagnostics.Error(
-                CompileDiagnosticCodes.AudioMetadata,
-                "An OGG asset requires 'audio.sampleRate', 'audio.channels', and 'audio.durationMs'.",
-                source,
-                "Declare the encoded metadata in the manifest because the container is passed through.");
-            return null;
-        }
-
-        if (sampleRate <= 0 || channels is < 1 or > 2 || durationMs < 0)
-        {
-            diagnostics.Error(
-                CompileDiagnosticCodes.AudioInvalid,
-                FormattableString.Invariant(
-                    $"The declared OGG metadata is invalid: {sampleRate} Hz, {channels} channel(s), {durationMs} ms."),
-                source,
-                "Use a positive sample rate, one or two channels, and a non-negative duration.");
-            return null;
-        }
-
-        var frameCount = checked((int)(durationMs * sampleRate / 1000));
-        var loopStart = audio.LoopStart ?? 0;
-        var loopEnd = audio.LoopEnd ?? frameCount;
+        var loopStart = audio?.LoopStart ?? 0;
+        var loopEnd = audio?.LoopEnd ?? frameCount;
         if (!ValidateLoop(loopStart, loopEnd, frameCount, source, diagnostics))
         {
             return null;
@@ -239,11 +214,46 @@ internal static class AudioProcessor
             channels,
             0,
             frameCount,
-            durationMs,
+            (long)frameCount * 1000 / sampleRate,
             loopStart,
             loopEnd);
 
         return new ProcessedAudio(bytes, metadata);
+    }
+
+    // The first page holds the Vorbis identification packet; the position stored in the last page is the
+    // length in frames.
+    private static bool TryReadVorbis(ReadOnlySpan<byte> bytes, out int sampleRate, out int channels, out int frameCount)
+    {
+        sampleRate = channels = frameCount = 0;
+        if (bytes.Length < 27 || !bytes.StartsWith("OggS"u8))
+        {
+            return false;
+        }
+
+        int packet = 27 + bytes[26];
+        if (bytes.Length < packet + 16 || !bytes[packet..].StartsWith("\u0001vorbis"u8))
+        {
+            return false;
+        }
+
+        channels = bytes[packet + 11];
+        uint rate = BinaryPrimitives.ReadUInt32LittleEndian(bytes[(packet + 12)..]);
+        int last = bytes.LastIndexOf("OggS"u8);
+        if (channels is < 1 or > 2 || rate is 0 or > 192_000 || last + 14 > bytes.Length)
+        {
+            return false;
+        }
+
+        long frames = BinaryPrimitives.ReadInt64LittleEndian(bytes[(last + 6)..]);
+        if (frames is <= 0 or > int.MaxValue)
+        {
+            return false;
+        }
+
+        sampleRate = (int)rate;
+        frameCount = (int)frames;
+        return true;
     }
 
     private static bool ValidateLoop(

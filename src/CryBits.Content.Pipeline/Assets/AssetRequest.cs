@@ -36,17 +36,9 @@ internal sealed record AssetRequest(
     AudioRequest? Audio,
     SpriteSheetDefinition? Sheet = null);
 
-/// <summary>
-/// Authored audio metadata that a container may not expose without decoding.
-/// </summary>
-/// <param name="SampleRate">The declared sample rate, or <see langword="null"/> to read the WAV header.</param>
-/// <param name="Channels">The declared channel count, or <see langword="null"/> to read the WAV header.</param>
-/// <param name="DurationMs">The declared duration in milliseconds.</param>
+/// <summary>The loop points an author may set on a sound. Everything else is read from the file.</summary>
 /// <param name="LoopStart">The loop start frame.</param>
 /// <param name="LoopEnd">The loop end frame, exclusive.</param>
 internal sealed record AudioRequest(
-    int? SampleRate,
-    int? Channels,
-    long? DurationMs,
     long? LoopStart,
     long? LoopEnd);

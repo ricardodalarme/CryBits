@@ -8,11 +8,12 @@
   <ItemGroup>
     <PackageReference Include="Gum.MonoGame" />
     <PackageReference Include="MonoGame.Framework.DesktopGL" />
+    <PackageReference Include="NVorbis" />
   </ItemGroup>
 
   <ItemGroup>
     <None Include="../../samples/StarterGame/ui/**/*" Link="ui/%(RecursiveDir)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
-    <None Include="../../samples/StarterGame/audio/*.wav" Link="audio/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <None Include="../../samples/StarterGame/audio/*.wav;../../samples/StarterGame/audio/*.ogg" Link="audio/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
   <ItemGroup>

@@ -6,7 +6,7 @@ using Microsoft.Xna.Framework.Audio;
 
 namespace CryBits.Client.Audio;
 
-/// <summary>Plays the game's <c>.wav</c> files by name, sound assets, music, and ambient/weather loops.</summary>
+/// <summary>Plays the game's <c>.wav</c> and <c>.ogg</c> files by name, sound assets, music, and ambient/weather loops.</summary>
 public sealed class SoundBoard : IDisposable
 {
     private const long RepeatMilliseconds = 80;
@@ -18,6 +18,7 @@ public sealed class SoundBoard : IDisposable
     private readonly MusicFade _weatherFade = new();
     private readonly Dictionary<AssetId, SoundEffect?> _tracks = [];
     private readonly Func<AssetId, byte[]?>? _trackBytes;
+    private byte[]? _defaultOggTrack;
     private SoundEffect? _defaultTrack;
     private SoundEffectInstance? _music;
     private SoundEffectInstance? _ambient;
@@ -31,9 +32,9 @@ public sealed class SoundBoard : IDisposable
     private uint _pitchStep;
 
     /// <summary>Loads a folder. A machine without audio stays silent instead of failing.</summary>
-    /// <param name="folder">The folder with the <c>.wav</c> files.</param>
+    /// <param name="folder">The folder with the <c>.wav</c> and <c>.ogg</c> files.</param>
     /// <param name="volume">From 0 to 1.</param>
-    /// <param name="trackBytes">The <c>.wav</c> bytes of a music or sound asset a map or definition names.</param>
+    /// <param name="trackBytes">The bytes of a music or sound asset a map or definition names.</param>
     public SoundBoard(string folder, float volume, Func<AssetId, byte[]?>? trackBytes = null)
     {
         _trackBytes = trackBytes;
@@ -45,10 +46,18 @@ public sealed class SoundBoard : IDisposable
 
         try
         {
-            foreach (var file in Directory.GetFiles(folder, "*.wav"))
+            foreach (var file in Directory.EnumerateFiles(folder).Where(IsSound))
             {
-                using FileStream stream = File.OpenRead(file);
-                _sounds[Path.GetFileNameWithoutExtension(file)] = SoundEffect.FromStream(stream);
+                string name = Path.GetFileNameWithoutExtension(file);
+                byte[] bytes = File.ReadAllBytes(file);
+                if (name == "music" && OggSound.Matches(bytes))
+                {
+                    _defaultOggTrack = bytes;
+                }
+                else
+                {
+                    _sounds[name] = Decode(bytes);
+                }
             }
 
             _sounds.TryGetValue("music", out _defaultTrack);
@@ -206,22 +215,10 @@ public sealed class SoundBoard : IDisposable
     {
         _music?.Dispose();
         _music = null;
-        SoundEffect? track = _fade.Track is { } id ? Load(id) ?? _defaultTrack : _defaultTrack;
-        if (track is null)
-        {
-            return;
-        }
-
         try
         {
-            _music = track.CreateInstance();
-            _music.IsLooped = true;
-            _music.Volume = MusicVolumeNow;
-            _music.Play();
-            if (Silenced)
-            {
-                _music.Pause();
-            }
+            _music = Loop(_fade.Track) ?? DefaultLoop();
+            Start(_music, MusicVolumeNow);
         }
         catch (NoAudioHardwareException)
         {
@@ -234,27 +231,10 @@ public sealed class SoundBoard : IDisposable
     {
         instance?.Dispose();
         instance = null;
-        if (id is not { } assetId || assetId.IsEmpty)
-        {
-            return;
-        }
-
-        SoundEffect? sound = Load(assetId);
-        if (sound is null)
-        {
-            return;
-        }
-
         try
         {
-            instance = sound.CreateInstance();
-            instance.IsLooped = true;
-            instance.Volume = volume;
-            instance.Play();
-            if (Silenced)
-            {
-                instance.Pause();
-            }
+            instance = Loop(id);
+            Start(instance, volume);
         }
         catch (NoAudioHardwareException)
         {
@@ -262,6 +242,80 @@ public sealed class SoundBoard : IDisposable
             instance = null;
         }
     }
+
+    private SoundEffectInstance? Loop(AssetId? id)
+    {
+        if (id is not { IsEmpty: false } asset)
+        {
+            return null;
+        }
+
+        if (_trackBytes?.Invoke(asset) is { } bytes && OggSound.Matches(bytes))
+        {
+            try
+            {
+                return OggSound.Stream(bytes);
+            }
+            catch (Exception exception) when (IsUnplayable(exception))
+            {
+                Report(asset, exception);
+                return null;
+            }
+        }
+
+        return Looped(Load(asset));
+    }
+
+    private SoundEffectInstance? DefaultLoop() =>
+        _defaultOggTrack is { } bytes ? OggSound.Stream(bytes) : Looped(_defaultTrack);
+
+    private static SoundEffectInstance? Looped(SoundEffect? sound)
+    {
+        SoundEffectInstance? instance = sound?.CreateInstance();
+        if (instance is not null)
+        {
+            instance.IsLooped = true;
+        }
+
+        return instance;
+    }
+
+    private void Start(SoundEffectInstance? instance, float volume)
+    {
+        if (instance is null)
+        {
+            return;
+        }
+
+        instance.Volume = volume;
+        instance.Play();
+        if (Silenced)
+        {
+            instance.Pause();
+        }
+    }
+
+    private static bool IsSound(string file) =>
+        file.EndsWith(".wav", StringComparison.OrdinalIgnoreCase) || file.EndsWith(".ogg", StringComparison.OrdinalIgnoreCase);
+
+    private static SoundEffect Decode(byte[] bytes)
+    {
+        if (OggSound.Matches(bytes))
+        {
+            return OggSound.Decode(bytes);
+        }
+
+        using var stream = new MemoryStream(bytes, writable: false);
+        return SoundEffect.FromStream(stream);
+    }
+
+    private static bool IsUnplayable(Exception exception) =>
+        exception is ArgumentException or InvalidOperationException or InvalidDataException or NotSupportedException
+            or NoAudioHardwareException;
+
+    // A format this platform cannot decode keeps the game running silently.
+    private static void Report(AssetId id, Exception exception) =>
+        Console.Error.WriteLine($"Audio {id.Value:D} cannot be played: {exception.Message}");
 
     private void PlayOneShot(SoundEffect sound, float volume, float pan, bool varyPitch)
     {
@@ -294,13 +348,11 @@ public sealed class SoundBoard : IDisposable
         {
             try
             {
-                using var stream = new MemoryStream(bytes, writable: false);
-                loaded = SoundEffect.FromStream(stream);
+                loaded = Decode(bytes);
             }
-            catch (Exception exception) when (exception is ArgumentException or InvalidOperationException or NotSupportedException or NoAudioHardwareException)
+            catch (Exception exception) when (IsUnplayable(exception))
             {
-                // A format this platform cannot decode keeps the game running silently.
-                Console.Error.WriteLine($"Audio {id.Value:D} cannot be played: {exception.Message}");
+                Report(id, exception);
             }
         }
 

@@ -59,22 +59,19 @@ public sealed class AudioTests
         Assert.Equal(44100, music.Audio.Value.FrameCount);
     }
 
-    /// <summary>An OGG entry without declared metadata is a diagnostic.</summary>
+    /// <summary>A game maker declares nothing about an OGG file; the compiler reads it.</summary>
     [Fact]
-    public void Compile_reports_missing_ogg_metadata()
+    public void Compile_reads_an_ogg_entry_without_metadata()
     {
         using var workspace = CompilerTestWorkspace.Create(
             static files => files.Authoring["assets.json"] =
                 files.Authoring["assets.json"].Replace(
-                    "\"sampleRate\": 44100,",
-                    "\"unused\": 0,",
+                    "\"loopEnd\": 44100",
+                    "\"unused\": 0",
                     StringComparison.Ordinal));
 
         var result = workspace.Compile();
 
-        Assert.False(result.Success);
-        Assert.Contains(
-            result.Diagnostics,
-            static diagnostic => diagnostic.Code == "content.compile.audio-metadata");
+        Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics));
     }
 }

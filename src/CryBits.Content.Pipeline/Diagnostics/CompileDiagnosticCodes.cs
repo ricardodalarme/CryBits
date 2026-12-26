@@ -83,9 +83,6 @@ public static class CompileDiagnosticCodes
     /// <summary>An audio file is not a supported container or format.</summary>
     public const string AudioInvalid = "content.compile.audio-invalid";
 
-    /// <summary>An OGG asset lacks the manifest metadata needed without decoding it.</summary>
-    public const string AudioMetadata = "content.compile.audio-metadata";
-
     /// <summary>A map chunk carries a palette index outside the map's asset palette.</summary>
     public const string InvalidPalette = "content.compile.map.invalid-palette";
 

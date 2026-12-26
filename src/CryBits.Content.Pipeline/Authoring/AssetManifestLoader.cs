@@ -168,9 +168,6 @@ internal static class AssetManifestLoader
 
         var audio = dto.Audio is { } audioDto
             ? new AudioRequest(
-                audioDto.SampleRate,
-                audioDto.Channels,
-                audioDto.DurationMs,
                 audioDto.LoopStart,
                 audioDto.LoopEnd)
             : null;

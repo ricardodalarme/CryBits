@@ -376,19 +376,19 @@ internal sealed class WorkspaceFiles
         return bytes;
     }
 
-    /// <summary>Creates deterministic opaque OGG bytes.</summary>
+    /// <summary>The two pages the compiler reads of an Ogg Vorbis file: one second of stereo at 44,100 Hz.</summary>
     /// <returns>The OGG payload.</returns>
     public static byte[] Ogg()
     {
         var bytes = new byte[128];
-        Encoding.ASCII.GetBytes("OggS").CopyTo(bytes, 0);
-        bytes[4] = 0;
-        bytes[5] = 2;
-        for (var i = 6; i < bytes.Length; i++)
-        {
-            bytes[i] = (byte)(i % 251);
-        }
-
+        "OggS"u8.CopyTo(bytes);
+        bytes[26] = 1;
+        bytes[27] = 30;
+        "\u0001vorbis"u8.CopyTo(bytes.AsSpan(28));
+        bytes[39] = 2;
+        System.Buffers.Binary.BinaryPrimitives.WriteUInt32LittleEndian(bytes.AsSpan(40), 44100);
+        "OggS"u8.CopyTo(bytes.AsSpan(58));
+        System.Buffers.Binary.BinaryPrimitives.WriteInt64LittleEndian(bytes.AsSpan(64), 44100);
         return bytes;
     }
 
@@ -716,9 +716,6 @@ internal sealed class WorkspaceFiles
               "kind": "music",
               "path": "audio/theme.ogg",
               "audio": {
-                "sampleRate": 44100,
-                "channels": 2,
-                "durationMs": 1000,
                 "loopStart": 0,
                 "loopEnd": 44100
               }

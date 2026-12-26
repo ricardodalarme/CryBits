@@ -230,11 +230,6 @@
         "resolved": "11.0.0",
         "contentHash": "ozQ8GJcEAiW6XSKz2RUpdJDvM4l380BdHx/MRB7QJHL2cTH/0js7f/cisCaYMrZvVUj4/HIW80UjXxI+ikQQzQ=="
       },
-      "NVorbis": {
-        "type": "Transitive",
-        "resolved": "0.10.4",
-        "contentHash": "WYnil3DhQHzjCY0dM9I2B3r1vWip90AOuQd25KE4NrjPQBg0tBJFluRLm5YPnO5ZLDmwrfosY8jCQGQRmWI/Pg=="
-      },
       "SharpCompress": {
         "type": "Transitive",
         "resolved": "0.48.0",
@@ -385,7 +380,8 @@
           "CryBits.Networking": "[1.0.0, )",
           "CryBits.Rendering": "[1.0.0, )",
           "Gum.MonoGame": "[2026.12.2.1, )",
-          "MonoGame.Framework.DesktopGL": "[3.8.6.1, )"
+          "MonoGame.Framework.DesktopGL": "[3.8.6.1, )",
+          "NVorbis": "[0.10.4, )"
         }
       },
       "crybits.content": {
@@ -599,6 +595,12 @@
           "Microsoft.EntityFrameworkCore.Relational": "[11.0.0, 12.0.0)",
           "Npgsql": "11.0.0"
         }
+      },
+      "NVorbis": {
+        "type": "CentralTransitive",
+        "requested": "[0.10.4, )",
+        "resolved": "0.10.4",
+        "contentHash": "WYnil3DhQHzjCY0dM9I2B3r1vWip90AOuQd25KE4NrjPQBg0tBJFluRLm5YPnO5ZLDmwrfosY8jCQGQRmWI/Pg=="
       },
       "SkiaSharp": {
         "type": "CentralTransitive",
