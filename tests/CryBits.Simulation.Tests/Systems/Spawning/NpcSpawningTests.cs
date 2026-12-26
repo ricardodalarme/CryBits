@@ -1,3 +1,4 @@
+using CryBits.Simulation.Systems.Common;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;

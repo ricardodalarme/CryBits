@@ -23,6 +23,7 @@ namespace CryBits.Simulation.Systems.Vitals;
 /// </para>
 /// </remarks>
 [System(
+    Name = "rpg.vitals_regen",
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(CryBits.Contracts.Components.Combat),

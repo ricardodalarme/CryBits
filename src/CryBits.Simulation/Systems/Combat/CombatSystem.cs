@@ -46,6 +46,7 @@ namespace CryBits.Simulation.Systems.Combat;
 /// </para>
 /// </remarks>
 [System(
+    Name = "rpg.combat",
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(NpcMind),

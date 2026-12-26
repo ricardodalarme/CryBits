@@ -1,3 +1,4 @@
+using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Quests;
 
 namespace CryBits.Server.Composition;

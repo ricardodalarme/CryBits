@@ -1,4 +1,4 @@
-namespace CryBits.Simulation.Systems.Quests;
+namespace CryBits.Simulation.Systems.Common;
 
 /// <summary>
 /// Says which day it is, so that daily quests can come back. The host answers it; the simulation never reads a

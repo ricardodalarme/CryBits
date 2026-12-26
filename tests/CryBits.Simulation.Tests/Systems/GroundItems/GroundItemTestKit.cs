@@ -1,3 +1,4 @@
+using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Systems.Quests;
 using CryBits.Simulation.Variables;
 using CryBits.Content.Assets;

@@ -3,7 +3,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using System.Buffers.Binary;
 
-namespace CryBits.Simulation.Systems.Spawning;
+namespace CryBits.Simulation.Systems.Common;
 
 /// <summary>
 /// Derives the authoritative entity keys of spawn-created entities.

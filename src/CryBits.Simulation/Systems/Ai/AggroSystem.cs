@@ -33,6 +33,7 @@ namespace CryBits.Simulation.Systems.Ai;
 /// </para>
 /// </remarks>
 [System(
+    Name = "rpg.aggro",
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(Position),
@@ -212,7 +213,7 @@ public sealed class AggroSystem : ISystem
         var homeKnown = world.Has<Spawn>(handle) && (spawn.SpawnMap.IsEmpty || spawn.SpawnMap == position.Map);
         if (mind.Returning)
         {
-            var away = homeKnown ? ChebyshevDistance(position.Tile, Spawning.NpcHome.Tile(context, world, handle)) : 0;
+            var away = homeKnown ? ChebyshevDistance(position.Tile, CryBits.Simulation.Systems.Common.NpcHome.Tile(context, world, handle)) : 0;
             if (away > 1 && definition.MovementSpeed > 0 && tick < mind.ReturnBy)
             {
                 return true;
@@ -224,7 +225,7 @@ public sealed class AggroSystem : ISystem
         }
 
         // With a night tile, the whole way between its two places is home ground.
-        var night = homeKnown ? Spawning.NpcHome.Placement(context, world, handle)?.NightPosition : null;
+        var night = homeKnown ? CryBits.Simulation.Systems.Common.NpcHome.Placement(context, world, handle)?.NightPosition : null;
         var strayed = homeKnown ? FromRoute(position.Tile, spawn.SpawnTile, night ?? spawn.SpawnTile) : 0;
         if (definition.LeashTiles <= 0 || strayed <= definition.LeashTiles || (!aggro.HasTarget && MostAngry(mind) == 0))
         {

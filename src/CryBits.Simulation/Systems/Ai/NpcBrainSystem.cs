@@ -30,6 +30,7 @@ namespace CryBits.Simulation.Systems.Ai;
 /// target, chosen by handle index, so they do not stand on one spot.
 /// </remarks>
 [System(
+    Name = "rpg.npc_brain",
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(Position),
@@ -287,7 +288,7 @@ public sealed class NpcBrainSystem : ISystem
 
                 case BehaviorDo.Summon:
                     if (!focus.IsNone && rule.Npc is { } helper
-                        && Spawning.NpcKit.Helpers(world, helper, position.Map) < rule.Amount)
+                        && CryBits.Simulation.Systems.Common.NpcKit.Helpers(world, helper, position.Map) < rule.Amount)
                     {
                         // The spawn system sees the wait that started this tick and brings the helpers.
                         Rest(context, world, handle, rule, index);
@@ -480,7 +481,7 @@ public sealed class NpcBrainSystem : ISystem
         }
 
         using var write = world.Write<NpcMind>(handle);
-        write.Value = write.Value.Resting(index, Spawning.NpcKit.RestUntil(context, rule));
+        write.Value = write.Value.Resting(index, CryBits.Simulation.Systems.Common.NpcKit.RestUntil(context, rule));
     }
 
     private static void Recover(World world, EntityHandle handle)

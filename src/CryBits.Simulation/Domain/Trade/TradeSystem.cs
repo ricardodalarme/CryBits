@@ -38,7 +38,7 @@ namespace CryBits.Simulation.Domain.Trade;
 /// </para>
 /// <para>
 /// An offer reserves its slot in <see cref="TradeRegistry"/> at offer time. The composition root must pass
-/// that same registry as the <see cref="CryBits.Simulation.Systems.Inventory.IInventoryReservationQuery"/>
+/// that same registry as the <see cref="CryBits.Simulation.Systems.Common.IInventoryReservationQuery"/>
 /// of the inventory, equipment, hotbar, shop, and ground-item systems; a mixed set would let one of them
 /// spend a slot the trade already reserved.
 /// </para>

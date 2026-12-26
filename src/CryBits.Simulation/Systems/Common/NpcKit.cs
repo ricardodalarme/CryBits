@@ -8,7 +8,7 @@ using CryBits.Contracts.Movement.Collision;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 
-namespace CryBits.Simulation.Systems.Spawning;
+namespace CryBits.Simulation.Systems.Common;
 
 /// <summary>What an NPC is given when it appears, at first or again.</summary>
 internal static class NpcKit

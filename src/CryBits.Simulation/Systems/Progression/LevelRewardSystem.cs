@@ -1,3 +1,4 @@
+using CryBits.Simulation.Systems.Common;
 using CryBits.Contracts.Components;
 using CryBits.Core.Ids;
 using CryBits.Simulation.Effects;
@@ -21,7 +22,8 @@ namespace CryBits.Simulation.Systems.Progression;
         typeof(PendingLevelReward),
     ],
     Writes = [typeof(ProgressionComponent), typeof(InventoryState), typeof(PendingLevelReward)],
-    After = [typeof(InventorySystem), typeof(Dialogues.DialogueSystem)],
+    After = [typeof(InventorySystem)],
+    RunsAfter = ["rpg.dialogue"],
     Before = [typeof(EffectSystem)],
     Cadence = 1)]
 public sealed class LevelRewardSystem : ISystem

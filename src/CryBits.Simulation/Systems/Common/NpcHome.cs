@@ -5,7 +5,7 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Core.Ids;
 
-namespace CryBits.Simulation.Systems.Spawning;
+namespace CryBits.Simulation.Systems.Common;
 
 /// <summary>Where an NPC belongs at this time of day.</summary>
 internal static class NpcHome

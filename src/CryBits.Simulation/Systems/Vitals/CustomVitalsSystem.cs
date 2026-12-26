@@ -3,8 +3,6 @@ using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Systems.Common;
-using MovementSystem = CryBits.Simulation.Systems.Movement.MovementSystem;
-using CombatSystem = CryBits.Simulation.Systems.Combat.CombatSystem;
 using HotbarSystemType = CryBits.Simulation.Systems.Hotbar.HotbarSystem;
 using InventorySystemType = CryBits.Simulation.Systems.Inventory.InventorySystem;
 using MovementComponent = CryBits.Contracts.Components.Movement;
@@ -32,7 +30,8 @@ namespace CryBits.Simulation.Systems.Vitals;
         typeof(ZoneTransfer),
     ],
     Writes = [typeof(CustomVitals), typeof(VitalsComponent)],
-    After = [typeof(MovementSystem), typeof(CombatSystem), typeof(VitalsRegenSystem)],
+    After = [typeof(VitalsRegenSystem)],
+    RunsAfter = ["rpg.movement", "rpg.combat"],
     Before = [typeof(HotbarSystemType), typeof(InventorySystemType)],
     Cadence = 1)]
 public sealed class CustomVitalsSystem : ISystem

@@ -14,7 +14,7 @@ using CryBits.Simulation.Systems.Statuses;
 using ProgressionComponent = CryBits.Contracts.Components.Progression;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
-namespace CryBits.Simulation.Systems.Combat;
+namespace CryBits.Simulation.Systems.Common;
 
 /// <summary>
 /// The one place where a world entity pair becomes a <see cref="DamageInput"/> and a

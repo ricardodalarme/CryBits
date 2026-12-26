@@ -176,3 +176,10 @@ twice. Each run has a command budget per tick, so an endless loop cannot stall a
 | Social | chat, party, trade; later guilds, friends, bank and auction house |
 
 Every group is optional.
+
+## Feature layers
+
+A feature folder in `Simulation/Systems` uses its own layer and the layers below, never in a circle. A higher
+layer is told by an event, and systems that need an order across features give it by name (`RunsAfter`,
+`RunsBefore`). Shared helpers live in `Common`. `FeatureLayerTests` in the architecture tests holds the layers
+and fails on a circle or an upward link.

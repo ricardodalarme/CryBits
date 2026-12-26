@@ -15,7 +15,7 @@ using CryBits.Simulation.Systems.Common;
 using ProgressionComponent = CryBits.Contracts.Components.Progression;
 using VitalsComponent = CryBits.Contracts.Components.Vitals;
 
-namespace CryBits.Simulation.Systems.Statuses;
+namespace CryBits.Simulation.Systems.Common;
 
 /// <summary>
 /// Authoritative, deterministic status effect rules: application, stacking, resistance,

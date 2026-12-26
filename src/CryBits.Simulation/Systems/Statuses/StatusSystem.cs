@@ -39,7 +39,7 @@ namespace CryBits.Simulation.Systems.Statuses;
         typeof(VitalsComponent),
         typeof(CombatComponent),
     ],
-    Before = [typeof(MovementSystem), typeof(AggroSystem), typeof(NpcBrainSystem)],
+    RunsBefore = ["rpg.movement", "rpg.aggro", "rpg.npc_brain"],
     Cadence = 1)]
 public sealed class StatusSystem : ISystem
 {

@@ -1,3 +1,4 @@
+using CryBits.Simulation.Systems.Common;
 using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
@@ -507,7 +508,7 @@ internal sealed class DialogueQuestZone
         Random = new ZoneRandomStreams(CoreSystemTestKit.WorldSeed, CoreSystemTestKit.Zone);
         Parties = new PartyRegistry(PartyRules.Default);
         Variables = new VariableStore();
-        var stage = new CryBits.Simulation.Systems.Events.EventStage();
+        var stage = new CryBits.Simulation.Systems.Common.EventStage();
 
         ISystem[] systems =
         [

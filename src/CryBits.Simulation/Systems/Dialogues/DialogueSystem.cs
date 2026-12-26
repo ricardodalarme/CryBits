@@ -35,6 +35,7 @@ namespace CryBits.Simulation.Systems.Dialogues;
 /// with a shop and no conversation opens it at once.
 /// </remarks>
 [System(
+    Name = "rpg.dialogue",
     Phase = SystemPhase.Simulation,
     Reads = [
         typeof(DialogueSession),
