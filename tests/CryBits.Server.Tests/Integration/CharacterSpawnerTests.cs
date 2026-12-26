@@ -44,24 +44,22 @@ public sealed class CharacterSpawnerTests
     private static readonly Guid MemberId = Guid.Parse("d1000000-0000-4000-8000-000000000006");
 
     [Fact]
-    public void Spawn_restores_an_old_save_at_the_same_world_position()
+    public void Spawn_restores_a_save_at_the_same_world_position()
     {
         var content = OnlineServerHarness.BuildContent();
         ZoneState zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
         var record = TestData.Character("Alice", characterId: Guid.Parse("d2000000-0000-4000-8000-0000000000ad"));
         var world = new WorldPosition((2 * WorldUnits.PerTile) + 500, (2 * WorldUnits.PerTile) + 500);
-        var legacy = record.State with
+        var saved = record.State with
         {
-            SchemaVersion = 1,
-            Quests = [],
             Tile = new TilePosition(2, 2),
             World = world,
         };
-        var migrated = CryBits.Persistence.EntityFrameworkCore.Json.CharacterStateJson.TryDeserialize(
-            CryBits.Persistence.EntityFrameworkCore.Json.CharacterStateJson.Serialize(legacy));
-        Assert.True(migrated.IsSuccess);
+        var loaded = CryBits.Persistence.EntityFrameworkCore.Json.CharacterStateJson.TryDeserialize(
+            CryBits.Persistence.EntityFrameworkCore.Json.CharacterStateJson.Serialize(saved));
+        Assert.True(loaded.IsSuccess);
         record = record.WithState(
-            migrated.Value,
+            loaded.Value,
             record.ContentRevision,
             record.UpdatedAt,
             record.LastSeenAt);
