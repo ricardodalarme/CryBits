@@ -57,14 +57,14 @@ public sealed class DomainPlanTests
         Assert.DoesNotContain(typeof(PartyId), trade.Reads);
         Assert.Contains(typeof(InventoryState), trade.Writes);
         Assert.Contains(typeof(InventoryState), trade.Reads);
-        Assert.Contains(typeof(GroundItemSystem), trade.After);
-        Assert.Contains(typeof(NpcSpawnSystem), trade.After);
+        Assert.Contains("rpg.ground_items", trade.RunsAfter);
+        Assert.Contains("rpg.npc_spawn", trade.RunsAfter);
 
         var party = zone.Graph.Systems[IndexOf(zone, typeof(PartySystem))];
         Assert.Empty(party.Writes);
         Assert.Contains(typeof(PlayerProfile), party.Reads);
-        Assert.Contains(typeof(GroundItemSystem), party.After);
-        Assert.Contains(typeof(NpcSpawnSystem), party.After);
+        Assert.Contains("rpg.ground_items", party.RunsAfter);
+        Assert.Contains("rpg.npc_spawn", party.RunsAfter);
 
         var snapshots = zone.Graph.Systems[IndexOf(zone, typeof(CharacterSnapshotSystem))];
         Assert.Empty(snapshots.Writes);

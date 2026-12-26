@@ -115,7 +115,7 @@ namespace CryBits.Simulation.Effects;
     RunsAfter = ["rpg.dialogue"],
     RunsBefore = ["rpg.chat"],
     Cadence = 1)]
-public sealed class EffectSystem : ISystem
+public sealed class EffectSystem : IDescribedSystem
 {
     /// <summary>The default maximum zero-based chain depth one root request may reach.</summary>
     public const int DefaultMaxChainDepth = EffectLimits.MaxChainDepth;

@@ -1,7 +1,6 @@
 using CryBits.Contracts.Modules;
 using System.Collections.Immutable;
 using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Buffers;
 
@@ -12,16 +11,17 @@ public sealed class ServerModel
 {
     private readonly ImmutableArray<SystemRegistration> _systems;
     private readonly Dictionary<Type, object> _receivers;
+    private readonly Dictionary<Type, IServerRegistry> _registries;
     private readonly ImmutableArray<Action<IEventDeliveryVisitor>> _deliveries;
 
     internal ServerModel(
         GameModel game,
         ImmutableArray<SystemRegistration> systems,
-        EffectHandlerRegistry effectHandlers,
+        Dictionary<Type, IServerRegistry> registries,
         Dictionary<Type, object> receivers,
         ImmutableArray<Action<IEventDeliveryVisitor>> deliveries) =>
-        (Game, _systems, EffectHandlers, _receivers, _deliveries) =
-            (game, systems, effectHandlers, receivers, deliveries);
+        (Game, _systems, _registries, _receivers, _deliveries) =
+            (game, systems, registries, receivers, deliveries);
 
     /// <summary>Appends a received command in the form its feature's system reads.</summary>
     /// <typeparam name="T">The command type.</typeparam>
@@ -54,8 +54,11 @@ public sealed class ServerModel
     /// <summary>The game this belongs to.</summary>
     public GameModel Game { get; }
 
-    /// <summary>The effect handlers registered by the engine and the game's modules.</summary>
-    public EffectHandlerRegistry EffectHandlers { get; }
+    /// <summary>What one feature collected; an empty registry when no module used it.</summary>
+    /// <typeparam name="T">The registry type.</typeparam>
+    public T Registry<T>()
+        where T : class, IServerRegistry, new() =>
+        _registries.TryGetValue(typeof(T), out var registry) ? (T)registry : new T();
 
     /// <summary>The registered system types, in canonical name order.</summary>
     public ImmutableArray<Type> SystemTypes => [.. _systems.Select(s => s.Type)];
@@ -93,8 +96,8 @@ public sealed class ServerModel
                 ? s.Create(services ?? throw new ModuleException(
                     $"{s.Module}: {s.Type.Name} needs zone services and none were given."))
                 : s.Create(null!);
-            return instance is EffectSystem effect
-                ? effect.CreateDescriptor(enforceWrites: true, s.Name, s.Stage, s.After)
+            return instance is IDescribedSystem described
+                ? described.CreateDescriptor(enforceWrites: true, s.Name, s.Stage, s.After)
                 : SystemDescriptor.FromInstance(instance, s.Name, s.Stage, enforceWrites: true, s.After);
         }),
     ];

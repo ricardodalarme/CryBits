@@ -1,3 +1,4 @@
+using CryBits.Simulation.Effects;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Progression;
 using CryBits.Simulation.Inventory;

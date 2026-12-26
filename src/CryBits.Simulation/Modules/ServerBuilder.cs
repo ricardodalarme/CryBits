@@ -2,7 +2,6 @@ using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using System.Collections.Immutable;
 using System.Reflection;
-using CryBits.Simulation.Effects;
 using CryBits.Simulation.Scheduling;
 using CryBits.Contracts.Modules.Wire;
 using CryBits.Simulation.Buffers;
@@ -28,7 +27,7 @@ public sealed class HandlesAttribute(Type command) : Attribute
 public sealed class ServerBuilder : GamePartBuilder
 {
     private readonly List<SystemRegistration> _systems = [];
-    private readonly List<EffectHandlerRegistration> _effectHandlers = [];
+    private readonly Dictionary<Type, IServerRegistry> _registries = [];
     private readonly List<(string First, string Then)> _orders = [];
     private readonly Dictionary<Type, (string Module, object Receive)> _receivers = [];
     private readonly List<(string Module, Type Sent, Action<IEventDeliveryVisitor> Visit)> _deliveries = [];
@@ -121,29 +120,17 @@ public sealed class ServerBuilder : GamePartBuilder
         string? stage = null)
         where TSystem : ISystem => Add(typeof(TSystem), services => create(services), true, name, stage);
 
-    /// <summary>Registers an effect handler and the components it reads and writes.</summary>
-    /// <typeparam name="TEffect">The effect record type the handler applies.</typeparam>
-    /// <param name="handler">The handler that applies the effect.</param>
-    /// <param name="reads">The module or engine component types the handler reads, or <see langword="null"/> for none.</param>
-    /// <param name="writes">The module or engine component types the handler writes, or <see langword="null"/> for none.</param>
-    /// <returns>This builder.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="handler"/> is <see langword="null"/>.</exception>
-    public ServerBuilder AddEffectHandler<TEffect>(
-        IEffectHandler<TEffect> handler,
-        Type[]? reads = null,
-        Type[]? writes = null)
-        where TEffect : Effect
+    /// <summary>The registry of one feature, made on first use.</summary>
+    /// <typeparam name="T">The registry type.</typeparam>
+    public T Registry<T>()
+        where T : class, IServerRegistry, new()
     {
-        ArgumentNullException.ThrowIfNull(handler);
-        var module = Game.CurrentModule;
-        var owner = module?.Name ?? "(program)";
-        _effectHandlers.Add(new EffectHandlerRegistration(
-            typeof(TEffect),
-            owner,
-            reads is null ? null : [.. reads],
-            writes is null ? null : [.. writes],
-            registry => registry.Register(handler, reads, writes)));
-        return this;
+        if (!_registries.TryGetValue(typeof(T), out var registry))
+        {
+            _registries.Add(typeof(T), registry = new T());
+        }
+
+        return (T)registry;
     }
 
     /// <inheritdoc />
@@ -187,30 +174,15 @@ public sealed class ServerBuilder : GamePartBuilder
             }
         }
 
-        var effectHandlers = EffectHandlerRegistry.BuiltIn;
-        foreach (var registration in _effectHandlers)
+        foreach (var (_, registry) in _registries.OrderBy(r => r.Key.FullName, StringComparer.Ordinal))
         {
-            foreach (var component in (registration.Reads ?? []).Concat(registration.Writes ?? []))
-            {
-                if (!model.Components.Contains(component))
-                {
-                    throw new ModuleException(
-                        $"{registration.Module}: the effect handler for {registration.EffectType.Name} uses {component.Name}, which no module registers with AddComponent.");
-                }
-            }
-
-            if (effectHandlers.Contains(registration.EffectType))
-            {
-                throw new ModuleException(
-                    $"{registration.Module}: the effect type {registration.EffectType.Name} already has a handler.");
-            }
-
-            effectHandlers = registration.Register(effectHandlers);
+            registry.Complete(model);
         }
 
-        foreach (var name in model.Effects.Names)
+        // The engine's own effects are handled by the built-in feature, which a test world may leave out.
+        foreach (var name in model.Effects.Names.Where(n => !EffectRegistry.BuiltIn.Contains(n)))
         {
-            if (model.Effects.TryGetType(name, out var type) && !effectHandlers.Contains(type))
+            if (model.Effects.TryGetType(name, out var type) && !_registries.Values.Any(r => r.Handles(type)))
             {
                 model.Warn($"No server module adds a handler for the effect '{name}', so using it does nothing.");
             }
@@ -245,7 +217,7 @@ public sealed class ServerBuilder : GamePartBuilder
                     })
                     .OrderBy(s => s.Name, StringComparer.Ordinal),
             ],
-            effectHandlers,
+            new Dictionary<Type, IServerRegistry>(_registries),
             _receivers.ToDictionary(r => r.Key, r => r.Value.Receive),
             [.. _deliveries.Select(d => d.Visit)]);
 
@@ -293,13 +265,6 @@ public sealed class ServerBuilder : GamePartBuilder
         return this;
     }
 }
-
-internal sealed record EffectHandlerRegistration(
-    Type EffectType,
-    string Module,
-    Type[]? Reads,
-    Type[]? Writes,
-    Func<EffectHandlerRegistry, EffectHandlerRegistry> Register);
 
 internal sealed record SystemRegistration(
     Type Type,
