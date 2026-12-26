@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using CryBits.Client.Trade;
 using CryBits.Contracts.Common;
 using CryBits.Client.Connection;
@@ -1119,10 +1120,17 @@ public sealed partial class OnlineTwoPlayerTests
             using (var fightDeadline = CancellationTokenSource.CreateLinkedTokenSource(ct))
             {
                 fightDeadline.CancelAfter(TimeSpan.FromSeconds(120));
-                var ticks = 0;
+                // Timed by the clock: a busy machine makes fewer passes while the server keeps its tick rate.
+                long swung = 0;
                 while ((Self(alice).Progression?.Level ?? 0) < 2)
                 {
                     fightDeadline.Token.ThrowIfCancellationRequested();
+                    bool swing = Stopwatch.GetElapsedTime(swung) >= TimeSpan.FromMilliseconds(200);
+                    if (swing)
+                    {
+                        swung = Stopwatch.GetTimestamp();
+                    }
+
                     foreach (LiveClientSession client in new[] { alice, bruno })
                     {
                         if (client.Runtime.Synchronizer.World.CurrentMap != wilds)
@@ -1140,7 +1148,7 @@ public sealed partial class OnlineTwoPlayerTests
                         {
                             await StepTowardAsync(client, content, enemy.Position.World, fightDeadline.Token);
                         }
-                        else if (ticks % 6 == 0)
+                        else if (swing)
                         {
                             await client.Commands.AttackAsync(enemy.Key, fightDeadline.Token);
                         }
@@ -1149,7 +1157,6 @@ public sealed partial class OnlineTwoPlayerTests
                     await Task.Delay(33, fightDeadline.Token);
                     alice.Pump();
                     bruno.Pump();
-                    ticks++;
                 }
             }
 
