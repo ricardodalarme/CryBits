@@ -123,6 +123,15 @@ public sealed class MovementFastChannelTests
         Assert.Equal([2u, 3u], thirdMoves.Select(static move => move.Sequence));
         Assert.Equal([Heading.Down.Value, Heading.Left.Value], thirdMoves.Select(static move => move.Heading));
 
+        // Only the newest four unconfirmed inputs are repeated, so a silent server cannot grow the packet.
+        for (var i = 0; i < 3; i++)
+        {
+            Assert.True((await session.SendMoveAsync(Heading.Left, run: false, TestContext.Current.CancellationToken)).Succeeded);
+        }
+
+        List<Move> capped = DecodeMoves(connection.RawSends.Last(send => send.Channel == ChannelKind.Movement).Payload);
+        Assert.Equal([3u, 4u, 5u, 6u], capped.Select(static move => move.Sequence));
+
         // Actions keep using the reliable command channel, not the movement channel.
         Assert.True((await session.UseItemAsync(0, TestContext.Current.CancellationToken)).Succeeded);
         (ChannelKind Channel, byte[] Payload) action = connection.RawSends.Last();
@@ -134,7 +143,7 @@ public sealed class MovementFastChannelTests
         // Redundant frames never exceed the packet's fast-channel budget and never carry duplicates beyond the window.
         Assert.All(
             connection.RawSends.Where(send => send.Channel == ChannelKind.Movement),
-            send => Assert.InRange(send.Payload.Length, 26, 4 * 26));
+            send => Assert.InRange(DecodeMoves(send.Payload).Count, 1, 4));
     }
 
     [Theory]
