@@ -4,7 +4,6 @@ using CryBits.Gameplay.Shared.Progression;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Testing;
-using CryBits.Testing.Replay;
 using CryBits.Testing.Scenarios;
 
 namespace CryBits.Simulation.Tests.Harness;
@@ -124,12 +123,6 @@ public sealed class HarnessCorpusCoverageTests
         var renamed = HarnessFixtures.Scenario(ticks: 30, aliceName: "Alicf");
 
         Assert.NotEqual(alice.Run().FinalHash, renamed.Run().FinalHash);
-
-        // The name is part of the canonical command log too, so a rename is a configuration change, not an
-        // opaque hash divergence.
-        Assert.NotEqual(
-            HarnessReplay.Capture(alice).ToCanonicalText(),
-            HarnessReplay.Capture(renamed).ToCanonicalText());
     }
 
     /// <summary>Counts the amount of the fixture material lying on the ground.</summary>

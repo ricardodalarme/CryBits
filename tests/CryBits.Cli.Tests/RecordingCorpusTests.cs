@@ -12,12 +12,9 @@ public sealed class RecordingCorpusTests
     private static string Folder => Path.Combine(Repository.Find(), RecordingTools.TestsFolder);
 
     public static TheoryData<string> Names =>
-        // Git keeps no empty folder, so there is none until the first recording is committed.
-        Directory.Exists(Folder)
-            ? [.. Directory.EnumerateFiles(Folder, "*.json").Select(static path => Path.GetFileName(path)).Order(StringComparer.Ordinal)]
-            : [];
+        [.. Directory.EnumerateFiles(Folder, "*.json").Select(static path => Path.GetFileName(path)).Order(StringComparer.Ordinal)];
 
-    [Theory(SkipTestWithoutData = true)]
+    [Theory]
     [MemberData(nameof(Names))]
     public async Task Recorded_bug_stays_fixed(string name)
     {

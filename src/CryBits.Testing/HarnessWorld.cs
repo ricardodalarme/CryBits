@@ -1,3 +1,5 @@
+using CryBits.Simulation.Game;
+using CryBits.Simulation.State;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Movement;
@@ -311,7 +313,7 @@ public sealed class HarnessWorld
     /// <remarks>
     /// The fingerprint pins everything that changes what a tick means: the world seed, the zone, the tick, the
     /// content revision and schema version, the tick rate, and both schema hashes. The component stream follows
-    /// from <see cref="CanonicalStateHasher"/>.
+    /// from <see cref="ZoneStateHash"/>.
     /// </remarks>
     public ulong ComputeStateHash() => ComputeStateHash(State.Tick);
 
@@ -573,9 +575,8 @@ public sealed class HarnessWorld
     {
         var hasher = new StateHasher();
         hasher.Append(Options.WorldSeed);
-        CanonicalStateHasher.AppendGuid(ref hasher, Zone.Value);
         hasher.Append(tick.Value);
-        CanonicalStateHasher.AppendGuid(ref hasher, Content.Revision.Value);
+        AppendGuid(ref hasher, Content.Revision.Value);
         hasher.Append(Content.SchemaVersion.Value);
         hasher.Append(Options.Rate.Hertz);
 
@@ -583,8 +584,65 @@ public sealed class HarnessWorld
         _schemaHashes.Combined.WriteTo(schema);
         hasher.Append(schema);
 
-        CanonicalStateHasher.Append(ref hasher, World, _partyRegistry, _tradeRegistry);
+        var states = new SavedStates([_partyRegistry]);
+        states.Capture();
+        hasher.Append(ZoneStateHash.Compute(State));
+        states.AppendTo(ref hasher);
+        AppendTrades(ref hasher, _tradeRegistry);
         return hasher.Value;
+    }
+
+    private static void AppendGuid(ref StateHasher hasher, Guid value)
+    {
+        Span<byte> buffer = stackalloc byte[16];
+        _ = value.TryWriteBytes(buffer);
+        hasher.Append(buffer);
+    }
+
+    // Trade sessions belong to no entity and are not saved, so the zone hash does not see them.
+    private static void AppendTrades(ref StateHasher hasher, TradeRegistry trades)
+    {
+        var buffer = new TradeSessionView[TradeRegistry.SessionCapacity];
+        var count = trades.CollectSessions(buffer);
+        var sessions = new List<TradeSessionView>(count);
+
+        for (var index = 0; index < count; index++)
+        {
+            sessions.Add(buffer[index]);
+        }
+
+        sessions.Sort(static (left, right) => left.Id.CompareTo(right.Id));
+
+        foreach (var session in sessions)
+        {
+            hasher.Append(session.Id.Value);
+            AppendGuid(ref hasher, session.ParticipantA.Value);
+            AppendGuid(ref hasher, session.ParticipantB.Value);
+            hasher.Append((int)session.State);
+            hasher.Append((int)session.Failure);
+            hasher.Append((int)session.CancelReason);
+            hasher.Append(session.OfferCountA);
+            hasher.Append(session.OfferCountB);
+            hasher.Append(session.Version);
+            hasher.Append(session.ConfirmedA ? (byte)1 : (byte)0);
+            hasher.Append(session.ConfirmedB ? (byte)1 : (byte)0);
+            hasher.Append(session.CreatedTick);
+            hasher.Append(session.InviteExpiryTick);
+            AppendOffers(ref hasher, trades.OffersOf(session.Id, session.ParticipantA));
+            AppendOffers(ref hasher, trades.OffersOf(session.Id, session.ParticipantB));
+        }
+    }
+
+    private static void AppendOffers(ref StateHasher hasher, ReadOnlySpan<TradeOffer> offers)
+    {
+        hasher.Append(offers.Length);
+
+        for (var index = 0; index < offers.Length; index++)
+        {
+            hasher.Append(offers[index].Slot);
+            AppendGuid(ref hasher, offers[index].Item.Value);
+            hasher.Append(offers[index].Amount);
+        }
     }
 
     /// <summary>Rejects a configuration that cannot drive a deterministic tick.</summary>

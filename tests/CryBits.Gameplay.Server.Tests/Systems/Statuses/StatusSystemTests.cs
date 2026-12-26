@@ -19,7 +19,6 @@ using CryBits.Gameplay.Server.Effects;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
 using CryBits.Simulation.Tests.Harness;
-using CryBits.Testing.Replay;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Gameplay.Server.Requests;
 using CryBits.Gameplay.Server.Statuses;
@@ -246,10 +245,10 @@ public sealed class StatusSystemTests
     public void Status_effects_are_deterministic_across_runs()
     {
         var scenario = HarnessFixtures.Scenario(ticks: 60);
-        var first = HarnessReplay.Capture(scenario);
-        var second = HarnessReplay.Capture(scenario);
+        var first = scenario.Run();
+        var second = scenario.Run();
 
-        Assert.Equal(first.ToCanonicalText(), second.ToCanonicalText());
+        Assert.Equal(first.TickHashes, second.TickHashes);
     }
 
     /// <summary>

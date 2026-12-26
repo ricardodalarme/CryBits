@@ -11,7 +11,7 @@ namespace CryBits.Simulation.Tests.Harness;
 /// silently.
 /// </para>
 /// <para>
-/// The second check guards the narrower path that turns simulation state into canonical text and hashes. That
+/// The second check guards the narrower path that turns simulation state into hashes. That
 /// path must be a pure function of its input, so it may not iterate a hash-ordered collection: a
 /// <c>Dictionary</c> or <c>HashSet</c> enumeration order is an implementation detail of the runtime and would
 /// make the corpus depend on the process that produced it.
@@ -65,13 +65,11 @@ public sealed class HarnessSourceHygieneTests
         }
     }
 
-    /// <summary>The hashing and replay sources never iterate an unordered collection into their output.</summary>
+    /// <summary>The hashing sources never iterate an unordered collection into their output.</summary>
     [Fact]
-    public void Hashing_and_replay_sources_do_not_iterate_unordered_collections()
+    public void Hashing_sources_do_not_iterate_unordered_collections()
     {
-        var files = SourceFiles(Path.Combine("src", "CryBits.Testing", "Hashing"))
-            .Concat(SourceFiles(Path.Combine("src", "CryBits.Testing", "Replay")))
-            .ToArray();
+        var files = SourceFiles(Path.Combine("src", "CryBits.Testing", "Hashing"));
 
         Assert.NotEmpty(files);
 

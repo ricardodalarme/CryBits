@@ -1,4 +1,5 @@
 using CryBits.Contracts.Modules;
+using CryBits.Simulation.Game;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Death;
 using CryBits.Gameplay.Shared.Dialogues;
@@ -378,7 +379,7 @@ public sealed class QuestSystemTests
             + DialogueQuestTestKit.Quantity(zone, player, DialogueQuestTestKit.Gold) + ":"
             + zone.World.Read<ProgressionState>(player).Experience;
 
-        return (CanonicalStateHasher.Hash(zone.World), state);
+        return (ZoneStateHash.Compute(zone.World), state);
     }
 
     private static void Interact(DialogueQuestZone zone, EntityHandle actor, EntityHandle target, long tick)

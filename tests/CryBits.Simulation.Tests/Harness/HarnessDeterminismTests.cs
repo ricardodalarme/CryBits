@@ -1,10 +1,10 @@
+using CryBits.Simulation.Game;
 using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Contracts.Movement;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Math;
 using CryBits.Testing;
-using CryBits.Testing.Replay;
 using System.Diagnostics;
 using CryBits.Gameplay.Shared.Vitals;
 
@@ -86,7 +86,7 @@ public sealed class HarnessDeterminismTests
     }
 
     private static string Fingerprint() =>
-        HarnessReplay.Capture(HarnessFixtures.Scenario()).Fingerprint.ToHex();
+        string.Join(',', HarnessFixtures.Scenario().Run().TickHashes);
 
     /// <summary>The three-hundred-tick scenario covers movement, combat, loot, inventory, party, trade, death, and ground items.</summary>
     [Fact]

@@ -1,3 +1,4 @@
+using CryBits.Simulation.Game;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -145,14 +146,14 @@ public sealed class ServerModuleTests
     {
         var world = Game().Build().Server().CreateWorld();
         var (player, _) = Spawn(world, Copper);
-        var before = CanonicalStateHasher.Hash(world);
+        var before = ZoneStateHash.Compute(world);
 
         using (var skill = world.Write<MiningSkill>(player))
         {
             skill.Value = new MiningSkill(1, 1);
         }
 
-        Assert.NotEqual(before, CanonicalStateHasher.Hash(world));
+        Assert.NotEqual(before, ZoneStateHash.Compute(world));
     }
 
     [Fact]
@@ -215,7 +216,7 @@ public sealed class ServerModuleTests
             var world = model.Server().CreateWorld();
             var entity = world.Create(new EntityKey(Guid.AllBitsSet));
             world.Add(entity, choice);
-            return CanonicalStateHasher.Hash(world);
+            return ZoneStateHash.Compute(world);
         }
 
         Assert.NotEqual(HashOf(new Choice(null, 0)), HashOf(new Choice(0, 0)));
@@ -580,7 +581,7 @@ public sealed class ServerModuleTests
         World baseline = RpgWorld.Create();
         EntityHandle baseEntity = baseline.Create(new EntityKey(new Guid(1, 0, 0, new byte[8])));
         baseline.Add(baseEntity, At(0));
-        ulong baselineHash = CanonicalStateHasher.Hash(baseline);
+        ulong baselineHash = ZoneStateHash.Compute(baseline);
 
         GameModel model = new GameBuilder()
             .Add<RpgShared>()
@@ -592,7 +593,7 @@ public sealed class ServerModuleTests
         extended.Add(entity, At(0));
 
         // Same engine state hashes identically even when a new component is registered.
-        Assert.Equal(baselineHash, CanonicalStateHasher.Hash(extended));
+        Assert.Equal(baselineHash, ZoneStateHash.Compute(extended));
 
         // Structural add, hash, and structural remove all work from that single registration.
         var buffer = new StructuralCommandBuffer();
@@ -600,14 +601,14 @@ public sealed class ServerModuleTests
         buffer.Apply(extended);
         Assert.True(buffer.Rejections.IsEmpty);
         Assert.Equal(new ProbeComponent(42), extended.Read<ProbeComponent>(entity));
-        Assert.NotEqual(baselineHash, CanonicalStateHasher.Hash(extended));
+        Assert.NotEqual(baselineHash, ZoneStateHash.Compute(extended));
 
         ushort probeId = model.Components.NumberOf<ProbeComponent>();
         buffer.RemoveComponent(new RemoveComponentCommand(entity, probeId));
         buffer.Apply(extended);
         Assert.True(buffer.Rejections.IsEmpty);
         Assert.False(extended.Has<ProbeComponent>(entity));
-        Assert.Equal(baselineHash, CanonicalStateHasher.Hash(extended));
+        Assert.Equal(baselineHash, ZoneStateHash.Compute(extended));
     }
 
     [System(

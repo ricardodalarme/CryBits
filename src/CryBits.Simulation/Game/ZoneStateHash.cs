@@ -115,11 +115,24 @@ public static class ZoneStateHash
 
         var hasher = new StateHasher();
         var world = zone.World;
-        var columns = ResolveColumns(world);
 
         AppendGuid(ref hasher, zone.Id.Value);
         hasher.Append(zone.Tick.Value);
         hasher.Append(world.Revision);
+        hasher.Append(Compute(world));
+
+        return hasher.Value;
+    }
+
+    /// <summary>The fingerprint of the entities of one world and the values of their components.</summary>
+    /// <param name="world">The world.</param>
+    /// <returns>The hash.</returns>
+    public static ulong Compute(Simulation.Ecs.World world)
+    {
+        ArgumentNullException.ThrowIfNull(world);
+
+        var hasher = new StateHasher();
+        var columns = ResolveColumns(world);
         hasher.Append(world.Entities.AliveCount);
 
         foreach (var handle in world.Entities.Alive())
