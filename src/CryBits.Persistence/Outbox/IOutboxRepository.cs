@@ -12,11 +12,11 @@ namespace CryBits.Persistence.Outbox;
 /// persistence worker; no method may be called on the simulation tick thread.
 /// </para>
 /// <para>
-/// Producing a message happens in the same unit of work as the state change it describes. Draining is
-/// a separate step: the worker reads a bounded batch, processes each message, then marks it processed
-/// or records a failed attempt. Processing is idempotent by <see cref="OutboxMessage.Id"/> at the
-/// consumer, but acknowledging an already processed row is a contract violation
-/// (<c>persistence.invalid_state</c>) so a double drain cannot hide a worker bug.
+/// Producing a message happens in the same unit of work as the state change it describes. Nothing in the
+/// product drains the queue yet: messages stay pending until a consumer exists. A consumer reads a bounded
+/// batch, processes each message, then marks it processed or records a failed attempt. Processing is
+/// idempotent by <see cref="OutboxMessage.Id"/> at the consumer, but acknowledging an already processed
+/// row is a contract violation (<c>persistence.invalid_state</c>) so a double drain cannot hide a bug.
 /// </para>
 /// <para>
 /// Retry state is durable: <see cref="OutboxMessage.NextAttemptAt"/>,
