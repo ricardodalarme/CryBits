@@ -17,7 +17,7 @@ described here. Still missing: a fingerprint field on the game client's login sc
   and direction. Replayed, altered, expired or unknown messages are refused cheaply.
 - A small server can be safe without buying a domain or running a certificate authority.
 - An account security change ends old sessions and old tokens.
-- There is no plaintext network mode. The only unauthenticated path is local loopback.
+- There is no plaintext network mode. There is no unauthenticated path.
 - Only standard .NET cryptography is used: `AesGcm` and HKDF-SHA256. We do not write a
   cipher, MAC, key exchange or hash.
 
@@ -36,9 +36,8 @@ connection never sees a password. The login endpoint and the game listener must 
 same server process (state version 1); see [Token key lifecycle](#token-key-lifecycle).
 
 **No plaintext network mode.** No option, client fallback or listener permits passwords,
-account actions or game traffic in clear on a non-loopback interface. The loopback trusted
-path is only for local in-process/loopback connections; see
-[Loopback trusted path](#loopback-trusted-path).
+account actions or game traffic in clear. Single player uses the same login endpoint; see
+[Single player](#single-player).
 
 ## Login endpoint
 
@@ -225,20 +224,12 @@ the server's certificate or accepted from a server message.
   falls back to CA; a pin for another port is not used; tampered or missing pin store fails
   closed.
 
-### Loopback trusted path
+### Single player
 
-The unencrypted loopback path exists only for single player: the client starts its own server
-with `--allow-loopback-trusted` and connects without a login. A client that connects to a
-server someone else started always logs in, even on the same computer.
-
-- Server option validation rejects enabling the trusted loopback path when any game or
-  login listener binds a non-loopback address, and a non-loopback listener always requires
-  TLS and tokens.
-- The client selects the trusted path only when single player sets it; no wire
-  message, address string or option from a remote peer enables it.
-- A test starts a non-loopback listener with the loopback option and expects validation to
-  fail; another test proves a loopback client cannot obtain trusted claims from a
-  non-loopback listener.
+Single player has no other way in. The client starts its own server with the login endpoint on a
+free loopback port and a new certificate in a temporary folder, reads the certificate's
+fingerprint from the server's log, pins it in memory and registers and logs in like any client.
+The player is asked for nothing extra, and the folder is deleted when the game closes.
 
 ### Messages and sequence
 
@@ -662,7 +653,7 @@ Encryption is a wrapper around the payload of an established transport session, 
   contracts unchanged.
 
 A non-loopback listener only accepts secure sessions; there is no plaintext transport
-option. The loopback trusted path described above is local-only.
+option.
 
 Why not `PacketLayerBase`:
 

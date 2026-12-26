@@ -125,6 +125,9 @@ sequenceDiagram
   restored party has every member offline until they log in.
 - A character is offered to the save queue on every tick it changes. A character who only walked
   moves the last record; nothing else is built again.
+- There is one save queue. A change waits at most the debounce time, however often the character
+  changes again. A save the worker refuses goes back to the queue. When the queue is full a routine
+  save is offered again later, and the save of someone leaving is accepted anyway.
 - A character is a row (name, class, place, level, played time), its goods (bag, equipment and
   items owed) and one named, versioned section per saved component
   ([ADR-072](../decisions/0072-modules-own-their-save-data.md)). Goods stay typed because item
