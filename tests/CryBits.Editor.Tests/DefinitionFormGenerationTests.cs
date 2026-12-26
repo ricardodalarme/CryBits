@@ -49,6 +49,20 @@ public sealed class DefinitionFormGenerationTests
     }
 
     [Fact]
+    public void RecordAnnotations_LabelTheFormAndAListOfReferencesIsPickedFrom()
+    {
+        var fields = DefinitionFormSchema.Auto(typeof(NpcDefinition)).Fields;
+
+        var spells = fields.Single(static field => field.Name == "Spells");
+        Assert.Equal("Behavior", spells.Category);
+        var column = Assert.Single(spells.ListColumns);
+        Assert.Equal(DefinitionFieldKind.Reference, column.Kind);
+        Assert.Equal(typeof(SpellDefinition), column.ReferenceType);
+        Assert.Equal("Physical power.", fields.Single(static field => field.Name == "Stats.Strength").Description);
+        Assert.DoesNotContain(fields, static field => field.Name == "Resistances");
+    }
+
+    [Fact]
     public void ModuleCanReplaceOneFieldAndTheWholeForm()
     {
         var registry = DefinitionFormRegistry.CreateDefault();

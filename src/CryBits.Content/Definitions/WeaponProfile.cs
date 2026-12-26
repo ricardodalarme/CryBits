@@ -28,35 +28,46 @@ public sealed record WeaponProfile
     public const int MaxTiles = 32;
 
     /// <summary>What a swing reaches.</summary>
+    [Form("Shape", "Arc hits in front, Line thrusts straight, Circle hits all around, Projectile shoots.")]
     public WeaponShape Shape { get; init; }
 
     /// <summary>How far the swing or the shot reaches, in tiles.</summary>
+    [Form("Reach (tiles)", "How far the swing or the shot reaches.", Min = 1)]
     public int RangeTiles { get; init; } = 1;
 
     /// <summary>Ticks between two attacks; zero uses the game's rule.</summary>
+    [Form("Ticks between attacks", "30 ticks are one second. Zero uses the game rule.", Min = 0)]
     public int AttackTicks { get; init; }
 
     /// <summary>The most characters one swing may hit; zero means no limit.</summary>
+    [Form("Most targets", "How many one swing may hit. Zero means no limit.", Min = 0)]
     public int MaxTargets { get; init; }
 
     /// <summary>The share of the normal damage each hit deals, in percent.</summary>
+    [Form("Damage (percent)", "The share of the normal damage each hit deals.", Min = 1)]
     public int DamagePercent { get; init; } = 100;
 
     /// <summary>How far a shot travels each tick, in world units; only for a projectile.</summary>
+    [Form("Shot speed", "World units a shot travels each tick (1024 is one tile). Only for Projectile.", Min = 0)]
     public int ProjectileSpeed { get; init; }
 
     /// <summary>The picture of the shot.</summary>
+    [Form("Shot picture", "The picture of the shot. Empty draws a plain arrow shaft.")]
     public AssetId ProjectileSprite { get; init; } = AssetId.Empty;
 
     /// <summary>The sound of an attack; empty uses the game's swing sound.</summary>
+    [Form("Attack sound", "The sound of an attack. Empty uses the swing sound of the game.")]
     public AssetId SwingSound { get; init; } = AssetId.Empty;
 
     /// <summary>The effect on the attacker when it swings or shoots.</summary>
+    [Form("Attack effect", "Plays on the attacker at every attack.")]
     public ContentId<VisualEffectDefinition>? SwingVisual { get; init; }
 
     /// <summary>The effect that trails a shot.</summary>
+    [Form("Shot effect", "Trails the shot.")]
     public ContentId<VisualEffectDefinition>? ProjectileVisual { get; init; }
 
     /// <summary>The effect on whom the attack hits, or where a shot ends.</summary>
+    [Form("Hit effect", "Plays on whom the attack hits, or where a shot ends.")]
     public ContentId<VisualEffectDefinition>? ImpactVisual { get; init; }
 }

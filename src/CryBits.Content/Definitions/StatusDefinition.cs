@@ -186,6 +186,10 @@ public enum StatusRestriction : ushort
 /// <summary>
 /// Immutable authoring definition of a status effect (buff, debuff, poison, stun, shield, etc.).
 /// </summary>
+[FormType(TextKey = "status",
+    NameHelp = "Display name shown in the HUD tooltip and combat log.",
+    DescriptionHelp = "Tooltip text explaining what this status does.",
+    Groups = ["General", "Classification", "Timing & Stacking", "Effects", "Periodic", "Fairness", "Hooks", "Presentation"])]
 public sealed partial record StatusDefinition : Definition<StatusDefinition>
 {
     /// <summary>Maximum length of a status key in characters.</summary>
@@ -200,6 +204,7 @@ public sealed partial record StatusDefinition : Definition<StatusDefinition>
     /// Stable lowercase key referenced by <see cref="ApplyStatusEffect"/>,
     /// <see cref="RemoveStatusEffect"/>, <see cref="HasStatusCondition"/>, and character saves.
     /// </summary>
+    [Form("Key", "Stable lowercase key used by apply_status, remove_status, has_status, and saves (e.g. poison, haste, stun).", Group = "General")]
     public required string Key
     {
         get => _key;
@@ -217,99 +222,129 @@ public sealed partial record StatusDefinition : Definition<StatusDefinition>
     }
 
     /// <summary>Optional icon asset shown on the HUD, target frame, and party list.</summary>
+    [Form("Icon", "Optional icon shown on the player HUD, target frame, and party list.", Group = "General", Required = true)]
     public AssetId Icon { get; init; } = AssetId.Empty;
 
     /// <summary>Whether the status is positive (buff), negative (debuff), or neutral.</summary>
+    [Form("Polarity", "Positive (buff; right-click cancellable), Negative (debuff; Fair Play gated), or Neutral.", Group = "Classification")]
     public StatusPolarity Polarity { get; init; } = StatusPolarity.Negative;
 
     /// <summary>Category used for curing/dispelling by kind and diminishing returns.</summary>
+    [Form("Category", "Used for curing by kind (e.g. antidote removes Poison) and diminishing returns.", Group = "Classification")]
     public StatusCategory Category { get; init; } = StatusCategory.None;
 
     /// <summary>Optional ready-made preset describing the archetype.</summary>
+    [Form("Preset", "Ready-made archetype label (Stun, Poison, Haste, Slow, etc.).", Group = "Classification")]
     public StatusPreset Preset { get; init; } = StatusPreset.Custom;
 
     /// <summary>Optional visual tint applied to the status badge and character.</summary>
+    [Form(Hidden = true)]
     public LookTint? Tint { get; init; }
 
     /// <summary>The effect that keeps playing on a character while the status lasts.</summary>
+    [Form("Effect while it lasts", "Keeps playing on the character for as long as the status is on it.", Group = "Presentation")]
     public ContentId<VisualEffectDefinition>? Visual { get; init; }
 
     /// <summary>Default duration in simulation ticks; zero means until explicitly removed.</summary>
+    [Form("Duration (ticks)", "Default duration in ticks (20 ticks = 1 second). Zero means permanent until removed.", Group = "Timing & Stacking", Min = 0)]
     public int DurationTicks { get; init; } = 100;
 
     /// <summary>When <see langword="true"/>, remaining duration continues counting down while logged out.</summary>
+    [Form("Counts down offline", "When enabled, remaining duration keeps ticking while the player is logged out.", Group = "Timing & Stacking")]
     public bool CountsOffline { get; init; }
 
     /// <summary>Events that end this status early.</summary>
+    [Form(Hidden = true)]
     public StatusEndTrigger EndTriggers { get; init; } = StatusEndTrigger.Death;
 
     /// <summary>How re-applying this status behaves when it is already active.</summary>
+    [Form("When applied twice", "Refresh timer, Extend up to cap, Stack up to max, keep Strongest, separate PerCaster, or Refuse.", Group = "Timing & Stacking")]
     public StatusStackRule Stacking { get; init; } = StatusStackRule.Refresh;
 
     /// <summary>Maximum stack count when <see cref="Stacking"/> is <see cref="StatusStackRule.Stack"/>.</summary>
+    [Form("Max stacks", "Maximum stacks when stacking is set to Stack (1..99).", Group = "Timing & Stacking", Min = 1, Max = 99)]
     public int MaxStacks { get; init; } = 1;
 
     /// <summary>Maximum duration in ticks when <see cref="Stacking"/> is <see cref="StatusStackRule.Extend"/>; 0 = unlimited.</summary>
+    [Form("Max duration (ticks)", "Cap in ticks when stacking is set to Extend (0 = unlimited).", Group = "Timing & Stacking", Min = 0)]
     public int MaxDurationTicks { get; init; }
 
     /// <summary>Action restrictions imposed while this status is active.</summary>
+    [Form(Hidden = true)]
     public StatusRestriction Restrictions { get; init; } = StatusRestriction.None;
 
     /// <summary>Percentage modifier to movement speed (e.g. -40 for Slow, +35 for Haste).</summary>
+    [Form("Move speed %", "Movement speed modifier in percent (e.g. -40 for Slow, +35 for Haste).", Group = "Effects", Min = -95, Max = 300)]
     public int MoveSpeedPercent { get; init; }
 
     /// <summary>Absorptive shield HP granted while active (scaled by stacks).</summary>
+    [Form("Shield HP", "Absorptive shield hit points granted per stack.", Group = "Effects", Min = 0)]
     public int ShieldAmount { get; init; }
 
     /// <summary>Interval in ticks between periodic damage/heal pulses; 0 disables pulses.</summary>
+    [Form("Pulse interval (ticks)", "How often periodic damage or healing triggers (20 ticks = 1 second). 0 disables.", Group = "Periodic", Min = 0)]
     public int PeriodicIntervalTicks { get; init; }
 
     /// <summary>HP damage dealt per pulse per stack.</summary>
+    [Form("Damage per pulse", "Hit points lost per pulse per stack.", Group = "Periodic", Min = 0)]
     public int PeriodicDamage { get; init; }
 
     /// <summary>
     /// Damage type of <see cref="PeriodicDamage"/>, which decides the target's resistance, or
     /// <see langword="null"/> for untyped damage.
     /// </summary>
+    [Form("Damage type", "Which resistance of the target answers the damage. Empty is untyped.", Group = "Periodic")]
     public ContentId<DamageTypeDefinition>? PeriodicDamageType { get; init; }
 
     /// <summary>HP healed per pulse per stack.</summary>
+    [Form("Heal per pulse", "Hit points restored per pulse per stack.", Group = "Periodic", Min = 0)]
     public int PeriodicHeal { get; init; }
 
     /// <summary>Light radius in tiles emitted around the affected character (0..16).</summary>
+    [Form(Hidden = true)]
     public int LightRadiusTiles { get; init; }
 
     /// <summary>Optional stat key used to compute resistance chance (e.g. <c>will</c> or <c>endurance</c>).</summary>
+    [Form("Resist stat", "Optional stat key (e.g. will or endurance) that grants a chance to resist.", Group = "Fairness", Trim = true)]
     public string ResistStatKey { get; init; } = string.Empty;
 
     /// <summary>Resistance chance in per mille per point of <see cref="ResistStatKey"/> (capped at 750).</summary>
+    [Form("Resist per point (‰)", "Per-mille resist chance per point of the resist stat (capped at 750 = 75%).", Group = "Fairness", Min = 0, Max = 750)]
     public int ResistPerPointPerMille { get; init; }
 
     /// <summary>
     /// When <see langword="true"/>, repeated applications in the same category shorten duration
     /// (100% -> 50% -> 25% -> immune) until the diminishing-returns window expires.
     /// </summary>
+    [Form("Diminishing returns", "Shortens repeated control statuses (100% -> 50% -> 25% -> immune).", Group = "Fairness")]
     public bool DiminishingReturns { get; init; }
 
     /// <summary>Built-in attribute modifiers granted per stack while active.</summary>
+    [Form(Hidden = true)]
     public ImmutableArray<AttributeModifier> Modifiers { get; init => field = ContentArrays.Normalize(value); } = [];
 
     /// <summary>Content-defined stat modifiers granted per stack while active.</summary>
+    [Form(Hidden = true)]
     public ImmutableArray<StatModifier> StatModifiers { get; init => field = ContentArrays.Normalize(value); } = [];
 
     /// <summary>Effects triggered when the status is first applied.</summary>
+    [Form("On start effects", "Effects triggered when this status is first applied.", Group = "Hooks")]
     public ImmutableArray<Effect> OnStartEffects { get; init => field = ContentArrays.Normalize(value); } = [];
 
     /// <summary>Effects triggered when the status expires or is removed.</summary>
+    [Form("On end effects", "Effects triggered when this status expires or is removed.", Group = "Hooks")]
     public ImmutableArray<Effect> OnEndEffects { get; init => field = ContentArrays.Normalize(value); } = [];
 
     /// <summary>Effects triggered when stacks reach <see cref="MaxStacks"/>.</summary>
+    [Form("On max stack effects", "Effects triggered when stacks reach Max stacks.", Group = "Hooks")]
     public ImmutableArray<Effect> OnMaxStackEffects { get; init => field = ContentArrays.Normalize(value); } = [];
 
     /// <summary>Effects triggered on the victim when the affected character lands a hit.</summary>
+    [Form(Hidden = true)]
     public ImmutableArray<Effect> OnHitEffects { get; init => field = ContentArrays.Normalize(value); } = [];
 
     /// <summary>Effects triggered on the attacker when the affected character is hit.</summary>
+    [Form(Hidden = true)]
     public ImmutableArray<Effect> WhenHitEffects { get; init => field = ContentArrays.Normalize(value); } = [];
 
     /// <summary>Validates that <paramref name="key"/> is a legal status key.</summary>

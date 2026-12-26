@@ -7,4 +7,6 @@ namespace CryBits.Content.Definitions;
 /// </summary>
 /// <param name="Item">The referenced item definition.</param>
 /// <param name="Amount">The number of items in the stack.</param>
-public readonly record struct ItemStackDefinition(ContentId<ItemDefinition> Item, int Amount);
+public readonly record struct ItemStackDefinition(
+    [property: Form("Item")] ContentId<ItemDefinition> Item,
+    [property: Form("Amount", Min = 1, Start = 1)] int Amount);

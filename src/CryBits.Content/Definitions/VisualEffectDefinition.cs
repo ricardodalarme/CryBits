@@ -84,6 +84,9 @@ public enum VisualEffectMoment : byte
 /// Something a player sees and hears when a thing happens: a burst of sparks, a puff of dust, a healing
 /// shimmer. It is only for show and never changes the game.
 /// </summary>
+[FormType(TextKey = "effect",
+    NameHelp = "The name of the effect, shown only in the editor.",
+    Groups = ["General", "Hit", "Pictures", "Particles", "Light", "Screen", "Sound"])]
 public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
 {
     /// <summary>The most groups of particles one effect holds.</summary>
@@ -99,6 +102,7 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
     private readonly ImmutableArray<VisualEffectParticles> _particles = [];
 
     /// <summary>The animated pictures.</summary>
+    [Form("Pictures", "Animated pictures. One image holds the frames in a grid, played left to right, then top to bottom.", Group = "Pictures")]
     public ImmutableArray<VisualEffectPicture> Pictures
     {
         get => _pictures;
@@ -106,6 +110,7 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
     }
 
     /// <summary>The groups of particles.</summary>
+    [Form("Particles", "Groups of small pieces such as sparks or dust. Sizes are in art pixels, times in thousandths of a second.", Group = "Particles")]
     public ImmutableArray<VisualEffectParticles> Particles
     {
         get => _particles;
@@ -114,11 +119,13 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
 
     /// <summary>The sound played with the effect.</summary>
     [Description("A sound that plays once with the effect.")]
+    [Form("Sound", "A sound that plays once with the effect.", Group = "Sound")]
     public AssetId? Sound { get; init; }
 
     /// <summary>How long after the start the sound plays.</summary>
     [DisplayName("Sound delay (ms)")]
     [Description("How long after the effect starts the sound plays, in thousandths of a second.")]
+    [Form("Sound delay (ms)", "How long after the effect starts the sound plays.", Group = "Sound", Min = 0, Max = 10000)]
     public int SoundDelayMs { get; init; }
 
     /// <summary>The widest light, in tiles.</summary>
@@ -143,54 +150,69 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
     public const int MaxVictimFlashMs = 500;
 
     /// <summary>What also makes the effect play, without being chosen anywhere.</summary>
+    [Form("Also plays on", "Something that happens in every game and starts this effect without it being chosen anywhere.", Group = "General")]
     public VisualEffectMoment Moment { get; init; }
 
     /// <summary>
     /// How long the two characters stand still when the effect hits one of them, in milliseconds. Only the
     /// picture stops, never the game.
     /// </summary>
+    [Form("Hit stop (ms)", "The two characters freeze this long when it hits. Only the picture stops.", Group = "Hit", Min = 0, Max = 100)]
     public int HitStopMs { get; init; }
 
     /// <summary>How far the character it happens to is knocked in the picture, in art pixels.</summary>
+    [Form("Push (pixels)", "How far the character hit is knocked back in the picture.", Group = "Hit", Min = 0, Max = 8)]
     public int PushPixels { get; init; }
 
     /// <summary>How long the character it happens to flashes white, in milliseconds.</summary>
+    [Form("Character flashes (ms)", "The character it happens to flashes white this long.", Group = "Hit", Min = 0, Max = 500)]
     public int VictimFlashMs { get; init; }
 
     /// <summary>What is kept when there are too many effects to draw.</summary>
+    [Form("Priority", "When too many effects play at once, low ones lose their particles and make room first.", Group = "General")]
     public VisualEffectPriority Priority { get; init; } = VisualEffectPriority.Normal;
 
     /// <summary>The strongest flash, in percent.</summary>
     public const int MaxFlashOpacity = 60;
 
     /// <summary>How far the light of the effect reaches, in tiles; zero for none. It shows in the dark.</summary>
+    [Form("Light radius (tiles, 0 none)", "A light around the character. It can only be seen in the dark.", Group = "Light", Min = 0, Max = 16)]
     public int LightRadius { get; init; }
 
     /// <summary>The colour of the light.</summary>
+    [Form("Light colour", "The colour of the light, such as #ffa852.", Group = "Light")]
     public LookTint LightColor { get; init; } = new(255, 168, 82);
 
     /// <summary>How long after the start the light comes on, in milliseconds.</summary>
+    [Form("Light starts (ms)", "How long after the effect starts the light comes on.", Group = "Light", Min = 0, Max = 10000)]
     public int LightStartMs { get; init; }
 
     /// <summary>How long the light stays, in milliseconds.</summary>
+    [Form("Light lasts (ms)", "How long the light stays before it starts to fade. It always fades in and out, so it cannot blink.", Group = "Light", Min = 0, Max = 10000)]
     public int LightMs { get; init; } = 400;
 
     /// <summary>Whether the light flickers like fire.</summary>
+    [Form("Light flickers", "Whether the light moves like fire.", Group = "Light")]
     public bool LightFlickers { get; init; }
 
     /// <summary>How far the screen of the player it happens to shakes, in art pixels; zero for none.</summary>
+    [Form("Screen shake (pixels, 0 none)", "Shakes the screen of the player the effect happens to. Players can switch it off.", Group = "Screen", Min = 0, Max = 8)]
     public int ShakePixels { get; init; }
 
     /// <summary>How long the shake takes to die down, in milliseconds.</summary>
+    [Form("Shake lasts (ms)", "How long the shake takes to die down.", Group = "Screen", Min = 50, Max = 1000)]
     public int ShakeMs { get; init; } = 200;
 
     /// <summary>How strongly the screen of the player it happens to flashes, in percent; zero for none.</summary>
+    [Form("Screen flash (%, 0 none)", "Flashes the screen of the player the effect happens to, 5 to 60. Flashes are kept apart for safety.", Group = "Screen", Min = 0, Max = 60)]
     public int FlashOpacity { get; init; }
 
     /// <summary>The colour of the flash.</summary>
+    [Form("Flash colour", "The colour of the flash, such as #ffffff.", Group = "Screen")]
     public LookTint FlashColor { get; init; } = LookTint.White;
 
     /// <summary>How long the flash takes to fade, in milliseconds.</summary>
+    [Form("Flash lasts (ms)", "How long the flash takes to fade.", Group = "Screen", Min = 80, Max = 1000)]
     public int FlashMs { get; init; } = 200;
 
     /// <summary>How long the whole effect is on screen, in milliseconds.</summary>
@@ -219,6 +241,7 @@ public sealed record VisualEffectDefinition : Definition<VisualEffectDefinition>
 }
 
 /// <summary>One group of small pieces that fly together: sparks, dust, drops, smoke.</summary>
+[FormType(Cards = true)]
 public sealed record VisualEffectParticles
 {
     /// <summary>The most pieces one group starts.</summary>
@@ -246,78 +269,101 @@ public sealed record VisualEffectParticles
     public const int MaxSize = 64;
 
     /// <summary>The picture of one piece, or <see langword="null"/> for a flat square.</summary>
+    [Form("Picture (empty: square)")]
     public AssetId? Picture { get; init; }
 
     /// <summary>
     /// Whether the direction and the offset turn with the character: what is set here is what a character
     /// facing right gets.
     /// </summary>
+    [Form("Turns with character (set it for facing right)")]
     public bool Turns { get; init; }
 
     /// <summary>Where on the character the pieces start.</summary>
+    [Form("Where")]
     public VisualEffectAnchor Anchor { get; init; } = VisualEffectAnchor.Center;
 
     /// <summary>How far right of the anchor they start, in art pixels.</summary>
+    [Form("Right", Min = -128, Max = 128, Start = 0)]
     public int OffsetX { get; init; }
 
     /// <summary>How far below the anchor they start, in art pixels.</summary>
+    [Form("Down", Min = -128, Max = 128, Start = 0)]
     public int OffsetY { get; init; }
 
     /// <summary>How long after the effect starts, in milliseconds.</summary>
+    [Form("Start (ms)", Min = 0, Max = 10000, Start = 0)]
     public int StartMs { get; init; }
 
     /// <summary>How long new pieces keep appearing; zero makes them all at once.</summary>
+    [Form("Keeps coming (ms)", Min = 0, Max = 5000, Start = 0)]
     public int EmitMs { get; init; }
 
     /// <summary>How many pieces there are.</summary>
+    [Form("How many", Min = 1, Max = 200, Start = 20)]
     public int Count { get; init; } = 20;
 
     /// <summary>How long each piece lives, in milliseconds.</summary>
+    [Form("Each lives (ms)", Min = 50, Max = 5000, Start = 600)]
     public int LifeMs { get; init; } = 600;
 
     /// <summary>How far from the start point a piece may appear, in art pixels.</summary>
+    [Form("Start area", Min = 0, Max = 128, Start = 0)]
     public int AreaRadius { get; init; }
 
     /// <summary>The direction the pieces fly, in degrees: 0 is right, 90 down, 270 up.</summary>
+    [Form("Direction (0 right, 90 down)", Min = 0, Max = 359, Start = 0)]
     public int Direction { get; init; }
 
     /// <summary>How wide the fan of directions is, in degrees; 360 flies every way.</summary>
+    [Form("Spread (360 all ways)", Min = 0, Max = 360, Start = 360)]
     public int Spread { get; init; } = 360;
 
     /// <summary>How fast the pieces start, in art pixels per second.</summary>
+    [Form("Speed", Min = 0, Max = 1000, Start = 40)]
     public int Speed { get; init; } = 40;
 
     /// <summary>The pull downwards in art pixels per second each second; negative makes them rise.</summary>
+    [Form("Gravity (negative rises)", Min = -1000, Max = 1000, Start = 0)]
     public int Gravity { get; init; }
 
     /// <summary>The side of a new piece, in art pixels.</summary>
+    [Form("Size", Min = 1, Max = 64, Start = 2)]
     public int SizeStart { get; init; } = 2;
 
     /// <summary>The side of a piece at the end of its life, in art pixels.</summary>
+    [Form("Size at end", Min = 1, Max = 64, Start = 1)]
     public int SizeEnd { get; init; } = 1;
 
     /// <summary>The colour of a new piece.</summary>
+    [Form("Colour")]
     public LookTint ColorStart { get; init; } = LookTint.White;
 
     /// <summary>The colour at the end of its life; a see-through colour fades away.</summary>
+    [Form("Colour at end")]
     public LookTint ColorEnd { get; init; } = new(255, 255, 255, 0);
 
     /// <summary>Whether living pieces move with the character instead of staying where they started.</summary>
+    [Form("Moves with character")]
     public bool Follows { get; init; }
 
     /// <summary>Whether the pieces brighten what is behind them, like fire and magic.</summary>
+    [Form("Glows over (additive)")]
     public bool Additive { get; init; }
 
     /// <summary>In front of the character, behind it, or on the ground.</summary>
+    [Form("Layer")]
     public VisualEffectDepth Depth { get; init; }
 
     /// <summary>Whether the pieces stay bright at night.</summary>
+    [Form("Bright at night")]
     public bool GlowsInDark { get; init; }
 }
 
 /// <summary>
 /// An animated picture: one image cut into a grid of frames, played left to right and top to bottom.
 /// </summary>
+[FormType(Cards = true)]
 public sealed record VisualEffectPicture
 {
     /// <summary>The most frames across or down.</summary>
@@ -339,53 +385,69 @@ public sealed record VisualEffectPicture
     public const int MaxScalePercent = 800;
 
     /// <summary>The image holding the frames.</summary>
+    [Form("Image with the frames")]
     public AssetId Picture { get; init; }
 
     /// <summary>How many frames across the image.</summary>
+    [Form("Frames across", Min = 1, Max = 64, Start = 1)]
     public int Columns { get; init; } = 1;
 
     /// <summary>How many frames down the image.</summary>
+    [Form("Frames down", Min = 1, Max = 64, Start = 1)]
     public int Rows { get; init; } = 1;
 
     /// <summary>How long each frame shows, in milliseconds.</summary>
+    [Form("Each frame (ms)", Min = 16, Max = 1000, Start = 80)]
     public int FrameMs { get; init; } = 80;
 
     /// <summary>How long after the effect starts, in milliseconds.</summary>
+    [Form("Start (ms)", Min = 0, Max = 10000, Start = 0)]
     public int StartMs { get; init; }
 
     /// <summary>How long it stays, repeating the frames; zero plays the frames once.</summary>
+    [Form("Stays (ms, 0 plays once)", Min = 0, Max = 10000, Start = 0)]
     public int DurationMs { get; init; }
 
     /// <summary>
     /// Whether the picture and its offset turn with the character: draw it for a character facing right.
     /// </summary>
+    [Form("Turns with character")]
     public bool Turns { get; init; }
 
     /// <summary>Where on the character its middle is.</summary>
+    [Form("Where")]
     public VisualEffectAnchor Anchor { get; init; } = VisualEffectAnchor.Center;
 
     /// <summary>How far right of the anchor, in art pixels.</summary>
+    [Form("Right", Min = -128, Max = 128, Start = 0)]
     public int OffsetX { get; init; }
 
     /// <summary>How far below the anchor, in art pixels.</summary>
+    [Form("Down", Min = -128, Max = 128, Start = 0)]
     public int OffsetY { get; init; }
 
     /// <summary>The size in percent of the art.</summary>
+    [Form("Size (%)", Min = 10, Max = 800, Start = 100)]
     public int ScalePercent { get; init; } = 100;
 
     /// <summary>The colour multiplied into the picture.</summary>
+    [Form("Colour")]
     public LookTint Tint { get; init; } = LookTint.White;
 
     /// <summary>Whether it brightens what is behind it, like fire and magic.</summary>
+    [Form("Glows over (additive)")]
     public bool Additive { get; init; }
 
     /// <summary>In front of the character, behind it, or on the ground.</summary>
+    [Form("Layer")]
     public VisualEffectDepth Depth { get; init; }
 
     /// <summary>Whether it stays bright at night.</summary>
+    [Form("Bright at night")]
     public bool GlowsInDark { get; init; }
 
     /// <summary>Whether it moves with the character instead of staying where it started.</summary>
+    [Form("Moves with character")]
     public bool Follows { get; init; } = true;
 
     /// <summary>How long it is on screen once it starts, in milliseconds.</summary>

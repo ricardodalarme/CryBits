@@ -88,33 +88,41 @@ public sealed record BehaviorRule
     public const int MaxRules = 12;
 
     /// <summary>When the rule applies.</summary>
+    [Form("When")]
     public BehaviorWhen When { get; init; }
 
     /// <summary>The percent or tile count <see cref="When"/> compares with.</summary>
+    [Form("Percent or tiles", Min = 0, Start = 0)]
     public int Value { get; init; }
 
     /// <summary>What the NPC does.</summary>
+    [Form("Do")]
     public BehaviorDo Do { get; init; }
 
     /// <summary>The tile or helper count <see cref="Do"/> uses.</summary>
+    [Form("Tiles or helpers", Min = 0, Start = 0)]
     public int Amount { get; init; }
 
     /// <summary>The spell of <see cref="BehaviorDo.CastSpell"/> and <see cref="BehaviorDo.HealAlly"/>.</summary>
+    [Form("Spell")]
     public ContentId<SpellDefinition>? Spell { get; init; }
 
     /// <summary>The helper of <see cref="BehaviorDo.Summon"/>.</summary>
+    [Form("Helper")]
     public ContentId<NpcDefinition>? Npc { get; init; }
 
     /// <summary>
     /// What <see cref="BehaviorDo.Say"/> says, or the warning said when <see cref="BehaviorDo.CastSpell"/>
     /// starts casting.
     /// </summary>
+    [Form("Says")]
     public LocalizationKey Text { get; init; }
 
     /// <summary>The most helpers one rule keeps alive.</summary>
     public const int MaxSummons = 8;
 
     /// <summary>How long the rule is skipped after it was used.</summary>
+    [Form("Wait (seconds)", Min = 0, Start = 0)]
     public int CooldownSeconds { get; init; }
 }
 

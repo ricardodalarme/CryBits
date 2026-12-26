@@ -6,6 +6,10 @@ namespace CryBits.Content.Definitions;
 
 /// <summary>A task with objectives and a reward.</summary>
 /// <remarks>Accepting and handing in happen in a <see cref="DialogueDefinition"/>.</remarks>
+[FormType(TextKey = "quest",
+    NameHelp = "The quest name players read in their quest log.",
+    DescriptionHelp = "A short sentence that explains the goal of the quest.",
+    Groups = ["General", "Requirements", "Objectives", "Rewards"])]
 public sealed record QuestDefinition : Definition<QuestDefinition>
 {
     /// <summary>The most objectives one quest can have.</summary>
@@ -18,14 +22,18 @@ public sealed record QuestDefinition : Definition<QuestDefinition>
 
     /// <summary>The lowest level that may accept the quest.</summary>
     /// <summary>Whether, and when, a finished quest is offered again.</summary>
+    [Form("Can be done again", "Never, as soon as it is handed in, or once a day (the day turns at midnight UTC).", Group = "Requirements")]
     public QuestRepeat Repeat { get; init; }
 
+    [Form("Minimum level", "The lowest level that may accept the quest.", Group = "Requirements", Min = 0)]
     public int MinLevel { get; init; }
 
     /// <summary>A quest that must be handed in first.</summary>
+    [Form("Requires quest", "A quest that must be handed in before this one can be accepted.", Group = "Requirements")]
     public ContentId<QuestDefinition>? Requires { get; init; }
 
     /// <summary>Everything that must be met before the quest can be handed in.</summary>
+    [Form("Objectives", "Everything that must be met before the quest can be handed in.", Group = "Objectives")]
     public ImmutableArray<QuestObjective> Objectives
     {
         get => _objectives;
@@ -33,9 +41,11 @@ public sealed record QuestDefinition : Definition<QuestDefinition>
     }
 
     /// <summary>The experience paid on hand-in.</summary>
+    [Form("Experience", "The experience paid when the quest is handed in.", Group = "Rewards", Min = 0)]
     public int Experience { get; init; }
 
     /// <summary>The items paid on hand-in.</summary>
+    [Form("Rewards", "The items paid when the quest is handed in.", Group = "Rewards")]
     public ImmutableArray<ItemStackDefinition> Rewards
     {
         get => _rewards;
@@ -43,6 +53,7 @@ public sealed record QuestDefinition : Definition<QuestDefinition>
     }
 
     /// <summary>Shared conditions that must hold for a character to accept this quest.</summary>
+    [Form("Can be started only when", "Every condition must hold to accept this quest.", Group = "Requirements")]
     public ImmutableArray<Condition> StartConditions
     {
         get => _startConditions;
@@ -50,6 +61,7 @@ public sealed record QuestDefinition : Definition<QuestDefinition>
     }
 
     /// <summary>Shared conditions that must hold for a character to hand in this quest.</summary>
+    [Form("Can be handed in only when", "Every condition must hold to finish and hand in this quest.", Group = "Requirements")]
     public ImmutableArray<Condition> CompleteConditions
     {
         get => _completeConditions;
@@ -82,10 +94,17 @@ public enum QuestRepeat
 /// <param name="Variable">A variable of the player that must reach <paramref name="Count"/>.</param>
 /// <param name="Label">The words shown for the goal instead of the generated ones.</param>
 public readonly record struct QuestObjective(
+    [property: Form("Defeat NPC")]
     ContentId<NpcDefinition>? Kill,
+    [property: Form("Bring item")]
     ContentId<ItemDefinition>? Item,
+    [property: Form("Count", Min = 1, Start = 1)]
     int Count,
+    [property: Form("Talk to NPC")]
     ContentId<NpcDefinition>? Talk = null,
+    [property: Form("Go to map")]
     MapId? Reach = null,
+    [property: Form("Or a variable reaches the count")]
     string? Variable = null,
+    [property: Form("Goal text (optional)")]
     LocalizationKey Label = default);

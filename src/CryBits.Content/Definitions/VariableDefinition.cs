@@ -88,6 +88,10 @@ public enum VariableOperation
 /// Variables are hidden from clients by default (<see cref="ClientVisible"/> is <see langword="false"/>)
 /// so internal quest flags and server counters never leak to the player's program unless explicitly marked.
 /// </remarks>
+[FormType(TextKey = "variable",
+    NameHelp = "Human-readable display name for this variable or switch.",
+    DescriptionHelp = "Optional note explaining what this variable tracks.",
+    Groups = ["General", "Storage", "Defaults", "Visibility"])]
 public sealed partial record VariableDefinition : Definition<VariableDefinition>
 {
     /// <summary>The maximum length of a variable key in characters.</summary>
@@ -101,6 +105,7 @@ public sealed partial record VariableDefinition : Definition<VariableDefinition>
     /// <summary>
     /// The stable lowercase key used in conditions, formulas (<c>var.key</c>, <c>world.key</c>) and effects.
     /// </summary>
+    [Form("Key", "Stable lowercase key used in conditions, effects, and formulas (e.g. var.chest_opened or world.town_logs).", Group = "General")]
     public required string Key
     {
         get => _key;
@@ -118,38 +123,49 @@ public sealed partial record VariableDefinition : Definition<VariableDefinition>
     }
 
     /// <summary>Optional editor folder path for organizing variables.</summary>
+    [Form("Folder", "Optional folder path to group related variables in the editor.", Group = "General")]
     public string? Folder { get; init; }
 
     /// <summary>The value type (switch, number, or text).</summary>
+    [Form("Type", "Whether this variable stores a switch (on/off), a whole number, or short text.", Group = "Storage")]
     public required VariableType Kind { get; init; }
 
     /// <summary>Who owns the variable's value.</summary>
+    [Form("Owner scope", "Who owns the variable's value (character, world, account, party, guild, map copy, or event).", Group = "Storage")]
     public VariableScope Scope { get; init; } = VariableScope.Character;
 
     /// <summary>How long the variable persists before resetting.</summary>
+    [Form("Lifetime", "How long the value lasts before resetting to its default.", Group = "Storage")]
     public VariableLifetime Lifetime { get; init; } = VariableLifetime.Forever;
 
     /// <summary>Default switch value when unset.</summary>
+    [Form("Default switch", "Starting value when Type is Switch.", Group = "Defaults")]
     public bool DefaultSwitch { get; init; }
 
     /// <summary>Default numeric value when unset.</summary>
+    [Form("Default number", "Starting value when Type is Number.", Group = "Defaults")]
     public long DefaultNumber { get; init; }
 
     /// <summary>Default text value when unset.</summary>
+    [Form("Default text", "Starting value when Type is Text.", Group = "Defaults")]
     public string DefaultText { get; init; } = string.Empty;
 
     /// <summary>Optional inclusive lower bound for numeric variables.</summary>
+    [Form(Hidden = true)]
     public long? MinValue { get; init; }
 
     /// <summary>Optional inclusive upper bound for numeric variables.</summary>
+    [Form(Hidden = true)]
     public long? MaxValue { get; init; }
 
     /// <summary>
     /// Whether the client is allowed to read or display this variable. Defaults to <see langword="false"/>.
     /// </summary>
+    [Form("Visible to player client", "Off by default so internal flags never leak. Enable only when the UI should display this variable.", Group = "Visibility")]
     public bool ClientVisible { get; init; }
 
     /// <summary>Whether to track top values of this character numeric variable on a leaderboard.</summary>
+    [Form("Track leaderboard", "Keep the highest values of this character number variable on a leaderboard.", Group = "Visibility")]
     public bool TrackLeaderboard { get; init; }
 
     /// <summary>Validates that <paramref name="key"/> is a legal variable key.</summary>

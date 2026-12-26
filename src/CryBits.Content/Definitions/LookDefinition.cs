@@ -168,6 +168,7 @@ public sealed record ItemAppearance
     private readonly ImmutableArray<LookLayerRole> _hideRoles = [];
 
     /// <summary>The layers the item adds while equipped.</summary>
+    [Form("Added layers", "The look layers this item adds while equipped.")]
     public ImmutableArray<LookLayer> AddLayers
     {
         get => _addLayers;
@@ -175,6 +176,7 @@ public sealed record ItemAppearance
     }
 
     /// <summary>The look roles the item hides while equipped.</summary>
+    [Form("Hidden roles", "The look roles this item hides while equipped.", Each = "Role")]
     public ImmutableArray<LookLayerRole> HideRoles
     {
         get => _hideRoles;

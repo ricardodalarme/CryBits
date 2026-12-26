@@ -10,7 +10,11 @@ namespace CryBits.Content.Definitions;
 /// <param name="MinAmount">The inclusive minimum stack size.</param>
 /// <param name="MaxAmount">The inclusive maximum stack size.</param>
 public readonly record struct LootEntry(
+    [property: Form("Item")]
     ContentId<ItemDefinition> Item,
+    [property: Form("Chance ‰", Min = 0, Max = 1000, Start = 1000)]
     int ChancePerMille,
+    [property: Form("Min", Min = 1, Start = 1)]
     int MinAmount,
+    [property: Form("Max", Min = 1, Start = 1)]
     int MaxAmount);
