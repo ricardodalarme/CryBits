@@ -1,6 +1,6 @@
 ---
 name: building-simulation
-description: Builds deterministic server-side game rules with the CryBits ECS, covering systems, components, free movement, combat, NPCs, zones, state hashes and replays. Use when changing src/CryBits.Simulation*, a tick system, movement, collision, combat, AI or spawning.
+description: Builds deterministic server-side game rules with the CryBits ECS, covering systems, components, free movement, combat, NPCs, zones, state hashes and replays. Use when changing src/CryBits.Simulation*, src/CryBits.Gameplay*, a tick system, movement, collision, combat, AI or spawning.
 ---
 
 # Building the simulation

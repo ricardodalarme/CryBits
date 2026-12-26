@@ -1,12 +1,12 @@
-using CryBits.Contracts.Effects;
+using CryBits.Gameplay.Shared.Effects;
 using CryBits.Testing;
-using CryBits.Contracts.Combat;
+using CryBits.Gameplay.Shared.Combat;
 using CryBits.Contracts.Common;
-using CryBits.Contracts.Maps;
+using CryBits.Gameplay.Shared.Maps;
 using CryBits.Contracts.Movement;
-using CryBits.Contracts.Spawning;
-using CryBits.Simulation.Death;
-using CryBits.Simulation.Progression;
+using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Server.Death;
+using CryBits.Gameplay.Server.Progression;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using System.Buffers;
@@ -24,7 +24,7 @@ using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Replication;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Server.Tests.Integration;
 

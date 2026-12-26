@@ -35,7 +35,8 @@ public sealed class ClientArchitectureTests
         static void AddIfSimulation(Type type, string origin, List<string> failures)
         {
             string? assembly = type.Assembly.GetName().Name;
-            if (assembly is not null && assembly.StartsWith("CryBits.Simulation", StringComparison.Ordinal))
+            if (assembly is not null
+                && (assembly.StartsWith("CryBits.Simulation", StringComparison.Ordinal) || assembly == "CryBits.Gameplay.Server"))
             {
                 failures.Add($"{origin} exposes {type} from {assembly}.");
             }

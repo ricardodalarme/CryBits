@@ -1,5 +1,5 @@
 using CryBits.Contracts.Movement;
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;

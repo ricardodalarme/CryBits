@@ -1,8 +1,8 @@
 using CryBits.Client.Events;
 using CryBits.Client.Modules;
-using CryBits.Contracts.Combat;
-using CryBits.Contracts.Death;
-using CryBits.Contracts.Spawning;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Death;
+using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Core.Ids;
 
 namespace CryBits.Client.Combat;

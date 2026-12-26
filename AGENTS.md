@@ -78,10 +78,12 @@ delegated that on 2026-12-23.
 Projects are flat in `src/`, one test project each in `tests/`, plus `CryBits.EndToEnd.Tests`
 and `CryBits.Architecture.Tests`. A new folder is preferred over a new project (ADR-068).
 
+- `Contracts`, `Simulation`, `Networking` and `Persistence` are the engine and never reference
+  `Gameplay.*`. Built-in gameplay goes in `Gameplay.Shared` and `Gameplay.Server` (ADR-088).
 - Simulation does not reference protocol, networking, persistence, rendering, UI or
   content file formats.
-- The client does not reference the simulation, persistence, the server or
-  `Content.Pipeline`. It shares `Contracts`, which holds the movement kernel.
+- The client does not reference the simulation, `Gameplay.Server`, persistence, the server or
+  `Content.Pipeline`. It shares `Contracts`, which holds the movement kernel, and `Gameplay.Shared`.
 - The editor does not reference the server, protocol, transport, simulation or
   persistence.
 - MonoGame draws the game and Skia draws the editor, both from the same draw list

@@ -1,7 +1,7 @@
-using CryBits.Simulation.GroundItems;
-using CryBits.Simulation.History;
-using CryBits.Simulation.Party;
-using CryBits.Simulation.Trade;
+using CryBits.Gameplay.Server.GroundItems;
+using CryBits.Gameplay.Server.History;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Trade;
 using CryBits.Server.Admin;
 using CryBits.Server.Backup;
 using CryBits.Server.History;
@@ -21,15 +21,15 @@ using CryBits.Server.Ticking;
 using CryBits.Server.World;
 using CryBits.Networking.Security;
 using CryBits.Contracts.Modules;
-using CryBits.Simulation.Effects;
+using CryBits.Gameplay.Server.Effects;
 using CryBits.Simulation.Modules;
-using CryBits.Simulation.Variables;
-using CryBits.Simulation.Snapshots;
+using CryBits.Gameplay.Server.Variables;
+using CryBits.Gameplay.Server.Snapshots;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
-using CryBits.Simulation.Formulas;
+using CryBits.Gameplay.Server.Formulas;
 
 namespace CryBits.Server.Composition;
 

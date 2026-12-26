@@ -1,8 +1,8 @@
 using System.Collections.Immutable;
-using CryBits.Contracts.Hotbar;
-using CryBits.Contracts.Quests;
-using CryBits.Contracts.Statuses;
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Hotbar;
+using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Shared.Statuses;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Client.Combat;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;

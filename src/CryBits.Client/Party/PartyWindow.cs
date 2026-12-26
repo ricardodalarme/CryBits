@@ -1,6 +1,6 @@
 using CryBits.Client.Screens;
 using CryBits.Client.Statuses;
-using CryBits.Contracts.Party;
+using CryBits.Gameplay.Shared.Party;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;

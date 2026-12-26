@@ -1,8 +1,8 @@
 using CryBits.Contracts.Common;
-using CryBits.Contracts.Death;
+using CryBits.Gameplay.Shared.Death;
 using CryBits.Testing;
-using CryBits.Contracts.Combat;
-using CryBits.Contracts.Progression;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Progression;
 using CryBits.Content.Definitions;
 using System.Buffers;
 using CryBits.Networking.Abstractions;
@@ -16,8 +16,8 @@ using CryBits.Server.Interest;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Server.Ticking;
-using CryBits.Simulation.Snapshots;
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Server.Snapshots;
+using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -112,7 +112,7 @@ public sealed class MultiClientConvergenceTests
             candidate => candidate.Id == victimAlias);
         Assert.NotEqual(
             0ul,
-            update.ComponentMask & SnapshotComponentId.Mask(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>()));
+            update.ComponentMask & SnapshotComponentId.Mask(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>()));
 
         // Both observers can resolve the subjects, so both receive the same damage fact.
         Assert.Single(DamageEvents(firstSession));

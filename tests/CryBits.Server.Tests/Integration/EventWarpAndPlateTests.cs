@@ -1,4 +1,4 @@
-using CryBits.Contracts.Maps;
+using CryBits.Gameplay.Shared.Maps;
 using CryBits.Contracts.Movement;
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
@@ -7,9 +7,9 @@ using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Server.Sessions;
-using CryBits.Simulation.Snapshots;
+using CryBits.Gameplay.Server.Snapshots;
 using CryBits.Server.Composition;
-using CryBits.Simulation.Variables;
+using CryBits.Gameplay.Server.Variables;
 using CryBits.Simulation.Zones;
 
 namespace CryBits.Server.Tests.Integration;

@@ -1,9 +1,9 @@
 using CryBits.Testing;
-using CryBits.Contracts.Dialogues;
-using CryBits.Contracts.Chat;
-using CryBits.Contracts.Combat;
-using CryBits.Simulation.Combat;
-using CryBits.Simulation.Movement;
+using CryBits.Gameplay.Shared.Dialogues;
+using CryBits.Gameplay.Shared.Chat;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Server.Combat;
+using CryBits.Gameplay.Server.Movement;
 using CryBits.Content.Definitions;
 using System.Buffers;
 using System.Buffers.Binary;
@@ -18,7 +18,7 @@ using CryBits.Server.Replication;
 using CryBits.Server.Tests.Ingress;
 using CryBits.Server.Tests.Replication;
 using CryBits.Server.Ticking;
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -595,7 +595,7 @@ public sealed class EventFanOutTests
             ushort id = BinaryPrimitives.ReadUInt16LittleEndian(set[offset..]);
             ushort length = BinaryPrimitives.ReadUInt16LittleEndian(set[(offset + 2)..]);
 
-            if (id == CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>())
+            if (id == CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>())
             {
                 if (!CryBits.Contracts.Modules.ComponentBytes.TryRead(set.Slice(offset + 4, length), out VitalPools vitals))
                 {

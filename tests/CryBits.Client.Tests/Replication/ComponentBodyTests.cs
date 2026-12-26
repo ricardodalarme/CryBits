@@ -31,7 +31,7 @@ public sealed class ComponentBodyTests
     public void PlayerProfile_and_progression_bodies_are_decoded()
     {
         var classId = Guid.Parse("11111111-2222-3333-4444-555555555555");
-        var profile = new CryBits.Contracts.Characters.PlayerProfile(
+        var profile = new CryBits.Gameplay.Shared.Characters.PlayerProfile(
             CryBits.Core.Collections.FixedString64.From("Ana"), new(classId), 0);
         var progression = new byte[164];
         BinaryPrimitives.WriteInt64LittleEndian(progression, 250);
@@ -39,7 +39,7 @@ public sealed class ComponentBodyTests
         BinaryPrimitives.WriteInt32LittleEndian(progression.AsSpan(12), 3);
 
         var set = ReplicaComponentBodyReader.Default.Read(
-            [.. Entry(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>(), CryBits.Contracts.Modules.ComponentBytes.Of(in profile).ToArray()), .. Entry(SnapshotComponentId.Progression, progression)]);
+            [.. Entry(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Characters.PlayerProfile>(), CryBits.Contracts.Modules.ComponentBytes.Of(in profile).ToArray()), .. Entry(SnapshotComponentId.Progression, progression)]);
 
         Assert.Equal(profile, Assert.Single(set.Components));
         Assert.Equal(250, set.Progression?.Experience);

@@ -1,24 +1,23 @@
-using CryBits.Simulation.Chat;
-using CryBits.Simulation.GroundItems;
-using CryBits.Simulation.History;
-using CryBits.Simulation.Movement;
-using CryBits.Simulation.Party;
-using CryBits.Simulation.Trade;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Server.Chat;
+using CryBits.Gameplay.Server.Effects;
+using CryBits.Gameplay.Server.GroundItems;
+using CryBits.Gameplay.Server.History;
+using CryBits.Gameplay.Server.Movement;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Registration;
+using CryBits.Gameplay.Server.Snapshots;
+using CryBits.Gameplay.Server.Trade;
+using CryBits.Gameplay.Server.Variables;
 using CryBits.Server.Admin;
 using CryBits.Server.Options;
 using CryBits.Server.Ticking;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Snapshots;
-using CryBits.Simulation.Effects;
-using CryBits.Simulation.Variables;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
-using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Registration;
 
 namespace CryBits.Server.Composition;
 
@@ -488,7 +487,7 @@ public sealed class ProductionServerZoneLayout : IServerZoneLayout
             variables: variables);
     }
 
-    /// <summary>Registers every engine component published by <see cref="Contracts.Modules.RpgShared"/> in one world.</summary>
+    /// <summary>Registers every engine component published by <see cref="Gameplay.Shared.Registration.RpgShared"/> in one world.</summary>
     /// <param name="world">The world to configure.</param>
     /// <exception cref="ArgumentNullException"><paramref name="world"/> is <see langword="null"/>.</exception>
     /// <remarks>

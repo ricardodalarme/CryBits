@@ -1,7 +1,7 @@
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Effects;
+using CryBits.Gameplay.Server.Effects;
 using CryBits.Simulation.Ecs.Spatial;
 using Mining.Shared;
 

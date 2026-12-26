@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Contracts.Modules;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Handshake;

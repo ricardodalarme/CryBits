@@ -20,6 +20,7 @@ public sealed class SnapshotCodecGeneratorTests
         sources.Select((source, index) => CSharpSyntaxTree.ParseText(source, path: $"File{index}.cs")),
         MetadataReferences.All
             .Append(MetadataReference.CreateFromFile(typeof(Position).Assembly.Location))
+            .Append(MetadataReference.CreateFromFile(typeof(CryBits.Gameplay.Shared.Inventory.InventoryState).Assembly.Location))
             .Append(MetadataReference.CreateFromFile(typeof(CryBits.Core.Ids.AssetId).Assembly.Location))
             .Append(MetadataReference.CreateFromFile(typeof(CryBits.Content.Definitions.ItemDefinition).Assembly.Location))
             .Append(MetadataReference.CreateFromFile(typeof(CryBits.Networking.Snapshots.SnapshotComponentId).Assembly.Location)),

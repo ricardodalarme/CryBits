@@ -108,7 +108,7 @@ public sealed class SnapshotCodecSizingTests
     public void Read_RejectsMaskSupersetForKnownComponents()
     {
         ulong superset = SnapshotComponentId.Mask(SnapshotComponentId.Position)
-            | SnapshotComponentId.Mask(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>());
+            | SnapshotComponentId.Mask(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>());
         byte[] payload = new SnapshotWireBuilder()
             .Update(1, superset, ComponentSet((SnapshotComponentId.Position, [1])))
             .Build(Header());
@@ -123,7 +123,7 @@ public sealed class SnapshotCodecSizingTests
     public void Write_RejectsMaskSupersetForKnownComponents()
     {
         ulong superset = SnapshotComponentId.Mask(SnapshotComponentId.Position)
-            | SnapshotComponentId.Mask(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>());
+            | SnapshotComponentId.Mask(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>());
 
         Assert.Throws<ArgumentException>(() =>
             Encode(Header(), updates: [Update(1, superset, (SnapshotComponentId.Position, [1]))]));

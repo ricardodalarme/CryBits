@@ -1,5 +1,6 @@
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Contracts.Common;
-using CryBits.Contracts.Spells;
+using CryBits.Gameplay.Shared.Spells;
 using CryBits.Client.Tests.Replication;
 using CryBits.Client.World;
 using CryBits.Contracts.Components;
@@ -26,7 +27,7 @@ public sealed class LastingVisualsTests
     public void Someone_who_arrives_during_a_status_or_a_cast_sees_it_and_it_ends_with_them()
     {
         var (visuals, stage) = Create();
-        var world = World((CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Statuses.ActiveStatuses>(), Statuses()), (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Spells.Casting>(), Casting(Bolt, [])));
+        var world = World((CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Statuses.ActiveStatuses>(), Statuses()), (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Spells.Casting>(), Casting(Bolt, [])));
 
         Update(visuals, world, 0.016);
         Update(visuals, world, 0.016);
@@ -45,11 +46,11 @@ public sealed class LastingVisualsTests
     {
         var (visuals, stage) = Create();
 
-        Update(visuals, World((CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Spells.Casting>(), Casting(default, [(1000, 2000, 100, 0)]))), 0.016);
+        Update(visuals, World((CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Spells.Casting>(), Casting(default, [(1000, 2000, 100, 0)]))), 0.016);
         var first = Assert.Single(visuals.Shots);
-        Update(visuals, World((CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Spells.Casting>(), Casting(default, [(1100, 2000, 100, 0)]))), 0.016);
+        Update(visuals, World((CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Spells.Casting>(), Casting(default, [(1100, 2000, 100, 0)]))), 0.016);
         var moved = Assert.Single(visuals.Shots);
-        Update(visuals, World((CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Spells.Casting>(), Casting(default, [(1100, 2000, 100, 0)]))), 1);
+        Update(visuals, World((CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Spells.Casting>(), Casting(default, [(1100, 2000, 100, 0)]))), 1);
         var waiting = Assert.Single(visuals.Shots);
 
         Assert.Equal((first.Id, 1100), (moved.Id, moved.At.X));
@@ -96,7 +97,7 @@ public sealed class LastingVisualsTests
         [
             (1, SnapshotFactory.Position(4, 4, 4608, 4608, Direction.Down)),
             (2, SnapshotFactory.Movement()),
-            (RpgShared.Model.Components.NumberOf<Contracts.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
+            (RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
             (3, SnapshotFactory.Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 0, 0, 0, 0)),
             (99, [0x01, 0x02]),
             .. components,
@@ -107,14 +108,14 @@ public sealed class LastingVisualsTests
 
     private static byte[] Statuses()
     {
-        var statuses = Contracts.Statuses.ActiveStatuses.Empty
-            .WithSlot(0, new Contracts.Statuses.StatusInstance(Burning, default, 0, 0, 0, 1));
+        var statuses = CryBits.Gameplay.Shared.Statuses.ActiveStatuses.Empty
+            .WithSlot(0, new CryBits.Gameplay.Shared.Statuses.StatusInstance(Burning, default, 0, 0, 0, 1));
         return ComponentBytes.Of(in statuses).ToArray();
     }
 
     private static byte[] Casting(ContentId<SpellDefinition> preparing, (int X, int Y, int Vx, int Vy)[] shots)
     {
-        var casting = Contracts.Spells.Casting.Empty.Begin(preparing, default, 0, 0, 0, 0);
+        var casting = CryBits.Gameplay.Shared.Spells.Casting.Empty.Begin(preparing, default, 0, 0, 0, 0);
         for (var index = 0; index < shots.Length; index++)
         {
             var (x, y, vx, vy) = shots[index];

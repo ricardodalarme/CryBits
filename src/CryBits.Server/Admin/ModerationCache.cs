@@ -1,4 +1,4 @@
-using CryBits.Simulation.Chat;
+using CryBits.Gameplay.Server.Chat;
 using System.Collections.Concurrent;
 using CryBits.Core.Ids;
 

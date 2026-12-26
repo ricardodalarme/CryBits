@@ -1,5 +1,7 @@
-using CryBits.Simulation.Modules;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Registration;
+using CryBits.Gameplay.Server.Variables;
 using CryBits.Server.Admin;
 using CryBits.Server.Characters;
 using CryBits.Server.Composition;
@@ -14,11 +16,8 @@ using CryBits.Server.Sessions;
 using CryBits.Server.Snapshots;
 using CryBits.Server.World;
 using CryBits.Simulation.Buffers;
-using CryBits.Simulation.Party;
-using CryBits.Simulation.Variables;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
-using CryBits.Simulation.Registration;
 
 namespace CryBits.Server.Ticking;
 

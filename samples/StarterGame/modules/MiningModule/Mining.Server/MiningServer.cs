@@ -1,8 +1,8 @@
-using CryBits.Simulation.Effects;
-using CryBits.Contracts.Ai;
-using CryBits.Contracts.Characters;
+using CryBits.Gameplay.Server.Effects;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
 using CryBits.Contracts.Common;
-using CryBits.Contracts.Inventory;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Contracts.Movement;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
@@ -15,7 +15,7 @@ using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
 using Mining.Shared;
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Vitals;
 
 namespace Mining.Server;
 

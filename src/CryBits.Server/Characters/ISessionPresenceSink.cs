@@ -1,4 +1,4 @@
-using CryBits.Simulation.Party;
+using CryBits.Gameplay.Server.Party;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 

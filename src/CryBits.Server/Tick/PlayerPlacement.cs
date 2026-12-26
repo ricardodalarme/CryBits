@@ -1,6 +1,6 @@
 using CryBits.Content.Catalogs;
-using CryBits.Contracts.Combat;
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
 using CryBits.Core.Time;

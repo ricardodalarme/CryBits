@@ -1,5 +1,5 @@
-using CryBits.Contracts.Ai;
-using CryBits.Contracts.GroundItems;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Contracts.Common;

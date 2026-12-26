@@ -18,6 +18,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="../CryBits.Gameplay.Server/CryBits.Gameplay.Server.csproj" />
+    <ProjectReference Include="../CryBits.Gameplay.Shared/CryBits.Gameplay.Shared.csproj" />
     <ProjectReference Include="../CryBits.Client/CryBits.Client.csproj" />
     <ProjectReference Include="../CryBits.Content/CryBits.Content.csproj" />
     <ProjectReference Include="../CryBits.Content.Pipeline/CryBits.Content.Pipeline.csproj" />

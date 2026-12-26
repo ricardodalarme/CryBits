@@ -1,6 +1,6 @@
 using CryBits.Client.Inventory;
 using CryBits.Client.Screens;
-using CryBits.Contracts.Trade;
+using CryBits.Gameplay.Shared.Trade;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;

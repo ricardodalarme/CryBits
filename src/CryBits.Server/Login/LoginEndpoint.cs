@@ -1,11 +1,6 @@
-using System.Globalization;
-using System.Net;
-using System.Net.Security;
-using System.Net.Sockets;
-using System.Security.Authentication;
-using System.Security.Cryptography.X509Certificates;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Hashing;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Messages;
@@ -13,11 +8,16 @@ using CryBits.Networking.Security;
 using CryBits.Networking.Versioning;
 using CryBits.Server.Admin;
 using CryBits.Server.Auth;
-using CryBits.Server.Characters;
 using CryBits.Server.Options;
 using CryBits.Server.Sessions;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using System.Globalization;
+using System.Net;
+using System.Net.Security;
+using System.Net.Sockets;
+using System.Security.Authentication;
+using System.Security.Cryptography.X509Certificates;
 
 namespace CryBits.Server.Login;
 

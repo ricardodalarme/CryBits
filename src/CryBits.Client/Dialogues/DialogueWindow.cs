@@ -1,5 +1,5 @@
 using CryBits.Client.Screens;
-using CryBits.Contracts.Dialogues;
+using CryBits.Gameplay.Shared.Dialogues;
 using System.Collections.Immutable;
 using CryBits.Content.Localization;
 using CryBits.Client.Events;
@@ -7,7 +7,7 @@ using CryBits.Client.Interface;
 using CryBits.Client.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Events;
+using CryBits.Gameplay.Shared.Events;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 using Microsoft.Xna.Framework.Input;

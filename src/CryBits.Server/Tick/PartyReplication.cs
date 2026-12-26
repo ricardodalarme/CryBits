@@ -1,10 +1,10 @@
-using CryBits.Contracts.Characters;
-using CryBits.Contracts.Party;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Party;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Networking.Abstractions;
 using CryBits.Server.World;
-using CryBits.Simulation.Party;
+using CryBits.Gameplay.Server.Party;
 using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Ticking;
@@ -182,10 +182,10 @@ internal sealed class PartyReplication
                 && _world.FindZone(memberEntry.Zone) is { } zone
                 && zone.World.Entities.IsAlive(memberEntry.LocalPlayer)
                 && zone.World.Has<PlayerProfile>(memberEntry.LocalPlayer)
-                && zone.World.Has<CryBits.Contracts.Vitals.VitalPools>(memberEntry.LocalPlayer))
+                && zone.World.Has<CryBits.Gameplay.Shared.Vitals.VitalPools>(memberEntry.LocalPlayer))
             {
                 name = zone.World.Read<PlayerProfile>(memberEntry.LocalPlayer).Name;
-                var vitals = zone.World.Read<CryBits.Contracts.Vitals.VitalPools>(memberEntry.LocalPlayer);
+                var vitals = zone.World.Read<CryBits.Gameplay.Shared.Vitals.VitalPools>(memberEntry.LocalPlayer);
                 hp = vitals.Hp;
                 maxHp = vitals.MaxHp;
             }

@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Persistence.Models;
-using CryBits.Simulation.Snapshots;
+using CryBits.Gameplay.Server.Snapshots;
 
 namespace CryBits.Server.Persistence;
 

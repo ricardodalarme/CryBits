@@ -1,14 +1,15 @@
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Contracts.Modules;
 using CryBits.Testing;
-using CryBits.Contracts.Characters;
-using CryBits.Contracts.Combat;
-using CryBits.Contracts.Equipment;
-using CryBits.Contracts.Hotbar;
-using CryBits.Contracts.Inventory;
-using CryBits.Contracts.Maps;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Hotbar;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Maps;
 using CryBits.Contracts.Movement;
-using CryBits.Contracts.Progression;
-using CryBits.Simulation.Party;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Server.Party;
 using CryBits.Networking.Versioning;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -28,7 +29,7 @@ using CryBits.Server.Sessions;
 using CryBits.Server.Ticking;
 using CryBits.Server.Tests.Replication;
 using CryBits.Simulation.Zones;
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Server.Tests.Integration;
 

@@ -1,5 +1,5 @@
-using CryBits.Simulation.Party;
-using CryBits.Simulation.Trade;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Trade;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;

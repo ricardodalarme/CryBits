@@ -1,6 +1,6 @@
 using CryBits.Contracts.Common;
-using CryBits.Contracts.Equipment;
-using CryBits.Contracts.Hotbar;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;

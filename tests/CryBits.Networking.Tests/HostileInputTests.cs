@@ -1,7 +1,7 @@
 using CryBits.Core.Ids;
 using CryBits.Contracts.Modules.Wire;
-using CryBits.Contracts.Death;
-using CryBits.Contracts.Combat;
+using CryBits.Gameplay.Shared.Death;
+using CryBits.Gameplay.Shared.Combat;
 using System.Buffers;
 using CryBits.Networking.Messages;
 

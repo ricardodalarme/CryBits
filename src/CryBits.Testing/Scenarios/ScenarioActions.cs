@@ -1,17 +1,17 @@
-using CryBits.Contracts.Combat;
-using CryBits.Contracts.GroundItems;
-using CryBits.Contracts.Inventory;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.GroundItems;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Contracts.Movement;
-using CryBits.Contracts.Party;
-using CryBits.Contracts.Progression;
-using CryBits.Contracts.Trade;
+using CryBits.Gameplay.Shared.Party;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Trade;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using System.Globalization;
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Testing.Scenarios;
 

@@ -1,13 +1,13 @@
-using CryBits.Contracts.Ai;
-using CryBits.Contracts.Characters;
-using CryBits.Contracts.Chat;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Chat;
 using CryBits.Contracts.Common;
-using CryBits.Contracts.Events;
-using CryBits.Contracts.GroundItems;
-using CryBits.Contracts.Hotbar;
-using CryBits.Contracts.Quests;
-using CryBits.Contracts.Statuses;
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Events;
+using CryBits.Gameplay.Shared.GroundItems;
+using CryBits.Gameplay.Shared.Hotbar;
+using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Shared.Statuses;
+using CryBits.Gameplay.Shared.Vitals;
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -67,7 +67,7 @@ public sealed class ReplicaEntity
     /// <summary>The latest authoritative placement.</summary>
     public PositionView Position { get; private set; }
 
-    private static readonly ImmutableArray<QuestEntry> NoQuests = [.. new QuestEntry[Contracts.Quests.QuestLog.Capacity]];
+    private static readonly ImmutableArray<QuestEntry> NoQuests = [.. new QuestEntry[CryBits.Gameplay.Shared.Quests.QuestLog.Capacity]];
 
     /// <summary>The health and mana pools.</summary>
     public VitalPools Vitals { get; private set; }
@@ -383,8 +383,8 @@ public sealed class ReplicaEntity
                 GroundItem = ground;
                 break;
             case QuestLog quests:
-                var entries = ImmutableArray.CreateBuilder<QuestEntry>(Contracts.Quests.QuestLog.Capacity);
-                for (var slot = 0; slot < Contracts.Quests.QuestLog.Capacity; slot++)
+                var entries = ImmutableArray.CreateBuilder<QuestEntry>(CryBits.Gameplay.Shared.Quests.QuestLog.Capacity);
+                for (var slot = 0; slot < CryBits.Gameplay.Shared.Quests.QuestLog.Capacity; slot++)
                 {
                     entries.Add(quests[slot]);
                 }

@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Contracts.Modules;
 using CryBits.Networking.Versioning;
 using System.Buffers;
@@ -263,7 +264,7 @@ public sealed class GeneratedHandshakeMessageTests
         // A message, channel or component change is a deliberate protocol break: update this literal in the
         // same commit, never to make an accidental drift pass.
         Assert.Equal(
-            "89182ac66ec1849a592d5eb4738ec6754fa6c3856fef2586187f4861f251c541",
+            "bede1aad6af4810c1fd3397263a10eafaf90c317b90a90957f6cc89855df8d2b",
             NetworkContract.HashFor(RpgShared.Model).ToHex());
     }
 

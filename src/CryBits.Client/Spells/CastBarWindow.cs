@@ -1,5 +1,5 @@
 using CryBits.Client.Screens;
-using CryBits.Contracts.Spells;
+using CryBits.Gameplay.Shared.Spells;
 using CryBits.Client.Interface;
 
 namespace CryBits.Client.Spells;

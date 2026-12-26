@@ -1,6 +1,6 @@
-using CryBits.Contracts.GroundItems;
-using CryBits.Contracts.Inventory;
-using CryBits.Contracts.Progression;
+using CryBits.Gameplay.Shared.GroundItems;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Progression;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Testing;

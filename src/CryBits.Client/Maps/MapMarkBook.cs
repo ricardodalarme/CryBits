@@ -1,5 +1,5 @@
 using CryBits.Client.Screens;
-using CryBits.Contracts.Maps;
+using CryBits.Gameplay.Shared.Maps;
 using CryBits.Client.Events;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;

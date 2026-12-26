@@ -1,9 +1,9 @@
-using CryBits.Contracts.Chat;
-using CryBits.Contracts.Combat;
-using CryBits.Contracts.Death;
-using CryBits.Contracts.Progression;
-using CryBits.Contracts.Spawning;
-using CryBits.Contracts.Trade;
+using CryBits.Gameplay.Shared.Chat;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Death;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Shared.Trade;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Simulation.Buffers;

@@ -1,4 +1,4 @@
-using CryBits.Simulation.History;
+using CryBits.Gameplay.Server.History;
 using CryBits.Content.Definitions;
 using CryBits.Core.History;
 using CryBits.Core.Ids;

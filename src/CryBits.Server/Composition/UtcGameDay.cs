@@ -1,5 +1,5 @@
 
-using CryBits.Simulation.Formulas;
+using CryBits.Gameplay.Server.Formulas;
 
 namespace CryBits.Server.Composition;
 

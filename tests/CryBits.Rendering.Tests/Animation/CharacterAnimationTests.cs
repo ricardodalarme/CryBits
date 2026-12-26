@@ -69,10 +69,10 @@ public sealed class CharacterAnimationTests
         ReplicaEntity dead = Entity(
             Direction.Down,
             movement: new MovementView(17, MovementPace.Run, true),
-            vitals: new CryBits.Contracts.Vitals.VitalPools(Hp: 0, Mp: 0, MaxHp: 30, MaxMp: 0));
+            vitals: new CryBits.Gameplay.Shared.Vitals.VitalPools(Hp: 0, Mp: 0, MaxHp: 30, MaxMp: 0));
         ReplicaEntity alive = Entity(
             Direction.Down,
-            vitals: new CryBits.Contracts.Vitals.VitalPools(Hp: 1, Mp: 0, MaxHp: 30, MaxMp: 0));
+            vitals: new CryBits.Gameplay.Shared.Vitals.VitalPools(Hp: 1, Mp: 0, MaxHp: 30, MaxMp: 0));
 
         Assert.Equal(CharacterAnimation.Death, CharacterAnimationSelector.BaseState(dead));
         Assert.Equal(CharacterAnimation.Death, CharacterAnimationSelector.Select(dead, Sheet));
@@ -209,7 +209,7 @@ public sealed class CharacterAnimationTests
     {
         ReplicaEntity dead = Entity(
             Direction.Down,
-            vitals: new CryBits.Contracts.Vitals.VitalPools(Hp: 0, Mp: 0, MaxHp: 30, MaxMp: 0));
+            vitals: new CryBits.Gameplay.Shared.Vitals.VitalPools(Hp: 0, Mp: 0, MaxHp: 30, MaxMp: 0));
 
         Assert.Equal(FrameRect(2, 2), Frame(dead, tick: 0));
         Assert.Equal(FrameRect(2, 3), Frame(dead, tick: 4));
@@ -706,7 +706,7 @@ public sealed class CharacterAnimationTests
     private static ReplicaEntity Entity(
         Direction facing,
         MovementView? movement = null,
-        CryBits.Contracts.Vitals.VitalPools? vitals = null)
+        CryBits.Gameplay.Shared.Vitals.VitalPools? vitals = null)
     {
         var replica = new ReplicaWorld();
         var result = replica.Apply(new ReplicaSnapshot(

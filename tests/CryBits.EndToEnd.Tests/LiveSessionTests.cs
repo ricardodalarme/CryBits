@@ -1,7 +1,8 @@
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Time;
-using CryBits.Contracts.Dialogues;
-using CryBits.Contracts.Combat;
+using CryBits.Gameplay.Shared.Dialogues;
+using CryBits.Gameplay.Shared.Combat;
 using CryBits.Testing;
 using CryBits.Client;
 using CryBits.Client.Content;

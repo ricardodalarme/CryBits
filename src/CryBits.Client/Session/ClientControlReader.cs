@@ -1,5 +1,3 @@
-using CryBits.Contracts.Chat;
-using CryBits.Contracts.Common;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
 using CryBits.Client.Events;
@@ -7,9 +5,10 @@ using CryBits.Client.Modules;
 using CryBits.Client.Startup;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
+using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
-using CryBits.Core.Math;
+using CryBits.Gameplay.Shared.Chat;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;

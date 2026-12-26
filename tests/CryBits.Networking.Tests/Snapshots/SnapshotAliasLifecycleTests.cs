@@ -215,7 +215,7 @@ public sealed class SnapshotAliasLifecycleTests
             Encode(
                 Header(),
                 [Spawn(1, KeyOne)],
-                [Update(1, SnapshotComponentId.Mask(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>()), (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), [1]))]));
+                [Update(1, SnapshotComponentId.Mask(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>()), (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), [1]))]));
     }
 
     [Fact]

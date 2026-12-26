@@ -144,6 +144,24 @@
       "crybits.core": {
         "type": "Project"
       },
+      "crybits.gameplay.server": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Contracts": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )",
+          "CryBits.Gameplay.Shared": "[1.0.0, )",
+          "CryBits.Simulation": "[1.0.0, )"
+        }
+      },
+      "crybits.gameplay.shared": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Contracts": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )"
+        }
+      },
       "crybits.networking": {
         "type": "Project",
         "dependencies": {

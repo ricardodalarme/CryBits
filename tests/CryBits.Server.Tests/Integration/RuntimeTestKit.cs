@@ -1,11 +1,11 @@
-using CryBits.Contracts.Characters;
-using CryBits.Contracts.Chat;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Chat;
 using CryBits.Contracts.Common;
-using CryBits.Contracts.Death;
-using CryBits.Contracts.Dialogues;
+using CryBits.Gameplay.Shared.Death;
+using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Contracts.Movement;
-using CryBits.Contracts.Spawning;
-using CryBits.Simulation.Party;
+using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Server.Party;
 using System.Buffers;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -344,7 +344,7 @@ internal sealed class RuntimeHarness : IDisposable
         Sessions = new TestSessionManager();
         Decoder = new GameplayCommandMessageDecoder(
             Interest,
-            new ModuleCommandDecoder(CryBits.Simulation.Registration.RpgServer.CreateDefaultGame()));
+            new ModuleCommandDecoder(CryBits.Gameplay.Server.Registration.RpgServer.CreateDefaultGame()));
         Probe = new MoveCommandProbeSystem();
 
         var scheduled = systems ?? [Probe];
@@ -494,7 +494,7 @@ internal sealed class RuntimeHarness : IDisposable
     public EntityHandle SpawnPlayer(int x = 10, int y = 10, EntityKey? key = null, string name = "Hero")
     {
         var handle = ReplicationTestKit.NewPlayer(LiveZone, x, y, name, key ?? IngressTestKit.PlayerKey);
-        _ = LiveZone.World.Add(handle, default(CryBits.Contracts.Quests.QuestLog));
+        _ = LiveZone.World.Add(handle, default(CryBits.Gameplay.Shared.Quests.QuestLog));
         return handle;
     }
 

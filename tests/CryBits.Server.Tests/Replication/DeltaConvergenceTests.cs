@@ -1,5 +1,5 @@
 using CryBits.Contracts.Movement;
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Vitals;
 using System.Buffers;
 using System.Text;
 using CryBits.Client.Replication;
@@ -660,7 +660,7 @@ public sealed class DeltaConvergenceTests
             {
                 VitalPools vitals = harness.Zone.World.Read<VitalPools>(handle);
                 Assert.Equal(
-                    new CryBits.Contracts.Vitals.VitalPools(vitals.Hp, vitals.Mp, vitals.MaxHp, vitals.MaxMp),
+                    new CryBits.Gameplay.Shared.Vitals.VitalPools(vitals.Hp, vitals.Mp, vitals.MaxHp, vitals.MaxMp),
                     entity.Vitals);
             }
         }

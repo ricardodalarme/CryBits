@@ -1,6 +1,7 @@
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Contracts.Modules;
-using CryBits.Contracts.Characters;
-using CryBits.Simulation.Party;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Server.Party;
 using CryBits.Networking.Versioning;
 using System.Buffers;
 using System.Collections.Immutable;

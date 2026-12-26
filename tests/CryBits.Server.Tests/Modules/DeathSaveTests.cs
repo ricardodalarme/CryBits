@@ -1,4 +1,4 @@
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Rules;
 using CryBits.Core.Ids;
@@ -11,9 +11,9 @@ using CryBits.Server.Persistence;
 using CryBits.Server.Tests.Integration;
 using CryBits.Server.Ticking;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Snapshots;
+using CryBits.Gameplay.Server.Snapshots;
 using CryBits.Simulation.Zones;
-using CryBits.Contracts.Progression;
+using CryBits.Gameplay.Shared.Progression;
 
 namespace CryBits.Server.Tests.Modules;
 

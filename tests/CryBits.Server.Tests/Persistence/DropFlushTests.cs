@@ -1,5 +1,5 @@
-using CryBits.Contracts.Inventory;
-using CryBits.Simulation.GroundItems;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Server.GroundItems;
 using System.Collections.Immutable;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;

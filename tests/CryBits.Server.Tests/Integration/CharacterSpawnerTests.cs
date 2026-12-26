@@ -1,12 +1,13 @@
-using CryBits.Contracts.Characters;
-using CryBits.Contracts.Equipment;
-using CryBits.Contracts.Hotbar;
-using CryBits.Contracts.Inventory;
+using CryBits.Gameplay.Shared.Registration;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Hotbar;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Contracts.Movement;
-using CryBits.Contracts.Progression;
-using CryBits.Contracts.Quests;
-using CryBits.Simulation.Party;
-using CryBits.Contracts.Spells;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Shared.Spells;
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -25,7 +26,7 @@ using CryBits.Simulation.Modules;
 using Microsoft.Extensions.Logging;
 using Mining.Server;
 using Mining.Shared;
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Server.Tests.Integration;
 

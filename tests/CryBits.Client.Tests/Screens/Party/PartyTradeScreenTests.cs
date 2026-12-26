@@ -1,8 +1,8 @@
-using CryBits.Contracts.GroundItems;
+using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Core.Time;
-using CryBits.Contracts.Inventory;
-using CryBits.Contracts.Trade;
-using CryBits.Contracts.Party;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Trade;
+using CryBits.Gameplay.Shared.Party;
 using CryBits.Testing;
 using CryBits.Client.Inventory;
 using CryBits.Client.Party;
@@ -222,7 +222,7 @@ public sealed class PartyTradeScreenTests
             1,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Contracts.Trade.TradeChangeKind.Invited,
+            CryBits.Gameplay.Shared.Trade.TradeChangeKind.Invited,
             0,
             false,
             false,
@@ -344,7 +344,7 @@ public sealed class PartyTradeScreenTests
             1,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Contracts.Trade.TradeChangeKind.Invited,
+            CryBits.Gameplay.Shared.Trade.TradeChangeKind.Invited,
             0,
             false,
             false,
@@ -354,7 +354,7 @@ public sealed class PartyTradeScreenTests
             2,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Contracts.Trade.TradeChangeKind.Confirmed,
+            CryBits.Gameplay.Shared.Trade.TradeChangeKind.Confirmed,
             1,
             true,
             true,
@@ -380,7 +380,7 @@ public sealed class PartyTradeScreenTests
             4,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Contracts.Trade.TradeChangeKind.Confirmed,
+            CryBits.Gameplay.Shared.Trade.TradeChangeKind.Confirmed,
             1,
             true,
             true,
@@ -426,7 +426,7 @@ public sealed class PartyTradeScreenTests
             1,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Contracts.Trade.TradeChangeKind.Invited,
+            CryBits.Gameplay.Shared.Trade.TradeChangeKind.Invited,
             0,
             false,
             false,
@@ -534,7 +534,7 @@ public sealed class PartyTradeScreenTests
             1,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Contracts.Trade.TradeChangeKind.Invited,
+            CryBits.Gameplay.Shared.Trade.TradeChangeKind.Invited,
             0,
             false,
             false,
@@ -549,7 +549,7 @@ public sealed class PartyTradeScreenTests
             2,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Contracts.Trade.TradeChangeKind.OfferChanged,
+            CryBits.Gameplay.Shared.Trade.TradeChangeKind.OfferChanged,
             1,
             false,
             false,
@@ -566,7 +566,7 @@ public sealed class PartyTradeScreenTests
             3,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Contracts.Trade.TradeChangeKind.Confirmed,
+            CryBits.Gameplay.Shared.Trade.TradeChangeKind.Confirmed,
             1,
             false,
             true,
@@ -579,7 +579,7 @@ public sealed class PartyTradeScreenTests
             4,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Contracts.Trade.TradeChangeKind.Confirmed,
+            CryBits.Gameplay.Shared.Trade.TradeChangeKind.Confirmed,
             1,
             true,
             true,
@@ -592,7 +592,7 @@ public sealed class PartyTradeScreenTests
             5,
             SocialScreenFixture.Local,
             SocialScreenFixture.Other,
-            CryBits.Contracts.Trade.TradeChangeKind.Cancelled,
+            CryBits.Gameplay.Shared.Trade.TradeChangeKind.Cancelled,
             1,
             false,
             false,
@@ -616,7 +616,7 @@ public sealed class PartyTradeScreenTests
             MessageIds.ModuleEvent,
             MessageChannel.Control,
             ModuleFrames.Event(new PartyChangedEvent(
-                SocialScreenFixture.Local, CryBits.Contracts.Party.PartyChangeKind.Invited, SocialScreenFixture.Other, new Tick(10))));
+                SocialScreenFixture.Local, CryBits.Gameplay.Shared.Party.PartyChangeKind.Invited, SocialScreenFixture.Other, new Tick(10))));
         await fixture.PumpUntilAsync(
             () => screens.Get<PartyWindow>().SelectedPartyPlayer == SocialScreenFixture.Other,
             "the party invite event never decoded");
@@ -643,7 +643,7 @@ public sealed class PartyTradeScreenTests
             MessageChannel.Control,
             ModuleFrames.Event(new TradeUpdatedEvent(
                 9, SocialScreenFixture.Local, SocialScreenFixture.Other,
-                CryBits.Contracts.Trade.TradeChangeKind.Invited, 0, false, false, default, default, 0, 0, new Tick(12))));
+                CryBits.Gameplay.Shared.Trade.TradeChangeKind.Invited, 0, false, false, default, default, 0, 0, new Tick(12))));
         await fixture.PumpUntilAsync(
             () => screens.Get<TradeWindow>().IsOpen && screens.Get<TradeWindow>().TradePartner == SocialScreenFixture.Other,
             "the trade update event never decoded");
@@ -673,10 +673,10 @@ public sealed class PartyTradeScreenTests
                 SnapshotFactory.Set(
                     (SnapshotComponentId.Position, SnapshotFactory.Position(4, 6, 4608, 6656, Direction.Down)),
                     (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-                    (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
+                    (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
                     (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
                         Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
-                    (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>(), CryBits.Client.Tests.Replication.SnapshotFactory.Profile(Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"), "Hero")))),
+                    (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Characters.PlayerProfile>(), CryBits.Client.Tests.Replication.SnapshotFactory.Profile(Guid.Parse("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"), "Hero")))),
         };
         for (var i = 0; i < others.Length; i++)
         {
@@ -687,10 +687,10 @@ public sealed class PartyTradeScreenTests
                 SnapshotFactory.Set(
                     (SnapshotComponentId.Position, SnapshotFactory.Position(5 + i, 6, ((5 + i) * 1024) + 512, 6656, Direction.Down)),
                     (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-                    (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
+                    (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
                     (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
                         Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
-                    (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>(), CryBits.Client.Tests.Replication.SnapshotFactory.Profile(Guid.Parse("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"), names[i])))));
+                    (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Characters.PlayerProfile>(), CryBits.Client.Tests.Replication.SnapshotFactory.Profile(Guid.Parse("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb"), names[i])))));
         }
 
         Assert.True(fixture.Runtime.Synchronizer.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(

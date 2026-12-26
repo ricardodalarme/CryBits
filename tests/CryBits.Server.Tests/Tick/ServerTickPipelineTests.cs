@@ -1,9 +1,9 @@
-using CryBits.Contracts.Characters;
-using CryBits.Contracts.Inventory;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Contracts.Movement;
-using CryBits.Contracts.Progression;
-using CryBits.Contracts.Quests;
-using CryBits.Simulation.Trade;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Server.Trade;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -18,7 +18,7 @@ using CryBits.Server.Ticking;
 using CryBits.Server.World;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Snapshots;
+using CryBits.Gameplay.Server.Snapshots;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 using CryBits.Simulation.Ecs;
@@ -30,7 +30,7 @@ public sealed class ServerTickPipelineTests
     private static TickEventAccumulator Captured()
     {
         var batch = new TickEventAccumulator();
-        new CryBits.Server.Replication.ModuleEventDispatcher(CryBits.Simulation.Registration.RpgServer.CreateDefaultGame())
+        new CryBits.Server.Replication.ModuleEventDispatcher(CryBits.Gameplay.Server.Registration.RpgServer.CreateDefaultGame())
             .RegisterCaptures(batch);
         return batch;
     }

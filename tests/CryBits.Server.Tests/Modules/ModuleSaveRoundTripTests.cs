@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Contracts.Movement;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
@@ -13,7 +14,7 @@ using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Snapshots;
+using CryBits.Gameplay.Server.Snapshots;
 using CryBits.Simulation.Zones;
 using Mining.Server;
 using Mining.Shared;

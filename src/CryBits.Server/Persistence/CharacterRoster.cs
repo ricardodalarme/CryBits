@@ -1,5 +1,5 @@
-using CryBits.Contracts.Equipment;
-using CryBits.Contracts.Inventory;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Core.Ids;
 using CryBits.Persistence.Models;
 

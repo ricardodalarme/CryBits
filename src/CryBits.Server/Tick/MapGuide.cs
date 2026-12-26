@@ -1,9 +1,9 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Ai;
+using CryBits.Gameplay.Shared.Ai;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
-using CryBits.Contracts.Statuses;
+using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
@@ -11,11 +11,11 @@ using CryBits.Networking.Abstractions;
 using CryBits.Networking.Messages;
 using CryBits.Server.Replication;
 using CryBits.Server.World;
-using CryBits.Simulation.Death;
-using CryBits.Simulation.Maps;
-using CryBits.Simulation.Party;
-using CryBits.Simulation.Variables;
-using CryBits.Simulation.Vitals;
+using CryBits.Gameplay.Server.Death;
+using CryBits.Gameplay.Server.Maps;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Variables;
+using CryBits.Gameplay.Server.Vitals;
 
 namespace CryBits.Server.Ticking;
 
@@ -183,7 +183,7 @@ internal sealed class MapGuide
             if (position.Map != map
                 || !content.Definitions.Npcs.TryGet(world.Read<NpcState>(handle).Definition, out var npc)
                 || !npc.IsLandmark
-                || (world.Has<CryBits.Contracts.Vitals.VitalPools>(handle) && world.Read<CryBits.Contracts.Vitals.VitalPools>(handle).IsDead)
+                || (world.Has<CryBits.Gameplay.Shared.Vitals.VitalPools>(handle) && world.Read<CryBits.Gameplay.Shared.Vitals.VitalPools>(handle).IsDead)
                 || NpcSight.Apart(world, entry.LocalPlayer, handle)
                 || IsUnderFog(entry.CharacterKey, map, position.Tile, content))
             {

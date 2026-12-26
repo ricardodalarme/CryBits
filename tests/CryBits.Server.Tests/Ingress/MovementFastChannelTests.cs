@@ -1,5 +1,5 @@
 using CryBits.Contracts.Movement;
-using CryBits.Simulation.Movement;
+using CryBits.Gameplay.Server.Movement;
 using System.Buffers;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;

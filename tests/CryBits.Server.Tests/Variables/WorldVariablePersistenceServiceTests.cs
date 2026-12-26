@@ -2,7 +2,7 @@ using CryBits.Content.Definitions;
 using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Server.Composition;
 using CryBits.Server.Variables;
-using CryBits.Simulation.Variables;
+using CryBits.Gameplay.Server.Variables;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
 using Xunit;

@@ -1,10 +1,11 @@
-using CryBits.Simulation.Effects;
+using CryBits.Gameplay.Shared.Registration;
+using CryBits.Gameplay.Server.Effects;
 using CryBits.Contracts.Movement;
-using CryBits.Contracts.Progression;
-using CryBits.Simulation.Inventory;
-using CryBits.Simulation.Party;
-using CryBits.Simulation.Progression;
-using CryBits.Simulation.Trade;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Server.Inventory;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Progression;
+using CryBits.Gameplay.Server.Trade;
 using CryBits.Contracts.Modules;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
@@ -29,7 +30,7 @@ using CryBits.Testing.Hashing;
 using CryBits.Simulation.Scheduling;
 using Mining.Server;
 using Mining.Shared;
-using CryBits.Simulation.Registration;
+using CryBits.Gameplay.Server.Registration;
 
 namespace CryBits.Simulation.Tests.Modules;
 

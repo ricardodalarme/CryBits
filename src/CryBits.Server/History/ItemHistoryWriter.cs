@@ -1,4 +1,4 @@
-using CryBits.Simulation.History;
+using CryBits.Gameplay.Server.History;
 using System.Buffers.Binary;
 using System.Collections.Immutable;
 using System.Security.Cryptography;

@@ -1,7 +1,7 @@
-using CryBits.Contracts.Chat;
+using CryBits.Gameplay.Shared.Chat;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement;
-using CryBits.Contracts.Party;
+using CryBits.Gameplay.Shared.Party;
 using CryBits.Client.Commands;
 using CryBits.Client.Events;
 using CryBits.Client.Prediction;

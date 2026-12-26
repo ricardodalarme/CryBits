@@ -318,6 +318,7 @@
           "CryBits.Content": "[1.0.0, )",
           "CryBits.Contracts": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
+          "CryBits.Gameplay.Shared": "[1.0.0, )",
           "CryBits.Networking": "[1.0.0, )",
           "CryBits.Rendering": "[1.0.0, )",
           "Gum.MonoGame": "[2026.12.2.1, )",
@@ -353,6 +354,24 @@
       "crybits.core": {
         "type": "Project"
       },
+      "crybits.gameplay.server": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Contracts": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )",
+          "CryBits.Gameplay.Shared": "[1.0.0, )",
+          "CryBits.Simulation": "[1.0.0, )"
+        }
+      },
+      "crybits.gameplay.shared": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Contracts": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )"
+        }
+      },
       "crybits.networking": {
         "type": "Project",
         "dependencies": {
@@ -376,7 +395,8 @@
         "dependencies": {
           "CryBits.Content": "[1.0.0, )",
           "CryBits.Contracts": "[1.0.0, )",
-          "CryBits.Core": "[1.0.0, )"
+          "CryBits.Core": "[1.0.0, )",
+          "CryBits.Gameplay.Shared": "[1.0.0, )"
         }
       },
       "crybits.server": {
@@ -385,6 +405,8 @@
           "CryBits.Content": "[1.0.0, )",
           "CryBits.Contracts": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
+          "CryBits.Gameplay.Server": "[1.0.0, )",
+          "CryBits.Gameplay.Shared": "[1.0.0, )",
           "CryBits.Networking": "[1.0.0, )",
           "CryBits.Persistence": "[1.0.0, )",
           "CryBits.Simulation": "[1.0.0, )",
@@ -415,6 +437,7 @@
       "mining.server": {
         "type": "Project",
         "dependencies": {
+          "CryBits.Gameplay.Server": "[1.0.0, )",
           "CryBits.Simulation": "[1.0.0, )",
           "Mining.Shared": "[1.0.0, )"
         }
@@ -422,7 +445,8 @@
       "mining.shared": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Contracts": "[1.0.0, )"
+          "CryBits.Contracts": "[1.0.0, )",
+          "CryBits.Gameplay.Shared": "[1.0.0, )"
         }
       },
       "Gum.MonoGame": {

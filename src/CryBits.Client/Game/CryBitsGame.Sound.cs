@@ -1,14 +1,12 @@
-using CryBits.Contracts.Spells;
 using CryBits.Client.Audio;
-using CryBits.Content.Definitions;
-using CryBits.Contracts.Events;
 using CryBits.Client.Events;
-using CryBits.Client.Input;
 using CryBits.Client.Screens.Menus;
 using CryBits.Client.World;
+using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Shared.Spells;
 using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Game;

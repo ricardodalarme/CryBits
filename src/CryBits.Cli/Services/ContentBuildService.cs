@@ -1,13 +1,13 @@
-using CryBits.Content;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Interface;
 using CryBits.Content.Definitions;
+using CryBits.Content.Interface;
 using CryBits.Content.Pipeline;
 using CryBits.Content.Pipeline.Tools;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Registration;
 
 namespace CryBits.Cli.Services;
 

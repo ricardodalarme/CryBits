@@ -108,7 +108,7 @@ public sealed class AliasExhaustionTests
 
         var decoder = new GameplayCommandMessageDecoder(
             manager,
-            new ModuleCommandDecoder(CryBits.Simulation.Registration.RpgServer.CreateDefaultGame()));
+            new ModuleCommandDecoder(CryBits.Gameplay.Server.Registration.RpgServer.CreateDefaultGame()));
         var frame = new CryBits.Server.Ingress.CommandFrame(
             session,
             zone.Id,
@@ -133,7 +133,7 @@ public sealed class AliasExhaustionTests
         var buffer = new System.Buffers.ArrayBufferWriter<byte>();
         Assert.True(MessageRegistry.TryWrite(
             MessageIds.ModuleCommand,
-            ModuleFrames.Command(actor, sequence, new CryBits.Contracts.Party.LeaveParty()),
+            ModuleFrames.Command(actor, sequence, new CryBits.Gameplay.Shared.Party.LeaveParty()),
             buffer));
         return buffer.WrittenSpan.ToArray();
     }

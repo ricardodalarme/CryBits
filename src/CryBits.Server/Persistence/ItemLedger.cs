@@ -1,7 +1,7 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Persistence.Models;
-using CryBits.Simulation.GroundItems;
+using CryBits.Gameplay.Server.GroundItems;
 using CryBits.Simulation.Scheduling;
 using Microsoft.Extensions.Logging;
 using System.Globalization;

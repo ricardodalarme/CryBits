@@ -1,30 +1,31 @@
-using CryBits.Contracts.Ai;
-using CryBits.Contracts.Characters;
-using CryBits.Contracts.Chat;
-using CryBits.Contracts.Combat;
-using CryBits.Contracts.Dialogues;
-using CryBits.Contracts.Equipment;
-using CryBits.Contracts.GroundItems;
-using CryBits.Contracts.Hotbar;
-using CryBits.Contracts.Inventory;
-using CryBits.Contracts.Maps;
+using CryBits.Gameplay.Shared.Registration;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Chat;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Dialogues;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.GroundItems;
+using CryBits.Gameplay.Shared.Hotbar;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Maps;
 using CryBits.Contracts.Movement;
-using CryBits.Contracts.Progression;
-using CryBits.Contracts.Quests;
-using CryBits.Contracts.Shops;
-using CryBits.Contracts.Trade;
-using CryBits.Simulation.Chat;
-using CryBits.Simulation.Combat;
-using CryBits.Simulation.Death;
-using CryBits.Simulation.Equipment;
-using CryBits.Simulation.GroundItems;
-using CryBits.Simulation.History;
-using CryBits.Simulation.Movement;
-using CryBits.Simulation.Party;
-using CryBits.Simulation.Progression;
-using CryBits.Simulation.Spawning;
-using CryBits.Simulation.Trade;
-using CryBits.Simulation.Vitals;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Shared.Shops;
+using CryBits.Gameplay.Shared.Trade;
+using CryBits.Gameplay.Server.Chat;
+using CryBits.Gameplay.Server.Combat;
+using CryBits.Gameplay.Server.Death;
+using CryBits.Gameplay.Server.Equipment;
+using CryBits.Gameplay.Server.GroundItems;
+using CryBits.Gameplay.Server.History;
+using CryBits.Gameplay.Server.Movement;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Progression;
+using CryBits.Gameplay.Server.Spawning;
+using CryBits.Gameplay.Server.Trade;
+using CryBits.Gameplay.Server.Vitals;
 using System.Collections.Immutable;
 using CryBits.Core.History;
 using CryBits.Persistence.EntityFrameworkCore;
@@ -52,14 +53,14 @@ using CryBits.Simulation.Buffers;
 using CryBits.Contracts.Modules;
 using CryBits.Simulation.Modules;
 using CryBits.Contracts.Components;
-using CryBits.Simulation.Effects;
+using CryBits.Gameplay.Server.Effects;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Snapshots;
+using CryBits.Gameplay.Server.Snapshots;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
-using CryBits.Contracts.Vitals;
-using CryBits.Simulation.Requests;
+using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Gameplay.Server.Requests;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -73,7 +74,7 @@ public sealed class ProductionZoneLayoutTests
     private static TickEventAccumulator Captured()
     {
         var batch = new TickEventAccumulator();
-        new CryBits.Server.Replication.ModuleEventDispatcher(CryBits.Simulation.Registration.RpgServer.CreateDefaultGame())
+        new CryBits.Server.Replication.ModuleEventDispatcher(CryBits.Gameplay.Server.Registration.RpgServer.CreateDefaultGame())
             .RegisterCaptures(batch);
         return batch;
     }
@@ -481,14 +482,14 @@ public sealed class ProductionZoneLayoutTests
         Assert.Single(ExecuteChat(zone, content, chat, new ChatCommand(
             leader,
             1,
-            CryBits.Contracts.Chat.ChatChannel.Party,
+            CryBits.Gameplay.Shared.Chat.ChatChannel.Party,
             CryBits.Core.Collections.FixedString256.From("party up"),
             default)));
 
         Assert.Single(ExecuteChat(zone, content, chat, new ChatCommand(
             leader,
             2,
-            CryBits.Contracts.Chat.ChatChannel.Trade,
+            CryBits.Gameplay.Shared.Chat.ChatChannel.Trade,
             CryBits.Core.Collections.FixedString256.From("deal?"),
             default)));
 
@@ -496,7 +497,7 @@ public sealed class ProductionZoneLayoutTests
         Assert.Empty(ExecuteChat(zone, content, chat, new ChatCommand(
             outsider,
             3,
-            CryBits.Contracts.Chat.ChatChannel.Party,
+            CryBits.Gameplay.Shared.Chat.ChatChannel.Party,
             CryBits.Core.Collections.FixedString256.From("let me in"),
             default)));
 
@@ -791,7 +792,7 @@ public sealed class ProductionZoneLayoutTests
         Assert.Empty(removed.State.CustomEquipment);
         Assert.Equal(ring, Assert.Single(removed.State.Inventory).Item);
 
-        static CharacterRecord Project(CharacterRecord baseline, in CryBits.Simulation.Snapshots.CharacterSnapshot snapshot)
+        static CharacterRecord Project(CharacterRecord baseline, in CryBits.Gameplay.Server.Snapshots.CharacterSnapshot snapshot)
         {
             Assert.True(
                 CharacterSnapshotProjector.TryProject(baseline, in snapshot, DateTimeOffset.UnixEpoch.AddDays(2), out var record, out var error),
@@ -802,9 +803,9 @@ public sealed class ProductionZoneLayoutTests
 
     private sealed class LastSnapshotSink : ICharacterSnapshotSink
     {
-        public CryBits.Simulation.Snapshots.CharacterSnapshot Last { get; private set; }
+        public CryBits.Gameplay.Server.Snapshots.CharacterSnapshot Last { get; private set; }
 
-        public bool TryEnqueue(in CryBits.Simulation.Snapshots.CharacterSnapshot snapshot)
+        public bool TryEnqueue(in CryBits.Gameplay.Server.Snapshots.CharacterSnapshot snapshot)
         {
             Last = snapshot;
             return true;
@@ -968,36 +969,36 @@ public sealed class ProductionZoneLayoutTests
     [
         ComponentId.Position,
         ComponentId.Movement,
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(),
         ComponentId.Appearance,
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>(),
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Ai.NpcState>(),
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Ai.PathFollow>(),
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Ai.Aggro>(),
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Combat.AttackState>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Characters.PlayerProfile>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Ai.NpcState>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Ai.PathFollow>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Ai.Aggro>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Combat.AttackState>(),
         ComponentId.Progression,
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Spawning.Spawn>(),
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Maps.ZoneTransfer>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Spawning.Spawn>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Maps.ZoneTransfer>(),
         ComponentId.Inventory,
         ComponentId.Equipment,
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Hotbar.HotbarState>(),
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Shops.ShopSession>(),
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.GroundItems.GroundItem>(),
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Dialogues.DialogueSession>(),
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Quests.QuestLog>(),
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.CustomVitals>(),
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Maps.MapAreaContact>(),
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Statuses.ActiveStatuses>(),
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Statuses.StatusImmunity>(),
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Progression.PendingLevelReward>(),
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Spells.Spellbook>(),
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Spells.Casting>(),
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Events.EventViews>(),
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Ai.NpcMind>(),
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Chat.Emote>(),
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Spawning.HiddenNpcs>(),
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.NameStyle>(),
-        CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.TextValues>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Hotbar.HotbarState>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Shops.ShopSession>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.GroundItems.GroundItem>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Dialogues.DialogueSession>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Quests.QuestLog>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.CustomVitals>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Maps.MapAreaContact>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Statuses.ActiveStatuses>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Statuses.StatusImmunity>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Progression.PendingLevelReward>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Spells.Spellbook>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Spells.Casting>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Events.EventViews>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Ai.NpcMind>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Chat.Emote>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Spawning.HiddenNpcs>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Characters.NameStyle>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Characters.TextValues>(),
     ];
 
     /// <summary>Creates a player with every component the production systems read.</summary>
@@ -1117,7 +1118,7 @@ public sealed class ProductionZoneLayoutTests
 
                 if (batch is not null && damage is not null)
                 {
-                    foreach (var fact in batch.Read<CryBits.Contracts.Combat.DamageDealtEvent>())
+                    foreach (var fact in batch.Read<CryBits.Gameplay.Shared.Combat.DamageDealtEvent>())
                     {
                         damage.Add(fact.Amount);
                     }
@@ -1129,15 +1130,15 @@ public sealed class ProductionZoneLayoutTests
     /// <summary>Records the item custody events the ground-item system reports.</summary>
     private sealed class RecordingCustody : IItemCustodyJournal
     {
-        public List<CryBits.Simulation.GroundItems.ItemDropCustody> Drops { get; } = [];
+        public List<CryBits.Gameplay.Server.GroundItems.ItemDropCustody> Drops { get; } = [];
 
-        public bool TryRecordDrop(in CryBits.Simulation.GroundItems.ItemDropCustody drop)
+        public bool TryRecordDrop(in CryBits.Gameplay.Server.GroundItems.ItemDropCustody drop)
         {
             Drops.Add(drop);
             return true;
         }
 
-        public bool TryRecordPickup(in CryBits.Simulation.GroundItems.ItemPickupCustody pickup) => true;
+        public bool TryRecordPickup(in CryBits.Gameplay.Server.GroundItems.ItemPickupCustody pickup) => true;
 
         public void DiscardGround(ZoneId zone, EntityKey groundItem)
         {
@@ -1182,7 +1183,7 @@ public sealed class ProductionZoneLayoutTests
         public int Accepted { get; private set; }
 
         /// <inheritdoc />
-        public bool TryEnqueue(in CryBits.Simulation.Snapshots.CharacterSnapshot snapshot)
+        public bool TryEnqueue(in CryBits.Gameplay.Server.Snapshots.CharacterSnapshot snapshot)
         {
             Accepted++;
             return true;
@@ -1196,7 +1197,7 @@ public sealed class ProductionZoneLayoutTests
         public bool Armed { get; set; }
 
         /// <inheritdoc />
-        public bool TryEnqueue(in CryBits.Simulation.Snapshots.CharacterSnapshot snapshot)
+        public bool TryEnqueue(in CryBits.Gameplay.Server.Snapshots.CharacterSnapshot snapshot)
         {
             if (Armed)
             {

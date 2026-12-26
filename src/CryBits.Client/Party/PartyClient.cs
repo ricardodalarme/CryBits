@@ -1,7 +1,6 @@
-using System.Linq;
 using CryBits.Client.Events;
 using CryBits.Client.Modules;
-using CryBits.Contracts.Party;
+using CryBits.Gameplay.Shared.Party;
 
 namespace CryBits.Client.Party;
 

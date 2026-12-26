@@ -1,6 +1,6 @@
 using System.Collections.Immutable;
 using CryBits.Client.Screens;
-using CryBits.Contracts.Quests;
+using CryBits.Gameplay.Shared.Quests;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Content.Catalogs;
@@ -215,7 +215,7 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
 
         var objectives = new List<QuestObjectiveLine>(quest.Objectives.Length);
         var allMet = quest.Objectives.Length > 0;
-        for (var index = 0; index < quest.Objectives.Length && index < Contracts.Quests.QuestLog.MaxObjectives; index++)
+        for (var index = 0; index < quest.Objectives.Length && index < CryBits.Gameplay.Shared.Quests.QuestLog.MaxObjectives; index++)
         {
             QuestObjective objective = quest.Objectives[index];
             int current;
@@ -407,7 +407,7 @@ public sealed class QuestsWindow(ScreenContext context) : ClientWindow(context)
             return false;
         }
 
-        for (var index = 0; index < quest.Objectives.Length && index < Contracts.Quests.QuestLog.MaxObjectives; index++)
+        for (var index = 0; index < quest.Objectives.Length && index < CryBits.Gameplay.Shared.Quests.QuestLog.MaxObjectives; index++)
         {
             QuestObjective objective = quest.Objectives[index];
             int have = objective.Item is { } item ? Carried(item) : entry.Kills(index);

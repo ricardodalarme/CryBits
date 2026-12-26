@@ -1,6 +1,6 @@
-using CryBits.Contracts.Inventory;
-using CryBits.Simulation.GroundItems;
-using CryBits.Simulation.Trade;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Server.GroundItems;
+using CryBits.Gameplay.Server.Trade;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Persistence.Models;
@@ -82,7 +82,7 @@ public sealed class PendingReturnTests
         var snapshot = PersistenceTestKit.Snapshot(
             tick: _tick,
             inventoryOverride: bag,
-            customEquipment: [new CryBits.Contracts.Modules.EquipmentSaveSlot("ring", 0, default)]);
+            customEquipment: [new CryBits.Gameplay.Shared.Equipment.EquipmentSaveSlot("ring", 0, default)]);
         Assert.True(_persistence.TryEnqueue(in snapshot));
         _persistence.PrepareZoneEffects();
         _persistence.CommitZoneEffects();
@@ -155,7 +155,7 @@ public sealed class PendingReturnTests
         var snapshot = PersistenceTestKit.Snapshot(
             tick: _tick,
             inventoryOverride: bag,
-            customEquipment: [new CryBits.Contracts.Modules.EquipmentSaveSlot("ring", 0, default)]);
+            customEquipment: [new CryBits.Gameplay.Shared.Equipment.EquipmentSaveSlot("ring", 0, default)]);
         Assert.True(_persistence.TryEnqueue(in snapshot));
         _persistence.PrepareZoneEffects();
         _persistence.CommitZoneEffects();

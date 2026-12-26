@@ -1,6 +1,7 @@
-using CryBits.Contracts.Characters;
-using CryBits.Contracts.Progression;
-using CryBits.Simulation.Progression;
+using CryBits.Gameplay.Shared.Registration;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Server.Progression;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
@@ -15,13 +16,13 @@ using CryBits.Server.Composition;
 using CryBits.Server.Ticking;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs.Spatial;
-using CryBits.Simulation.Effects;
+using CryBits.Gameplay.Server.Effects;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Snapshots;
+using CryBits.Gameplay.Server.Snapshots;
 using CryBits.Simulation.Zones;
-using CryBits.Simulation.Registration;
-using CryBits.Simulation.Requests;
+using CryBits.Gameplay.Server.Registration;
+using CryBits.Gameplay.Server.Requests;
 
 namespace CryBits.Server.Tests.Modules;
 

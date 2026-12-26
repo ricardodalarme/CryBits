@@ -1,6 +1,6 @@
-using CryBits.Simulation.Party;
-using CryBits.Simulation.Trade;
-using CryBits.Simulation.Snapshots;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Trade;
+using CryBits.Gameplay.Server.Snapshots;
 
 namespace CryBits.Testing.Fakes;
 

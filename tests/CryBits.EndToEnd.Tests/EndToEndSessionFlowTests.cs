@@ -1,10 +1,10 @@
 using CryBits.Core.Time;
-using CryBits.Contracts.Progression;
-using CryBits.Contracts.Combat;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Combat;
 using CryBits.Testing;
-using CryBits.Contracts.Characters;
-using CryBits.Contracts.GroundItems;
-using CryBits.Contracts.Inventory;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.GroundItems;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Contracts.Movement;
 using CryBits.Client.Content;
 using CryBits.Client.Events;
@@ -294,7 +294,7 @@ public sealed class EndToEndSessionFlowTests
             MovementMode.Walk,
             32,
             Moving: false));
-        player.Write(new CryBits.Contracts.Vitals.VitalPools(100, 50, 100, 50));
+        player.Write(new CryBits.Gameplay.Shared.Vitals.VitalPools(100, 50, 100, 50));
         player.WriteAppearance(new Appearance(
             new AssetId(Guid.Parse("88888888-8888-8888-8888-888888888888")),
             2,

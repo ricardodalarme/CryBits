@@ -1,4 +1,4 @@
-using CryBits.Contracts.Combat;
+using CryBits.Gameplay.Shared.Combat;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Testing;

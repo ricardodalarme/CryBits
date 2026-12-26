@@ -1,4 +1,4 @@
-using CryBits.Contracts.Inventory;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Core.Ids;
 using CryBits.Server.Interest;
 

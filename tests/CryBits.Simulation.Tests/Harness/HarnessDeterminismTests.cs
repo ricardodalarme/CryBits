@@ -1,12 +1,12 @@
-using CryBits.Contracts.GroundItems;
-using CryBits.Contracts.Inventory;
+using CryBits.Gameplay.Shared.GroundItems;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Contracts.Movement;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Math;
 using CryBits.Testing;
 using CryBits.Testing.Replay;
 using System.Diagnostics;
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Simulation.Tests.Harness;
 

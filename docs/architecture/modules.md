@@ -25,6 +25,15 @@ flowchart TB
 Server and client parts never see each other. This keeps server rules out of the
 program players download.
 
+| Part of a module | References | For built-in features, also |
+|---|---|---|
+| Shared | `CryBits.Contracts` | `CryBits.Gameplay.Shared`: their components, commands and events |
+| Server | `CryBits.Simulation` | `CryBits.Gameplay.Server`: their systems, effect handlers and conditions |
+| Client | `CryBits.Client` | nothing more; it brings `CryBits.Gameplay.Shared` |
+
+The built-in features have the same shape: `Gameplay.Shared` and `Gameplay.Server`. A program without a
+server skips a module assembly that references `CryBits.Gameplay.Server`.
+
 ## Example: a mining skill
 
 The whole module is in `samples/StarterGame/modules/MiningModule`, one project for each part.
@@ -106,7 +115,7 @@ A program builds the game once:
 
 ```csharp
 GameModel model = new GameBuilder()
-    .Add<RpgShared>()                      // the engine's components
+    .Add<RpgShared>()                      // the built-in gameplay
     .Add<MiningShared>()
     .AddServer(new MiningServer(new MiningOptions()))
     .Build();                              // print model.Warnings
@@ -166,7 +175,7 @@ event; the server skips an event whose entity handle is not visible to that obse
 emitter refuses an envelope over the control-channel limit. The client runs the registered
 `HandleEvent` handlers and falls back to a system chat line when none is registered.
 
-The engine's spells are built this way: `SpellsModule` adds the commands and the event, `SpellsServer`
+The built-in spells are built this way: `SpellsModule` adds the commands and the event, `SpellsServer`
 adds the system, and the client handles `SpellEvent` like any module's event.
 
 A component is declared once, on its struct, and saving, sending and hashing read that declaration:
@@ -190,7 +199,7 @@ only, and `GroundItem` its item and amount.
 ## Effects
 
 A module adds an effect kind in its **shared** part, so every program can read content that uses it,
-and its handler in its server part:
+and its handler in its server part. `AddEffectHandler` comes from `CryBits.Gameplay.Server`:
 
 ```csharp
 game.AddEffect<KnockbackEffect>("mygame.knockback");          // IGameModule

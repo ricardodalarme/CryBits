@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Client.Screens;
 using CryBits.Contracts.Modules;
 
@@ -56,6 +57,7 @@ public sealed class ClientModuleHost
             gameFolder,
             skipped.Add,
             "CryBits.Simulation",
+            "CryBits.Gameplay.Server",
             "CryBits.Server",
             "CryBits.Persistence");
         var builder = new GameBuilder().Add<RpgShared>();

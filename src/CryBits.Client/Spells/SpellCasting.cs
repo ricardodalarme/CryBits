@@ -1,6 +1,6 @@
 using CryBits.Client.Combat;
 using CryBits.Client.Screens;
-using CryBits.Contracts.Spells;
+using CryBits.Gameplay.Shared.Spells;
 using System.Globalization;
 using System.Text;
 using CryBits.Client.Interface;

@@ -2,7 +2,7 @@ using CryBits.Core.Time;
 using CryBits.Contracts.Modules.Wire;
 using CryBits.Contracts.Common;
 using CryBits.Testing;
-using CryBits.Contracts.Inventory;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Client.Content;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
@@ -166,10 +166,10 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
                 (6 * CryBits.Core.Math.WorldUnits.PerTile) + 512,
                 CryBits.Core.Math.Direction.Down)),
             (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-            (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
+            (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
             (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
                 Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
-            (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>(), localProfile),
+            (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Characters.PlayerProfile>(), localProfile),
             (SnapshotComponentId.Inventory, SnapshotFactory.Inventory(inventory)));
         var spawns = new List<EntitySpawnSnapshot>
         {
@@ -186,10 +186,10 @@ internal sealed class SocialScreenFixture : IAsyncDisposable
                     (6 * CryBits.Core.Math.WorldUnits.PerTile) + 512,
                     CryBits.Core.Math.Direction.Left)),
                 (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), SnapshotFactory.Vitals(80, 30, 100, 50)),
+                (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), SnapshotFactory.Vitals(80, 30, 100, 50)),
                 (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
                     Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
-                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>(), otherProfile));
+                (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Characters.PlayerProfile>(), otherProfile));
             spawns.Add(SnapshotFactory.Spawn(
                 OtherAlias,
                 Other,

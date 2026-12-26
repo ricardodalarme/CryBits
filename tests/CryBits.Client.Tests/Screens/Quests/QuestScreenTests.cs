@@ -1,5 +1,5 @@
 using CryBits.Client.Quests;
-using CryBits.Contracts.Quests;
+using CryBits.Gameplay.Shared.Quests;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
 using CryBits.Client.Session;
@@ -248,12 +248,12 @@ public sealed class QuestScreenTests
                 (6 * CryBits.Core.Math.WorldUnits.PerTile) + 512,
                 CryBits.Core.Math.Direction.Down)),
             (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-            (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
+            (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
             (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
                 Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
-            (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>(), profile),
+            (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Characters.PlayerProfile>(), profile),
             (SnapshotComponentId.Inventory, SnapshotFactory.Inventory(inventory)),
-            (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Quests.QuestLog>(), QuestLogBody(log)));
+            (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Quests.QuestLog>(), QuestLogBody(log)));
         SnapshotSyncResult applied = sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
             1,
             keyframe: true,
@@ -268,8 +268,8 @@ public sealed class QuestScreenTests
     {
         var update = new EntityUpdateSnapshot(
             new WireEntityId(7),
-            SnapshotComponentId.Mask(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Quests.QuestLog>()),
-            SnapshotFactory.Set((CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Quests.QuestLog>(), QuestLogBody(log))));
+            SnapshotComponentId.Mask(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Quests.QuestLog>()),
+            SnapshotFactory.Set((CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Quests.QuestLog>(), QuestLogBody(log))));
         SnapshotSyncResult result = sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
             sequence,
             baselineSequence: sequence - 1,

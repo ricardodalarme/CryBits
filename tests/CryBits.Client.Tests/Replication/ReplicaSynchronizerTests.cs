@@ -37,7 +37,7 @@ public sealed class ReplicaSynchronizerTests
         Assert.Equal(2, sync.AliasCount);
         Assert.Equal(2, world.Count);
         world.TryGet(SnapshotFactory.NewKey(0x01), out ReplicaEntity? entity);
-        Assert.Equal(new CryBits.Contracts.Vitals.VitalPools(10, 1, 100, 40), entity!.Vitals);
+        Assert.Equal(new CryBits.Gameplay.Shared.Vitals.VitalPools(10, 1, 100, 40), entity!.Vitals);
     }
 
     [Fact]
@@ -113,7 +113,7 @@ public sealed class ReplicaSynchronizerTests
         Assert.Equal(1u, world.LastSnapshotSequence);
         Assert.Equal(1, sync.AliasCount);
         world.TryGet(SnapshotFactory.NewKey(0x01), out ReplicaEntity? entity);
-        Assert.Equal(new CryBits.Contracts.Vitals.VitalPools(100, 50, 100, 50), entity!.Vitals);
+        Assert.Equal(new CryBits.Gameplay.Shared.Vitals.VitalPools(100, 50, 100, 50), entity!.Vitals);
 
         // The baseline was reset by the violation, so the next delta is refused until a keyframe.
         SnapshotSyncResult next = sync.Apply(Decode(SnapshotFactory.Encode(3, baselineSequence: 2)));

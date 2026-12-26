@@ -1,5 +1,5 @@
 using CryBits.Server.Persistence;
-using CryBits.Simulation.Variables;
+using CryBits.Gameplay.Server.Variables;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 

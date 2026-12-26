@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <IsTestProject>true</IsTestProject>
+    <RootNamespace>CryBits.Gameplay.Server.Tests</RootNamespace>
+    <AssemblyName>CryBits.Gameplay.Server.Tests</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="xunit.v3" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" />
+    <PackageReference Include="CsCheck" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../src/CryBits.Gameplay.Server/CryBits.Gameplay.Server.csproj" />
+    <ProjectReference Include="../../src/CryBits.Core/CryBits.Core.csproj" />
+    <ProjectReference Include="../../src/CryBits.Content/CryBits.Content.csproj" />
+    <ProjectReference Include="../../src/CryBits.Content.Pipeline/CryBits.Content.Pipeline.csproj" />
+    <ProjectReference Include="../../src/CryBits.Contracts/CryBits.Contracts.csproj" />
+    <ProjectReference Include="../../src/CryBits.Simulation/CryBits.Simulation.csproj" />
+    <ProjectReference Include="../../src/CryBits.Testing/CryBits.Testing.csproj" />
+    <ProjectReference Include="../../src/CryBits.Gameplay.Shared/CryBits.Gameplay.Shared.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="../../samples/StarterGame/modules/MiningModule/Mining.Shared/Mining.Shared.csproj" />
+    <ProjectReference Include="../../samples/StarterGame/modules/MiningModule/Mining.Server/Mining.Server.csproj" />
+    <None Include="../../samples/StarterGame/modules/MiningModule/content/**" LinkBase="content" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../CryBits.Simulation.Tests/Harness/HarnessFixtures.cs" Link="Harness/HarnessFixtures.cs" />
+    <Compile Include="../CryBits.Content.Pipeline.Tests/Compiler/CompilerTestWorkspace.cs;../CryBits.Content.Pipeline.Tests/Compiler/MinimalFontBuilder.cs" Link="Compiler/%(Filename)%(Extension)" />
+  </ItemGroup>
+
+</Project>

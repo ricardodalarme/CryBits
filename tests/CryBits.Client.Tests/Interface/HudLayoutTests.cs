@@ -1,4 +1,4 @@
-using CryBits.Contracts.Hotbar;
+using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Client.Game;
 using CryBits.Client.Interface;
 using Gum.Managers;

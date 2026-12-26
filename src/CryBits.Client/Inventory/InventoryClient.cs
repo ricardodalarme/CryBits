@@ -1,8 +1,8 @@
 using CryBits.Client.Events;
 using CryBits.Client.Modules;
-using CryBits.Contracts.Equipment;
-using CryBits.Contracts.GroundItems;
-using CryBits.Contracts.Inventory;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.GroundItems;
+using CryBits.Gameplay.Shared.Inventory;
 
 namespace CryBits.Client.Inventory;
 

@@ -1,3 +1,7 @@
+using System.Reflection;
+using System.Reflection.Emit;
+using CryBits.Gameplay.Server.Effects;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
@@ -149,6 +153,28 @@ public sealed class ClientModuleTests
             Assert.Contains(
                 host.Warnings,
                 warning => warning.Contains("Mining.Server.dll", StringComparison.Ordinal));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    public void The_client_skips_a_server_module_that_uses_only_the_server_gameplay()
+    {
+        var folder = Directory.CreateTempSubdirectory("crybits-client-gameplay-module");
+        try
+        {
+            var probe = new PersistedAssemblyBuilder(new AssemblyName("Probe.Server"), typeof(object).Assembly);
+            TypeBuilder type = probe.DefineDynamicModule("Probe.Server").DefineType("Probe.Uses", TypeAttributes.Public);
+            type.DefineField("Effects", typeof(EffectsServer), FieldAttributes.Public);
+            type.CreateType();
+            probe.Save(Path.Combine(folder.CreateSubdirectory(ModuleFolder.Name).FullName, "Probe.Server.dll"));
+
+            ClientModuleHost host = ClientModuleHost.Load(folder.FullName);
+
+            Assert.Contains(host.Warnings, warning => warning.Contains("Probe.Server.dll", StringComparison.Ordinal));
         }
         finally
         {

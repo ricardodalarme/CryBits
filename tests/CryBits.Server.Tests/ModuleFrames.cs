@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Shared.Registration;
 using System.Buffers;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Modules.Wire;

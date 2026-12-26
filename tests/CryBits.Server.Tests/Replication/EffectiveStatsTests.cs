@@ -1,7 +1,7 @@
-using CryBits.Contracts.Characters;
+using CryBits.Gameplay.Shared.Characters;
 using CryBits.Contracts.Common;
-using CryBits.Contracts.Equipment;
-using CryBits.Contracts.Progression;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Progression;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Networking.Snapshots;

@@ -1,4 +1,4 @@
-using CryBits.Contracts.Ai;
+using CryBits.Gameplay.Shared.Ai;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;

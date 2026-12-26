@@ -1,10 +1,10 @@
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Persistence.Models;
-using CryBits.Contracts.Equipment;
-using CryBits.Contracts.Inventory;
-using CryBits.Contracts.Quests;
-using CryBits.Simulation.Snapshots;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Server.Snapshots;
 
 namespace CryBits.Server.Persistence;
 
@@ -218,7 +218,7 @@ public static class CharacterSnapshotProjector
     /// </returns>
     internal static ImmutableArray<CustomEquipmentSlotState> ProjectCustomEquipment(
         ImmutableArray<CustomEquipmentSlotState> durable,
-        ImmutableArray<CryBits.Contracts.Modules.EquipmentSaveSlot> captured)
+        ImmutableArray<CryBits.Gameplay.Shared.Equipment.EquipmentSaveSlot> captured)
     {
         if (durable.IsEmpty && captured.IsEmpty)
         {
@@ -269,7 +269,7 @@ public static class CharacterSnapshotProjector
     /// <returns>The merged vitals in key order, keeping a key the loaded content no longer defines.</returns>
     internal static ImmutableArray<CustomVitalState> ProjectCustomVitals(
         ImmutableArray<CustomVitalState> durable,
-        ImmutableArray<CryBits.Contracts.Modules.VitalSaveValue> captured)
+        ImmutableArray<CryBits.Gameplay.Shared.Vitals.VitalSaveValue> captured)
     {
         if (durable.IsEmpty && captured.IsEmpty)
         {
@@ -313,7 +313,7 @@ public static class CharacterSnapshotProjector
     /// <returns>The merged stats in key order, keeping a key the loaded content no longer defines.</returns>
     internal static ImmutableArray<StatValueState> ProjectStats(
         ImmutableArray<StatValueState> durable,
-        ImmutableArray<CryBits.Contracts.Modules.StatSaveValue> captured)
+        ImmutableArray<CryBits.Gameplay.Shared.Progression.StatSaveValue> captured)
     {
         if (durable.IsEmpty && captured.IsEmpty)
         {
@@ -473,7 +473,7 @@ public static class CharacterSnapshotProjector
 
             if (!slot.IsEmpty)
             {
-                builder.Add(new HotbarSlotState(index, slot.Item, slot.Type == CryBits.Contracts.Equipment.SlotType.Spell));
+                builder.Add(new HotbarSlotState(index, slot.Item, slot.Type == CryBits.Gameplay.Shared.Equipment.SlotType.Spell));
             }
         }
 

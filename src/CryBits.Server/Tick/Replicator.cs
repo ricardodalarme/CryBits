@@ -10,7 +10,7 @@ using CryBits.Server.Options;
 using CryBits.Server.Persistence;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
-using CryBits.Simulation.Party;
+using CryBits.Gameplay.Server.Party;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 

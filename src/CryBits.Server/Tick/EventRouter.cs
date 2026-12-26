@@ -1,8 +1,8 @@
-using CryBits.Contracts.Effects;
-using CryBits.Contracts.Common;
+using CryBits.Content.Definitions;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Effects;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Errors;
 using CryBits.Server.Ingress;
@@ -11,7 +11,6 @@ using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Server.World;
 using CryBits.Simulation.Buffers;
-using CryBits.Content.Definitions;
 
 namespace CryBits.Server.Ticking;
 

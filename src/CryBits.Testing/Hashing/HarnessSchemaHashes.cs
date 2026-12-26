@@ -1,6 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Core.Hashing;
-using CryBits.Contracts.Modules;
+using CryBits.Gameplay.Shared.Registration;
 using System.Text;
 
 namespace CryBits.Testing.Hashing;

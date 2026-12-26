@@ -1,7 +1,7 @@
-using CryBits.Contracts.Characters;
+using CryBits.Gameplay.Shared.Characters;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement;
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Vitals;
 using System.Buffers;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;

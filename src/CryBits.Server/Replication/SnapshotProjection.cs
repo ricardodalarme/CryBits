@@ -1,27 +1,18 @@
-using CryBits.Contracts.Ai;
-using CryBits.Contracts.Characters;
-using CryBits.Contracts.Chat;
-using CryBits.Contracts.Combat;
+using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
-using CryBits.Contracts.Equipment;
-using CryBits.Contracts.GroundItems;
-using CryBits.Contracts.Hotbar;
-using CryBits.Contracts.Inventory;
-using CryBits.Contracts.Maps;
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
-using CryBits.Contracts.Progression;
-using CryBits.Contracts.Quests;
-using CryBits.Contracts.Spawning;
-using CryBits.Contracts.Statuses;
-using CryBits.Contracts.Vitals;
-using CryBits.Contracts.Events;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.GroundItems;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Progression;
 using CryBits.Networking.Snapshots;
-using CryBits.Contracts.Modules;
 using CryBits.Simulation.Zones;
-using CryBits.Content.Definitions;
-using CryBits.Simulation.Vitals;
 
 namespace CryBits.Server.Replication;
 

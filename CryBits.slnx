@@ -23,6 +23,8 @@
     <Project Path="src/CryBits.Persistence/CryBits.Persistence.csproj" />
     <Project Path="src/CryBits.Rendering/CryBits.Rendering.csproj" />
     <Project Path="src/CryBits.Simulation/CryBits.Simulation.csproj" />
+    <Project Path="src/CryBits.Gameplay.Shared/CryBits.Gameplay.Shared.csproj" />
+    <Project Path="src/CryBits.Gameplay.Server/CryBits.Gameplay.Server.csproj" />
     <Project Path="src/CryBits.Server/CryBits.Server.csproj" />
   </Folder>
   <Folder Name="/tests/">
@@ -35,6 +37,8 @@
     <Project Path="tests/CryBits.Core.Tests/CryBits.Core.Tests.csproj" />
     <Project Path="tests/CryBits.Content.Tests/CryBits.Content.Tests.csproj" />
     <Project Path="tests/CryBits.Simulation.Tests/CryBits.Simulation.Tests.csproj" />
+    <Project Path="tests/CryBits.Gameplay.Shared.Tests/CryBits.Gameplay.Shared.Tests.csproj" />
+    <Project Path="tests/CryBits.Gameplay.Server.Tests/CryBits.Gameplay.Server.Tests.csproj" />
     <Project Path="tests/CryBits.Networking.Tests/CryBits.Networking.Tests.csproj" />
     <Project Path="tests/CryBits.CodeGen.Tests/CryBits.CodeGen.Tests.csproj" />
     <Project Path="tests/CryBits.Persistence.Tests/CryBits.Persistence.Tests.csproj" />

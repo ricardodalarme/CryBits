@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Client.Interface;
 using CryBits.Client.Modules;
 using CryBits.Client.Replication;

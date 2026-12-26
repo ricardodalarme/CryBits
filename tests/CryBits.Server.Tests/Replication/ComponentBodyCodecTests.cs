@@ -1,15 +1,15 @@
-using CryBits.Contracts.Ai;
-using CryBits.Contracts.Characters;
-using CryBits.Contracts.Combat;
-using CryBits.Contracts.Equipment;
-using CryBits.Contracts.GroundItems;
-using CryBits.Contracts.Hotbar;
-using CryBits.Contracts.Inventory;
-using CryBits.Contracts.Maps;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.GroundItems;
+using CryBits.Gameplay.Shared.Hotbar;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Maps;
 using CryBits.Contracts.Movement;
-using CryBits.Contracts.Progression;
-using CryBits.Contracts.Quests;
-using CryBits.Contracts.Spawning;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Client.Replication;
 using CryBits.Content.Definitions;
 using CryBits.Core.Collections;
@@ -20,7 +20,7 @@ using CryBits.Networking.Snapshots;
 using CryBits.Server.Replication;
 using System.Buffers;
 using System.Buffers.Binary;
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Server.Tests.Replication;
 
@@ -195,7 +195,7 @@ public sealed class ComponentBodyCodecTests
 
         ulong expected =
             SnapshotComponentId.Mask(SnapshotComponentId.Position)
-            | SnapshotComponentId.Mask(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>());
+            | SnapshotComponentId.Mask(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>());
 
         Assert.Equal(expected, writer.Mask);
         Assert.Equal(2, writer.Count);
@@ -204,7 +204,7 @@ public sealed class ComponentBodyCodecTests
         byte[] set = writer.ToMemory().ToArray();
         Assert.Equal(SnapshotComponentId.Position, BinaryPrimitives.ReadUInt16LittleEndian(set));
         Assert.Equal(17, BinaryPrimitives.ReadUInt16LittleEndian(set.AsSpan(2)));
-        Assert.Equal(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), BinaryPrimitives.ReadUInt16LittleEndian(set.AsSpan(4 + 17)));
+        Assert.Equal(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), BinaryPrimitives.ReadUInt16LittleEndian(set.AsSpan(4 + 17)));
 
         writer.Reset();
         Assert.Equal(0UL, writer.Mask);

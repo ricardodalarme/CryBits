@@ -1,5 +1,5 @@
-using CryBits.Simulation.Effects;
-using CryBits.Contracts.Effects;
+using CryBits.Gameplay.Server.Effects;
+using CryBits.Gameplay.Shared.Effects;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules.Wire;
@@ -10,7 +10,7 @@ using CryBits.Networking.Messages;
 using CryBits.Server.Replication;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Modules;
-using CryBits.Simulation.Registration;
+using CryBits.Gameplay.Server.Registration;
 
 namespace CryBits.Server.Tests.Replication;
 

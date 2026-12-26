@@ -1,11 +1,11 @@
-using CryBits.Contracts.Characters;
-using CryBits.Contracts.Equipment;
-using CryBits.Contracts.Hotbar;
-using CryBits.Contracts.Inventory;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Hotbar;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Contracts.Movement;
-using CryBits.Contracts.Progression;
-using CryBits.Contracts.Quests;
-using CryBits.Simulation.Party;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Server.Party;
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -14,8 +14,8 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Persistence.Models;
-using CryBits.Contracts.Vitals;
-using CryBits.Simulation.Snapshots;
+using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Gameplay.Server.Snapshots;
 
 namespace CryBits.Server.Tests.Durability;
 
@@ -37,7 +37,7 @@ internal static class PersistenceTestKit
         long tick = 12,
         InventoryState? inventoryOverride = null,
         ImmutableArray<CryBits.Contracts.Modules.ModuleSaveSection> sections = default,
-        ImmutableArray<CryBits.Contracts.Modules.EquipmentSaveSlot> customEquipment = default,
+        ImmutableArray<CryBits.Gameplay.Shared.Equipment.EquipmentSaveSlot> customEquipment = default,
         WorldPosition? at = null)
     {
         var record = Record();

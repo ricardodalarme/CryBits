@@ -1,8 +1,8 @@
-using CryBits.Contracts.Chat;
+using CryBits.Gameplay.Shared.Chat;
 using CryBits.Contracts.Common;
-using CryBits.Contracts.Party;
-using CryBits.Contracts.Trade;
-using CryBits.Contracts.Spells;
+using CryBits.Gameplay.Shared.Party;
+using CryBits.Gameplay.Shared.Trade;
+using CryBits.Gameplay.Shared.Spells;
 using CryBits.Content.Catalogs;
 using System.Collections.Immutable;
 using CryBits.Content.Definitions;

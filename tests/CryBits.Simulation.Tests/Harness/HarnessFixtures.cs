@@ -1,6 +1,6 @@
-using CryBits.Contracts.Inventory;
-using CryBits.Simulation.Party;
-using CryBits.Simulation.Trade;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Trade;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;

@@ -1,7 +1,7 @@
-using CryBits.Contracts.Ai;
-using CryBits.Contracts.Combat;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Combat;
 using CryBits.Contracts.Common;
-using CryBits.Contracts.Inventory;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;

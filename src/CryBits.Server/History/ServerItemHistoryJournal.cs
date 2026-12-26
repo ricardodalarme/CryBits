@@ -1,4 +1,4 @@
-using CryBits.Simulation.History;
+using CryBits.Gameplay.Server.History;
 using System.Collections.Concurrent;
 
 namespace CryBits.Server.History;

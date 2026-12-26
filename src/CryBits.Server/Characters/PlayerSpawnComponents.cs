@@ -1,11 +1,11 @@
-using CryBits.Contracts.Characters;
-using CryBits.Contracts.Equipment;
-using CryBits.Contracts.Hotbar;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Contracts.Movement;
-using CryBits.Contracts.Progression;
-using CryBits.Contracts.Quests;
-using CryBits.Contracts.Inventory;
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Server.Characters;
 

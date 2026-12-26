@@ -1,4 +1,4 @@
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Movement;
 using System.Buffers;

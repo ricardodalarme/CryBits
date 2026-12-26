@@ -1,7 +1,7 @@
 using CryBits.Client.Events;
 using CryBits.Client.Modules;
-using CryBits.Contracts.Dialogues;
-using CryBits.Contracts.Events;
+using CryBits.Gameplay.Shared.Dialogues;
+using CryBits.Gameplay.Shared.Events;
 
 namespace CryBits.Client.Dialogues;
 

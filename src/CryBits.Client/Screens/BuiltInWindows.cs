@@ -1,4 +1,5 @@
-using CryBits.Contracts.Effects;
+using CryBits.Gameplay.Shared.Registration;
+using CryBits.Gameplay.Shared.Effects;
 using CryBits.Client.Combat;
 using CryBits.Client.Dialogues;
 using CryBits.Client.Equipment;
@@ -13,7 +14,7 @@ using CryBits.Client.Spells;
 using CryBits.Client.Statuses;
 using CryBits.Client.Trade;
 using CryBits.Client.Events;
-using CryBits.Contracts.Spells;
+using CryBits.Gameplay.Shared.Spells;
 using CryBits.Client.Modules;
 using CryBits.Client.Screens.Hud;
 using CryBits.Client.Screens.KeyBindings;

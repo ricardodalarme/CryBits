@@ -1,4 +1,4 @@
-using CryBits.Contracts.Statuses;
+using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Client.Combat;
 using CryBits.Client.Screens;
 using CryBits.Client.Interface;

@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Client.Modules;
 using CryBits.Content.Catalogs;
 using CryBits.Contracts.Modules;
@@ -57,7 +58,7 @@ public sealed class ServerModuleLoadingTests : IDisposable
         Assert.True(model.Commands.Contains(typeof(Mine)));
         Assert.True(model.Events.Contains(typeof(Mined)));
         Assert.True(model.Server().HasSystem<MiningSystem>());
-        Assert.True(model.Server().HasSystem<CryBits.Simulation.Movement.MovementSystem>());
+        Assert.True(model.Server().HasSystem<CryBits.Gameplay.Server.Movement.MovementSystem>());
         Assert.Equal(25, Assert.Single(definitions.Get<OreDefinition>().Items).Experience);
         Assert.Contains(
             model.Warnings,

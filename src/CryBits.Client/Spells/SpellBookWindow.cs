@@ -1,14 +1,13 @@
-using CryBits.Client.Inventory;
-using CryBits.Client.Screens;
-using CryBits.Contracts.Spells;
-using System.Globalization;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
+using CryBits.Client.Inventory;
+using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using CryBits.Rendering.Views;
+using CryBits.Gameplay.Shared.Spells;
 using Microsoft.Xna.Framework.Input;
+using System.Globalization;
 
 namespace CryBits.Client.Spells;
 

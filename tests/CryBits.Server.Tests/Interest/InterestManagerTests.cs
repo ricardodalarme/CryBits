@@ -1,6 +1,6 @@
-using CryBits.Contracts.Ai;
+using CryBits.Gameplay.Shared.Ai;
 using CryBits.Contracts.Movement;
-using CryBits.Contracts.Spawning;
+using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -24,8 +24,8 @@ public sealed class InterestManagerTests
     public void A_hidden_npc_is_left_out_for_the_player_who_hid_it()
     {
         var zone = InterestTestKit.NewZone(InterestTestKit.ZoneAId);
-        zone.World.Components.Register<NpcState>(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Ai.NpcState>());
-        zone.World.Components.Register<HiddenNpcs>(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Spawning.HiddenNpcs>());
+        zone.World.Components.Register<NpcState>(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Ai.NpcState>());
+        zone.World.Components.Register<HiddenNpcs>(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Spawning.HiddenNpcs>());
         var manager = new InterestManager();
         _ = manager.RegisterZone(zone);
         var kind = new ContentId<NpcDefinition>(Guid.Parse("55555555-5555-5555-5555-555555555555"));

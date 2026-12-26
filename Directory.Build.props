@@ -29,7 +29,7 @@
   </PropertyGroup>
 
   <!-- Authoritative code is replayed, so the calls that would break a replay do not compile in it. -->
-  <ItemGroup Condition="'$(MSBuildProjectName)' == 'CryBits.Content' Or '$(MSBuildProjectName)' == 'CryBits.Contracts' Or '$(MSBuildProjectName)' == 'CryBits.Simulation'">
+  <ItemGroup Condition="'$(MSBuildProjectName)' == 'CryBits.Content' Or '$(MSBuildProjectName)' == 'CryBits.Contracts' Or '$(MSBuildProjectName)' == 'CryBits.Simulation' Or '$(MSBuildProjectName)' == 'CryBits.Gameplay.Shared' Or '$(MSBuildProjectName)' == 'CryBits.Gameplay.Server'">
     <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
     <AdditionalFiles Include="$(MSBuildThisFileDirectory)src/BannedSymbols.txt" />
   </ItemGroup>

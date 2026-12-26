@@ -1,7 +1,6 @@
 using CryBits.Content.Catalogs;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Results;
-using CryBits.Simulation.Effects;
 using CryBits.Server.Composition;
 using Microsoft.Extensions.Logging;
 

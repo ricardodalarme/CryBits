@@ -1,6 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Simulation.Trade;
+using CryBits.Gameplay.Server.Trade;
 using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Persistence;

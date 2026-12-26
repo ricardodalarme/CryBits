@@ -1,6 +1,6 @@
 using CryBits.Client.Events;
 using CryBits.Client.Modules;
-using CryBits.Contracts.Shops;
+using CryBits.Gameplay.Shared.Shops;
 
 namespace CryBits.Client.Shops;
 

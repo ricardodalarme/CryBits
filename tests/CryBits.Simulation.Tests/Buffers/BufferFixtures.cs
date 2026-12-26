@@ -1,5 +1,5 @@
 using CryBits.Contracts.Movement;
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Contracts.Components;
@@ -39,7 +39,7 @@ internal static class BufferTestKit
     {
         var world = new World();
         world.Components.Register<Position>(ComponentId.Position);
-        world.Components.Register<VitalPools>(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>());
+        world.Components.Register<VitalPools>(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>());
         world.Components.Register<BufferPing>(200);
         world.Components.Register<BufferPong>(201);
         return world;

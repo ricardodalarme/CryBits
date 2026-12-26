@@ -1,10 +1,10 @@
-using CryBits.Content;
-using CryBits.Contracts.Modules;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
 using CryBits.Content.Pipeline.Folders;
+using CryBits.Contracts.Modules;
+using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Registration;
 
 namespace CryBits.Editor.Folders;
 

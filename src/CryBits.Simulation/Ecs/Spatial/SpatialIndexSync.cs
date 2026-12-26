@@ -1,8 +1,6 @@
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Ecs.Spatial;
 
 namespace CryBits.Simulation.Ecs.Spatial;
 
@@ -23,7 +21,7 @@ namespace CryBits.Simulation.Ecs.Spatial;
 /// from <see cref="ZoneSpatialIndex.Move"/>.
 /// </para>
 /// </remarks>
-internal static class SpatialIndexSync
+public static class SpatialIndexSync
 {
     /// <summary>
     /// Whether an entity is already present in the chunk bucket of a position.
@@ -33,7 +31,7 @@ internal static class SpatialIndexSync
     /// <param name="map">The map of the position to probe.</param>
     /// <param name="tile">The tile of the position to probe.</param>
     /// <returns><see langword="true"/> when the entity is indexed at that map and chunk.</returns>
-    internal static bool IsIndexed(
+    public static bool IsIndexed(
         ZoneSpatialIndex spatial,
         EntityHandle handle,
         MapId map,
@@ -66,7 +64,7 @@ internal static class SpatialIndexSync
     /// <see cref="CryBits.Contracts.Movement.MovementState"/> component and therefore block
     /// their tile; every other positioned entity is indexed as non-collidable.
     /// </remarks>
-    internal static void Reconcile(
+    public static void Reconcile(
         World world,
         ZoneSpatialIndex spatial,
         EntityHandle handle,

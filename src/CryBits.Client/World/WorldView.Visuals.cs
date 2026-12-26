@@ -1,13 +1,12 @@
-using CryBits.Contracts.Spells;
 using CryBits.Client.Events;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Shared.Spells;
 using CryBits.Rendering.Camera;
 using CryBits.Rendering.DrawLists;
-using CryBits.Rendering.Scenes;
 using CryBits.Rendering.Effects;
+using CryBits.Rendering.Scenes;
 using CryBits.Rendering.Views;
 
 namespace CryBits.Client.World;

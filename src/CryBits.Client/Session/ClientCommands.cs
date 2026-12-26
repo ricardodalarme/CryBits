@@ -1,18 +1,18 @@
-using CryBits.Contracts.Chat;
-using CryBits.Contracts.Combat;
-using CryBits.Contracts.Dialogues;
-using CryBits.Contracts.Equipment;
-using CryBits.Contracts.Events;
-using CryBits.Contracts.GroundItems;
-using CryBits.Contracts.Hotbar;
-using CryBits.Contracts.Inventory;
+using CryBits.Gameplay.Shared.Chat;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Dialogues;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Events;
+using CryBits.Gameplay.Shared.GroundItems;
+using CryBits.Gameplay.Shared.Hotbar;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Contracts.Movement;
-using CryBits.Contracts.Party;
-using CryBits.Contracts.Progression;
-using CryBits.Contracts.Shops;
-using CryBits.Contracts.Statuses;
-using CryBits.Contracts.Trade;
-using CryBits.Contracts.Spells;
+using CryBits.Gameplay.Shared.Party;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Shops;
+using CryBits.Gameplay.Shared.Statuses;
+using CryBits.Gameplay.Shared.Trade;
+using CryBits.Gameplay.Shared.Spells;
 using CryBits.Client.Commands;
 using CryBits.Client.Connection;
 using CryBits.Client.Events;
@@ -142,7 +142,7 @@ public sealed class ClientCommands : ICommandSink
         }
 
         return await SendModuleCommandAsync(
-            new SendChat(CryBits.Contracts.Chat.ChatChannel.Local, message, string.Empty),
+            new SendChat(CryBits.Gameplay.Shared.Chat.ChatChannel.Local, message, string.Empty),
             cancellationToken).ConfigureAwait(false);
     }
 

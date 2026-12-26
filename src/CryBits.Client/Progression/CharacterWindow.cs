@@ -1,6 +1,6 @@
 using CryBits.Client.Inventory;
 using CryBits.Client.Screens;
-using CryBits.Contracts.Characters;
+using CryBits.Gameplay.Shared.Characters;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Content.Definitions;

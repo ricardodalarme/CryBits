@@ -24,6 +24,8 @@
     <ProjectReference Include="../../src/CryBits.Contracts/CryBits.Contracts.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../src/CryBits.Core/CryBits.Core.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../src/CryBits.Editor/CryBits.Editor.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/CryBits.Gameplay.Server/CryBits.Gameplay.Server.csproj" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="../../src/CryBits.Gameplay.Shared/CryBits.Gameplay.Shared.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../src/CryBits.Networking/CryBits.Networking.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../src/CryBits.Persistence/CryBits.Persistence.csproj" ReferenceOutputAssembly="false" />
     <ProjectReference Include="../../src/CryBits.Networking/CryBits.Networking.csproj" ReferenceOutputAssembly="false" />

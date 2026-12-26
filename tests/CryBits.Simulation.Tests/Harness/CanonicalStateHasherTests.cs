@@ -1,4 +1,4 @@
-using CryBits.Contracts.Inventory;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Contracts.Movement;
 using CryBits.Content.Definitions;
 using CryBits.Core.Hashing;
@@ -7,7 +7,7 @@ using CryBits.Core.Math;
 using CryBits.Contracts.Components;
 using CryBits.Simulation.Ecs;
 using CryBits.Testing.Hashing;
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Simulation.Tests.Harness;
 
@@ -98,13 +98,13 @@ public sealed class CanonicalStateHasherTests
         {
             world.Components.Register<Position>(ComponentId.Position);
             world.Components.Register<MovementState>(ComponentId.Movement);
-            world.Components.Register<VitalPools>(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>());
+            world.Components.Register<VitalPools>(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>());
             world.Components.Register<InventoryState>(ComponentId.Inventory);
         }
         else
         {
             world.Components.Register<InventoryState>(ComponentId.Inventory);
-            world.Components.Register<VitalPools>(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>());
+            world.Components.Register<VitalPools>(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>());
             world.Components.Register<MovementState>(ComponentId.Movement);
             world.Components.Register<Position>(ComponentId.Position);
         }

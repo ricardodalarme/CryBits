@@ -1,7 +1,8 @@
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Contracts.Modules;
-using CryBits.Contracts.Combat;
+using CryBits.Gameplay.Shared.Combat;
 using CryBits.Contracts.Movement;
-using CryBits.Simulation.Chat;
+using CryBits.Gameplay.Server.Chat;
 using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
@@ -23,7 +24,7 @@ using CryBits.Server.Tests.Integration;
 using CryBits.Server.Tests.Replication;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Snapshots;
+using CryBits.Gameplay.Server.Snapshots;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -825,10 +826,10 @@ public sealed class AdminCommandsTests
         EntityHandle player = ReplicationTestKit.NewPlayer(zone, 10, 10, "Alice", key);
         var boundary = new BuffersPhaseBoundary(zone.World);
         boundary.Commands.Add(
-            new CryBits.Contracts.Chat.ChatCommand(
+            new CryBits.Gameplay.Shared.Chat.ChatCommand(
                 player,
                 1,
-                CryBits.Contracts.Chat.ChatChannel.Global,
+                CryBits.Gameplay.Shared.Chat.ChatChannel.Global,
                 CryBits.Core.Collections.FixedString256.From("hello"),
                 default));
         zone.BeginTick(new CryBits.Core.Time.Tick(1), content);
@@ -849,7 +850,7 @@ public sealed class AdminCommandsTests
         boundary.Events.EndPhase();
         zone.EndTick();
         return (
-            boundary.Events.Read<CryBits.Contracts.Chat.ChatMessageEvent>().Length,
+            boundary.Events.Read<CryBits.Gameplay.Shared.Chat.ChatMessageEvent>().Length,
             boundary.Events.Read<CryBits.Contracts.Common.CommandRejectedEvent>().Length);
     }
 
@@ -882,7 +883,7 @@ public sealed class AdminCommandsTests
 
     private sealed class NullSnapshotSink : ICharacterSnapshotSink
     {
-        public bool TryEnqueue(in CryBits.Simulation.Snapshots.CharacterSnapshot snapshot) => true;
+        public bool TryEnqueue(in CryBits.Gameplay.Server.Snapshots.CharacterSnapshot snapshot) => true;
     }
 
     private sealed class ScriptedReloadSource : IContentReloadSource

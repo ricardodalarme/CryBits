@@ -5,7 +5,7 @@ using CryBits.Core.Math;
 namespace CryBits.Contracts.Common;
 
 /// <summary>
-/// Argument validation shared by the command contracts.
+/// Argument validation shared by the command contracts, built-in and of games. Call it from a command's constructor.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -21,7 +21,7 @@ namespace CryBits.Contracts.Common;
 /// rejection via <see cref="CommandValidation.ToRejection"/>, and continues.
 /// </para>
 /// </remarks>
-internal static class CommandGuard
+public static class CommandGuard
 {
     /// <summary>Rejects the reserved zero client sequence.</summary>
     /// <param name="sequence">The client command sequence.</param>

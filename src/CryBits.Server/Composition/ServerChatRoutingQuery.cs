@@ -1,7 +1,7 @@
-using CryBits.Contracts.Chat;
-using CryBits.Simulation.Chat;
-using CryBits.Simulation.Party;
-using CryBits.Simulation.Trade;
+using CryBits.Gameplay.Shared.Chat;
+using CryBits.Gameplay.Server.Chat;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Trade;
 using CryBits.Core.Ids;
 
 namespace CryBits.Server.Composition;

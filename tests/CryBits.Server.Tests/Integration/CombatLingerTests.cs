@@ -1,9 +1,9 @@
-using CryBits.Contracts.Vitals;
-using CryBits.Simulation.Party;
+using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Gameplay.Server.Party;
 using CryBits.Core.Ids;
 using CryBits.Server.Sessions;
 using CryBits.Core.Time;
-using CryBits.Contracts.Combat;
+using CryBits.Gameplay.Shared.Combat;
 
 namespace CryBits.Server.Tests.Integration;
 

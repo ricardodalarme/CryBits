@@ -1,6 +1,7 @@
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Contracts.Modules;
-using CryBits.Contracts.Combat;
-using CryBits.Simulation.Party;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Server.Party;
 using CryBits.Networking.Versioning;
 using System.Buffers;
 using System.Collections.Immutable;
@@ -32,11 +33,11 @@ using CryBits.Server.Ticking;
 using CryBits.Server.World;
 using CryBits.Server.Tests.Replication;
 using CryBits.Simulation.Scheduling;
-using CryBits.Simulation.Snapshots;
+using CryBits.Gameplay.Server.Snapshots;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Server.Tests.Integration;
 

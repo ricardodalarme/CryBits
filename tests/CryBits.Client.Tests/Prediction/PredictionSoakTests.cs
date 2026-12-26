@@ -1,7 +1,7 @@
-using CryBits.Simulation.Registration;
-using CryBits.Contracts.Characters;
+using CryBits.Gameplay.Server.Registration;
+using CryBits.Gameplay.Shared.Characters;
 using CryBits.Contracts.Movement;
-using CryBits.Simulation.Movement;
+using CryBits.Gameplay.Server.Movement;
 using System.Collections.Immutable;
 using CryBits.Client.Commands;
 using CryBits.Client.Prediction;
@@ -22,7 +22,7 @@ using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 
 namespace CryBits.Client.Tests.Prediction;

@@ -350,6 +350,7 @@
           "CryBits.Content.Pipeline": "[1.0.0, )",
           "CryBits.Contracts": "[1.0.0, )",
           "CryBits.Core": "[1.0.0, )",
+          "CryBits.Gameplay.Shared": "[1.0.0, )",
           "CryBits.Rendering": "[1.0.0, )",
           "Microsoft.Extensions.DependencyInjection": "[11.0.1, )",
           "Nox.Avalonia": "[1.1.1, )",
@@ -358,7 +359,7 @@
           "bodong.Avalonia.PropertyGrid": "[12.2.1, )"
         }
       },
-      "crybits.rendering": {
+      "crybits.gameplay.shared": {
         "type": "Project",
         "dependencies": {
           "CryBits.Content": "[1.0.0, )",
@@ -366,10 +367,20 @@
           "CryBits.Core": "[1.0.0, )"
         }
       },
+      "crybits.rendering": {
+        "type": "Project",
+        "dependencies": {
+          "CryBits.Content": "[1.0.0, )",
+          "CryBits.Contracts": "[1.0.0, )",
+          "CryBits.Core": "[1.0.0, )",
+          "CryBits.Gameplay.Shared": "[1.0.0, )"
+        }
+      },
       "mining.shared": {
         "type": "Project",
         "dependencies": {
-          "CryBits.Contracts": "[1.0.0, )"
+          "CryBits.Contracts": "[1.0.0, )",
+          "CryBits.Gameplay.Shared": "[1.0.0, )"
         }
       },
       "Avalonia": {

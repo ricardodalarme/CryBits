@@ -1,6 +1,7 @@
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Contracts.Modules.Wire;
 using CryBits.Contracts.Modules;
-using CryBits.Contracts.Combat;
+using CryBits.Gameplay.Shared.Combat;
 using CryBits.Contracts;
 using System.Buffers;
 using System.Globalization;
@@ -25,7 +26,7 @@ using CryBits.Server.Sessions;
 using CryBits.Server.Snapshots;
 using CryBits.Server.Ticking;
 using CryBits.Server.World;
-using CryBits.Simulation.Party;
+using CryBits.Gameplay.Server.Party;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;

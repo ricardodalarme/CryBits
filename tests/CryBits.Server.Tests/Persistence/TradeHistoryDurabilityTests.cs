@@ -1,6 +1,6 @@
-using CryBits.Contracts.Inventory;
-using CryBits.Simulation.History;
-using CryBits.Simulation.Trade;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Server.History;
+using CryBits.Gameplay.Server.Trade;
 using CryBits.Core.History;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;

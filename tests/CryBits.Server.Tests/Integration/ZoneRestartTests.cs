@@ -1,5 +1,5 @@
-using CryBits.Contracts.Inventory;
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Server.Sessions;
@@ -74,7 +74,7 @@ public sealed class ZoneRestartTests
         var owner = TestData.Character();
         var item = owner.State.Inventory[0].Item;
         var groundKey = new EntityKey(Guid.CreateVersion7());
-        var drop = new CryBits.Simulation.GroundItems.ItemDropCustody(
+        var drop = new CryBits.Gameplay.Server.GroundItems.ItemDropCustody(
             TestData.Zone,
             groundKey,
             IngressTestKit.PlayerKey,

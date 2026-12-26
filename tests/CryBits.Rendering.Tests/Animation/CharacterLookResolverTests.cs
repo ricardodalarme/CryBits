@@ -300,7 +300,7 @@ public sealed class CharacterLookResolverTests
                         entity.Appearance,
                         null)
                     {
-                        Components = [new CryBits.Contracts.Characters.PlayerProfile(CryBits.Core.Collections.FixedString64.From("Aria"), Class, 0)],
+                        Components = [new CryBits.Gameplay.Shared.Characters.PlayerProfile(CryBits.Core.Collections.FixedString64.From("Aria"), Class, 0)],
                     }),
             ],
             updates: [],
@@ -464,7 +464,7 @@ public sealed class CharacterLookResolverTests
                         null)
                     {
                         Components = profile is { } named
-                            ? [new CryBits.Contracts.Characters.PlayerProfile(CryBits.Core.Collections.FixedString64.From(named.Name), named.Class, 0)]
+                            ? [new CryBits.Gameplay.Shared.Characters.PlayerProfile(CryBits.Core.Collections.FixedString64.From(named.Name), named.Class, 0)]
                             : [],
                         Equipment = equipment,
                     }),

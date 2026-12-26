@@ -1,4 +1,4 @@
-using CryBits.Contracts.Maps;
+using CryBits.Gameplay.Shared.Maps;
 using CryBits.Contracts.Movement;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;

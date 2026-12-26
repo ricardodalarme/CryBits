@@ -1,11 +1,11 @@
-using CryBits.Client.Content;
-using CryBits.Contracts.Modules;
-using CryBits.Content.Catalogs;
 using CryBits.Content.Assets;
 using CryBits.Content.Bundles;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Reading;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Rendering.Assets;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;

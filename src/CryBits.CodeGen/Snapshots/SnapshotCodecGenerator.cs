@@ -1,8 +1,7 @@
-using System.Collections.Immutable;
-using System.Linq;
-using System.Text;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
+using System.Collections.Immutable;
+using System.Text;
 
 namespace CryBits.CodeGen.Snapshots;
 
@@ -27,10 +26,10 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
     [
         ("CryBits.Contracts.Movement.Position", ["Tile", "World", "Facing"]),
         ("CryBits.Contracts.Movement.MovementState", ["Heading", "Mode", "Moving"]),
-        ("CryBits.Contracts.Characters.Appearance", ["Sprite", "Palette", "Gender", "Hair", "Body", "Look"]),
-        ("CryBits.Contracts.Inventory.InventoryState", ["Capacity", "Slots"]),
-        ("CryBits.Contracts.Equipment.EquipmentState", ["Slots"]),
-        ("CryBits.Contracts.Progression.ProgressionState", ["Experience", "Level", "StatPoints", "Strength", "Endurance", "Intelligence", "Agility", "Will", "CustomStats"]),
+        ("CryBits.Gameplay.Shared.Characters.Appearance", ["Sprite", "Palette", "Gender", "Hair", "Body", "Look"]),
+        ("CryBits.Gameplay.Shared.Inventory.InventoryState", ["Capacity", "Slots"]),
+        ("CryBits.Gameplay.Shared.Equipment.EquipmentState", ["Slots"]),
+        ("CryBits.Gameplay.Shared.Progression.ProgressionState", ["Experience", "Level", "StatPoints", "Strength", "Endurance", "Intelligence", "Agility", "Will", "CustomStats"]),
     ];
 
     private sealed class GenerationModel(
@@ -127,22 +126,22 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
         #nullable enable
 
         using CryBits.Content.Definitions;
-        using CryBits.Contracts.Ai;
-        using CryBits.Contracts.Characters;
-        using CryBits.Contracts.Chat;
-        using CryBits.Contracts.Combat;
-        using CryBits.Contracts.Equipment;
-        using CryBits.Contracts.Events;
-        using CryBits.Contracts.GroundItems;
-        using CryBits.Contracts.Hotbar;
-        using CryBits.Contracts.Inventory;
-        using CryBits.Contracts.Maps;
+        using CryBits.Gameplay.Shared.Ai;
+        using CryBits.Gameplay.Shared.Characters;
+        using CryBits.Gameplay.Shared.Chat;
+        using CryBits.Gameplay.Shared.Combat;
+        using CryBits.Gameplay.Shared.Equipment;
+        using CryBits.Gameplay.Shared.Events;
+        using CryBits.Gameplay.Shared.GroundItems;
+        using CryBits.Gameplay.Shared.Hotbar;
+        using CryBits.Gameplay.Shared.Inventory;
+        using CryBits.Gameplay.Shared.Maps;
         using CryBits.Contracts.Movement;
-        using CryBits.Contracts.Progression;
-        using CryBits.Contracts.Quests;
-        using CryBits.Contracts.Spawning;
-        using CryBits.Contracts.Statuses;
-        using CryBits.Contracts.Vitals;
+        using CryBits.Gameplay.Shared.Progression;
+        using CryBits.Gameplay.Shared.Quests;
+        using CryBits.Gameplay.Shared.Spawning;
+        using CryBits.Gameplay.Shared.Statuses;
+        using CryBits.Gameplay.Shared.Vitals;
         using CryBits.Core.Collections;
         using CryBits.Core.Ids;
         using CryBits.Networking.Snapshots;

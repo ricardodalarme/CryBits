@@ -1,9 +1,9 @@
-using CryBits.Contracts.Equipment;
-using CryBits.Contracts.Inventory;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Core.Ids;
 using CryBits.Persistence.Models;
 using CryBits.Server.History;
-using CryBits.Simulation.Trade;
+using CryBits.Gameplay.Server.Trade;
 using Microsoft.Extensions.Logging;
 using System.Globalization;
 

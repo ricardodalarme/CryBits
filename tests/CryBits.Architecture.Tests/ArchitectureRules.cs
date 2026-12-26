@@ -23,15 +23,19 @@ public sealed class ArchitectureRules
             ["CryBits.CodeGen"] = [],
             ["CryBits.Networking"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.CodeGen"],
             ["CryBits.Simulation"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts"],
-            ["CryBits.Testing"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Simulation"],
+            ["CryBits.Gameplay.Shared"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.CodeGen"],
+            ["CryBits.Gameplay.Server"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Gameplay.Shared", "CryBits.Simulation"],
+            ["CryBits.Testing"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Simulation", "CryBits.Gameplay.Shared", "CryBits.Gameplay.Server"],
             ["CryBits.Persistence"] = ["CryBits.Core", "CryBits.Content"],
-            ["CryBits.Server"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.CodeGen", "CryBits.Networking", "CryBits.Simulation", "CryBits.Persistence"],
+            ["CryBits.Server"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.CodeGen", "CryBits.Networking", "CryBits.Simulation", "CryBits.Gameplay.Shared", "CryBits.Gameplay.Server", "CryBits.Persistence"],
             ["CryBits.Server.App"] = ["CryBits.Core", "CryBits.Server"],
-            ["CryBits.Rendering"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts"],
-            ["CryBits.Client"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Networking", "CryBits.Rendering"],
+            // The one exception: Views/ReplicaEntity.cs reads built-in components until the replica reads
+            // declared components. RenderingUsesGameplayOnlyInReplicaEntity holds it to that file.
+            ["CryBits.Rendering"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Gameplay.Shared"],
+            ["CryBits.Client"] = ["CryBits.Core", "CryBits.Content", "CryBits.Contracts", "CryBits.Gameplay.Shared", "CryBits.Networking", "CryBits.Rendering"],
             ["CryBits.Client.Desktop"] = ["CryBits.Client"],
-            ["CryBits.Editor"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Pipeline", "CryBits.Contracts", "CryBits.Rendering"],
-            ["CryBits.Cli"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Pipeline", "CryBits.Contracts", "CryBits.Rendering", "CryBits.Client", "CryBits.Persistence", "CryBits.Server", "CryBits.Networking"],
+            ["CryBits.Editor"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Pipeline", "CryBits.Contracts", "CryBits.Gameplay.Shared", "CryBits.Rendering"],
+            ["CryBits.Cli"] = ["CryBits.Core", "CryBits.Content", "CryBits.Content.Pipeline", "CryBits.Contracts", "CryBits.Rendering", "CryBits.Client", "CryBits.Persistence", "CryBits.Server", "CryBits.Networking", "CryBits.Gameplay.Shared", "CryBits.Gameplay.Server"],
         };
 
     // Which projects may use each third-party stack, by the start of its assembly name.
@@ -50,6 +54,36 @@ public sealed class ArchitectureRules
 
     // The only project that may use LiteNetLib (ADR-063).
     private const string NetworkingProject = "CryBits.Networking";
+
+    private static readonly string[] ServerFilesUsingGameplay =
+    [
+        "Admin/ModerationCache.cs",
+        "Characters/CharacterSpawner.cs",
+        "Characters/ISessionPresenceSink.cs",
+        "Composition/ProductionServerZoneLayout.cs",
+        "Composition/ServerChatRoutingQuery.cs",
+        "Composition/ServerCompositionExtensions.cs",
+        "Composition/ServerGameState.cs",
+        "Composition/ServerGameplayPorts.cs",
+        "Composition/UtcGameDay.cs",
+        "History/ItemHistoryWriter.cs",
+        "History/ServerItemHistoryJournal.cs",
+        "Interest/InterestManager.cs",
+        "Persistence/CharacterEntry.cs",
+        "Persistence/CharacterSnapshotProjector.cs",
+        "Persistence/ItemLedger.cs",
+        "Persistence/JointSaves.cs",
+        "Persistence/TickCharacterPersistence.cs",
+        "Persistence/TradeLedger.cs",
+        "Replication/GameplayCommandMessageDecoder.cs",
+        "Replication/SnapshotProjection.cs",
+        "Tick/MapCopySet.cs",
+        "Tick/MapGuide.cs",
+        "Tick/PartyReplication.cs",
+        "Tick/Replicator.cs",
+        "Tick/TickLoop.cs",
+        "Variables/WorldVariablePersistenceService.cs",
+    ];
 
     [Fact]
     public void CompiledAssemblies_RespectTheBoundaries()
@@ -340,9 +374,49 @@ public sealed class ArchitectureRules
         Assert.DoesNotContain("CryBits.Client", sharedReferences);
         Assert.Contains("CryBits.Simulation", serverReferences);
         Assert.DoesNotContain("CryBits.Client", serverReferences);
+        Assert.DoesNotContain("CryBits.Gameplay.Server", sharedReferences);
+        Assert.Contains("CryBits.Gameplay.Server", serverReferences);
         Assert.Contains("CryBits.Client", clientReferences);
         Assert.DoesNotContain("CryBits.Simulation", clientReferences);
+        Assert.DoesNotContain("CryBits.Gameplay.Server", clientReferences);
         Assert.DoesNotContain("Mining.Server", clientReferences);
+    }
+
+    // Rendering draws from plain actors. Until the replica reads declared components, this one file names
+    // the built-in components.
+    [Fact]
+    public void RenderingUsesGameplayOnlyInReplicaEntity()
+    {
+        Assert.Equal(
+            ["Views/ReplicaEntity.cs"],
+            FilesNaming(FindRepositoryRoot(), "CryBits.Rendering", "Gameplay"));
+    }
+
+    // The server needs some gameplay: parties, trades and item custody. This list may only get shorter.
+    [Fact]
+    public void ServerFilesThatUseTheServerGameplay_AreTheKnownOnes()
+    {
+        string[] found = FilesNaming(FindRepositoryRoot(), "CryBits.Server", "Gameplay.Server");
+
+        Assert.True(
+            !found.Except(ServerFilesUsingGameplay).Any(),
+            "These Server files newly use Gameplay.Server. Reach it through a file that already does:"
+            + Environment.NewLine + string.Join(Environment.NewLine, found.Except(ServerFilesUsingGameplay)));
+        Assert.True(
+            !ServerFilesUsingGameplay.Except(found).Any(),
+            "These Server files no longer use Gameplay.Server. Delete them from the list:"
+            + Environment.NewLine + string.Join(Environment.NewLine, ServerFilesUsingGameplay.Except(found)));
+    }
+
+    // The files of a project whose code, comments aside, names a namespace.
+    private static string[] FilesNaming(string root, string project, string name)
+    {
+        string directory = Path.Combine(root, "src", project);
+        return SourceFiles(Project(root, project))
+            .Where(file => Regex.IsMatch(Regex.Replace(File.ReadAllText(file), "//.*", string.Empty), $@"\b{Regex.Escape(name)}(?=[.;])"))
+            .Select(file => Path.GetRelativePath(directory, file).Replace('\\', '/'))
+            .Order(StringComparer.Ordinal)
+            .ToArray();
     }
 
     [Fact]
@@ -361,6 +435,7 @@ public sealed class ArchitectureRules
             "using CryBits.Client",
             "using CryBits.Simulation",
             "using CryBits.Contracts",
+            "using CryBits.Gameplay",
         ];
 
         var failures = files

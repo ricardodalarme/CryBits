@@ -1,21 +1,21 @@
-using CryBits.Contracts.Statuses;
-using CryBits.Contracts.GroundItems;
-using CryBits.Contracts.Events;
-using CryBits.Contracts.Chat;
-using CryBits.Contracts.Trade;
-using CryBits.Contracts.Party;
-using CryBits.Contracts.Progression;
-using CryBits.Contracts.Combat;
-using CryBits.Contracts.Shops;
+using CryBits.Gameplay.Shared.Statuses;
+using CryBits.Gameplay.Shared.GroundItems;
+using CryBits.Gameplay.Shared.Events;
+using CryBits.Gameplay.Shared.Chat;
+using CryBits.Gameplay.Shared.Trade;
+using CryBits.Gameplay.Shared.Party;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Shops;
 using CryBits.Core.Time;
 using CryBits.Contracts.Modules.Wire;
-using CryBits.Contracts.Inventory;
-using CryBits.Contracts.Hotbar;
-using CryBits.Contracts.Equipment;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Hotbar;
+using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Contracts.Common;
 using CryBits.Testing;
 using CryBits.Client.Dialogues;
-using CryBits.Contracts.Dialogues;
+using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Client.Content;
 using CryBits.Client.Events;
 using CryBits.Client.Replication;
@@ -321,10 +321,10 @@ public sealed class DialogueScreenTests
                     (6 * CryBits.Core.Math.WorldUnits.PerTile) + 512,
                     CryBits.Core.Math.Direction.Down)),
                 (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
+                (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
                 (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
                     Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
-                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>(), profile),
+                (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Characters.PlayerProfile>(), profile),
                 (SnapshotComponentId.Inventory, SnapshotFactory.Inventory([])),
                 (SnapshotComponentId.Equipment, SnapshotFactory.Inventory([])));
             fixture.EnqueueSnapshot(SnapshotFactory.Encode(

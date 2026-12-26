@@ -1,4 +1,4 @@
-using CryBits.Contracts.Spells;
+using CryBits.Gameplay.Shared.Spells;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Movement.Free;

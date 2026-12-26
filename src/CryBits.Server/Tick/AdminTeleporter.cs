@@ -1,5 +1,5 @@
-using CryBits.Contracts.Combat;
-using CryBits.Contracts.Maps;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Maps;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Contracts.Movement.Free;

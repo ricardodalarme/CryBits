@@ -1,26 +1,27 @@
-using CryBits.Contracts.Dialogues;
+using CryBits.Gameplay.Shared.Registration;
+using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Contracts.Common;
 using CryBits.Testing;
-using CryBits.Contracts.Statuses;
-using CryBits.Contracts.GroundItems;
-using CryBits.Contracts.Events;
-using CryBits.Contracts.Chat;
-using CryBits.Contracts.Trade;
-using CryBits.Contracts.Party;
-using CryBits.Contracts.Progression;
-using CryBits.Contracts.Combat;
-using CryBits.Contracts.Shops;
+using CryBits.Gameplay.Shared.Statuses;
+using CryBits.Gameplay.Shared.GroundItems;
+using CryBits.Gameplay.Shared.Events;
+using CryBits.Gameplay.Shared.Chat;
+using CryBits.Gameplay.Shared.Trade;
+using CryBits.Gameplay.Shared.Party;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Shops;
 using CryBits.Client.Equipment;
 using CryBits.Client.Hotbar;
 using CryBits.Client.Inventory;
 using CryBits.Client.Shops;
-using CryBits.Contracts.Equipment;
-using CryBits.Contracts.Hotbar;
-using CryBits.Contracts.Inventory;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Hotbar;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Core.Time;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Modules.Wire;
-using CryBits.Contracts.Spells;
+using CryBits.Gameplay.Shared.Spells;
 using CryBits.Client.Content;
 using CryBits.Client.Interface;
 using CryBits.Client.Replication;
@@ -631,14 +632,14 @@ public sealed class ItemGridScreenTests
                     (6 * CryBits.Core.Math.WorldUnits.PerTile) + 512,
                     CryBits.Core.Math.Direction.Down)),
                 (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
+                (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
                 (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
                     Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
-                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>(), profile),
+                (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Characters.PlayerProfile>(), profile),
                 (SnapshotComponentId.Inventory, SnapshotFactory.Inventory(inventory)),
                 (SnapshotComponentId.Equipment, SnapshotFactory.Inventory(equipment)),
-                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Hotbar.HotbarState>(), SnapshotFactory.Hotbar(hotbar)),
-                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.CustomVitals>(), customVitals ?? new byte[14 * 2 * sizeof(int)]));
+                (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Hotbar.HotbarState>(), SnapshotFactory.Hotbar(hotbar)),
+                (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.CustomVitals>(), customVitals ?? new byte[14 * 2 * sizeof(int)]));
             fixture.EnqueueSnapshot(SnapshotFactory.Encode(
                 1,
                 keyframe: true,
@@ -711,13 +712,13 @@ public sealed class ItemGridScreenTests
                     (6 * CryBits.Core.Math.WorldUnits.PerTile) + 512,
                     CryBits.Core.Math.Direction.Down)),
                 (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
-                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
+                (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
                 (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(
                     Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
-                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Characters.PlayerProfile>(), profile),
+                (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Characters.PlayerProfile>(), profile),
                 (SnapshotComponentId.Inventory, SnapshotFactory.Inventory(inventory)),
                 (SnapshotComponentId.Equipment, SnapshotFactory.Inventory(Slots(EquipmentState.Capacity, []))),
-                (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Hotbar.HotbarState>(), SnapshotFactory.Hotbar(hotbar ?? [])));
+                (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Hotbar.HotbarState>(), SnapshotFactory.Hotbar(hotbar ?? [])));
             _sequence = 1;
             EnqueueSnapshot(SnapshotFactory.Encode(
                 1,

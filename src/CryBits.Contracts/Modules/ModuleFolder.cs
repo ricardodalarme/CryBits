@@ -169,6 +169,7 @@ public static class ModuleFolder
             "CryBits.Client",
             "CryBits.Rendering",
             "CryBits.Simulation",
+            "CryBits.Gameplay.Server",
             "CryBits.Server",
             "CryBits.Persistence");
         if (assemblies.Count == 0)

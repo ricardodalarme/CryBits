@@ -1,4 +1,4 @@
-using CryBits.Contracts.Quests;
+using CryBits.Gameplay.Shared.Quests;
 using System.Text.Json;
 using CryBits.Core.Collections;
 using CryBits.Core.Math;

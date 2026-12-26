@@ -1,8 +1,8 @@
 using CryBits.Client.Inventory;
 using CryBits.Client.Screens;
 using CryBits.Client.Spells;
-using CryBits.Contracts.Equipment;
-using CryBits.Contracts.Hotbar;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Client.Events;
 using CryBits.Client.Interface;
 using CryBits.Client.Session;

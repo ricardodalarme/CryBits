@@ -1,11 +1,4 @@
-using System.ComponentModel;
-using System.Globalization;
-using System.Text.Json;
-using System.Text.Json.Nodes;
-using CryBits.Content.Assets;
-using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Content.Pipeline.Tools;
@@ -16,7 +9,11 @@ using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
+using System.ComponentModel;
+using System.Globalization;
 using System.Reflection;
+using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace CryBits.Cli.Mcp;
 
@@ -898,6 +895,7 @@ public sealed class ContentTools(ContentSession projects)
                 root,
                 skipped.Add,
                 "CryBits.Simulation",
+                "CryBits.Gameplay.Server",
                 "CryBits.Server",
                 "CryBits.Persistence");
             foreach (var file in skipped)

@@ -1,6 +1,6 @@
 using CryBits.Client.Events;
 using CryBits.Client.Modules;
-using CryBits.Contracts.Progression;
+using CryBits.Gameplay.Shared.Progression;
 
 namespace CryBits.Client.Progression;
 

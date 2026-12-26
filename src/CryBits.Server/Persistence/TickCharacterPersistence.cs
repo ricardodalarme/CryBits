@@ -3,7 +3,7 @@ using CryBits.Core.Time;
 using CryBits.Persistence.Models;
 using CryBits.Server.History;
 using CryBits.Server.Ticking;
-using CryBits.Simulation.Snapshots;
+using CryBits.Gameplay.Server.Snapshots;
 using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Persistence;

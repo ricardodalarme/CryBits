@@ -84,7 +84,7 @@ public sealed class SnapshotCodecWireTests
         byte[] payload = Encode(
             Header(sequence: 12, baseline: 11),
             [Spawn(2, KeyTwo, EntityKind.Npc), Spawn(1, KeyOne)],
-            [Update(3, SnapshotComponentId.Mask(CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>()), (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), [9, 9]))],
+            [Update(3, SnapshotComponentId.Mask(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>()), (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), [9, 9]))],
             [Despawn(4)]);
 
         for (int split = 1; split < payload.Length; split++)

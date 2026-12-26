@@ -33,7 +33,7 @@ public sealed class ScreenBindingTests
         byte[] components = SnapshotFactory.Set(
             (1, SnapshotFactory.Position(2, 2, (2 * WorldUnits.PerTile) + 512, (2 * WorldUnits.PerTile) + 512, Direction.Down)),
             (2, SnapshotFactory.Movement()),
-            (CryBits.Contracts.Modules.RpgShared.Model.Components.NumberOf<CryBits.Contracts.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
+            (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), SnapshotFactory.Vitals(100, 50, 100, 50)),
             (3, SnapshotFactory.Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
             (99, [0x01, 0x02]),
             (5, SnapshotFactory.Inventory([(ClientContentFixture.Gold.Value, 42)])));

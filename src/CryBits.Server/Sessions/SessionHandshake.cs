@@ -1,25 +1,24 @@
-using CryBits.Networking.Versioning;
-using System.Buffers;
-using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Handshake;
 using CryBits.Networking.Messages;
-using CryBits.Networking.Security;
-using CryBits.Persistence;
-using CryBits.Server.Persistence;
+using CryBits.Networking.Versioning;
 using CryBits.Server.Admin;
 using CryBits.Server.Auth;
 using CryBits.Server.Characters;
 using CryBits.Server.Options;
+using CryBits.Server.Persistence;
 using CryBits.Server.World;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using System.Buffers;
+using System.Globalization;
 
 namespace CryBits.Server.Sessions;
 

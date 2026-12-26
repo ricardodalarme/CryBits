@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
@@ -304,7 +305,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
     }
 
     private static bool TryReadInventoryDeltaView(ReadOnlySpan<byte> body, out InventoryDeltaView delta) =>
-        TryReadInventoryDeltaView(body, CryBits.Contracts.Inventory.InventoryState.Capacity, out delta);
+        TryReadInventoryDeltaView(body, CryBits.Gameplay.Shared.Inventory.InventoryState.Capacity, out delta);
 
     private static bool TryReadInventoryDeltaView(
         ReadOnlySpan<byte> body,
@@ -379,12 +380,12 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
     private static bool TryReadBag(ReadOnlySpan<byte> body, out InventoryView inventory)
     {
         if (!TryReadInventory(body, out inventory)
-            || inventory.Slots.Length > CryBits.Contracts.Inventory.InventoryState.Capacity)
+            || inventory.Slots.Length > CryBits.Gameplay.Shared.Inventory.InventoryState.Capacity)
         {
             return false;
         }
 
-        var empty = CryBits.Contracts.Inventory.InventoryState.Capacity - inventory.Slots.Length;
+        var empty = CryBits.Gameplay.Shared.Inventory.InventoryState.Capacity - inventory.Slots.Length;
         inventory = new InventoryView([.. inventory.Slots, .. Enumerable.Repeat(InventorySlotView.Empty, empty)]);
         return true;
     }

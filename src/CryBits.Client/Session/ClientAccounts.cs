@@ -1,9 +1,9 @@
-using CryBits.Contracts.Modules;
 using CryBits.Client.Connection;
 using CryBits.Client.Login;
 using CryBits.Client.Modules;
 using CryBits.Client.Startup;
 using CryBits.Core.Hashing;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Handshake;
 using CryBits.Networking.Messages;

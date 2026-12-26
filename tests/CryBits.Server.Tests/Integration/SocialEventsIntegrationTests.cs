@@ -1,9 +1,9 @@
 using CryBits.Testing;
-using CryBits.Contracts.Characters;
-using CryBits.Contracts.Maps;
-using CryBits.Contracts.Party;
-using CryBits.Contracts.Trade;
-using CryBits.Simulation.Party;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Maps;
+using CryBits.Gameplay.Shared.Party;
+using CryBits.Gameplay.Shared.Trade;
+using CryBits.Gameplay.Server.Party;
 using System.Buffers;
 using CryBits.Core.Ids;
 using CryBits.Networking.Framing;
@@ -15,9 +15,9 @@ using CryBits.Server.Ticking;
 using CryBits.Server.Tests.Replication;
 using CryBits.Core.Collections;
 using CryBits.Core.Math;
-using CryBits.Simulation.Snapshots;
+using CryBits.Gameplay.Server.Snapshots;
 using CryBits.Simulation.Zones;
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Server.Tests.Integration;
 

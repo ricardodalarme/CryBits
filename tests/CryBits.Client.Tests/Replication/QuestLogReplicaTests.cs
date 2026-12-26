@@ -1,5 +1,5 @@
 using CryBits.Contracts.Common;
-using CryBits.Contracts.Quests;
+using CryBits.Gameplay.Shared.Quests;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;

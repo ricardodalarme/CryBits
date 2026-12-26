@@ -1,5 +1,5 @@
 using CryBits.Client.Screens;
-using CryBits.Contracts.Party;
+using CryBits.Gameplay.Shared.Party;
 using CryBits.Client.Events;
 using CryBits.Core.Ids;
 

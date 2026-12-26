@@ -1,0 +1,764 @@
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Contracts.Common;
+using CryBits.Gameplay.Shared.Dialogues;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Contracts.Movement;
+using CryBits.Gameplay.Shared.Shops;
+using CryBits.Gameplay.Shared.Statuses;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Shared.Spells;
+using CryBits.Content.Formulas;
+using CryBits.Gameplay.Server.Formulas;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Core.Determinism;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Simulation.Ecs;
+using CryBits.Contracts.Movement.Collision;
+using CryBits.Contracts.Movement.Free;
+using CryBits.Simulation.Scheduling;
+using CryBits.Gameplay.Server.Variables;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Gameplay.Server.Movement;
+using CryBits.Gameplay.Server.Statuses;
+using CryBits.Gameplay.Server.Vitals;
+
+namespace CryBits.Gameplay.Server.Combat;
+
+/// <summary>
+/// The authoritative melee combat system of a zone.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The system resolves <see cref="AttackCommand"/> requests with the integer tunables of
+/// <see cref="CryBits.Content.Rules.CombatRules"/> and a named <see cref="RandomStream.Combat"/> draw.
+/// Damage is <c>max(1, base + strength - endurance defence)</c>, multiplied by the critical multiplier
+/// on a critical hit. Every value is an <see cref="int"/> or a widened <see cref="long"/> during the
+/// intermediate steps, so the result is identical on every host.
+/// </para>
+/// <para>
+/// A successful attack writes the victim's vitals and the attacker's cooldown state and emits
+/// <see cref="DamageDealtEvent"/>. A lethal hit only reduces hit points to zero: death, loot, and
+/// experience are PostSimulation facts owned by <see cref="Death.DeathSystem"/> and the later domain
+/// packages. Rejected attacks never write the attacker's combat component, so a rejected request can
+/// neither consume nor reset the cooldown.
+/// </para>
+/// <para>
+/// A player's strength and endurance use the same derivation as the maximum vital pools: class base,
+/// allocated points, and equipment modifiers (ADR-045). An NPC keeps its authored definition stats.
+/// </para>
+/// </remarks>
+[System(
+    Name = "rpg.combat",
+    Phase = SystemPhase.Simulation,
+    Reads = [
+        typeof(NpcMind),
+        typeof(Position),
+        typeof(VitalPools),
+        typeof(AttackState),
+        typeof(ProgressionState),
+        typeof(NpcState),
+        typeof(PlayerProfile),
+        typeof(EquipmentState),
+        typeof(DialogueSession),
+        typeof(ShopSession),
+        typeof(ActiveStatuses),
+        typeof(Casting),
+    ],
+    Writes = [typeof(VitalPools), typeof(AttackState), typeof(Position), typeof(ActiveStatuses), typeof(Casting)],
+    RunsAfter = ["rpg.movement"],
+    Cadence = 1)]
+public sealed class CombatSystem : ISystem
+{
+    /// <summary>The parts-per-thousand denominator used by the combat rules.</summary>
+    public const int PerMille = 1000;
+
+    // NPC swings are not client commands; any non-zero sequence satisfies the command contract.
+    private const uint NpcSequence = 1;
+
+    // A shot advances in steps of at most a quarter tile, so none passes through a wall or a character.
+    private const int ShotStep = WorldUnits.PerTile / 4;
+    private const int ShotRadius = WorldUnits.PerTile / 2;
+
+    private readonly List<(long Distance, CryBits.Core.Ids.EntityHandle Target)> _struck = [];
+    private readonly IPartyQuery? _parties;
+    private readonly VariableStore? _variables;
+    private MapCatalogCollision? _collision;
+    private string? _formulaText;
+    private Formula? _formula;
+    private ContentSnapshot? _collisionContent;
+
+    /// <summary>Initializes the combat system.</summary>
+    /// <param name="parties">The parties, or <see langword="null"/> when the host has none.</param>
+    /// <param name="variables">The variable store for <c>var.*</c> and <c>world.*</c> in damage formulas, or <see langword="null"/>.</param>
+    public CombatSystem(IPartyQuery? parties = null, VariableStore? variables = null)
+    {
+        _parties = parties;
+        _variables = variables;
+    }
+
+    /// <inheritdoc />
+    public void Execute(in SystemContext context)
+    {
+        var world = context.World;
+        var rules = context.Content.Rules.Combat;
+        if (!ReferenceEquals(_collisionContent, context.Content))
+        {
+            _collisionContent = context.Content;
+            _collision = new MapCatalogCollision(context.Content.Maps);
+        }
+
+        // One generator per tick: every hit consumes the next draw of the tick's AttackState stream in
+        // command order. Deriving it inside the loop would replay the first draw.
+        var random = context.Random.For(context.Tick.Tick, RandomStream.Combat);
+
+        // Shots already flying move first, so a new one starts to fly on the next tick.
+        MoveShots(context, world, rules, ref random);
+
+        if (context.Commands is { } commands)
+        {
+            var pending = commands.Get<AttackCommand>();
+            for (var i = 0; i < pending.Length; i++)
+            {
+                var command = pending[i];
+                if (!TryValidate(context, world, command, rules, out var reason))
+                {
+                    EmitRejection(context, command.Actor, command.Sequence, reason);
+                    continue;
+                }
+
+                Swing(context, world, command.Actor, command.Target, rules, ref random);
+            }
+        }
+
+        foreach (var npc in world.Query<NpcState, Position>())
+        {
+            var target = world.Read<NpcState>(npc).Target;
+            if (!target.IsNone
+                && TryValidate(context, world, new AttackCommand(npc, NpcSequence, target), rules, out _))
+            {
+                Swing(context, world, npc, target, rules, ref random);
+            }
+        }
+    }
+
+    /// <summary>Validates the actor, target, range, and cooldown of an attack request.</summary>
+    private bool TryValidate(
+        in SystemContext context,
+        World world,
+        in AttackCommand command,
+        in CryBits.Content.Rules.CombatRules rules,
+        out CommandRejectionReason reason)
+    {
+        reason = CommandRejectionReason.InvalidState;
+
+        if (!world.Entities.IsAlive(command.Actor)
+            || (!command.Target.IsNone && !world.Entities.IsAlive(command.Target)))
+        {
+            reason = CommandRejectionReason.UnknownTarget;
+            return false;
+        }
+
+        if (!world.Has<Position>(command.Actor)
+            || !world.Has<VitalPools>(command.Actor)
+            || !world.Has<AttackState>(command.Actor))
+        {
+            return false;
+        }
+
+        var attackerVitals = world.Read<VitalPools>(command.Actor);
+        if (attackerVitals.IsDead)
+        {
+            return false;
+        }
+
+        if (StatusRules.HasRestriction(context.Content, world, command.Actor, StatusRestriction.CannotAttack))
+        {
+            reason = CommandRejectionReason.StatusPrevented;
+            return false;
+        }
+
+        if (!command.Target.IsNone)
+        {
+            if (StatusRules.HasRestriction(context.Content, world, command.Target, StatusRestriction.Untargetable))
+            {
+                reason = CommandRejectionReason.NotVisible;
+                return false;
+            }
+            if (!world.Has<Position>(command.Target) || !world.Has<VitalPools>(command.Target))
+            {
+                reason = CommandRejectionReason.UnknownTarget;
+                return false;
+            }
+
+            if (command.Actor == command.Target || world.Read<VitalPools>(command.Target).IsDead)
+            {
+                return false;
+            }
+
+            if (!FightRules.MayHurt(
+                context.Content, world, context.Tick, command.Actor, command.Target, _parties, out var refusal))
+            {
+                reason = refusal;
+                return false;
+            }
+
+            var attackerPosition = world.Read<Position>(command.Actor);
+            var targetPosition = world.Read<Position>(command.Target);
+            if (attackerPosition.Map != targetPosition.Map)
+            {
+                reason = CommandRejectionReason.NotVisible;
+                return false;
+            }
+
+            if (!AttackGeometry.InReach(
+                attackerPosition.World, targetPosition.World, Reach(rules, AttackOf(context, world, command.Actor))))
+            {
+                reason = CommandRejectionReason.OutOfRangeTarget;
+                return false;
+            }
+
+            if (!AttackGeometry.HasLineOfSight(
+                _collision!, attackerPosition.Map, attackerPosition.World, targetPosition.World))
+            {
+                reason = CommandRejectionReason.NotVisible;
+                return false;
+            }
+        }
+
+        var combat = world.Read<AttackState>(command.Actor);
+        var cooldown = EffectiveCooldown(combat, rules);
+        var tick = context.Tick.Tick.Value;
+
+        if (combat.LastAttackTick != 0 && tick - combat.LastAttackTick < cooldown)
+        {
+            reason = CommandRejectionReason.OnCooldown;
+            return false;
+        }
+
+        reason = CommandRejectionReason.InvalidState;
+        return true;
+    }
+
+    private void Swing(
+        in SystemContext context,
+        World world,
+        CryBits.Core.Ids.EntityHandle attacker,
+        CryBits.Core.Ids.EntityHandle aimed,
+        in CryBits.Content.Rules.CombatRules rules,
+        ref DeterministicRandom random)
+    {
+        var position = world.Read<Position>(attacker);
+        if (!aimed.IsNone)
+        {
+            var aim = world.Read<Position>(aimed).World;
+            var facing = Heading.FromVector(aim.X - position.World.X, aim.Y - position.World.Y).Facing;
+            if (facing != Direction.None && facing != position.Facing)
+            {
+                position = position with { Facing = facing };
+                using var write = world.Write<Position>(attacker);
+                write.Value = position;
+            }
+        }
+
+        var weapon = WeaponOf(context, world, attacker);
+        var profile = AttackOf(context, world, attacker);
+        ImpactCues.On(context, world, profile?.SwingVisual, attacker, attacker, swing: true);
+        if (profile is { Shape: WeaponShape.Projectile })
+        {
+            // A shot travels under the identity of the item, or of the NPC that has no item.
+            var source = weapon?.Id.Value ?? world.Read<NpcState>(attacker).Definition.Value;
+            Shoot(world, attacker, aimed, source, profile, position, rules);
+        }
+        else
+        {
+            Gather(context, world, attacker, aimed, position, profile, Reach(rules, profile));
+            var count = profile is { MaxTargets: > 0 } ? Math.Min(profile.MaxTargets, _struck.Count) : _struck.Count;
+            for (var index = 0; index < count; index++)
+            {
+                Hit(context, world, attacker, _struck[index].Target, weapon, profile, rules, ref random);
+            }
+        }
+
+        // The component keeps the recovery of the swing just made, so changing weapons does not shorten it.
+        var combat = world.Read<AttackState>(attacker);
+        using var cooldown = world.Write<AttackState>(attacker);
+        cooldown.Value = combat with
+        {
+            Target = aimed,
+            LastAttackTick = context.Tick.Tick.Value,
+            CooldownTicks = profile is { AttackTicks: > 0 } ? profile.AttackTicks : rules.AttackCooldownTicks,
+        };
+    }
+
+    /// <summary>Lists who a swing hits, the aimed target first and then the nearest.</summary>
+    private void Gather(
+        in SystemContext context,
+        World world,
+        CryBits.Core.Ids.EntityHandle attacker,
+        CryBits.Core.Ids.EntityHandle aimed,
+        in Position position,
+        WeaponProfile? profile,
+        int reach)
+    {
+        _struck.Clear();
+        var attackerIsNpc = world.Has<NpcState>(attacker);
+        foreach (var target in world.Query<Position, VitalPools>())
+        {
+            if (target == attacker || world.Read<VitalPools>(target).IsDead)
+            {
+                continue;
+            }
+
+            // The aimed target is hit whatever it is; a swing otherwise hurts only the other side.
+            if (target == aimed)
+            {
+                _struck.Add((-1, target));
+                continue;
+            }
+
+            var opponent = attackerIsNpc
+                ? Factions.MayStrike(context.Content, world, attacker, target)
+                : world.Has<NpcState>(target);
+            var other = world.Read<Position>(target);
+            if (!opponent
+                || NpcSight.Apart(world, attacker, target)
+                || other.Map != position.Map
+                || !InShape(profile?.Shape ?? WeaponShape.Arc, position, other.World, reach)
+                || StatusRules.HasRestriction(context.Content, world, target, StatusRestriction.Untargetable)
+                || !AttackGeometry.HasLineOfSight(_collision!, position.Map, position.World, other.World))
+            {
+                continue;
+            }
+
+            long x = other.World.X - position.World.X;
+            long y = other.World.Y - position.World.Y;
+            _struck.Add(((x * x) + (y * y), target));
+        }
+
+        _struck.Sort(static (left, right) => left.Distance != right.Distance
+            ? left.Distance.CompareTo(right.Distance)
+            : left.Target.Index.CompareTo(right.Target.Index));
+    }
+
+    private static bool InShape(WeaponShape shape, in Position position, WorldPosition target, int reach) => shape switch
+    {
+        WeaponShape.Line => AttackGeometry.InLine(position.World, position.Facing, target, reach),
+        WeaponShape.Circle => AttackGeometry.InReach(position.World, target, reach),
+        _ => AttackGeometry.InArc(position.World, position.Facing, target, reach),
+    };
+
+    /// <summary>Launches a weapon's shot at the aimed target, or the way the wielder faces.</summary>
+    private static void Shoot(
+        World world,
+        CryBits.Core.Ids.EntityHandle attacker,
+        CryBits.Core.Ids.EntityHandle aimed,
+        Guid source,
+        WeaponProfile profile,
+        in Position position,
+        in CryBits.Content.Rules.CombatRules rules)
+    {
+        if (!world.Has<Casting>(attacker))
+        {
+            return;
+        }
+
+        var casting = world.Read<Casting>(attacker);
+        var free = casting.FreeProjectile();
+        if (free < 0)
+        {
+            return;
+        }
+
+        long x;
+        long y;
+        if (aimed.IsNone)
+        {
+            var delta = position.Facing.Delta();
+            (x, y) = (delta.X, delta.Y);
+        }
+        else
+        {
+            var aim = world.Read<Position>(aimed).World;
+            (x, y) = (aim.X - position.World.X, aim.Y - position.World.Y);
+        }
+
+        var speed = profile.ProjectileSpeed;
+        var length = IntegerMath.Sqrt((x * x) + (y * y));
+        var (velocityX, velocityY) = length == 0 ? (0, speed) : ((int)(x * speed / length), (int)(y * speed / length));
+        using var write = world.Write<Casting>(attacker);
+        write.Value = casting.WithProjectile(free, new Projectile(
+            source,
+            EntityHandle.None,
+            position.World.X,
+            position.World.Y,
+            velocityX,
+            velocityY,
+            Reach(rules, profile) + (2 * AttackGeometry.BodyRadius),
+            1,
+            EntityHandle.None,
+            position.Map));
+    }
+
+    private void MoveShots(
+        in SystemContext context,
+        World world,
+        in CryBits.Content.Rules.CombatRules rules,
+        ref DeterministicRandom random)
+    {
+        foreach (var shooter in world.Query<Casting, Position>())
+        {
+            for (var index = 0; index < Casting.ProjectileCapacity; index++)
+            {
+                var shot = world.Read<Casting>(shooter).Projectiles[index];
+                if (shot.IsEmpty)
+                {
+                    continue;
+                }
+
+                ItemDefinition? weapon = null;
+                WeaponProfile? profile = null;
+                if (context.Content.Definitions.Items.TryGet(new ContentId<ItemDefinition>(shot.Source), out var item))
+                {
+                    (weapon, profile) = (item, item.Weapon);
+                }
+                else if (context.Content.Definitions.Npcs.TryGet(new ContentId<NpcDefinition>(shot.Source), out var npc))
+                {
+                    profile = npc.Weapon;
+                }
+                else
+                {
+                    continue;
+                }
+
+                var moved = Fly(context, world, shooter, shot, weapon, profile, rules, ref random);
+                var casting = world.Read<Casting>(shooter);
+                using var write = world.Write<Casting>(shooter);
+                write.Value = casting.WithProjectile(index, moved);
+            }
+        }
+    }
+
+    /// <summary>Moves one shot for one tick; returns an empty one when it is spent.</summary>
+    private Projectile Fly(
+        in SystemContext context,
+        World world,
+        CryBits.Core.Ids.EntityHandle shooter,
+        Projectile shot,
+        ItemDefinition? weapon,
+        WeaponProfile? profile,
+        in CryBits.Content.Rules.CombatRules rules,
+        ref DeterministicRandom random)
+    {
+        // Fight rules compare the two characters, so a shot ends when its shooter leaves the map.
+        if (profile is null || world.Read<Position>(shooter).Map != shot.Map)
+        {
+            return default;
+        }
+
+        for (var travelled = 0; travelled < profile.ProjectileSpeed && shot.Remaining > 0;)
+        {
+            var length = Math.Min(ShotStep, Math.Min(profile.ProjectileSpeed - travelled, shot.Remaining));
+            travelled += length;
+            var next = new WorldPosition(
+                shot.X + (shot.VelocityX * length / profile.ProjectileSpeed),
+                shot.Y + (shot.VelocityY * length / profile.ProjectileSpeed));
+            if (_collision!.IsBlocked(shot.Map, next.ToTile()))
+            {
+                ImpactCues.At(context, profile.ImpactVisual, shot.Map, new WorldPosition(shot.X, shot.Y), shooter);
+                return default;
+            }
+
+            shot = shot with { X = next.X, Y = next.Y, Remaining = shot.Remaining - length };
+            var struck = FirstInTheWay(context, world, shooter, shot.Map, next);
+            if (!struck.IsNone)
+            {
+                Hit(context, world, shooter, struck, weapon, profile, rules, ref random);
+                return default;
+            }
+        }
+
+        if (shot.Remaining > 0)
+        {
+            return shot;
+        }
+
+        ImpactCues.At(context, profile.ImpactVisual, shot.Map, new WorldPosition(shot.X, shot.Y), shooter);
+        return default;
+    }
+
+    private CryBits.Core.Ids.EntityHandle FirstInTheWay(
+        in SystemContext context,
+        World world,
+        CryBits.Core.Ids.EntityHandle shooter,
+        MapId map,
+        WorldPosition at)
+    {
+        var shooterIsNpc = world.Has<NpcState>(shooter);
+        var found = EntityHandle.None;
+        var closest = long.MaxValue;
+        foreach (var target in world.Query<Position, VitalPools>())
+        {
+            if (target == shooter
+                || world.Read<VitalPools>(target).IsDead
+                || !(shooterIsNpc
+                    ? Factions.MayStrike(context.Content, world, shooter, target)
+                    : world.Has<NpcState>(target) || world.Has<PlayerProfile>(target)))
+            {
+                continue;
+            }
+
+            var position = world.Read<Position>(target);
+            long x = position.World.X - at.X;
+            long y = position.World.Y - at.Y;
+            var distance = (x * x) + (y * y);
+            const long Radius = ShotRadius;
+            if (position.Map != map
+                || distance > Radius * Radius
+                || distance >= closest
+                || StatusRules.HasRestriction(context.Content, world, target, StatusRestriction.Untargetable)
+                || !FightRules.MayHurt(context.Content, world, context.Tick, shooter, target, _parties, out _))
+            {
+                continue;
+            }
+
+            (found, closest) = (target, distance);
+        }
+
+        return found;
+    }
+
+    private static int Reach(in CryBits.Content.Rules.CombatRules rules, WeaponProfile? weapon) =>
+        (int)Math.Min((weapon?.RangeTiles ?? rules.AttackRangeTiles) * (long)WorldUnits.PerTile, 64L * WorldUnits.PerTile);
+
+    private static ItemDefinition? WeaponOf(in SystemContext context, World world, CryBits.Core.Ids.EntityHandle handle)
+    {
+        if (!world.Has<EquipmentState>(handle))
+        {
+            return null;
+        }
+
+        var weapon = world.Read<EquipmentState>(handle).Get(EquipmentSlot.Weapon);
+        return !weapon.IsEmpty && context.Content.Definitions.Items.TryGet(weapon.Item, out var item) ? item : null;
+    }
+
+    // How an entity attacks: the weapon a player wears, or the way of the NPC's definition.
+    private static WeaponProfile? AttackOf(in SystemContext context, World world, CryBits.Core.Ids.EntityHandle handle) =>
+        world.Has<NpcState>(handle)
+            ? context.Content.Definitions.Npcs.TryGet(world.Read<NpcState>(handle).Definition, out var npc) ? npc.Weapon : null
+            : WeaponOf(context, world, handle)?.Weapon;
+
+    /// <summary>The damage of the game's formula, or <see langword="null"/> when it has none.</summary>
+    private long? FormulaDamage(
+        in SystemContext context,
+        World world,
+        CryBits.Core.Ids.EntityHandle attacker,
+        CryBits.Core.Ids.EntityHandle target,
+        in CryBits.Content.Rules.CombatRules rules,
+        ref DeterministicRandom random)
+    {
+        if (rules.DamageFormula is { } text)
+        {
+            if (!string.Equals(text, _formulaText, StringComparison.Ordinal))
+            {
+                _formulaText = text;
+                _ = Formula.TryParse(text, out _formula, out _);
+            }
+
+            if (_formula is { } formula)
+            {
+                var baseDamage = rules.BaseDamage;
+                var attackerKey = world.Entities.Key(attacker);
+                var variables = _variables;
+                return SimulationFormulaContext.Evaluate(
+                    formula, world, context.Content, attacker, target, ref random,
+                    parties: _parties,
+                    extraResolver: (ReadOnlySpan<char> name, out long value) =>
+                    {
+                        if (name.Equals("base", StringComparison.Ordinal))
+                        {
+                            value = baseDamage;
+                            return true;
+                        }
+
+                        if (variables is not null)
+                        {
+                            if (name.StartsWith("var.", StringComparison.Ordinal))
+                            {
+                                value = variables.GetCharacterNumber(attackerKey, name["var.".Length..].ToString());
+                                return true;
+                            }
+
+                            if (name.StartsWith("world.", StringComparison.Ordinal))
+                            {
+                                value = variables.GetWorldNumber(name["world.".Length..].ToString());
+                                return true;
+                            }
+                        }
+
+                        value = 0L;
+                        return false;
+                    }).Value;
+            }
+        }
+
+        return null;
+    }
+
+    private void Hit(
+        in SystemContext context,
+        World world,
+        CryBits.Core.Ids.EntityHandle attacker,
+        CryBits.Core.Ids.EntityHandle target,
+        ItemDefinition? weapon,
+        WeaponProfile? attack,
+        in CryBits.Content.Rules.CombatRules rules,
+        ref DeterministicRandom random)
+    {
+        var damageType = weapon?.DamageType;
+        var formula = FormulaDamage(context, world, attacker, target, rules, ref random);
+        var input = DamageResolver.CreateInput(
+            context.Content,
+            world,
+            attacker,
+            target,
+            (int)Math.Clamp(formula ?? rules.BaseDamage, 0, int.MaxValue),
+            damageType,
+            periodic: false);
+        if (formula is null)
+        {
+            var magical = input.Category == DamageCategory.Magical;
+            input = input with
+            {
+                UsePrecomputedBase = false,
+                AttackStat = StatOf(context, world, attacker, magical ? CombatStat.Intelligence : CombatStat.Strength),
+                DefenseStat = StatOf(context, world, target, magical ? CombatStat.Will : CombatStat.Endurance),
+            };
+        }
+
+        var resolved = DamageResolver.Resolve(in input, in rules, ref random);
+        if (attack is { DamagePercent: not 100 } profile && resolved.FinalDamage > 0)
+        {
+            var share = Math.Clamp(resolved.FinalDamage * (long)profile.DamagePercent / 100, 1, int.MaxValue);
+            resolved = resolved with { FinalDamage = (int)share };
+        }
+
+        DamageResolver.ApplyToTarget(world, target, in resolved);
+
+        var commands = context.Commands;
+        Action<Requests.EffectRequest>? enqueue = commands is not null ? req => commands.Add(req) : null;
+        StatusRules.ClearByTrigger(context.Content, world, context.Tick.Tick, attacker, StatusEndTrigger.Attack, enqueue, context.Events);
+
+        var landed = resolved.Outcome is not (HitOutcome.Miss or HitOutcome.Dodge);
+        if (landed && resolved.FinalDamage > 0)
+        {
+            StatusRules.ClearByTrigger(context.Content, world, context.Tick.Tick, target, StatusEndTrigger.Damage, enqueue, context.Events);
+        }
+
+        if (landed)
+        {
+            StatusRules.EnqueueCombatHookEffects(context.Content, world, attacker, target, onHit: true, context.Commands);
+            StatusRules.EnqueueCombatHookEffects(context.Content, world, target, attacker, onHit: false, context.Commands);
+        }
+
+        FightRules.RecordHit(context.Content, world, context.Tick, attacker, target);
+        if (landed)
+        {
+            ImpactCues.On(
+                context, world, attack?.ImpactVisual, target, attacker,
+                onBlow: attack is not { Shape: WeaponShape.Projectile });
+        }
+
+        DamageResolver.Emit(
+            context.Events,
+            attacker,
+            target,
+            context.Tick.Tick,
+            in resolved,
+            attack is { Shape: WeaponShape.Projectile } ? DamageSource.Shot : DamageSource.Swing);
+    }
+
+    private enum CombatStat
+    {
+        Strength,
+        Intelligence,
+        Endurance,
+        Will,
+    }
+
+    /// <summary>Resolves an entity's effective attribute from its class, progression, equipment, or NPC definition.</summary>
+    private static int StatOf(in SystemContext context, World world, CryBits.Core.Ids.EntityHandle handle, CombatStat stat)
+    {
+        if (TryEffectiveAttributes(context, world, handle, out var attributes))
+        {
+            return Pick(attributes, stat);
+        }
+
+        if (world.Has<ProgressionState>(handle))
+        {
+            var progression = world.Read<ProgressionState>(handle);
+            return stat switch
+            {
+                CombatStat.Strength => progression.Strength,
+                CombatStat.Intelligence => progression.Intelligence,
+                CombatStat.Endurance => progression.Endurance,
+                _ => progression.Will,
+            };
+        }
+
+        return world.Has<NpcState>(handle)
+            && context.Content.Definitions.Npcs.TryGet(world.Read<NpcState>(handle).Definition, out var definition)
+                ? Pick(definition.Stats, stat)
+                : 0;
+    }
+
+    private static int Pick(in StatBlock stats, CombatStat stat) => stat switch
+    {
+        CombatStat.Strength => stats.Strength,
+        CombatStat.Intelligence => stats.Intelligence,
+        CombatStat.Endurance => stats.Endurance,
+        _ => stats.Will,
+    };
+
+    /// <summary>
+    /// Resolves the single class-plus-allocated-plus-equipment derivation for a player entity.
+    /// </summary>
+    /// <param name="context">The tick context that pins the content snapshot.</param>
+    /// <param name="world">The world that owns the entity.</param>
+    /// <param name="handle">The entity whose effective attributes are resolved.</param>
+    /// <param name="attributes">The derived attributes when the entity is a player with a resolvable class.</param>
+    /// <returns>
+    /// <see langword="true"/> when the entity has a profile, progression, and resolvable class;
+    /// <see langword="false"/> for an NPC or a dangling class, so the caller keeps the existing fallback.
+    /// </returns>
+    private static bool TryEffectiveAttributes(
+        in SystemContext context,
+        World world,
+        CryBits.Core.Ids.EntityHandle handle,
+        out StatBlock attributes) =>
+        DamageResolver.TryEffectiveAttributes(context.Content, world, handle, out attributes);
+
+    /// <summary>Uses the component cooldown when a spawner set one, otherwise the rule default.</summary>
+    private static int EffectiveCooldown(in AttackState combat, in CryBits.Content.Rules.CombatRules rules) =>
+        combat.CooldownTicks > 0 ? combat.CooldownTicks : rules.AttackCooldownTicks;
+
+    /// <summary>Emits a rejection fact when the zone has an event buffer.</summary>
+    private static void EmitRejection(
+        in SystemContext context,
+        CryBits.Core.Ids.EntityHandle actor,
+        uint sequence,
+        CommandRejectionReason reason)
+    {
+        var events = context.Events;
+        if (events is null)
+        {
+            return;
+        }
+
+        events.Emit(new CommandRejectedEvent(actor, sequence, reason, context.Tick.Tick));
+    }
+}

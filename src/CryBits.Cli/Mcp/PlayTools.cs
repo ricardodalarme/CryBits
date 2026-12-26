@@ -2,7 +2,7 @@ using CryBits.Client.Dialogues;
 using CryBits.Client.Shops;
 using CryBits.Client.Trade;
 using CryBits.Contracts.Common;
-using CryBits.Contracts.Dialogues;
+using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;

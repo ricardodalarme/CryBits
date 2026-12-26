@@ -1,6 +1,6 @@
 using CryBits.Client.Events;
 using CryBits.Client.Modules;
-using CryBits.Contracts.Chat;
+using CryBits.Gameplay.Shared.Chat;
 
 namespace CryBits.Client.Chat;
 

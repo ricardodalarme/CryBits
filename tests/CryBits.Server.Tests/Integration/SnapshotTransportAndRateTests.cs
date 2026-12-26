@@ -1,5 +1,5 @@
-using CryBits.Contracts.Ai;
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Vitals;
 using System.Buffers;
 using CryBits.Client.Replication;
 using CryBits.Core.Determinism;

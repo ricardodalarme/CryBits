@@ -68,8 +68,10 @@ flowchart BT
     core["Core<br/>ids, math, time, random"]
     codegen["CodeGen<br/>C# contract generator"]
     content["Content<br/>definitions, maps, bundle"]
-    contracts["Contracts<br/>components, commands, events,<br/>module API, movement kernel"]
+    contracts["Contracts<br/>module API, wire format,<br/>position, movement kernel"]
     sim["Simulation<br/>ECS, scheduler, zones"]
+    shared["Gameplay.Shared<br/>built-in components,<br/>commands, events"]
+    rpg["Gameplay.Server<br/>built-in systems, effects,<br/>conditions, movement rules"]
     net["Networking<br/>transport, snapshots"]
     pers["Persistence"]
     server["Server"]
@@ -90,6 +92,15 @@ flowchart BT
     sim --> content
     sim --> contracts
     sim --> core
+    shared --> codegen
+    shared --> content
+    shared --> contracts
+    shared --> core
+    rpg --> content
+    rpg --> contracts
+    rpg --> core
+    rpg --> shared
+    rpg --> sim
     net --> codegen
     net --> contracts
     net --> core
@@ -98,10 +109,13 @@ flowchart BT
     render --> content
     render --> contracts
     render --> core
+    render --> shared
     testing --> content
     testing --> contracts
     testing --> core
     testing --> sim
+    testing --> shared
+    testing --> rpg
     server --> codegen
     server --> content
     server --> contracts
@@ -109,16 +123,20 @@ flowchart BT
     server --> net
     server --> pers
     server --> sim
+    server --> shared
+    server --> rpg
     client --> content
     client --> contracts
     client --> core
     client --> net
     client --> render
+    client --> shared
     editor --> content
     editor --> pipeline
     editor --> contracts
     editor --> core
     editor --> render
+    editor --> shared
     serverapp --> server
     clientapp --> client
     cli --> client
@@ -130,19 +148,37 @@ flowchart BT
     cli --> render
     cli --> net
     cli --> server
+    cli --> shared
+    cli --> rpg
 ```
 
 Arrows mean "depends on". Editor and client share scene building, camera and draw lists.
 The editor never loads MonoGame and never reaches networking, the server or the database.
 
 ```text
-src/       Core  Content  Content.Pipeline  Contracts  Simulation  Networking
-           Persistence  Server  Rendering  Client  Editor  CodeGen  Testing
-           Server.App  Client.Desktop  Cli
-tests/     15 test projects: 13 per area, plus EndToEnd and Architecture
+src/       Core  Content  Content.Pipeline  Contracts  Simulation  Gameplay.Shared
+           Gameplay.Server  Networking  Persistence  Server  Rendering  Client  Editor
+           CodeGen  Testing  Server.App  Client.Desktop  Cli
+tests/     17 test projects: 15 per area, plus EndToEnd and Architecture
 benchmarks/ load and micro benchmarks
 samples/   a small demo game with its example module
 ```
+
+`Contracts` and `Simulation` hold the engine. `Gameplay.Shared` and `Gameplay.Server` hold the built-in
+gameplay, in the same shape as a game's own module, so it can only use what games can use
+([ADR-088](../decisions/0088-built-in-gameplay-has-its-own-projects.md)). To decide where something goes,
+ask: would a farming game without combat still need it? If yes, it is engine. If no, it is gameplay.
+
+The compiler guards these lines:
+
+- `Contracts`, `Simulation`, `Networking` and `Persistence` never see `Gameplay.*`.
+- `Client`, `Rendering` and `Editor` never see `Gameplay.Server`.
+
+Tests guard these:
+
+- In `Rendering`, only `Views/ReplicaEntity.cs` uses `Gameplay.Shared`. It will go when the replica reads
+  declared components.
+- Only a known, shrinking list of files in `Server` uses `Gameplay.Server`.
 
 `Server.App` and `Client.Desktop` only start `Server` and `Client`. `Cli` is the `crybits` command:
 it builds and validates content, and `crybits mcp` plays the game for an AI agent, which is why
@@ -153,50 +189,6 @@ The code follows this layout ([ADR-068](../decisions/0068-from-37-projects-to-ab
 A project exists when it ships separately or when the compiler must enforce a
 boundary. Everything else is a folder.
 
-The engine ships as binaries. Game makers bring their own assets and game folder.
-
-## Next layout
-
-[ADR-088](../decisions/0088-built-in-gameplay-has-its-own-projects.md) splits the engine from the built-in gameplay. It is
-planned, not built. The sections above show today.
-
-| Project | Will hold | May use |
-|---|---|---|
-| `Contracts` | engine only: module API, wire format, position, collision | Content, Core |
-| `Simulation` | engine only: ECS, scheduler, zones, saved state, state hash | Contracts, Content, Core |
-| `Gameplay.Shared` (new) | built-in components, commands, events | Contracts, Content, Core |
-| `Gameplay.Server` (new) | built-in systems, effects, conditions, movement rules | Gameplay.Shared, Simulation, Contracts, Content, Core |
-| `Server` | clock, sessions, replication, saving, accounts | Gameplay.Server, Gameplay.Shared, Simulation, Networking, Persistence, Contracts, Content, Core |
-| `Client` | what every device shares: session, prediction, state, drawing, windows, sound, input | Gameplay.Shared, Networking, Rendering, Contracts, Content, Core |
-| `Client.Desktop` | starts the game; window size, full screen, the local server program | Client |
-
-The compiler will guard these lines:
-
-- `Contracts`, `Simulation`, `Networking`, `Rendering` and `Persistence` never see `Gameplay.*`.
-- `Client`, `Rendering` and `Editor` never see `Gameplay.Server`.
-
-Tests will guard these:
-
-- Only a known, shrinking list of files in `Server` uses `Gameplay.Server`.
-- Session, prediction and feature state in `Client` never use MonoGame or Gum.
-- `Client` holds nothing made for desktops only, so a phone could later get its own small starting project. Phones are not
-  planned before 1.0.
-
-What moves:
-
-| Today | Next |
-|---|---|
-| `Simulation`: `Ecs`, `Scheduling`, `Buffers`, `Zones`, module API | stays in `Simulation` |
-| `Simulation`: every feature folder, and `Effects`, `Conditions`, `Formulas`, `Movement` | `Gameplay.Server` |
-| `Simulation/Common` | each file goes to the feature that owns it |
-| `Contracts`: module API, wire format, position, collision and the movement kernel | stays in `Contracts` |
-| `Contracts`: components, commands and events of the features | `Gameplay.Shared` |
-| `Client`: window size, full screen, `SinglePlayer` | `Client.Desktop` |
-| `Client`: everything else | stays in `Client` |
-
-To decide where something goes, ask: would a farming game without combat still need it? If yes, it is engine. If no, it is
-gameplay.
-
 Where things go:
 
 1. Gameplay goes in a feature folder with the same name in every project.
@@ -205,6 +197,11 @@ Where things go:
 4. A namespace is the project plus the folder. A test has the same folder path as its code.
 5. A fact has one route: a saved or visible value is a declared component, a request is a command, something that happened
    is an event.
+
+The engine ships as binaries. Game makers bring their own assets and game folder.
+
+Still planned: `Client.Desktop` takes over what only a desktop has (window size, full screen, starting the local server
+program), and session, prediction and feature state in `Client` stop using MonoGame and Gum.
 
 ## Rules that do not change
 

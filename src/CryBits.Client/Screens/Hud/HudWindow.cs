@@ -1,6 +1,6 @@
 using CryBits.Client.Combat;
-using CryBits.Contracts.Chat;
-using CryBits.Contracts.Vitals;
+using CryBits.Gameplay.Shared.Chat;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Core.Ids;
 using CryBits.Client.Events;
 using CryBits.Client.Input;

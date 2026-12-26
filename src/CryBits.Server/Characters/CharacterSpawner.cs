@@ -1,20 +1,20 @@
-using CryBits.Contracts.Characters;
-using CryBits.Contracts.Chat;
-using CryBits.Contracts.Combat;
-using CryBits.Contracts.Dialogues;
-using CryBits.Contracts.Equipment;
-using CryBits.Contracts.Events;
-using CryBits.Contracts.Inventory;
-using CryBits.Contracts.Maps;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Chat;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Dialogues;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Events;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Maps;
 using CryBits.Contracts.Movement;
-using CryBits.Contracts.Progression;
-using CryBits.Contracts.Shops;
-using CryBits.Contracts.Spawning;
-using CryBits.Contracts.Statuses;
-using CryBits.Contracts.Vitals;
-using CryBits.Simulation.Death;
-using CryBits.Simulation.Events;
-using CryBits.Simulation.Party;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Shops;
+using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Shared.Statuses;
+using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Gameplay.Server.Death;
+using CryBits.Gameplay.Server.Events;
+using CryBits.Gameplay.Server.Party;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Movement.Collision;
@@ -25,12 +25,12 @@ using CryBits.Core.Math;
 using CryBits.Core.Results;
 using CryBits.Core.Time;
 using CryBits.Persistence.Models;
-using CryBits.Simulation.Variables;
+using CryBits.Gameplay.Server.Variables;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
-using CryBits.Simulation.Statuses;
-using CryBits.Simulation.Vitals;
+using CryBits.Gameplay.Server.Statuses;
+using CryBits.Gameplay.Server.Vitals;
 
 namespace CryBits.Server.Characters;
 
@@ -377,7 +377,7 @@ public sealed class CharacterSpawner : ICharacterSpawner
         foreach (var stat in spawn.State.Stats)
         {
             var index = -1;
-            for (var candidate = 0; candidate < all.Length && candidate < CryBits.Contracts.Characters.StatValues.Capacity; candidate++)
+            for (var candidate = 0; candidate < all.Length && candidate < CryBits.Gameplay.Shared.Characters.StatValues.Capacity; candidate++)
             {
                 if (string.Equals(all[candidate].Key, stat.Key, StringComparison.Ordinal))
                 {

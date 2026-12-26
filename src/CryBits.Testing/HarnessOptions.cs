@@ -1,12 +1,12 @@
-using CryBits.Simulation.GroundItems;
-using CryBits.Simulation.Party;
-using CryBits.Simulation.Trade;
+using CryBits.Gameplay.Server.GroundItems;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Trade;
 using CryBits.Content.Catalogs;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Testing.Invariants;
-using CryBits.Simulation.Snapshots;
+using CryBits.Gameplay.Server.Snapshots;
 using System.Collections.Immutable;
 
 namespace CryBits.Testing;

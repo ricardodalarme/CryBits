@@ -1,8 +1,8 @@
-using CryBits.Contracts.Spells;
+using CryBits.Gameplay.Shared.Spells;
 using CryBits.Client.Events;
 using CryBits.Client.World;
 using CryBits.Content.Definitions;
-using CryBits.Contracts.Events;
+using CryBits.Gameplay.Shared.Events;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Animation;
 using CryBits.Rendering.Views;

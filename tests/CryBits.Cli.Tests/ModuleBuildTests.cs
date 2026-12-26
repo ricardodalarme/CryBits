@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Cli.Services;
 using CryBits.Content;
 using CryBits.Content.Catalogs;

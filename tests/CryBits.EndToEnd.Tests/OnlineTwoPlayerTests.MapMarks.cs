@@ -1,4 +1,4 @@
-using CryBits.Contracts.Maps;
+using CryBits.Gameplay.Shared.Maps;
 using CryBits.Client.Events;
 using CryBits.Client.Session;
 using CryBits.Content.Definitions;
