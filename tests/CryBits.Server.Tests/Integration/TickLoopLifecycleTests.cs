@@ -1,3 +1,8 @@
+using CryBits.Simulation.Modules;
+using CryBits.Gameplay.Server.Registration;
+using CryBits.Simulation.State;
+using CryBits.Server.Admin;
+using CryBits.Server.Characters;
 using CryBits.Server.Recording;
 using CryBits.Server.Composition;
 using CryBits.Core.Ids;
@@ -172,7 +177,18 @@ public sealed class TickLoopLifecycleTests
             new ServerMetrics(),
             Microsoft.Extensions.Options.Options.Create(new ServerOptions { TickRate = 30 }),
             NullLoggerFactory.Instance,
+            tickMetrics: new TickMetrics(),
+            presence: null,
+            spawnRequests: new CharacterSpawnQueue(),
+            spawner: new CharacterSpawner(),
+            moduleEvents: new ModuleEventDispatcher(RpgServer.CreateDefaultGame()),
+            parties: null,
+            adminTeleports: new AdminTeleportQueue(),
             recorder: recorder,
-            gameDay: gameDay);
+            gameDay: gameDay,
+            claims: null,
+            variables: null,
+            states: new SavedStates([]),
+            game: RpgServer.CreateDefaultGame().Server());
     }
 }

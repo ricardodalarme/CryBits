@@ -1,4 +1,9 @@
 using CryBits.Contracts.Modules;
+using CryBits.Simulation.Buffers;
+using CryBits.Simulation.Modules;
+using CryBits.Gameplay.Server.Registration;
+using CryBits.Simulation.State;
+using CryBits.Server.Admin;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
@@ -394,12 +399,25 @@ internal sealed class RuntimeHarness : IDisposable
             Microsoft.Extensions.Options.Options.Create(
                 new ServerOptions { TickRate = 30, SnapshotRate = snapshotRate }),
             loggerFactory ?? NullLoggerFactory.Instance,
-            flowPolicy: flowPolicy,
-            tickMetrics: tickMetrics,
-            aliasCapacity: aliasCapacity,
-            eventBatchCapacity: eventBatchCapacity,
+            tickMetrics: tickMetrics ?? new TickMetrics(),
             presence: presence,
-            parties: parties);
+            spawnRequests: new CharacterSpawnQueue(),
+            spawner: new CharacterSpawner(),
+            moduleEvents: new ModuleEventDispatcher(RpgServer.CreateDefaultGame()),
+            parties: parties,
+            adminTeleports: new AdminTeleportQueue(),
+            recorder: null,
+            gameDay: null,
+            claims: null,
+            variables: null,
+            states: new SavedStates([]),
+            game: RpgServer.CreateDefaultGame().Server(),
+            tuning: new TickTuning
+            {
+                FlowPolicy = flowPolicy,
+                AliasCapacity = aliasCapacity ?? InterestManager.DefaultAliasCapacity,
+                EventBatchCapacity = eventBatchCapacity ?? TickEventAccumulator.DefaultCapacity,
+            });
 
         Readiness.Publish(Content);
     }

@@ -31,7 +31,7 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
     private readonly PartyReplication _partyReplication;
     private readonly MapGuide _mapGuide;
     private readonly SnapshotClientFlowPolicy _flowPolicy;
-    private readonly ServerModel? _game;
+    private readonly ServerModel _game;
     private readonly ServerOptions _options;
     private readonly int _aliasCapacity;
     private readonly ServerMetrics _metrics;
@@ -47,7 +47,7 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
         PartyReplication partyReplication,
         MapGuide mapGuide,
         SnapshotClientFlowPolicy flowPolicy,
-        ServerModel? game,
+        ServerModel game,
         ServerOptions options,
         int aliasCapacity,
         ServerMetrics metrics,

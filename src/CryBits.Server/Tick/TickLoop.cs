@@ -2,7 +2,6 @@ using CryBits.Gameplay.Server.Maps;
 using CryBits.Simulation.State;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Party;
-using CryBits.Gameplay.Server.Registration;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Server.Admin;
 using CryBits.Server.Characters;
@@ -122,57 +121,20 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     /// <param name="metrics">The server metrics recorder.</param>
     /// <param name="options">The server options: rate, interest radius, and shutdown budget.</param>
     /// <param name="loggerFactory">The logger factory.</param>
-    /// <param name="ingressOptions">The ingress bounds, or <see langword="null"/> for the defaults.</param>
-    /// <param name="flowPolicy">The client-flow policy, or <see langword="null"/> for the default.</param>
-    /// <param name="tickMetrics">
-    /// The tick recorder, or <see langword="null"/> when the host records no tick meter. Lag, catch-up, and
-    /// faulted-tick instruments live on it; the runtime disposes it with the graph.
-    /// </param>
-    /// <param name="aliasCapacity">
-    /// The lifetime alias budget of one observer, or <see langword="null"/> for
-    /// <see cref="InterestManager.DefaultAliasCapacity"/>. Aliases are never reused (ADR-057), so this is a
-    /// per-session budget rather than a per-tick one.
-    /// </param>
-    /// <param name="eventBatchCapacity">
-    /// The per-type capacity of each zone's whole-tick event batch, or <see langword="null"/> for
-    /// <see cref="TickEventAccumulator.DefaultCapacity"/>. A fact the capacity refuses is counted and
-    /// surfaced through <see cref="TickResult.EventsDropped"/> instead of growing the tick's memory.
-    /// </param>
-    /// <param name="presence">
-    /// The presence seam a released character is reported to, or <see langword="null"/> for none. The
-    /// composition root binds it to the party registry so a disconnected member cannot stay online in the
-    /// world-scoped party aggregate.
-    /// </param>
-    /// <param name="spawnRequests">
-    /// The bounded spawn-request queue the session actors enqueue to, or <see langword="null"/> for an
-    /// unshared queue that no session can reach.
-    /// </param>
-    /// <param name="spawner">
-    /// The spawn producer the tick thread runs, or <see langword="null"/> for a party-less producer.
-    /// </param>
-    /// <param name="moduleEvents">
-    /// The dispatcher of the game's module events, or <see langword="null"/> when the game adds none.
-    /// </param>
-    /// <param name="parties">
-    /// The world-scoped party registry the host drains for social events and party interest, or
-    /// <see langword="null"/> when the host runs no parties.
-    /// </param>
-    /// <param name="adminTeleports">
-    /// The tick-boundary administrative teleport queue, or <see langword="null"/> for an unshared queue.
-    /// </param>
+    /// <param name="tickMetrics">Lag, catch-up and faulted-tick instruments; the runtime disposes it with the graph.</param>
+    /// <param name="presence">Where a released character is reported, or <see langword="null"/> for nowhere.</param>
+    /// <param name="spawnRequests">The bounded queue the session actors ask for spawns through.</param>
+    /// <param name="spawner">The spawn producer the tick thread runs.</param>
+    /// <param name="moduleEvents">The dispatcher of the game's module events.</param>
+    /// <param name="parties">The world-scoped party registry, or <see langword="null"/> when the host runs no parties.</param>
+    /// <param name="adminTeleports">The tick-boundary administrative teleport queue.</param>
+    /// <param name="recorder">Records the simulation's inputs, or <see langword="null"/> to record nothing.</param>
     /// <param name="gameDay">The day daily quests see, or <see langword="null"/> to have none.</param>
-    /// <param name="recorder">
-    /// Records the simulation's inputs on a development server, or <see langword="null"/> to record nothing.
-    /// </param>
-    /// <param name="variables">The character variables, read for the places players died.</param>
+    /// <param name="claims">The characters held by sessions, or <see langword="null"/> when no session claims them.</param>
+    /// <param name="variables">The character variables, read for the places players died, or <see langword="null"/>.</param>
     /// <param name="states">The state that belongs to no entity, captured after every tick.</param>
-    /// <param name="claims">
-    /// The characters held by sessions, so a lingering one stays while a login loads it, or
-    /// <see langword="null"/> when no session claims characters.
-    /// </param>
-    /// <param name="game">
-    /// The game whose components clients are sent, or <see langword="null"/> for the built-in gameplay.
-    /// </param>
+    /// <param name="game">The game whose components clients are sent.</param>
+    /// <param name="tuning">Bounds and policies, or <see langword="null"/> for the defaults.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>
     /// <exception cref="ArgumentException">The declared zone layout is not usable.</exception>
@@ -190,23 +152,20 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         ServerMetrics metrics,
         IOptions<ServerOptions> options,
         ILoggerFactory loggerFactory,
-        ServerIngressOptions? ingressOptions = null,
-        SnapshotClientFlowPolicy? flowPolicy = null,
-        TickMetrics? tickMetrics = null,
-        int? aliasCapacity = null,
-        int? eventBatchCapacity = null,
-        ISessionPresenceSink? presence = null,
-        CharacterSpawnQueue? spawnRequests = null,
-        ICharacterSpawner? spawner = null,
-        ModuleEventDispatcher? moduleEvents = null,
-        PartyRegistry? parties = null,
-        AdminTeleportQueue? adminTeleports = null,
-        TickRecorder? recorder = null,
-        UtcGameDay? gameDay = null,
-        CharacterClaims? claims = null,
-        VariableStore? variables = null,
-        SavedStates? states = null,
-        ServerModel? game = null)
+        TickMetrics tickMetrics,
+        ISessionPresenceSink? presence,
+        CharacterSpawnQueue spawnRequests,
+        ICharacterSpawner spawner,
+        ModuleEventDispatcher moduleEvents,
+        PartyRegistry? parties,
+        AdminTeleportQueue adminTeleports,
+        TickRecorder? recorder,
+        UtcGameDay? gameDay,
+        CharacterClaims? claims,
+        VariableStore? variables,
+        SavedStates states,
+        ServerModel game,
+        TickTuning? tuning = null)
     {
         _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
         _metrics = metrics ?? throw new ArgumentNullException(nameof(metrics));
@@ -218,33 +177,40 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         ArgumentNullException.ThrowIfNull(snapshots);
         ArgumentNullException.ThrowIfNull(interest);
         ArgumentNullException.ThrowIfNull(loggerFactory);
+        ArgumentNullException.ThrowIfNull(tickMetrics);
+        ArgumentNullException.ThrowIfNull(spawnRequests);
+        ArgumentNullException.ThrowIfNull(spawner);
+        ArgumentNullException.ThrowIfNull(moduleEvents);
+        ArgumentNullException.ThrowIfNull(adminTeleports);
+        ArgumentNullException.ThrowIfNull(states);
+        ArgumentNullException.ThrowIfNull(game);
+        tuning ??= new TickTuning();
         ILogger logger = loggerFactory.CreateLogger<TickLoop>();
 
         var rate = _options.CreateTickRate();
         _ = _options.CreateSnapshotRate();
-        var aliases = aliasCapacity ?? InterestManager.DefaultAliasCapacity;
-        var eventBatch = eventBatchCapacity ?? TickEventAccumulator.DefaultCapacity;
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(aliases, nameof(aliasCapacity));
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(eventBatch, nameof(eventBatchCapacity));
+        var aliases = tuning.AliasCapacity;
+        var eventBatch = tuning.EventBatchCapacity;
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(aliases, nameof(tuning));
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(eventBatch, nameof(tuning));
 
         _sessions = sessions;
         _content = content;
         _interest = interest;
         _recorder = recorder;
-        _states = states ?? new SavedStates([]);
+        _states = states;
         _gameDay = gameDay;
         Func<Tick> lastTick = () => LastTick;
 
         var sends = new OutboundSends(metrics, logger, lastTick);
         _tickSessions = new TickSessions(sessions);
         Observers = new ObserverDirectory();
-        moduleEvents ??= new ModuleEventDispatcher(RpgServer.CreateDefaultGame());
         var router = new EventRouter(sessions, content, _tickSessions, Observers, sends, metrics, moduleEvents);
         _partyReplication = new PartyReplication(world, Observers, parties, router, logger);
         _mapGuide = new MapGuide(world, content, variables, parties, Observers, sends);
         Replicator = new Replicator(
             _tickSessions, Observers, interest, persistence, parties, _partyReplication, _mapGuide,
-            flowPolicy ?? SnapshotClientFlowPolicy.Default, game, _options, aliases, metrics, sends, logger);
+            tuning.FlowPolicy ?? SnapshotClientFlowPolicy.Default, game, _options, aliases, metrics, sends, logger);
         Directory = new ZoneDirectory(
             world, content, layout, interest, persistence, snapshots, Replicator, moduleEvents, _options,
             eventBatch, logger);
@@ -256,9 +222,9 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         var transfers = new ZoneTransfers(
             sessions, world, content, locations, Copies, Replicator, router, travel, transit, logger);
         var teleporter = new AdminTeleporter(
-            sessions, world, content, adminTeleports ?? new AdminTeleportQueue(), locations, logger);
+            sessions, world, content, adminTeleports, locations, logger);
         Placement = new PlayerPlacement(
-            sessions, world, content, spawnRequests ?? new CharacterSpawnQueue(), spawner ?? new CharacterSpawner(),
+            sessions, world, content, spawnRequests, spawner,
             claims, persistence, presence, recorder, Directory, Copies, locations, transfers, teleporter, Observers,
             Replicator, router, _options, lastTick, logger);
         _logger = logger;
@@ -271,7 +237,7 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
             decoder,
             router,
             rate,
-            ingressOptions,
+            tuning.Ingress,
             logger: loggerFactory.CreateLogger<ServerIngress>(),
             keyframes: Replicator,
             protocolErrors: router);

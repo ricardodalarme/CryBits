@@ -1,3 +1,7 @@
+using CryBits.Simulation.Buffers;
+using CryBits.Simulation.Modules;
+using CryBits.Gameplay.Server.Registration;
+using CryBits.Simulation.State;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
@@ -390,11 +394,19 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             Metrics,
             Microsoft.Extensions.Options.Options.Create(_options),
             _loggerFactory,
+            tickMetrics: new TickMetrics(),
             presence: new PartySessionPresence(Parties),
             spawnRequests: SpawnRequests,
             spawner: Spawner,
+            moduleEvents: new ModuleEventDispatcher(RpgServer.CreateDefaultGame()),
+            parties: null,
             adminTeleports: AdminTeleports,
-            claims: Claims);
+            recorder: null,
+            gameDay: null,
+            claims: Claims,
+            variables: null,
+            states: new SavedStates([]),
+            game: RpgServer.CreateDefaultGame().Server());
 
         if (publishContent)
         {
