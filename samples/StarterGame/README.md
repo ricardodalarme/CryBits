@@ -44,8 +44,8 @@ dotnet run --project src/CryBits.Cli -- build samples/StarterGame \
 
 The server and client load `artifacts/game/modules/*.dll` at startup. In the village, stand next
 to an ore node (one or two tiles east of the start) and press **E** to mine. See
-`samples/StarterGame/modules/MiningModule/README.md` for details. Module components are not saved or
-replicated yet (E03-06), so the mining skill resets each session.
+`samples/StarterGame/modules/MiningModule/README.md` for details. The mining skill is saved with the
+character, and a miner sees a badge above their own head.
 
 To check the client from the command line, give it a script of mouse and keyboard input. This one
 creates an account and a character and enters the world; it exits with 1 if a step does not happen:

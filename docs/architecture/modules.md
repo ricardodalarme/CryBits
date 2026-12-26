@@ -166,9 +166,18 @@ event; the server skips an event whose entity handle is not visible to that obse
 emitter refuses an envelope over the control-channel limit. The client runs the registered
 `HandleEvent` handlers and falls back to a system chat line when none is registered.
 
-A component marked `Saved = true` is saved with the character, in a section under its name. Module
-components are still not replicated (E03-06): `Owner = true` is recorded and nothing reads it yet. A
-module event that names an entity
+A component is declared once, on its struct, and saving, sending and hashing read that declaration:
+
+```csharp
+[Component("mygame.mining", Saved = true, SeenBy = Audience.Owner)]
+public readonly record struct MiningSkill(int Level, int Experience);
+```
+
+`Saved = true` keeps it with the character, in a section under its name; a `Tick` in it is saved as the
+ticks left. `SeenBy` sends it to nobody (the default), to the owning player or to everyone who sees the
+entity; the client reads the same struct (its bytes, trailing zeros left out, so the struct size is part
+of the contract). `EveryPlayer = true` gives each player an empty one at spawn. A game can have seen
+components up to number 64. A module event that names an entity
 the observer cannot alias is skipped rather than sent with `EntityHandle.None`.
 
 ## Effects

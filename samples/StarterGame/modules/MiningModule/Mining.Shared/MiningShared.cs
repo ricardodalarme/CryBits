@@ -23,7 +23,7 @@ public static class MiningContent
 /// The wait is stored as remaining ticks instead of an absolute tick, so saving and restarting on a
 /// newer server never leaves the character waiting for an old server's tick number.
 /// </remarks>
-[Component("mygame.mining", Saved = true)]
+[Component("mygame.mining", Saved = true, SeenBy = Audience.Owner)]
 public readonly record struct MiningSkill(int Level, int Experience, int CooldownTicksRemaining = 0);
 
 /// <summary>A kind of ore, one file each under <c>definitions/mygame.ore/</c>.</summary>

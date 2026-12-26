@@ -200,10 +200,7 @@ public static class CharacterSnapshotProjector
                 snapshot.ActiveStatuses.IsDefaultOrEmpty
                     ? ImmutableArray<ActiveStatusState>.Empty
                     : [.. snapshot.ActiveStatuses.Select(static s => new ActiveStatusState(
-                        s.Key, s.Caster, s.RemainingTicks, s.ShieldRemaining, s.Stacks, s.CountsOffline))],
-                snapshot.Spells.IsDefaultOrEmpty
-                    ? ImmutableArray<SpellState>.Empty
-                    : [.. snapshot.Spells.Select(static s => new SpellState(s.SpellId, s.CooldownTicks))]);
+                        s.Key, s.Caster, s.RemainingTicks, s.ShieldRemaining, s.Stacks, s.CountsOffline))]);
             return true;
         }
         catch (ArgumentException)

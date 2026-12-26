@@ -1,5 +1,7 @@
 using CryBits.Networking.Snapshots;
 using CryBits.Contracts.Components;
+using CryBits.Core.Ids;
+using CryBits.Simulation.Ecs;
 using System.Buffers;
 using System.Buffers.Binary;
 
@@ -24,6 +26,7 @@ public sealed class SnapshotComponentSetWriter
     private const int EntryHeaderSize = 4;
 
     private readonly ArrayBufferWriter<byte> _buffer = new(256);
+    private readonly ArrayBufferWriter<byte> _component = new(256);
 
     /// <summary>The changed-component mask of the entries written so far.</summary>
     public ulong Mask { get; private set; }
@@ -44,6 +47,18 @@ public sealed class SnapshotComponentSetWriter
         Mask = 0;
         BodyBytes = 0;
         Count = 0;
+    }
+
+    /// <summary>Writes a component the client reads as the struct itself.</summary>
+    /// <param name="column">The column that holds it.</param>
+    /// <param name="handle">An entity that owns it.</param>
+    public void Write(IComponentColumn column, EntityHandle handle)
+    {
+        ArgumentNullException.ThrowIfNull(column);
+        _component.ResetWrittenCount();
+        column.WriteBytes(handle, _component);
+        Begin(column.Id, _component.WrittenCount);
+        _buffer.Write(_component.WrittenSpan);
     }
 
     /// <summary>Writes a <c>Position</c> entry.</summary>
@@ -173,28 +188,12 @@ public sealed class SnapshotComponentSetWriter
         SnapshotComponentBodyCodec.WriteActiveStatuses(_buffer, value);
     }
 
-    /// <summary>Writes a <c>Spellbook</c> entry.</summary>
-    /// <param name="value">Known spells to encode.</param>
-    public void WriteSpellbook(in Spellbook value)
-    {
-        Begin(SnapshotComponentId.Spellbook, SnapshotComponentBodyCodec.SpellbookBodySize(in value));
-        SnapshotComponentBodyCodec.WriteSpellbook(_buffer, value);
-    }
-
     /// <summary>Writes an <c>Emote</c> entry.</summary>
     /// <param name="value">The animation the player started.</param>
     public void WriteEmote(in Emote value)
     {
         Begin(SnapshotComponentId.Emote, SnapshotComponentBodyCodec.EmoteBodySize(in value));
         SnapshotComponentBodyCodec.WriteEmote(_buffer, value);
-    }
-
-    /// <summary>Writes a <c>Casting</c> entry.</summary>
-    /// <param name="value">The cast and projectiles to encode.</param>
-    public void WriteCasting(in Casting value)
-    {
-        Begin(SnapshotComponentId.Casting, SnapshotComponentBodyCodec.CastingBodySize(in value));
-        SnapshotComponentBodyCodec.WriteCasting(_buffer, value);
     }
 
     /// <summary>Writes a <c>NameStyle</c> entry.</summary>

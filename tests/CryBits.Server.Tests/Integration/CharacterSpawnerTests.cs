@@ -97,7 +97,8 @@ public sealed class CharacterSpawnerTests
         record = record.WithState(
             record.State with
             {
-                Spells = [new SpellState(spell, 45)],
+                Sections = [new CryBits.Persistence.Models.ModuleSaveSection(
+                    "rpg.spellbook", 1, $$"""{"slots":[{"spell":{"value":"{{spell}}"},"readyAtTick":45}]}""")],
                 Hotbar = [new HotbarSlotState(3, new ContentId<ItemDefinition>(spell), IsSpell: true)],
             },
             record.ContentRevision,
@@ -110,7 +111,7 @@ public sealed class CharacterSpawnerTests
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Code : string.Empty);
         var book = zone.World.Read<Spellbook>(result.Value);
         var slot = book.Slots[book.IndexOf(new ContentId<SpellDefinition>(spell))];
-        Assert.True(slot.ReadyAtTick > 0);
+        Assert.Equal(45, slot.ReadyAtTick.Value);
         Assert.Equal(SlotType.Spell, zone.World.Read<HotbarState>(result.Value).Slots[3].Type);
     }
 

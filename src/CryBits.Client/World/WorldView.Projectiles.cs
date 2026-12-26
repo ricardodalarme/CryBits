@@ -1,3 +1,4 @@
+using CryBits.Core.Ids;
 using CryBits.Content.Definitions;
 using CryBits.Rendering.DrawLists;
 using CryBits.Rendering.Scenes;
@@ -17,7 +18,7 @@ internal sealed partial class WorldView
         {
             var shot = flying.Shot;
             var weapon = _lasting.Weapon(shot);
-            var sprite = _content.Definitions.Spells.TryGet(shot.Spell, out SpellDefinition? spell)
+            var sprite = _content.Definitions.Spells.TryGet(new ContentId<SpellDefinition>(shot.Source), out SpellDefinition? spell)
                 ? spell.ProjectileSprite
                 : weapon?.ProjectileSprite ?? default;
 

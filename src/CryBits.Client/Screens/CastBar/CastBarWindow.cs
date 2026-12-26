@@ -1,15 +1,15 @@
 using CryBits.Client.Interface;
-using CryBits.Rendering.Views;
+using CryBits.Contracts.Components;
 
 namespace CryBits.Client.Screens.CastBar;
 
 /// <summary>Shows the player's cast while it is being prepared.</summary>
 public sealed class CastBarWindow(ScreenContext context) : ClientWindow(context)
 {
-    private CastingView? _shown;
+    private Casting _shown;
     private ulong _tick;
 
-    private CastingView Casting => Context.Self?.Casting ?? CastingView.Empty;
+    private Casting Casting => Context.Self?.Get<Casting>() ?? default;
 
     /// <inheritdoc />
     public override bool IsOpen
@@ -36,7 +36,7 @@ public sealed class CastBarWindow(ScreenContext context) : ClientWindow(context)
     {
         var casting = Casting;
         var tick = casting.IsCasting ? Context.World.LastServerTick : 0;
-        if (ReferenceEquals(casting, _shown) && tick == _tick)
+        if (casting.Equals(_shown) && tick == _tick)
         {
             return;
         }

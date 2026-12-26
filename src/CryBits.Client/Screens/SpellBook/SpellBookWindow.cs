@@ -1,4 +1,5 @@
 using System.Globalization;
+using CryBits.Contracts.Components;
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
@@ -17,7 +18,7 @@ public sealed class SpellBookWindow(ScreenContext context) : ClientWindow(contex
     private readonly SpellCasting _spells = SpellCasting.Of(context);
     private readonly ItemGrids _grids = ItemGrids.Of(context);
     private int _selected;
-    private (SpellbookView? Book, long Second) _stamp;
+    private (Spellbook Book, long Second) _stamp;
 
     /// <inheritdoc />
     public override WindowKind Kind => WindowKind.Modal;
@@ -35,7 +36,7 @@ public sealed class SpellBookWindow(ScreenContext context) : ClientWindow(contex
         }
     }
 
-    private IReadOnlyList<KnownSpellView> Known => Context.Self?.Spellbook.Spells ?? [];
+    private IReadOnlyList<SpellSlot> Known => Context.Self?.Get<Spellbook>().Known ?? [];
 
     /// <inheritdoc />
     public override void Bind(InterfaceBindings bindings)
@@ -63,19 +64,17 @@ public sealed class SpellBookWindow(ScreenContext context) : ClientWindow(contex
         var player = Context.Self;
         var now = (long)Context.World.LastServerTick;
         var second = 0L;
-        if (player is not null)
+        var book = player?.Get<Spellbook>() ?? default;
+        foreach (var known in book.Slots)
         {
-            foreach (var known in player.Spellbook.Spells)
+            if (known.ReadyAtTick.Value > now)
             {
-                if (known.ReadyAtTick > now)
-                {
-                    second = now / _spells.TickRate;
-                    break;
-                }
+                second = now / _spells.TickRate;
+                break;
             }
         }
 
-        var stamp = (player?.Spellbook, second);
+        var stamp = (book, second);
         if (stamp.Equals(_stamp))
         {
             return;

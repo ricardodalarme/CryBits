@@ -7,6 +7,7 @@ using CryBits.Client.Screens.Quests;
 using CryBits.Client.Screens.Shop;
 using CryBits.Client.Screens.Trade;
 using CryBits.Client.Session;
+using CryBits.Contracts.Components;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
@@ -502,8 +503,8 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
 
         text.Append("inventory: ").AppendLine(Slots(self.Inventory));
         var now = (long)player.World.LastServerTick;
-        var spells = string.Join(", ", self.Spellbook.Spells.Select(known =>
-            SpellName(known.Spell) + (known.ReadyAtTick > now ? $" (ready in {known.ReadyAtTick - now} ticks)" : string.Empty)));
+        var spells = string.Join(", ", self.Get<Spellbook>().Known.Select(known =>
+            SpellName(known.Spell) + (known.ReadyAtTick.Value > now ? $" (ready in {known.ReadyAtTick.Value - now} ticks)" : string.Empty)));
         text.Append("spells: ").AppendLine(spells.Length == 0 ? "(none)" : spells);
         text.Append("equipped: ").AppendLine(Slots(self.Equipment));
         text.AppendLine(Dialogue(player));
@@ -606,7 +607,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     /// <summary>The known spell whose name contains the text.</summary>
     public ContentId<SpellDefinition> Spell(Player player, string name)
     {
-        var known = player.Self?.Spellbook.Spells ?? [];
+        var known = player.Self?.Get<Spellbook>().Known ?? [];
         foreach (var spell in known)
         {
             if (SpellName(spell.Spell).Contains(name, StringComparison.OrdinalIgnoreCase))

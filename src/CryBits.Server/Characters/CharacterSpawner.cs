@@ -184,8 +184,6 @@ public sealed class CharacterSpawner : ICharacterSpawner
                 & zone.World.Add(handle, BuildCustomVitals(content, spawn))
                 & zone.World.Add(handle, new MapAreaContact(0))
                 & zone.World.Add(handle, BuildActiveStatuses(content, spawn, tick))
-                & zone.World.Add(handle, BuildSpellbook(spawn, tick))
-                & zone.World.Add(handle, Casting.Empty)
                 & zone.World.Add(handle, Emote.None)
                 & zone.World.Add(handle, default(EventViews))
                 & zone.World.Add(handle, default(HiddenNpcs))
@@ -204,7 +202,15 @@ public sealed class CharacterSpawner : ICharacterSpawner
                     CharacterErrors.MissingStateError("player components"));
             }
 
-            RestoreSavedSections(zone, handle, spawn);
+            foreach (var column in zone.World.Components.All)
+            {
+                if (column.EveryPlayer)
+                {
+                    column.AddDefault(zone.World, handle);
+                }
+            }
+
+            RestoreSavedSections(zone, handle, spawn, tick);
             zone.World.Add(handle, BuildNameStyle(spawn));
             LoggedIn(content, spawn);
 
@@ -252,28 +258,6 @@ public sealed class CharacterSpawner : ICharacterSpawner
         }
 
         return CustomVitalsRules.CreateFromContent(content, saved);
-    }
-
-    private static Spellbook BuildSpellbook(CharacterSpawnRequest spawn, Tick tick)
-    {
-        var book = Spellbook.Empty;
-        if (spawn.State.Spells.IsDefaultOrEmpty)
-        {
-            return book;
-        }
-
-        foreach (var saved in spawn.State.Spells)
-        {
-            // A spell the content no longer defines stays learned, so saving cannot lose it.
-            var id = new ContentId<SpellDefinition>(saved.SpellId);
-            if (book.TryLearn(id, out var learned))
-            {
-                var ready = saved.CooldownTicks > 0 ? tick.Value + saved.CooldownTicks : 0;
-                book = learned.WithSlot(learned.IndexOf(id), new SpellSlot(id, ready));
-            }
-        }
-
-        return book;
     }
 
     private ActiveStatuses BuildActiveStatuses(ContentSnapshot content, CharacterSpawnRequest spawn, Tick tick)
@@ -428,7 +412,7 @@ public sealed class CharacterSpawner : ICharacterSpawner
                 (uint)_variables.GetCharacterNumber(character, NameStyle.ColorVariable));
     }
 
-    private void RestoreSavedSections(ZoneState zone, EntityHandle handle, CharacterSpawnRequest spawn)
+    private void RestoreSavedSections(ZoneState zone, EntityHandle handle, CharacterSpawnRequest spawn, Tick tick)
     {
         // The saved section is the truth for this character: values left from an earlier session go.
         _variables?.ClearOwner(VariableScope.Character, spawn.CharacterId);
@@ -447,7 +431,7 @@ public sealed class CharacterSpawner : ICharacterSpawner
                 continue;
             }
 
-            if (!zone.World.Components.TryRestoreSaved(zone.World, handle, section.Name, section.Data)
+            if (!zone.World.Components.TryRestoreSaved(zone.World, handle, tick, section.Name, section.Data)
                 && zone.World.Components.HasSaved(section.Name))
             {
                 _logger.LogWarning(

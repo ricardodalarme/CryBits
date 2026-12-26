@@ -17,7 +17,8 @@ English and Portuguese (`ore.copper.name`, `ore.iron.name`). The module's own te
 `MiningSkill` is a saved module component: its level, experience and remaining cooldown live in
 the character's `mygame.mining` save section and survive a restart. The cooldown is stored as
 remaining ticks, not an absolute tick, so a restart never waits for a new server to catch up to an
-old tick number. `OreNode` is not saved; `OreNodeSpawnSystem` recreates the same nodes
+old tick number. `SeenBy = Audience.Owner` sends the struct to the miner's own client, which
+draws a badge above their head from it. `OreNode` is not saved; `OreNodeSpawnSystem` recreates the same nodes
 deterministically for each zone and seed. The visible ore node uses the starter game's ordinary
 NPC definition, so it appears through the NPC snapshot path.
 

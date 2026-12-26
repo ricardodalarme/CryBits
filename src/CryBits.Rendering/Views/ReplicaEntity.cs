@@ -30,6 +30,8 @@ namespace CryBits.Rendering.Views;
 /// </remarks>
 public sealed class ReplicaEntity
 {
+    private readonly Dictionary<Type, object> _components = [];
+
     internal ReplicaEntity(WireEntityId wireId, EntityKey key, EntityKind kind)
     {
         WireId = wireId;
@@ -66,11 +68,25 @@ public sealed class ReplicaEntity
     /// <summary>The latest authoritative active status effects.</summary>
     public ActiveStatusesView ActiveStatuses { get; private set; } = ActiveStatusesView.Empty;
 
-    /// <summary>The latest authoritative known spells.</summary>
-    public SpellbookView Spellbook { get; private set; } = SpellbookView.Empty;
+    /// <summary>A component the server declares as seen, or its default when none has arrived.</summary>
+    /// <remarks>One the owner alone sees never arrives for another player's character.</remarks>
+    public T Get<T>()
+        where T : unmanaged => TryGet<T>(out var component) ? component : default;
 
-    /// <summary>The latest authoritative cast and projectiles.</summary>
-    public CastingView Casting { get; private set; } = CastingView.Empty;
+    /// <summary>A component the server declares as seen.</summary>
+    /// <returns>False when the server has not sent it.</returns>
+    public bool TryGet<T>(out T component)
+        where T : unmanaged
+    {
+        if (_components.GetValueOrDefault(typeof(T)) is T found)
+        {
+            component = found;
+            return true;
+        }
+
+        component = default;
+        return false;
+    }
 
     /// <summary>The animation the player started by name.</summary>
     public EmoteView Emote { get; private set; }
@@ -326,8 +342,14 @@ public sealed class ReplicaEntity
         Hotbar = components.Hotbar ?? Hotbar;
         CustomVitals = components.CustomVitals ?? CustomVitals;
         ActiveStatuses = components.ActiveStatuses ?? ActiveStatuses;
-        Spellbook = components.Spellbook ?? Spellbook;
-        Casting = components.Casting ?? Casting;
+        if (!components.Components.IsDefaultOrEmpty)
+        {
+            foreach (var component in components.Components)
+            {
+                _components[component.GetType()] = component;
+            }
+        }
+
         Events = components.Events ?? Events;
         Emote = components.Emote ?? Emote;
         NameStyle = components.NameStyle ?? NameStyle;

@@ -1,10 +1,10 @@
-using System.Buffers.Binary;
 using CryBits.Client.Tests.Replication;
 using CryBits.Client.World;
 using CryBits.Contracts.Components;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Events;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Networking.Snapshots;
@@ -25,7 +25,7 @@ public sealed class LastingVisualsTests
     public void Someone_who_arrives_during_a_status_or_a_cast_sees_it_and_it_ends_with_them()
     {
         var (visuals, stage) = Create();
-        var world = World((SnapshotComponentId.ActiveStatuses, Statuses()), (SnapshotComponentId.Casting, Casting(Bolt, [])));
+        var world = World((SnapshotComponentId.ActiveStatuses, Statuses()), (ComponentId.Casting, Casting(Bolt, [])));
 
         Update(visuals, world, 0.016);
         Update(visuals, world, 0.016);
@@ -44,11 +44,11 @@ public sealed class LastingVisualsTests
     {
         var (visuals, stage) = Create();
 
-        Update(visuals, World((SnapshotComponentId.Casting, Casting(default, [(1000, 2000, 100, 0)]))), 0.016);
+        Update(visuals, World((ComponentId.Casting, Casting(default, [(1000, 2000, 100, 0)]))), 0.016);
         var first = Assert.Single(visuals.Shots);
-        Update(visuals, World((SnapshotComponentId.Casting, Casting(default, [(1100, 2000, 100, 0)]))), 0.016);
+        Update(visuals, World((ComponentId.Casting, Casting(default, [(1100, 2000, 100, 0)]))), 0.016);
         var moved = Assert.Single(visuals.Shots);
-        Update(visuals, World((SnapshotComponentId.Casting, Casting(default, [(1100, 2000, 100, 0)]))), 1);
+        Update(visuals, World((ComponentId.Casting, Casting(default, [(1100, 2000, 100, 0)]))), 1);
         var waiting = Assert.Single(visuals.Shots);
 
         Assert.Equal((first.Id, 1100), (moved.Id, moved.At.X));
@@ -114,19 +114,13 @@ public sealed class LastingVisualsTests
 
     private static byte[] Casting(ContentId<SpellDefinition> preparing, (int X, int Y, int Vx, int Vy)[] shots)
     {
-        var body = new byte[33 + (shots.Length * 32)];
-        _ = preparing.Value.TryWriteBytes(body);
-        body[32] = (byte)shots.Length;
+        var casting = Contracts.Components.Casting.Empty.Begin(preparing, default, 0, 0, 0, 0);
         for (var index = 0; index < shots.Length; index++)
         {
-            var entry = body.AsSpan(33 + (index * 32));
-            _ = Bolt.Value.TryWriteBytes(entry);
-            BinaryPrimitives.WriteInt32LittleEndian(entry[16..], shots[index].X);
-            BinaryPrimitives.WriteInt32LittleEndian(entry[20..], shots[index].Y);
-            BinaryPrimitives.WriteInt32LittleEndian(entry[24..], shots[index].Vx);
-            BinaryPrimitives.WriteInt32LittleEndian(entry[28..], shots[index].Vy);
+            var (x, y, vx, vy) = shots[index];
+            casting = casting.WithProjectile(index, new Projectile(Bolt.Value, default, x, y, vx, vy, 0, 0, default, default));
         }
 
-        return body;
+        return ComponentBytes.Of(in casting).ToArray();
     }
 }

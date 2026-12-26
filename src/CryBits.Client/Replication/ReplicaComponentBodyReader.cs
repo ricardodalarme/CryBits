@@ -1,4 +1,5 @@
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;
@@ -80,8 +81,30 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
     private const int CustomVitalsCapacity = 14;
     private const int CustomVitalsBodySize = CustomVitalsCapacity * 2 * sizeof(int);
 
-    /// <summary>The default reader.</summary>
-    public static ReplicaComponentBodyReader Default { get; } = new();
+    private readonly Dictionary<ushort, Func<ReadOnlySpan<byte>, object?>> _shared = [];
+
+    /// <summary>Creates a reader for the components of a game.</summary>
+    /// <param name="game">The game whose seen components are read as their structs.</param>
+    public ReplicaComponentBodyReader(GameModel game)
+    {
+        ArgumentNullException.ThrowIfNull(game);
+        game.VisitComponents(new Readers(this, [.. game.OwnerComponents, .. game.PublicComponents]));
+    }
+
+    /// <summary>The reader for the engine's own components.</summary>
+    public static ReplicaComponentBodyReader Default { get; } = new(new GameBuilder().Add<RpgShared>().Build());
+
+    private sealed class Readers(ReplicaComponentBodyReader reader, HashSet<ushort> seen) : IComponentVisitor
+    {
+        public void Component<T>(string name, ushort number)
+            where T : unmanaged
+        {
+            if (seen.Contains(number))
+            {
+                reader._shared[number] = static body => ComponentBytes.TryRead<T>(body, out var value) ? value : null;
+            }
+        }
+    }
 
     /// <inheritdoc />
     public ReplicaComponentSet Read(ReadOnlySpan<byte> components)
@@ -101,8 +124,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
         HotbarView? hotbar = null;
         CustomVitalsView? customVitals = null;
         ActiveStatusesView? activeStatuses = null;
-        SpellbookView? spellbook = null;
-        CastingView? casting = null;
+        ImmutableArray<object>.Builder? shared = null;
         EventViewsView? events = null;
         EmoteView? emote = null;
         NameStyleView? nameStyle = null;
@@ -309,23 +331,6 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
 
                     break;
 
-                case SnapshotComponentId.Spellbook:
-                    if (body.Length >= 1 && body.Length == 1 + (body[0] * 24))
-                    {
-                        var known = ImmutableArray.CreateBuilder<KnownSpellView>(body[0]);
-                        for (var index = 0; index < body[0]; index++)
-                        {
-                            var entry = body.Slice(1 + (index * 24), 24);
-                            known.Add(new KnownSpellView(
-                                new ContentId<SpellDefinition>(new Guid(entry[..16])),
-                                BinaryPrimitives.ReadInt64LittleEndian(entry[16..])));
-                        }
-
-                        spellbook = new SpellbookView(known.MoveToImmutable());
-                    }
-
-                    break;
-
                 case SnapshotComponentId.Emote:
                     if (body.Length >= sizeof(long))
                     {
@@ -354,30 +359,6 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
 
                     break;
 
-                case SnapshotComponentId.Casting:
-                    if (body.Length >= 33 && body.Length == 33 + (body[32] * 32))
-                    {
-                        var shots = ImmutableArray.CreateBuilder<ProjectileView>(body[32]);
-                        for (var index = 0; index < body[32]; index++)
-                        {
-                            var entry = body.Slice(33 + (index * 32), 32);
-                            shots.Add(new ProjectileView(
-                                new ContentId<SpellDefinition>(new Guid(entry[..16])),
-                                BinaryPrimitives.ReadInt32LittleEndian(entry[16..]),
-                                BinaryPrimitives.ReadInt32LittleEndian(entry[20..]),
-                                BinaryPrimitives.ReadInt32LittleEndian(entry[24..]),
-                                BinaryPrimitives.ReadInt32LittleEndian(entry[28..])));
-                        }
-
-                        casting = new CastingView(
-                            new ContentId<SpellDefinition>(new Guid(body[..16])),
-                            BinaryPrimitives.ReadInt64LittleEndian(body[16..]),
-                            BinaryPrimitives.ReadInt64LittleEndian(body[24..]),
-                            shots.MoveToImmutable());
-                    }
-
-                    break;
-
                 case SnapshotComponentId.EventViews:
                     if (body.Length >= 42 && body.Length == 42 + (body[32] * 4))
                     {
@@ -400,6 +381,11 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
                     break;
 
                 default:
+                    if (_shared.TryGetValue(id, out var read) && read(body) is { } component)
+                    {
+                        (shared ??= ImmutableArray.CreateBuilder<object>()).Add(component);
+                    }
+
                     // Unknown component: forward compatible by design.
                     break;
             }
@@ -417,8 +403,7 @@ public sealed class ReplicaComponentBodyReader : IReplicaComponentReader
             Hotbar = hotbar,
             CustomVitals = customVitals,
             ActiveStatuses = activeStatuses,
-            Spellbook = spellbook,
-            Casting = casting,
+            Components = shared?.ToImmutable() ?? [],
             Events = events,
             Emote = emote,
             NameStyle = nameStyle,

@@ -5,6 +5,7 @@ using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Networking.Snapshots;
 using CryBits.Contracts.Components;
+using CryBits.Contracts.Modules;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Systems.Common;
 using CryBits.Simulation.Zones;
@@ -70,6 +71,9 @@ public readonly record struct ProjectionResult(
 /// </remarks>
 public sealed class SnapshotProjection
 {
+    /// <summary>The highest component id an update's 64-bit mask can name.</summary>
+    private const ushort MaskedIds = 64;
+
     private readonly SnapshotComponentSetWriter _writer = new();
 
     /// <summary>Creates a projection.</summary>
@@ -209,20 +213,14 @@ public sealed class SnapshotProjection
 
         foreach (int id in changed)
         {
-            if (id is < SnapshotComponentId.Position or > SnapshotComponentId.Highest)
+            if (id is < SnapshotComponentId.Position or > MaskedIds)
             {
                 // A component id this build does not declare cannot be projected; a newer component
                 // reached the simulation without a wire layout, which is not a snapshot failure.
                 continue;
             }
 
-            var componentId = (ushort)id;
-            if (!Filter.IsReplicated(kind, componentId, isOwner))
-            {
-                continue;
-            }
-
-            WriteOne(zone, handle, kind, componentId, isOwner, baselineInventory, forceInventorySlotMask);
+            Project(zone, handle, kind, (ushort)id, isOwner, baselineInventory, forceInventorySlotMask);
         }
 
         return _writer.Mask == 0
@@ -237,12 +235,38 @@ public sealed class SnapshotProjection
     /// <param name="isOwner">Whether the observer owns the entity.</param>
     private void WriteFixedComponents(ZoneState zone, EntityHandle handle, EntityKind kind, bool isOwner)
     {
-        for (ushort componentId = SnapshotComponentId.Position; componentId <= SnapshotComponentId.Highest; componentId++)
+        for (ushort componentId = SnapshotComponentId.Position; componentId <= MaskedIds; componentId++)
         {
-            if (Filter.IsReplicated(kind, componentId, isOwner))
+            Project(zone, handle, kind, componentId, isOwner);
+        }
+    }
+
+    /// <summary>
+    /// Writes one component when this observer may see it. A component that declares who sees it travels as
+    /// itself; the others follow the filter and their own layouts.
+    /// </summary>
+    private void Project(
+        ZoneState zone,
+        EntityHandle handle,
+        EntityKind kind,
+        ushort componentId,
+        bool isOwner,
+        InventoryState? baselineInventory = null,
+        uint forceInventorySlotMask = 0)
+    {
+        if (zone.World.Components.TryGet(componentId, out var column) && column.SeenBy != Audience.Nobody)
+        {
+            if ((column.SeenBy == Audience.Everyone || (isOwner && kind == EntityKind.Player)) && column.Has(handle))
             {
-                WriteOne(zone, handle, kind, componentId, isOwner);
+                _writer.Write(column, handle);
             }
+
+            return;
+        }
+
+        if (Filter.IsReplicated(kind, componentId, isOwner))
+        {
+            WriteOne(zone, handle, kind, componentId, isOwner, baselineInventory, forceInventorySlotMask);
         }
     }
 
@@ -383,14 +407,6 @@ public sealed class SnapshotProjection
 
                 break;
 
-            case SnapshotComponentId.Spellbook:
-                if (Has<Spellbook>(zone, handle))
-                {
-                    _writer.WriteSpellbook(zone.World.Read<Spellbook>(handle));
-                }
-
-                break;
-
             case SnapshotComponentId.Emote:
                 if (Has<Emote>(zone, handle))
                 {
@@ -411,14 +427,6 @@ public sealed class SnapshotProjection
                 if (Has<TextValues>(zone, handle))
                 {
                     _writer.WriteTextValues(zone.World.Read<TextValues>(handle));
-                }
-
-                break;
-
-            case SnapshotComponentId.Casting:
-                if (Has<Casting>(zone, handle))
-                {
-                    _writer.WriteCasting(zone.World.Read<Casting>(handle));
                 }
 
                 break;

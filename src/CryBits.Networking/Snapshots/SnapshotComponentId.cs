@@ -114,12 +114,6 @@ public static class SnapshotComponentId
     /// <summary>Level rewards still owed. Server-only; the number matches the simulation's.</summary>
     public const ushort PendingLevelReward = 24;
 
-    /// <summary>Known spells and their cooldowns. Sent to the owner only.</summary>
-    public const ushort Spellbook = 25;
-
-    /// <summary>The spell being prepared and the projectiles in flight. Public.</summary>
-    public const ushort Casting = 26;
-
     /// <summary>What a player sees of the events on their map.</summary>
     public const ushort EventViews = 27;
 

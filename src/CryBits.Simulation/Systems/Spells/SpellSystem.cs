@@ -287,7 +287,7 @@ public sealed class SpellSystem : ISystem
             }
         }
 
-        if (book.Slots[slot].ReadyAtTick > context.Tick.Tick.Value)
+        if (book.Slots[slot].ReadyAtTick.Value > context.Tick.Tick.Value)
         {
             reason = CommandRejectionReason.OnCooldown;
             return false;
@@ -624,9 +624,9 @@ public sealed class SpellSystem : ISystem
                 || (spell.CooldownGroup.Length > 0
                     && context.Content.Definitions.Spells.TryGet(slot.Spell, out var other)
                     && other.CooldownGroup == spell.CooldownGroup);
-            if (shares && slot.ReadyAtTick < readyAt)
+            if (shares && slot.ReadyAtTick.Value < readyAt)
             {
-                changed = changed.WithSlot(index, slot with { ReadyAtTick = readyAt });
+                changed = changed.WithSlot(index, slot with { ReadyAtTick = new CryBits.Core.Time.Tick(readyAt) });
             }
         }
 

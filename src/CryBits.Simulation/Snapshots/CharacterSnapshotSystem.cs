@@ -57,8 +57,7 @@ public readonly struct CharacterSnapshot
         || !SameStats(other.Stats, Stats)
         || !SameVitals(other.CustomVitals, CustomVitals)
         || !SameEquipment(other.CustomEquipment, CustomEquipment)
-        || !SameStatuses(other.ActiveStatuses, ActiveStatuses)
-        || !other.Spells.SequenceEqual(Spells));
+        || !SameStatuses(other.ActiveStatuses, ActiveStatuses));
 
     private static bool SameStatuses(ImmutableArray<StatusSaveValue> left, ImmutableArray<StatusSaveValue> right)
     {
@@ -196,7 +195,6 @@ public readonly struct CharacterSnapshot
     /// The current values of the game's content-defined vital pools, or a default array when the game
     /// defines none.
     /// </param>
-    /// <param name="spells">The known spells.</param>
     /// <param name="activeStatuses">
     /// Active status effects persisted for this character, or a default array when none are active.
     /// </param>
@@ -224,8 +222,7 @@ public readonly struct CharacterSnapshot
         ImmutableArray<StatSaveValue> stats = default,
         ImmutableArray<EquipmentSaveSlot> customEquipment = default,
         ImmutableArray<VitalSaveValue> customVitals = default,
-        ImmutableArray<StatusSaveValue> activeStatuses = default,
-        ImmutableArray<SpellSaveValue> spells = default)
+        ImmutableArray<StatusSaveValue> activeStatuses = default)
     {
         Key = key;
         Handle = handle;
@@ -251,7 +248,6 @@ public readonly struct CharacterSnapshot
         CustomEquipment = customEquipment.IsDefault ? ImmutableArray<EquipmentSaveSlot>.Empty : customEquipment;
         CustomVitals = customVitals.IsDefault ? ImmutableArray<VitalSaveValue>.Empty : customVitals;
         ActiveStatuses = activeStatuses.IsDefault ? ImmutableArray<StatusSaveValue>.Empty : activeStatuses;
-        Spells = spells.IsDefault ? ImmutableArray<SpellSaveValue>.Empty : spells;
     }
 
     /// <summary>Gets the durable identity of the character.</summary>
@@ -325,9 +321,6 @@ public readonly struct CharacterSnapshot
 
     /// <summary>Gets the active status effects persisted for this character.</summary>
     public ImmutableArray<StatusSaveValue> ActiveStatuses { get; }
-
-    /// <summary>Gets the known spells persisted for this character.</summary>
-    public ImmutableArray<SpellSaveValue> Spells { get; }
 }
 
 /// <summary>
@@ -552,7 +545,6 @@ public readonly record struct CharacterSnapshotOptions
         typeof(QuestLog),
         typeof(ZoneTransfer),
         typeof(ActiveStatuses),
-        typeof(Spellbook),
     ],
     Writes = [],
     Cadence = 1)]
@@ -566,7 +558,6 @@ public sealed class CharacterSnapshotSystem : ISystem
     private readonly TrackedCharacter[] _tracked;
 
     // Scratch for the lists of one character, so a list that did not change costs no allocation.
-    private readonly List<SpellSaveValue> _spells = [];
     private readonly List<StatusSaveValue> _statuses = [];
     private readonly List<EquipmentSaveSlot> _customEquipment = [];
     private readonly List<VitalSaveValue> _customVitals = [];
@@ -964,7 +955,7 @@ public sealed class CharacterSnapshotSystem : ISystem
         var party = _partyQuery is not null && _partyQuery.TryGetParty(key, out var view)
             ? view.Id
             : PartyId.Empty;
-        var sections = world.Components.CaptureSaved(world, handle);
+        var sections = world.Components.CaptureSaved(world, handle, context.Tick.Tick);
         if (_variables?.CaptureCharacterSection(key) is { } variableSection)
         {
             sections = !sections.IsDefaultOrEmpty
@@ -1013,31 +1004,7 @@ public sealed class CharacterSnapshotSystem : ISystem
             statValues,
             customEquipment,
             customVitals,
-            activeStatuses,
-            CaptureSpells(
-                world.Components.TryGet<Spellbook>(out _) && world.Has<Spellbook>(handle)
-                    ? world.Read<Spellbook>(handle)
-                    : default,
-                context.Tick.Tick.Value,
-                previous.Spells));
-    }
-
-    /// <summary>Captures known spells with what is left of their cooldowns.</summary>
-    private ImmutableArray<SpellSaveValue> CaptureSpells(
-        in Spellbook book,
-        long currentTick,
-        ImmutableArray<SpellSaveValue> previous)
-    {
-        _spells.Clear();
-        foreach (var slot in book.Slots)
-        {
-            if (!slot.IsEmpty)
-            {
-                _spells.Add(new SpellSaveValue(slot.Spell.Value, Math.Max(0, slot.ReadyAtTick - currentTick)));
-            }
-        }
-
-        return Keep(previous, _spells);
+            activeStatuses);
     }
 
     /// <summary>Captures active statuses that survive logout, keyed by status key with remaining ticks.</summary>

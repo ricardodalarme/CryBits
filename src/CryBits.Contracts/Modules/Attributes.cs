@@ -1,5 +1,18 @@
 namespace CryBits.Contracts.Modules;
 
+/// <summary>Which clients receive a component.</summary>
+public enum Audience
+{
+    /// <summary>Only the server knows it.</summary>
+    Nobody = 0,
+
+    /// <summary>The player whose character carries it.</summary>
+    Owner = 1,
+
+    /// <summary>Every player who sees the entity.</summary>
+    Everyone = 2,
+}
+
 /// <summary>Names a component struct so it can be registered with <see cref="GameBuilder.AddComponent{T}()"/>.</summary>
 [AttributeUsage(AttributeTargets.Struct)]
 public sealed class ComponentAttribute(string name) : Attribute
@@ -10,8 +23,11 @@ public sealed class ComponentAttribute(string name) : Attribute
     /// <summary>Whether it is saved with the character, under its name.</summary>
     public bool Saved { get; init; }
 
-    /// <summary>Whether the owning player's client receives it.</summary>
-    public bool Owner { get; init; }
+    /// <summary>Which clients receive it, as the struct itself.</summary>
+    public Audience SeenBy { get; init; }
+
+    /// <summary>Whether a player's character has it from the moment it enters the world, with its default value.</summary>
+    public bool EveryPlayer { get; init; }
 }
 
 /// <summary>Names a command struct: a request a player sends.</summary>

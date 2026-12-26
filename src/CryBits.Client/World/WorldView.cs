@@ -1,3 +1,4 @@
+using CryBits.Client.Modules;
 using CryBits.Content.Definitions;
 using CryBits.Client.Events;
 using CryBits.Client.Game;
@@ -232,6 +233,7 @@ internal sealed partial class WorldView : IDisposable
             }
         }
 
+        AddModuleVisuals(overlays);
         AddTargetMark(overlays);
         AddEvents(overlays, map);
         AddProjectiles(overlays);
@@ -253,6 +255,30 @@ internal sealed partial class WorldView : IDisposable
         });
         _renderer.Draw(frame);
         DrawLabels(camera, player, width, height);
+    }
+
+    /// <summary>The visuals the game's modules draw over entities.</summary>
+    public ClientModuleBridge? Modules { get; set; }
+
+    private void AddModuleVisuals(DrawListBuilder overlays)
+    {
+        if (Modules is null)
+        {
+            return;
+        }
+
+        foreach (ReplicaEntity entity in _replica.Entities)
+        {
+            Modules.DrawEntityVisuals(
+                new EntityComponents(entity),
+                new EntityVisualContext(entity.Key, entity.Kind, Placement(entity), entity.Position.Facing, overlays));
+        }
+    }
+
+    private sealed class EntityComponents(ReplicaEntity entity) : IComponentSource
+    {
+        public bool TryGet<T>(out T component)
+            where T : unmanaged => entity.TryGet(out component);
     }
 
     /// <summary>The camera that follows the player.</summary>

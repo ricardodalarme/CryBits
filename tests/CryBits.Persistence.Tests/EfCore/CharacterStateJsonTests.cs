@@ -28,20 +28,18 @@ public sealed class CharacterStateJsonTests
     }
 
     [Fact]
-    public void RoundTrip_KeepsSpellsAndASpellOnTheHotbar()
+    public void RoundTrip_KeepsASpellOnTheHotbar()
     {
         var spell = Guid.Parse("e2201000-0000-4000-8000-000000000001");
         var state = ProviderTestData.RichState() with
         {
             Hotbar = [new HotbarSlotState(3, new ContentId<ItemDefinition>(spell), IsSpell: true)],
-            Spells = [new SpellState(spell, 45)],
         };
 
         var decoded = CharacterStateJson.TryDeserialize(CharacterStateJson.Serialize(state));
 
         Assert.True(decoded.IsSuccess, Failure(decoded));
         Assert.True(Assert.Single(decoded.Value.Hotbar).IsSpell);
-        Assert.Equal(new SpellState(spell, 45), Assert.Single(decoded.Value.Spells));
     }
 
     [Fact]

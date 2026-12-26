@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Components;
 using CryBits.Contracts.Events;
@@ -186,14 +187,13 @@ internal static class SnapshotFactory
 
     public static byte[] Spellbook(params Guid[] known)
     {
-        var bytes = new byte[1 + (known.Length * 24)];
-        bytes[0] = (byte)known.Length;
-        for (var index = 0; index < known.Length; index++)
+        var book = Contracts.Components.Spellbook.Empty;
+        foreach (var spell in known)
         {
-            known[index].TryWriteBytes(bytes.AsSpan(1 + (index * 24)));
+            _ = book.TryLearn(new ContentId<SpellDefinition>(spell), out book);
         }
 
-        return bytes;
+        return ComponentBytes.Of(in book).ToArray();
     }
 
     public static byte[] Hotbar(params (int Index, Guid Item, SlotType Type)[] entries)
@@ -258,8 +258,8 @@ internal readonly record struct ReplicaComponentMask(ulong Mask, byte[] Body)
     }
 
     public static ReplicaComponentMask Spellbook(params Guid[] known) => new(
-        SnapshotComponentId.Mask(SnapshotComponentId.Spellbook),
-        SnapshotFactory.Set((SnapshotComponentId.Spellbook, SnapshotFactory.Spellbook(known))));
+        SnapshotComponentId.Mask(ComponentId.Spellbook),
+        SnapshotFactory.Set((ComponentId.Spellbook, SnapshotFactory.Spellbook(known))));
 
     public static ReplicaComponentMask Unknown(ushort id, byte[] body)
     {

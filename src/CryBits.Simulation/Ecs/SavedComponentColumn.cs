@@ -1,5 +1,6 @@
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
+using CryBits.Core.Time;
 using System.Text;
 
 namespace CryBits.Simulation.Ecs;
@@ -23,16 +24,18 @@ public interface ISavedComponentColumn
     /// <summary>Captures the component of one entity, when it is present.</summary>
     /// <param name="world">The world that owns the entity.</param>
     /// <param name="handle">The entity to capture.</param>
+    /// <param name="now">The current tick.</param>
     /// <param name="data">The serialized component payload when present.</param>
     /// <returns><see langword="true"/> when the entity owns the component.</returns>
-    bool TryCapture(World world, EntityHandle handle, out string data);
+    bool TryCapture(World world, EntityHandle handle, Tick now, out string data);
 
-    /// <summary>Restores the component of one entity from a section payload.</summary>
+    /// <summary>Restores the component of one entity from a section payload, replacing one it already has.</summary>
     /// <param name="world">The world that owns the entity.</param>
     /// <param name="handle">The entity to restore onto.</param>
+    /// <param name="now">The current tick.</param>
     /// <param name="data">The serialized component payload.</param>
     /// <returns><see langword="true"/> when the payload was readable and the component was added.</returns>
-    bool TryRestore(World world, EntityHandle handle, string data);
+    bool TryRestore(World world, EntityHandle handle, Tick now, string data);
 }
 
 /// <summary>Captures and restores one saved component type as field-named JSON.</summary>
@@ -40,11 +43,13 @@ public interface ISavedComponentColumn
 internal sealed class SavedComponentColumn<T>(string name, ComponentColumn<T> column) : ISavedComponentColumn
     where T : unmanaged
 {
+    private readonly ModuleData _data = new();
+
     public string Name => name;
 
     public ushort Id => column.Id;
 
-    public bool TryCapture(World world, EntityHandle handle, out string data)
+    public bool TryCapture(World world, EntityHandle handle, Tick now, out string data)
     {
         ArgumentNullException.ThrowIfNull(world);
         if (!column.Has(handle))
@@ -53,18 +58,25 @@ internal sealed class SavedComponentColumn<T>(string name, ComponentColumn<T> co
             return false;
         }
 
-        data = Encoding.UTF8.GetString(ModuleData.Write(column.Read(handle)));
+        data = Encoding.UTF8.GetString(_data.Write(column.Read(handle), now));
         return true;
     }
 
-    public bool TryRestore(World world, EntityHandle handle, string data)
+    public bool TryRestore(World world, EntityHandle handle, Tick now, string data)
     {
         ArgumentNullException.ThrowIfNull(world);
-        if (!ModuleData.TryRead<T>(Encoding.UTF8.GetBytes(data), out var value))
+        if (!_data.TryRead<T>(Encoding.UTF8.GetBytes(data), now, out var value))
         {
             return false;
         }
 
-        return world.Add(handle, value);
+        if (!column.Has(handle))
+        {
+            return world.Add(handle, value);
+        }
+
+        using var write = world.Write<T>(handle);
+        write.Value = value;
+        return true;
     }
 }

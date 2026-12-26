@@ -157,6 +157,16 @@ public sealed class GameBuilder
             throw new ModuleException($"A game holds at most 255 components; this one needs {components[^1].Number}.");
         }
 
+        foreach (var component in components)
+        {
+            // An update names what changed in a 64-bit mask.
+            if (component.Number > 64 && component.Type.GetCustomAttribute<ComponentAttribute>() is { SeenBy: not Audience.Nobody })
+            {
+                throw new ModuleException(
+                    $"'{component.Name}' is number {component.Number}; a component clients see must be among the first 64.");
+            }
+        }
+
         var model = new GameModel(
             components,
             _commands.Freeze(),
@@ -167,7 +177,8 @@ public sealed class GameBuilder
             _contracts,
             _effects,
             [.. components.Where(c => c.Type.GetCustomAttribute<ComponentAttribute>() is { Saved: true }).Select(c => c.Number)],
-            [.. components.Where(c => c.Type.GetCustomAttribute<ComponentAttribute>() is { Owner: true }).Select(c => c.Number)]);
+            [.. components.Where(c => c.Type.GetCustomAttribute<ComponentAttribute>() is { SeenBy: Audience.Owner }).Select(c => c.Number)],
+            [.. components.Where(c => c.Type.GetCustomAttribute<ComponentAttribute>() is { SeenBy: Audience.Everyone }).Select(c => c.Number)]);
 
         // Name order, so a failure is the same whatever the registration order was.
         foreach (var part in _parts.OrderBy(p => p.Key.FullName, StringComparer.Ordinal))

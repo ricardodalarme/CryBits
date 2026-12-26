@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 
 namespace CryBits.Contracts.Components;
@@ -36,6 +37,7 @@ public readonly record struct Projectile(
 }
 
 /// <summary>The spell a character is preparing and the projectiles it has in flight.</summary>
+[Component("rpg.casting", SeenBy = Audience.Everyone, EveryPlayer = true)]
 public readonly struct Casting : IEquatable<Casting>
 {
     /// <summary>The most projectiles one character has in flight.</summary>

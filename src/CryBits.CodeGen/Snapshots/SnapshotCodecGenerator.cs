@@ -41,8 +41,6 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
         ("CryBits.Contracts.Components.QuestLog", ["Capacity"]),
         ("CryBits.Contracts.Components.CustomVitals", ["Capacity", "Current", "Maximum"]),
         ("CryBits.Contracts.Components.ActiveStatuses", ["Capacity", "ActiveCount", "Slots"]),
-        ("CryBits.Contracts.Components.Spellbook", ["Capacity", "Slots"]),
-        ("CryBits.Contracts.Components.Casting", ["ProjectileCapacity", "Spell", "Target", "StartTick", "FinishTick", "StartX", "StartY", "IsCasting", "Projectiles"]),
         ("CryBits.Contracts.Components.EventViews", ["Capacity", "Map", "Count", "Prompt"]),
         ("CryBits.Contracts.Components.Progression", ["Experience", "Level", "StatPoints", "Strength", "Endurance", "Intelligence", "Agility", "Will", "CustomStats"]),
         ("CryBits.Contracts.Components.Combat", ["LastAttackTick", "CooldownTicks", "FightUntilTick", "LastHitTick"]),
@@ -231,32 +229,6 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
             /// <summary>Returns the exact encoded byte size of an <see cref="ActiveStatuses"/> body.</summary>
             public static int ActiveStatusesBodySize(in ActiveStatuses value) =>
                 1 + (value.ActiveCount * ActiveStatusEntrySize);
-
-            /// <summary>Returns the encoded size of a <see cref="Spellbook"/> body.</summary>
-            public static int SpellbookBodySize(in Spellbook value)
-            {
-                var count = 0;
-                var slots = value.Slots;
-                for (var i = 0; i < slots.Length; i++)
-                {
-                    count += slots[i].IsEmpty ? 0 : 1;
-                }
-
-                return 1 + (count * (GuidSize + sizeof(long)));
-            }
-
-            /// <summary>Returns the encoded size of a <see cref="Casting"/> body.</summary>
-            public static int CastingBodySize(in Casting value)
-            {
-                var count = 0;
-                var projectiles = value.Projectiles;
-                for (var i = 0; i < projectiles.Length; i++)
-                {
-                    count += projectiles[i].IsEmpty ? 0 : 1;
-                }
-
-                return GuidSize + (2 * sizeof(long)) + 1 + (count * (GuidSize + (4 * sizeof(int))));
-            }
 
             /// <summary>Returns the encoded size of an <see cref="EventViews"/> body.</summary>
             public static int EventViewsBodySize(in EventViews value) =>
@@ -519,52 +491,6 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
                 return true;
             }
 
-            /// <summary>Writes the known spells and when each is ready.</summary>
-            public static void WriteSpellbook(IBufferWriter<byte> writer, in Spellbook value)
-            {
-                ArgumentNullException.ThrowIfNull(writer);
-                var size = SpellbookBodySize(in value);
-                Span<byte> body = writer.GetSpan(size);
-                body[0] = (byte)((size - 1) / (GuidSize + sizeof(long)));
-                var offset = 1;
-                var slots = value.Slots;
-                for (var i = 0; i < slots.Length; i++)
-                {
-                    if (slots[i].IsEmpty)
-                    {
-                        continue;
-                    }
-
-                    slots[i].Spell.Value.TryWriteBytes(body.Slice(offset, GuidSize));
-                    BinaryPrimitives.WriteInt64LittleEndian(body.Slice(offset + GuidSize), slots[i].ReadyAtTick);
-                    offset += GuidSize + sizeof(long);
-                }
-
-                writer.Advance(size);
-            }
-
-            /// <summary>Reads the body of a <see cref="Spellbook"/> component.</summary>
-            public static bool TryReadSpellbook(ReadOnlySpan<byte> body, out Spellbook value)
-            {
-                value = Spellbook.Empty;
-                if (body.Length < 1 || body[0] > Spellbook.Capacity || body.Length != 1 + (body[0] * (GuidSize + sizeof(long))))
-                {
-                    return false;
-                }
-
-                var result = Spellbook.Empty;
-                for (var i = 0; i < body[0]; i++)
-                {
-                    var offset = 1 + (i * (GuidSize + sizeof(long)));
-                    var spell = new ContentId<SpellDefinition>(new Guid(body.Slice(offset, GuidSize)));
-                    var ready = BinaryPrimitives.ReadInt64LittleEndian(body.Slice(offset + GuidSize));
-                    result = result.WithSlot(i, new SpellSlot(spell, ready));
-                }
-
-                value = result;
-                return true;
-            }
-
             /// <summary>Returns the encoded size of an <see cref="Emote"/> body.</summary>
             public static int EmoteBodySize(in Emote value) => sizeof(long) + value.Name.Length;
 
@@ -621,39 +547,6 @@ public sealed class SnapshotCodecGenerator : IIncrementalGenerator
                     body[offset] = (byte)text.Length;
                     text.CopyTo(body.Slice(offset + 1));
                     offset += 1 + text.Length;
-                }
-
-                writer.Advance(size);
-            }
-
-            /// <summary>Writes what observers see of a cast: the spell, its timing and the projectiles.</summary>
-            public static void WriteCasting(IBufferWriter<byte> writer, in Casting value)
-            {
-                ArgumentNullException.ThrowIfNull(writer);
-                var size = CastingBodySize(in value);
-                Span<byte> body = writer.GetSpan(size);
-                value.Spell.Value.TryWriteBytes(body.Slice(0, GuidSize));
-                BinaryPrimitives.WriteInt64LittleEndian(body.Slice(GuidSize), value.StartTick);
-                BinaryPrimitives.WriteInt64LittleEndian(body.Slice(GuidSize + sizeof(long)), value.FinishTick);
-                var head = GuidSize + (2 * sizeof(long));
-                body[head] = (byte)((size - head - 1) / (GuidSize + (4 * sizeof(int))));
-                var offset = head + 1;
-                var projectiles = value.Projectiles;
-                for (var i = 0; i < projectiles.Length; i++)
-                {
-                    var shot = projectiles[i];
-                    if (shot.IsEmpty)
-                    {
-                        continue;
-                    }
-
-                    shot.Source.TryWriteBytes(body.Slice(offset, GuidSize));
-                    offset += GuidSize;
-                    BinaryPrimitives.WriteInt32LittleEndian(body.Slice(offset), shot.X);
-                    BinaryPrimitives.WriteInt32LittleEndian(body.Slice(offset + 4), shot.Y);
-                    BinaryPrimitives.WriteInt32LittleEndian(body.Slice(offset + 8), shot.VelocityX);
-                    BinaryPrimitives.WriteInt32LittleEndian(body.Slice(offset + 12), shot.VelocityY);
-                    offset += 4 * sizeof(int);
                 }
 
                 writer.Advance(size);

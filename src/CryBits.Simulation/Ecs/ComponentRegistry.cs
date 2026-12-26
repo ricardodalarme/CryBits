@@ -2,6 +2,7 @@ using CryBits.Contracts.Modules;
 using System.Reflection;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
+using CryBits.Core.Time;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
 using System.Diagnostics.CodeAnalysis;
@@ -74,7 +75,7 @@ public sealed class ComponentRegistry
                 $"The component type {typeof(T).Name} is already registered with id {duplicate.Id}.");
         }
 
-        var column = new ComponentColumn<T>(id);
+        var column = new ComponentColumn<T>(id, typeof(T).GetCustomAttribute<ComponentAttribute>());
         if (saveName is not null)
         {
             if (string.IsNullOrWhiteSpace(saveName))
@@ -121,12 +122,13 @@ public sealed class ComponentRegistry
     /// <summary>Captures every saved component present on an entity into named sections.</summary>
     /// <param name="world">The world that owns the entity.</param>
     /// <param name="handle">The entity to capture.</param>
+    /// <param name="now">The current tick.</param>
     /// <returns>The sections in component id order; empty when no saved component is present.</returns>
     /// <remarks>
     /// Capture runs on the tick thread and never mutates the entity. The result is deterministic because
     /// the saved columns stay in component id order.
     /// </remarks>
-    public ImmutableArray<ModuleSaveSection> CaptureSaved(World world, EntityHandle handle)
+    public ImmutableArray<ModuleSaveSection> CaptureSaved(World world, EntityHandle handle, Tick now)
     {
         ArgumentNullException.ThrowIfNull(world);
         if (_saved.Count == 0)
@@ -137,7 +139,7 @@ public sealed class ComponentRegistry
         var builder = ImmutableArray.CreateBuilder<ModuleSaveSection>(_saved.Count);
         for (var index = 0; index < _saved.Count; index++)
         {
-            if (_saved[index].TryCapture(world, handle, out var data))
+            if (_saved[index].TryCapture(world, handle, now, out var data))
             {
                 builder.Add(new ModuleSaveSection(_saved[index].Name, ModuleSaveSection.FirstVersion, data));
             }
@@ -149,6 +151,7 @@ public sealed class ComponentRegistry
     /// <summary>Restores one saved component section onto an entity.</summary>
     /// <param name="world">The world that owns the entity.</param>
     /// <param name="handle">The entity to restore onto.</param>
+    /// <param name="now">The current tick.</param>
     /// <param name="name">The section name, which is the component name.</param>
     /// <param name="data">The serialized section payload.</param>
     /// <returns>
@@ -159,12 +162,12 @@ public sealed class ComponentRegistry
     /// A name with no registered component is an unknown section: it is left untouched in the durable
     /// state so removing a module never destroys its data.
     /// </remarks>
-    public bool TryRestoreSaved(World world, EntityHandle handle, string name, string data)
+    public bool TryRestoreSaved(World world, EntityHandle handle, Tick now, string name, string data)
     {
         ArgumentNullException.ThrowIfNull(world);
         ArgumentNullException.ThrowIfNull(name);
         ArgumentNullException.ThrowIfNull(data);
-        return _savedByName.TryGetValue(name, out var saved) && saved.TryRestore(world, handle, data);
+        return _savedByName.TryGetValue(name, out var saved) && saved.TryRestore(world, handle, now, data);
     }
 
     /// <summary>Returns <see langword="true"/> when a saved component is registered under a name.</summary>

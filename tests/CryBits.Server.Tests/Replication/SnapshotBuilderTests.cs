@@ -293,10 +293,10 @@ public sealed class SnapshotBuilderTests
         });
 
         Assert.Equal(
-            new[] { SnapshotComponentId.Spellbook },
+            new[] { ComponentId.Spellbook },
             EntryIds(ReplicationHarness.Decode(second).Updates.Single().Components.Span));
         Assert.Equal(
-            new[] { SnapshotComponentId.Casting },
+            new[] { ComponentId.Casting },
             EntryIds(ReplicationHarness.Decode(third).Updates.Single().Components.Span));
     }
 

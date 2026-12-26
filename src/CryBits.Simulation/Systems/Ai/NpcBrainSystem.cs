@@ -427,7 +427,7 @@ public sealed class NpcBrainSystem : ISystem
         var book = world.Read<Spellbook>(handle);
         var slot = book.IndexOf(spell.Id);
         return slot >= 0
-            && book.Slots[slot].ReadyAtTick <= tick
+            && book.Slots[slot].ReadyAtTick.Value <= tick
             && world.Read<VitalsComponent>(handle).Mp >= spell.ManaCost
             && (spell.HealthCost <= 0 || world.Read<VitalsComponent>(handle).Hp > spell.HealthCost);
     }

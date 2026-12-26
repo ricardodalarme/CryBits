@@ -5,6 +5,7 @@ using CryBits.Content.Localization;
 using CryBits.Contracts.Events;
 using CryBits.Core.Ids;
 using CryBits.Rendering.DrawLists;
+using CryBits.Rendering.Scenes;
 using Gum.Wireframe;
 using Mining.Shared;
 
@@ -16,7 +17,7 @@ public sealed class MiningClient : IClientModule
     public static readonly AssetId StrikeSound = new(Guid.Parse("a1000000-0000-4000-8000-000000000001"));
 
     /// <summary>The sprite texture drawn above skilled miners.</summary>
-    public static readonly AssetId PickaxeBadgeTexture = new(Guid.Parse("a1000000-0000-4000-8000-000000000002"));
+    public static readonly AssetId PickaxeBadgeTexture = new(Guid.Parse("3732bc89-e2cd-5f79-813c-d848c966c29f"));
 
     private const string DefaultWindowMarkup =
         """
@@ -54,9 +55,10 @@ public sealed class MiningClient : IClientModule
             {
                 visual.DrawList.Add(new DrawSprite(
                     PickaxeBadgeTexture,
-                    new RectF(visual.Position.X, visual.Position.Y - 12, 8, 8),
+                    // World units: a tile is 1024.
+                    new RectF(visual.Position.X - 256, visual.Position.Y - 1500, 512, 512),
                     null,
-                    Layer: 5,
+                    SceneLayers.Overlays,
                     YSort: visual.Position.Y,
                     new Rgba(210, 175, 80, 255),
                     SpriteFlip.None));

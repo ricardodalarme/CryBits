@@ -3,7 +3,7 @@ using System.Text;
 using CryBits.Client.Interface;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using CryBits.Rendering.Views;
+using CryBits.Contracts.Components;
 
 namespace CryBits.Client.Screens.Shared;
 
@@ -13,7 +13,7 @@ public sealed class SpellCasting(ScreenContext context)
     private readonly PlayerTarget _target = PlayerTarget.Of(context);
     private ScreenContext Context => context;
 
-    private IReadOnlyList<KnownSpellView> Known => Context.Self?.Spellbook.Spells ?? [];
+    private IReadOnlyList<SpellSlot> Known => Context.Self?.Get<Spellbook>().Known ?? [];
 
     /// <summary>The one of this window list.</summary>
     public static SpellCasting Of(ScreenContext context) => context.Shared(static c => new SpellCasting(c));
@@ -88,7 +88,7 @@ public sealed class SpellCasting(ScreenContext context)
         {
             if (known.Spell == id)
             {
-                var left = known.ReadyAtTick - (long)Context.World.LastServerTick;
+                var left = known.ReadyAtTick.Value - (long)Context.World.LastServerTick;
                 return left <= 0 ? 0 : (int)((left + TickRate - 1) / TickRate);
             }
         }

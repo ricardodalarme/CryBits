@@ -1,4 +1,5 @@
 using CryBits.Client.Game;
+using CryBits.Contracts.Components;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Movement.Free;
@@ -14,7 +15,7 @@ namespace CryBits.Client.World;
 /// <param name="Shot">What the server last said about it.</param>
 /// <param name="At">Where it is drawn: a little further along than the server last said.</param>
 /// <param name="Id">Stays the same while it flies.</param>
-public readonly record struct ShownShot(EntityKey Owner, ProjectileView Shot, WorldPosition At, long Id);
+public readonly record struct ShownShot(EntityKey Owner, Projectile Shot, WorldPosition At, long Id);
 
 /// <summary>A lasting effect that has just begun, whose sound should play.</summary>
 /// <param name="Owner">Whom it belongs to.</param>
@@ -79,7 +80,7 @@ public sealed class LastingVisuals(ContentSnapshot content, VisualStage stage)
 
         foreach (var entity in entities)
         {
-            var casting = entity.Casting;
+            var casting = entity.Get<Casting>();
             if (casting.IsCasting
                 && content.Definitions.Spells.TryGet(casting.Spell, out var spell)
                 && spell.CastingVisual is { } preparing)
@@ -98,7 +99,10 @@ public sealed class LastingVisuals(ContentSnapshot content, VisualStage stage)
 
             foreach (var shot in casting.Projectiles)
             {
-                Follow(entity.Key, shot, seconds);
+                if (!shot.IsEmpty)
+                {
+                    Follow(entity.Key, shot, seconds);
+                }
             }
         }
 
@@ -106,7 +110,7 @@ public sealed class LastingVisuals(ContentSnapshot content, VisualStage stage)
         stage.ReleaseUnheld();
     }
 
-    private void Follow(EntityKey owner, ProjectileView shot, double seconds)
+    private void Follow(EntityKey owner, Projectile shot, double seconds)
     {
         var track = Find(owner, shot);
         if (track is null)
@@ -134,19 +138,19 @@ public sealed class LastingVisuals(ContentSnapshot content, VisualStage stage)
             var facing = Heading.FromVector(shot.VelocityX, shot.VelocityY).Facing;
             var anchors = new VisualAnchors(at, at, at) { Angle = VisualAnchors.AngleOf(facing) };
             Hold(
-                new VisualHoldKey(owner, shot.Spell.Value, -track.Id), trail, anchors,
+                new VisualHoldKey(owner, shot.Source, -track.Id), trail, anchors,
                 shot.VelocityX * TicksPerSecond / 1000.0, shot.VelocityY * TicksPerSecond / 1000.0);
         }
     }
 
     // The shot of the last frame nearest to where this one is.
-    private Track? Find(EntityKey owner, ProjectileView shot)
+    private Track? Find(EntityKey owner, Projectile shot)
     {
         Track? found = null;
         var closest = SameShotUnits * SameShotUnits;
         foreach (var track in _tracks)
         {
-            if (track.Seen || track.Owner != owner || track.Shot.Spell != shot.Spell)
+            if (track.Seen || track.Owner != owner || track.Shot.Source != shot.Source)
             {
                 continue;
             }
@@ -165,17 +169,17 @@ public sealed class LastingVisuals(ContentSnapshot content, VisualStage stage)
 
     /// <summary>The effect that trails a shot of a spell, or of a weapon.</summary>
     /// <param name="shot">The shot.</param>
-    public ContentId<VisualEffectDefinition>? ShotVisual(ProjectileView shot) =>
-        content.Definitions.Spells.TryGet(shot.Spell, out var spell)
+    public ContentId<VisualEffectDefinition>? ShotVisual(Projectile shot) =>
+        content.Definitions.Spells.TryGet(new ContentId<SpellDefinition>(shot.Source), out var spell)
             ? spell.ProjectileVisual
             : Weapon(shot)?.ProjectileVisual;
 
     /// <summary>The weapon that fired a shot, which travels under the identity of its item or its monster.</summary>
     /// <param name="shot">The shot.</param>
-    public WeaponProfile? Weapon(ProjectileView shot) =>
-        content.Definitions.Items.TryGet(new ContentId<ItemDefinition>(shot.Spell.Value), out var item)
+    public WeaponProfile? Weapon(Projectile shot) =>
+        content.Definitions.Items.TryGet(new ContentId<ItemDefinition>(shot.Source), out var item)
             ? item.Weapon
-            : content.Definitions.Npcs.TryGet(new ContentId<NpcDefinition>(shot.Spell.Value), out var archer)
+            : content.Definitions.Npcs.TryGet(new ContentId<NpcDefinition>(shot.Source), out var archer)
                 ? archer.Weapon
                 : null;
 
@@ -197,7 +201,7 @@ public sealed class LastingVisuals(ContentSnapshot content, VisualStage stage)
     {
         public required EntityKey Owner { get; init; }
 
-        public required ProjectileView Shot { get; set; }
+        public required Projectile Shot { get; set; }
 
         public required long Id { get; init; }
 

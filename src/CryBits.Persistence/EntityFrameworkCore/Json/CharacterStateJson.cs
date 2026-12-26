@@ -247,10 +247,7 @@ public static class CharacterStateJson
             [.. state.CustomVitals.Select(vital => new NamedVitalDocument(vital.Key, vital.Value))],
             state.ActiveStatuses.IsEmpty
                 ? null
-                : [.. state.ActiveStatuses.Select(s => new ActiveStatusDocument(s.Key, s.Caster.Value, s.RemainingTicks, s.ShieldRemaining, s.Stacks, s.CountsOffline))],
-            state.Spells.IsEmpty
-                ? null
-                : [.. state.Spells.Select(spell => new SpellDocument(spell.SpellId, spell.CooldownTicks))]);
+                : [.. state.ActiveStatuses.Select(s => new ActiveStatusDocument(s.Key, s.Caster.Value, s.RemainingTicks, s.ShieldRemaining, s.Stacks, s.CountsOffline))]);
 
         return JsonSerializer.Serialize(document, CharacterStateJsonContext.Default.CharacterStateDocumentV5);
     }
@@ -712,8 +709,7 @@ public static class CharacterStateJson
             document.Stats,
             document.CustomEquipment,
             document.CustomVitals,
-            document.ActiveStatuses,
-            document.Spells);
+            document.ActiveStatuses);
     }
 
     private static bool ValidateDocumentParts(
@@ -756,8 +752,7 @@ public static class CharacterStateJson
         NamedStatDocument[]? stats,
         CustomEquipmentSlotDocument[]? customEquipment,
         NamedVitalDocument[]? customVitals,
-        ActiveStatusDocument[]? activeStatuses = null,
-        SpellDocument[]? spells = null)
+        ActiveStatusDocument[]? activeStatuses = null)
     {
         var equipment = ImmutableArray.CreateBuilder<EquipmentSlotState>(equipmentSlots?.Length ?? 0);
         foreach (var slot in equipmentSlots ?? [])
@@ -858,17 +853,6 @@ public static class CharacterStateJson
                 st.CountsOffline));
         }
 
-        var savedSpells = ImmutableArray.CreateBuilder<SpellState>(spells?.Length ?? 0);
-        foreach (var spell in spells ?? [])
-        {
-            if (spell is null || spell.Spell == Guid.Empty)
-            {
-                return NullDocumentEntry(nameof(CharacterState.Spells));
-            }
-
-            savedSpells.Add(new SpellState(spell.Spell, Math.Max(0L, spell.CooldownTicks)));
-        }
-
         var customSlots = ImmutableArray.CreateBuilder<CustomEquipmentSlotState>(customEquipment?.Length ?? 0);
         foreach (var slot in customEquipment ?? [])
         {
@@ -921,8 +905,7 @@ public static class CharacterStateJson
                     namedStats.ToImmutable(),
                     customSlots.ToImmutable(),
                     namedVitals.ToImmutable(),
-                    savedStatuses.ToImmutable(),
-                    savedSpells.ToImmutable()));
+                    savedStatuses.ToImmutable()));
         }
         catch (ArgumentException exception)
         {

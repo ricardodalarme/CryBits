@@ -65,11 +65,8 @@ public readonly record struct ReplicaComponentSet(
     /// <summary>The entity's active status effects, or <see langword="null"/> when none is replicated.</summary>
     public ActiveStatusesView? ActiveStatuses { get; init; }
 
-    /// <summary>The entity's known spells, or <see langword="null"/> when none is replicated.</summary>
-    public SpellbookView? Spellbook { get; init; }
-
-    /// <summary>The entity's cast and projectiles, or <see langword="null"/> when none is replicated.</summary>
-    public CastingView? Casting { get; init; }
+    /// <summary>The components that declare who sees them, as the structs themselves, boxed.</summary>
+    public ImmutableArray<object> Components { get; init; }
 
     /// <summary>What the player sees of map events, or <see langword="null"/> when unchanged.</summary>
     public EventViewsView? Events { get; init; }
@@ -88,5 +85,5 @@ public readonly record struct ReplicaComponentSet(
         Position is null && Vitals is null && Appearance is null && Inventory is null && InventoryDelta is null
         && Movement is null && Profile is null && Progression is null && Equipment is null && Npc is null
         && GroundItem is null && QuestLog is null && Hotbar is null && CustomVitals is null && ActiveStatuses is null
-        && Spellbook is null && Casting is null && Events is null && Emote is null;
+        && Components.IsDefaultOrEmpty && Events is null && Emote is null;
 }

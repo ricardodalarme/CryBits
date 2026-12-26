@@ -24,12 +24,14 @@ public sealed class GameModel
         Dictionary<Type, Action<IContractVisitor, string, ushort>> contracts,
         EffectRegistry effects,
         ImmutableArray<ushort> saved,
-        ImmutableArray<ushort> owned)
+        ImmutableArray<ushort> owned,
+        ImmutableArray<ushort> shown)
     {
         _commandVisitors = Visitors(commands, contracts);
         _eventVisitors = Visitors(events, contracts);
         SavedComponents = [.. saved.Order()];
         OwnerComponents = [.. owned.Order()];
+        PublicComponents = [.. shown.Order()];
         _loaders = loaders;
         _definitionTypes = [.. definitions.OrderBy(d => d.Number).Select(d => (d.Name, d.Type))];
         Components = new NameTable("component", components);
@@ -41,7 +43,7 @@ public sealed class GameModel
         Contract =
         [
             .. Describe(
-                SavedComponents, OwnerComponents,
+                SavedComponents, OwnerComponents, PublicComponents,
                 ("component", components), ("command", commands), ("event", events), ("definition", definitions)),
             .. effects.Names.Where(name => !EffectRegistry.BuiltIn.Contains(name)).Select((name, number) => $"effect {number} {name}"),
         ];
@@ -55,8 +57,11 @@ public sealed class GameModel
     /// <summary>The numbers of the components marked <c>Saved</c>, in ascending order.</summary>
     public ImmutableArray<ushort> SavedComponents { get; }
 
-    /// <summary>The numbers of the components marked <c>Owner</c>, in ascending order.</summary>
+    /// <summary>The numbers of the components only their owner's client receives, in ascending order.</summary>
     public ImmutableArray<ushort> OwnerComponents { get; }
+
+    /// <summary>The numbers of the components every client that sees the entity receives, in ascending order.</summary>
+    public ImmutableArray<ushort> PublicComponents { get; }
 
     /// <summary>Visits every command with its type, in number order.</summary>
     public void VisitCommands(IContractVisitor visitor) => Visit(_commandVisitors, visitor);
@@ -150,6 +155,7 @@ public sealed class GameModel
     private static ImmutableArray<string> Describe(
         ImmutableArray<ushort> saved,
         ImmutableArray<ushort> owned,
+        ImmutableArray<ushort> shown,
         params (string Kind, (string Name, Type Type, ushort Number)[] Entries)[] tables)
     {
         var lines = ImmutableArray.CreateBuilder<string>();
@@ -178,6 +184,18 @@ public sealed class GameModel
                     if (owned.Contains(number))
                     {
                         text.Append(" owner");
+                    }
+
+                    if (shown.Contains(number))
+                    {
+                        text.Append(" everyone");
+                    }
+
+                    // Its bytes are the wire format, so its size is part of the contract.
+                    if (owned.Contains(number) || shown.Contains(number))
+                    {
+                        var size = System.Runtime.CompilerServices.RuntimeHelpers.SizeOf(type.TypeHandle);
+                        text.Append(" bytes ").Append(size.ToString(System.Globalization.CultureInfo.InvariantCulture));
                     }
                 }
 

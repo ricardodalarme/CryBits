@@ -94,11 +94,11 @@ public sealed class ClassGrowthTests
         zone.RunPhase(SystemPhase.Simulation, 2);
 
         var saved = Assert.Single(
-            zone.World.Components.CaptureSaved(zone.World, hero),
+            zone.World.Components.CaptureSaved(zone.World, hero, CryBits.Core.Time.Tick.Zero),
             static section => section.Name == "rpg.level_reward");
         var other = zone.AddPlayer(2, new TilePosition(2, 1));
 
-        Assert.True(zone.World.Components.TryRestoreSaved(zone.World, other, saved.Name, saved.Data));
+        Assert.True(zone.World.Components.TryRestoreSaved(zone.World, other, CryBits.Core.Time.Tick.Zero, saved.Name, saved.Data));
         Assert.Equal(zone.World.Read<PendingLevelReward>(hero), zone.World.Read<PendingLevelReward>(other));
     }
 

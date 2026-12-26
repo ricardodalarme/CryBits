@@ -1,3 +1,5 @@
+using System.Buffers;
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 
 namespace CryBits.Simulation.Ecs;
@@ -33,9 +35,12 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
 
     /// <summary>Initializes an empty column. Registration through <see cref="ComponentRegistry"/> is the only entry point.</summary>
     /// <param name="id">The stable component identity.</param>
-    internal ComponentColumn(ushort id)
+    /// <param name="declared">What the component struct declares about itself, if anything.</param>
+    internal ComponentColumn(ushort id, ComponentAttribute? declared)
     {
         _id = id;
+        SeenBy = declared?.SeenBy ?? Audience.Nobody;
+        EveryPlayer = declared?.EveryPlayer ?? false;
         _sparse = [];
         _owners = [];
         _values = [];
@@ -47,6 +52,17 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
 
     /// <inheritdoc />
     public Type ComponentType => typeof(T);
+
+    /// <inheritdoc />
+    public Audience SeenBy { get; }
+
+    /// <inheritdoc />
+    public bool EveryPlayer { get; }
+
+    void IComponentColumn.WriteBytes(EntityHandle handle, IBufferWriter<byte> writer) =>
+        writer.Write(ComponentBytes.Of(in Read(handle)));
+
+    void IComponentColumn.AddDefault(World world, EntityHandle handle) => world.Add(handle, default(T));
 
     /// <inheritdoc />
     public int Count => _count;

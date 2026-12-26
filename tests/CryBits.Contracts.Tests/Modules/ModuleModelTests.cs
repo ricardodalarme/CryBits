@@ -8,13 +8,13 @@ namespace CryBits.Contracts.Tests.Modules;
 [Component("mygame.saved", Saved = true)]
 public readonly record struct SavedSkill(int Level);
 
-[Component("mygame.owned", Owner = true)]
+[Component("mygame.owned", SeenBy = Audience.Owner)]
 public readonly record struct OwnedFlag(int Value);
 
 [Component("mygame.plain")]
 public readonly record struct PlainValue(int Value);
 
-[Component("mygame.both", Saved = true, Owner = true)]
+[Component("mygame.both", Saved = true, SeenBy = Audience.Owner)]
 public readonly record struct BothFlags(int Value);
 
 [Component("mygame.flag")]
@@ -23,7 +23,7 @@ public readonly record struct Unflagged(int Value);
 [Component("mygame.flag", Saved = true)]
 public readonly record struct SavedFlag(int Value);
 
-[Component("mygame.flag", Owner = true)]
+[Component("mygame.flag", SeenBy = Audience.Owner)]
 public readonly record struct OwnerFlag(int Value);
 
 [Command("mygame.zeta")]
@@ -78,7 +78,7 @@ public sealed class ModuleModelTests
         Assert.DoesNotContain(" saved", plainLine, StringComparison.Ordinal);
         Assert.DoesNotContain(" owner", plainLine, StringComparison.Ordinal);
         Assert.EndsWith(" saved", Assert.Single(saved.Contract), StringComparison.Ordinal);
-        Assert.EndsWith(" owner", Assert.Single(owned.Contract), StringComparison.Ordinal);
+        Assert.EndsWith(" owner bytes 4", Assert.Single(owned.Contract), StringComparison.Ordinal);
     }
 
     [Fact]

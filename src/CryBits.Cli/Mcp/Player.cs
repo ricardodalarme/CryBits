@@ -114,7 +114,8 @@ public sealed class Player : IAsyncDisposable
         };
         var cache = new ContentCache();
         var modules = ClientModuleHost.Load(folder);
-        var runtime = new ClientRuntime(new ReplicaSynchronizer(new ReplicaWorld(), ZoneId.Empty), prediction: null, new ClientEventStream());
+        var runtime = new ClientRuntime(new ReplicaSynchronizer(
+            new ReplicaWorld(), ZoneId.Empty, components: new ReplicaComponentBodyReader(modules.Model)), prediction: null, new ClientEventStream());
         player.Session = new LiveClientSession(
             new UdpClientConnectionFactory(options.Connection),
             GameFolder.Open(folder, cache, modules.Model),

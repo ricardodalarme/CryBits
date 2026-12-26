@@ -198,7 +198,7 @@ internal static class ComponentValueHash
         {
             var dst = buffer[(i * (GuidSize + 8))..];
             slots[i].Spell.Value.TryWriteBytes(dst);
-            BinaryPrimitives.WriteInt64LittleEndian(dst[GuidSize..], slots[i].ReadyAtTick);
+            BinaryPrimitives.WriteInt64LittleEndian(dst[GuidSize..], slots[i].ReadyAtTick.Value);
         }
 
         return ToHash(buffer);

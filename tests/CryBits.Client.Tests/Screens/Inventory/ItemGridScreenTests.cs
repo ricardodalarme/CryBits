@@ -171,7 +171,7 @@ public sealed class ItemGridScreenTests
         await using ScreenFixture fixture = await ScreenFixture.StartAsync(InventorySlots());
         await fixture.EnqueueSnapshotAsync(
             SnapshotFactory.Update(7, ReplicaComponentMask.Spellbook(ClientContentFixture.Firebolt.Value)),
-            () => fixture.Screens.Player?.Spellbook.Spells.Length == 1);
+            () => fixture.Screens.Player?.Get<Spellbook>().Known.Length == 1);
 
         fixture.Screens.Bindings.GridDrops[ItemGridNames.Spells](new ItemGridDrop(
             ItemGridNames.Spells, 0, HotbarWindow.HotbarGrid, 3, Split: false));
