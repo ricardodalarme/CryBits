@@ -279,11 +279,10 @@ public sealed class SinglePlayerTests
     [Fact]
     public void The_product_has_one_gameplay_zone_layout()
     {
-        Type[] layouts = [.. typeof(CryBits.Simulation.Game.IZoneLayout).Assembly
+        Type[] layouts = [.. typeof(CryBits.Server.Composition.ProductionServerZoneLayout).Assembly
             .GetTypes()
             .Where(type => typeof(CryBits.Simulation.Game.IZoneLayout).IsAssignableFrom(type)
-                && type is { IsClass: true, IsAbstract: false }
-                && type != typeof(CryBits.Simulation.Game.EmptyZoneLayout))];
+                && type is { IsClass: true, IsAbstract: false })];
 
         Assert.Equal([typeof(CryBits.Server.Composition.ProductionServerZoneLayout)], layouts);
     }

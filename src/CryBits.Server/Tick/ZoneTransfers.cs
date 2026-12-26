@@ -167,6 +167,10 @@ internal sealed class ZoneTransfers
                     travel.Reason);
                 return;
             case TravelStatus.Full:
+                _logger.LogWarning(
+                    "No copy of map {MapId} opened for {EntityKey}: all copies are in use.",
+                    request.Map,
+                    spawned.Key);
                 if (session is { } refused)
                 {
                     _copies.Notify(refused, content, "rpg.copy.full", "That place is full right now. Try again soon.");
