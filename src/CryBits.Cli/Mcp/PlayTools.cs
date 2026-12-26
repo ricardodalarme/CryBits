@@ -866,12 +866,11 @@ public sealed class PlayTools(PlaySession game)
         }
 
         int node = game.With(() => who.DialogueNode);
-        int shopBefore = game.With(() => who.InteractionChanges);
         int rejectBefore = game.With(() => who.Rejections);
         await game.SendAsync(() => who.Session.Commands.ChooseDialogueAsync(node, opensShop.Value, cancellationToken)).ConfigureAwait(false);
         await PlaySession.UntilAsync(
-            () => game.With(() => who.Screens.Get<ShopWindow>().Shop is not null || who.InteractionChanges > shopBefore || who.Rejections > rejectBefore),
-            3,
+            () => game.With(() => who.Screens.Get<ShopWindow>().Shop is not null || who.Rejections > rejectBefore),
+            10,
             cancellationToken).ConfigureAwait(false);
 
         ContentId<ShopDefinition>? opened = game.With(() => who.Screens.Get<ShopWindow>().Shop);
