@@ -358,9 +358,10 @@ public sealed class LocalServer : IAsyncDisposable
         foreach (string line in _log)
         {
             int at = line.IndexOf(FingerprintLine, StringComparison.Ordinal);
-            if (at >= 0)
+            // An empty value would switch the certificate check off, so it is no fingerprint.
+            if (at >= 0 && line[(at + FingerprintLine.Length)..].Trim() is { Length: > 0 } found)
             {
-                Fingerprint = line[(at + FingerprintLine.Length)..].Trim();
+                Fingerprint = found;
                 return;
             }
         }

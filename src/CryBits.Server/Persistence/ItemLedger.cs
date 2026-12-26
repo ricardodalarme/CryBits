@@ -114,6 +114,7 @@ public sealed class ItemLedger : IItemCustodyJournal
             return false;
         }
 
+        lock (_scheduler.HandoverGate)
         lock (_roster.Gate)
         {
             if (!_roster.ByKey.TryGetValue(pickup.Actor, out var actor))
@@ -697,6 +698,7 @@ public sealed class ItemLedger : IItemCustodyJournal
         {
             var staged = _stagedCustody[index];
             bool committed;
+            lock (_scheduler.HandoverGate)
             lock (_roster.Gate)
             {
                 if (staged.Kind == CustodyKind.Drop)

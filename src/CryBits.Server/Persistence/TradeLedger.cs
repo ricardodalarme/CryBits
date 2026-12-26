@@ -63,6 +63,7 @@ public sealed class TradeLedger : ITradeJournal
             return false;
         }
 
+        lock (_scheduler.HandoverGate)
         lock (_roster.Gate)
         {
             if (_scheduler.IsSealed
@@ -239,6 +240,7 @@ public sealed class TradeLedger : ITradeJournal
             var trade = _stagedTrades[index];
             var entry = trade.Entry;
             bool committed;
+            lock (_scheduler.HandoverGate)
             lock (_roster.Gate)
             {
                 committed = CommitTradeLocked(in entry, trade.First, trade.Second, trade.Json);
