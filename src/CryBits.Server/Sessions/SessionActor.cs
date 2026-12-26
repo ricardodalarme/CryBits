@@ -76,7 +76,7 @@ public sealed class SessionActor : IAsyncDisposable
     private readonly SessionStateMachine _machine;
     private readonly SemaphoreSlim _processGate = new(1, 1);
     private readonly SemaphoreSlim _readGate = new(1, 1);
-    private readonly object _drainSync = new();
+    private readonly Lock _drainSync = new();
     private readonly ObserverState _observer = new();
 
     private Task? _drainTask;

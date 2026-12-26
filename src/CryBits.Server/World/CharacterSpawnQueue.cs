@@ -63,7 +63,7 @@ public interface ICharacterSpawnTickStep
 /// </remarks>
 public sealed class CharacterSpawnQueue : ICharacterSpawnRequestSink
 {
-    private readonly object _sync = new();
+    private readonly Lock _sync = new();
     private readonly Queue<CharacterSpawnTicket> _queue;
     private readonly int _capacity;
 

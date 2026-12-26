@@ -30,7 +30,7 @@ namespace CryBits.Server.Persistence;
 /// </remarks>
 public sealed class CharacterSaveQueue
 {
-    private readonly object _sync = new();
+    private readonly Lock _sync = new();
     private readonly Dictionary<Guid, LinkedListNode<Entry>> _pending = [];
     private readonly LinkedList<Entry> _shutdown = new();
     private readonly LinkedList<Entry> _disconnect = new();

@@ -20,7 +20,7 @@ namespace CryBits.Editor.Services;
 /// </remarks>
 public sealed class EditorValidationCoordinator : IDisposable
 {
-    private readonly object _sync = new();
+    private readonly Lock _sync = new();
     private CancellationTokenSource? _pending;
     private int _generation;
     private bool _disposed;

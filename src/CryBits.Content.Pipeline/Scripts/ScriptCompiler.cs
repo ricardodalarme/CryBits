@@ -57,7 +57,7 @@ public sealed class ScriptCompiler
         nullableContextOptions: NullableContextOptions.Disable);
 
     private readonly ScriptReferenceSet _references;
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private ImmutableArray<MetadataReference>? _baseReferences;
     private string? _baseKey;
     private string? _additionalKey;

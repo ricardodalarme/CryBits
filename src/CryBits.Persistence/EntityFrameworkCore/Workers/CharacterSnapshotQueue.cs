@@ -15,7 +15,7 @@ namespace CryBits.Persistence.EntityFrameworkCore.Workers;
 /// </remarks>
 internal sealed class CharacterSnapshotQueue
 {
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly Dictionary<Guid, LinkedListNode<CharacterSnapshotWorkItem>> _pending = [];
     private readonly LinkedList<CharacterSnapshotWorkItem> _shutdown = new();
     private readonly LinkedList<CharacterSnapshotWorkItem> _disconnect = new();

@@ -25,7 +25,7 @@ public sealed class AdminTeleportQueue
     /// <summary>The default capacity.</summary>
     public const int DefaultCapacity = 128;
 
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly Queue<AdminTeleportRequest> _requests = new();
     private readonly int _capacity;
 

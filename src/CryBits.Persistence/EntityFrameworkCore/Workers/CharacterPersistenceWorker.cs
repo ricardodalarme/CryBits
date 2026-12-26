@@ -54,7 +54,7 @@ public sealed class CharacterPersistenceWorker
     private readonly Action<CharacterPersistenceOutcome>? _observer;
     private readonly CharacterSnapshotQueue _queue;
     private readonly SemaphoreSlim _saveSlots;
-    private readonly object _gate = new();
+    private readonly Lock _gate = new();
     private readonly Dictionary<Guid, DueSnapshot> _due = [];
     private readonly Dictionary<Guid, CharacterSnapshotWorkItem> _deferred = [];
     private readonly Dictionary<Guid, Task> _inFlight = [];

@@ -130,7 +130,7 @@ public interface ISessionCommandIngress : ISessionCommandSink, ISessionCommandSo
 /// </remarks>
 public sealed class SessionCommandQueue : ISessionCommandIngress
 {
-    private readonly object _sync = new();
+    private readonly Lock _sync = new();
     private readonly LinkedList<SessionCommand> _commands = new();
     private readonly Dictionary<SessionId, int> _sessionCounts = [];
     private readonly SemaphoreSlim _available = new(0);
