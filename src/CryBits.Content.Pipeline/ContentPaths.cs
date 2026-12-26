@@ -1,4 +1,4 @@
-namespace CryBits.Content.Pipeline.Tools;
+namespace CryBits.Content.Pipeline;
 
 /// <summary>Resolves tool-supplied relative paths without leaving the project folder.</summary>
 /// <remarks>

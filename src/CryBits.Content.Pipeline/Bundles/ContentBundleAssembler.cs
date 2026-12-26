@@ -1,3 +1,4 @@
+using CryBits.Content.Reading;
 using CryBits.Content.Serialization;
 using CryBits.Content.Assets;
 using CryBits.Content.Definitions;

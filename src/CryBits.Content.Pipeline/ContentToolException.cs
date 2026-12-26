@@ -1,4 +1,4 @@
-namespace CryBits.Content.Pipeline.Tools;
+namespace CryBits.Content.Pipeline;
 
 /// <summary>
 /// An edit or query through the content tools was refused with a stable error code and readable reason.

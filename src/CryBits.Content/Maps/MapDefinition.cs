@@ -1,3 +1,4 @@
+using System.Text.Json.Serialization;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -114,6 +115,8 @@ public sealed record MapDefinition
     /// A publishable map pairs every entry with a payload whose hash matches; see
     /// <see cref="MapContent.ValidateManifest"/>. An empty chunk is absent from the manifest.
     /// </remarks>
+    // Tiles are binary in a bundle and have a row layout of their own in a map file.
+    [JsonIgnore]
     public ChunkIndex Chunks
     {
         get => _chunks;

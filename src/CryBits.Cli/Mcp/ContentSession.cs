@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Tools;

@@ -1,3 +1,4 @@
+using CryBits.Content.Pipeline;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Folders;

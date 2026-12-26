@@ -1,11 +1,11 @@
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
-using CryBits.Content.Reading;
+using CryBits.Content.Serialization;
 using CryBits.Core.Math;
 using System.Collections.Immutable;
 using System.Text.Json;
 
-namespace CryBits.Content.Serialization;
+namespace CryBits.Content.Reading;
 
 /// <summary>
 /// The maps section of a bundle: each map's record as <see cref="ContentJson"/> writes it, then its tile chunks

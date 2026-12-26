@@ -109,11 +109,6 @@ public static class ContentJson
             Polymorphic(type, "do", EventCommands);
         }
 
-        // Tiles are binary in a bundle and have a row layout of their own in a map file.
-        if (type.Type == typeof(MapDefinition))
-        {
-            type.Properties.Remove(type.Properties.First(static property => property.PropertyType == typeof(ChunkIndex)));
-        }
 
         if (type.Kind == JsonTypeInfoKind.Object)
         {
