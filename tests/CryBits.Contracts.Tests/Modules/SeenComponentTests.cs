@@ -31,6 +31,14 @@ public sealed class SeenComponentTests
         _ = new GameBuilder().Add(new Declares<HiddenAim>()).Add(new Declares<ClearedAim>()).Build();
     }
 
+    [Fact]
+    public void An_explicitly_implemented_client_form_is_applied()
+    {
+        var sent = ClientWire<QuietAim>.Instance.See(new QuietAim(7));
+
+        Assert.Equal(0, sent.Shots);
+    }
+
     private sealed class Declares<T> : IGameModule
         where T : unmanaged
     {
@@ -50,5 +58,10 @@ public sealed class SeenComponentTests
     private readonly record struct ClearedAim(EntityHandle Target) : IClientForm<ClearedAim>
     {
         public static ClearedAim ForClients(ClearedAim value) => default;
+    }
+
+    private readonly record struct QuietAim(int Shots) : IClientForm<QuietAim>
+    {
+        static QuietAim IClientForm<QuietAim>.ForClients(QuietAim value) => default;
     }
 }

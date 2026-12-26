@@ -45,9 +45,7 @@ public class ClientWire<T>
 
     private readonly Func<T, T>? _form;
 
-    private protected ClientWire() =>
-        _form = typeof(T)
-            .GetMethod(nameof(IClientForm<>.ForClients), [typeof(T)])?.CreateDelegate<Func<T, T>>();
+    private protected ClientWire() => _form = Form();
 
     /// <summary>Whether the layout can send only what changed.</summary>
     public virtual bool SendsChanges => false;
@@ -78,6 +76,18 @@ public class ClientWire<T>
         return true;
     }
 
+    // Bound through the interface, so an explicitly implemented client form is found too.
+    private static Func<T, T>? Form()
+    {
+        if (!typeof(T).GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IClientForm<>)))
+        {
+            return null;
+        }
+
+        var bind = typeof(ClientForm).GetMethod(nameof(ClientForm.Of), BindingFlags.Static | BindingFlags.NonPublic)!;
+        return (Func<T, T>)bind.MakeGenericMethod(typeof(T)).Invoke(null, null)!;
+    }
+
     private static ClientWire<T> Create()
     {
         var codec = typeof(T).GetInterfaces().Any(i =>
@@ -86,6 +96,12 @@ public class ClientWire<T>
             ? (ClientWire<T>)Activator.CreateInstance(typeof(CodecWire<>).MakeGenericType(typeof(T)), nonPublic: true)!
             : new ClientWire<T>();
     }
+}
+
+internal static class ClientForm
+{
+    internal static Func<TForm, TForm> Of<TForm>()
+        where TForm : unmanaged, IClientForm<TForm> => TForm.ForClients;
 }
 
 internal sealed class CodecWire<T> : ClientWire<T>
