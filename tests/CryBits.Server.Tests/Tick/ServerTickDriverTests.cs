@@ -155,7 +155,7 @@ public sealed class ServerTickDriverTests
                     lifetime.Cancel();
                 }
 
-                return new TickResult(tick, 0, 0, 0, 1, false, 0, 0, 0);
+                return new TickResult(tick, 0, 0, 0, 1, 0, 0, 0);
             },
         };
 
@@ -213,7 +213,7 @@ public sealed class ServerTickDriverTests
                     lifetime.Cancel();
                 }
 
-                return new TickResult(tick, 0, 0, 0, 1, false, 0, 0, 0);
+                return new TickResult(tick, 0, 0, 0, 1, 0, 0, 0);
             },
         };
 
@@ -261,7 +261,7 @@ public sealed class ServerTickDriverTests
 
             return Handler is not null
                 ? Handler(tick)
-                : new TickResult(tick, 0, 0, 0, 0, false, 0, 0, 0);
+                : new TickResult(tick, 0, 0, 0, 0, 0, 0, 0);
         }
     }
 }

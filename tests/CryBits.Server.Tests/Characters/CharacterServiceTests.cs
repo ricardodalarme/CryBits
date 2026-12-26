@@ -305,20 +305,17 @@ public sealed class CharacterServiceTests
             parties);
 }
 
-/// <summary>Verifies the drain-time party leave and trade cancellation.</summary>
+/// <summary>Verifies the drain-time party leave.</summary>
 public sealed class SessionDrainerTests
 {
     [Fact]
-    public async Task Drain_leaves_the_party_and_cancels_trade()
+    public async Task Drain_saves_the_character_and_leaves_the_party()
     {
         var characters = new FakeCharacterSessionPersistence();
         var parties = new FakePartyMembershipService();
-        var trades = new TradeSessionRegistry();
-        trades.Register(TestData.CharacterId);
         var drainer = new SessionDrainer(
             characters,
             parties,
-            trades,
             Microsoft.Extensions.Logging.Abstractions.NullLogger<SessionDrainer>.Instance);
         var actor = TestActorFactory.Create();
         var spawn = CharacterStateMapper.ToSpawn(TestData.Character(), EntityKey.New(), 0).Value;
@@ -331,11 +328,9 @@ public sealed class SessionDrainerTests
 
         await drainer.EnqueueCharacterSnapshotAsync(context, TestContext.Current.CancellationToken);
         await drainer.LeavePartyAsync(context, TestContext.Current.CancellationToken);
-        await drainer.CancelTradeAsync(context, TestContext.Current.CancellationToken);
 
         Assert.NotNull(characters.Flushed);
         Assert.Equal([TestData.CharacterId], parties.Left);
-        Assert.Equal(0, trades.ActiveCount);
     }
 }
 

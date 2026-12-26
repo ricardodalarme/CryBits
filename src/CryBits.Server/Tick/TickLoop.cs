@@ -22,7 +22,7 @@ using Microsoft.Extensions.Options;
 namespace CryBits.Server.Ticking;
 
 /// <summary>
-/// The composed authoritative tick: ingress, zones, replication, global domain, persistence, and health.
+/// The composed authoritative tick: ingress, zones, replication, persistence, and health.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -117,7 +117,6 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     /// <param name="metrics">The server metrics recorder.</param>
     /// <param name="options">The server options: rate, interest radius, and shutdown budget.</param>
     /// <param name="loggerFactory">The logger factory.</param>
-    /// <param name="global">The cross-zone domain step, or <see langword="null"/> for none.</param>
     /// <param name="ingressOptions">The ingress bounds, or <see langword="null"/> for the defaults.</param>
     /// <param name="flowPolicy">The client-flow policy, or <see langword="null"/> for the default.</param>
     /// <param name="tickMetrics">
@@ -182,7 +181,6 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         ServerMetrics metrics,
         IOptions<ServerOptions> options,
         ILoggerFactory loggerFactory,
-        IGlobalDomainStep? global = null,
         ServerIngressOptions? ingressOptions = null,
         SnapshotClientFlowPolicy? flowPolicy = null,
         TickMetrics? tickMetrics = null,
@@ -271,7 +269,6 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         _pipeline = new ServerTickPipeline(
             ingress,
             Directory,
-            global ?? NoGlobalDomainStep.Instance,
             snapshots,
             content,
             persistence,

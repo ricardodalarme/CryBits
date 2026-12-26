@@ -16,7 +16,6 @@ namespace CryBits.Server.Ticking;
 /// <param name="CommandsRejected">The commands rejected with a <c>CommandRejectedEvent</c>.</param>
 /// <param name="ZonesTicked">The zones whose graph ran to completion.</param>
 /// <param name="ZonesFaulted">The zones aborted because a system threw.</param>
-/// <param name="GlobalDomainFaulted">Whether the global-domain step threw.</param>
 /// <param name="SavesEnqueued">The character snapshots handed to the persistence worker.</param>
 /// <param name="SavesRejected">The character snapshots the persistence boundary refused.</param>
 /// <param name="StateHash">The deterministic fingerprint of every zone after the tick.</param>
@@ -26,7 +25,6 @@ public readonly record struct TickResult(
     int CommandsRejected,
     int ZonesTicked,
     int ZonesFaulted,
-    bool GlobalDomainFaulted,
     int SavesEnqueued,
     int SavesRejected,
     ulong StateHash)
@@ -95,7 +93,7 @@ public readonly record struct TickResult(
 
     /// <summary>Returns <see langword="true"/> when the tick surfaced a fault.</summary>
     public bool IsFaulted =>
-        ZonesFaulted != 0 || GlobalDomainFaulted || BaselineFaulted || ReplicationFaulted || FanOutFaulted;
+        ZonesFaulted != 0 || BaselineFaulted || ReplicationFaulted || FanOutFaulted;
 }
 
 /// <summary>

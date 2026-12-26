@@ -756,8 +756,8 @@ public sealed class SessionActor : IAsyncDisposable
                 "Command ingress refused a command from session {SessionId}; draining as overload.",
                 Id);
 
-            // Overload is not a protocol violation: drain so the character snapshot, party leave, and
-            // trade cancel still run before the transport closes.
+            // Overload is not a protocol violation: drain so the character snapshot and party leave
+            // still run before the transport closes.
             _closer.RequestPendingDrain(SessionCloseReason.InternalError);
         }
     }

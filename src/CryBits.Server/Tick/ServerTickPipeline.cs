@@ -31,14 +31,13 @@ namespace CryBits.Server.Ticking;
 /// </description></item>
 /// <item><description>
 /// Build and queue the snapshots of each zone that committed its tick
-/// (<see cref="IReplicationTickStep"/>), as that zone finishes, before the global domain and the
+/// (<see cref="IReplicationTickStep"/>), as that zone finishes, before the
 /// persistence pump.
 /// </description></item>
 /// <item><description>
 /// Fan the committed zone's whole-tick facts out to its observers (<see cref="IEventFanOutStep"/>), after
-/// the replication pass refreshed the alias tables and before the global domain and the persistence pump.
+/// the replication pass refreshed the alias tables and before the persistence pump.
 /// </description></item>
-/// <item><description>Run the cross-zone global domain once.</description></item>
 /// <item><description>
 /// Pump the character persistence boundary: the snapshots the persistence phase already extracted are
 /// debounced and handed to the worker. No database call happens here.
@@ -84,7 +83,6 @@ public sealed class ServerTickPipeline : ITickStep
 {
     private readonly ICommandIngressStep _ingress;
     private readonly IZoneTickSource _zones;
-    private readonly IGlobalDomainStep _global;
     private readonly ISnapshotService _snapshots;
     private readonly IContentReadiness _content;
     private readonly IPersistenceTickStep _persistence;
@@ -103,7 +101,6 @@ public sealed class ServerTickPipeline : ITickStep
     /// <summary>Creates the pipeline.</summary>
     /// <param name="ingress">The command ingress of the same host.</param>
     /// <param name="zones">The simulated zones, in deterministic order.</param>
-    /// <param name="global">The cross-zone domain step.</param>
     /// <param name="snapshots">The snapshot baseline seam.</param>
     /// <param name="content">The live content source; a tick pins the snapshot it returns.</param>
     /// <param name="persistence">The character persistence boundary.</param>
@@ -111,13 +108,12 @@ public sealed class ServerTickPipeline : ITickStep
     /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
     /// <param name="replication">
     /// The per-zone replication seam, or <see langword="null"/> for
-    /// <see cref="NoReplicationTickStep"/>. It runs after a zone committed its tick and before the global
-    /// domain, so a replication failure can never abort a zone that already produced its change frame.
+    /// <see cref="NoReplicationTickStep"/>. It runs after a zone committed its tick, so a replication failure can never abort a zone that already produced its change frame.
     /// </param>
     /// <param name="fanOut">
     /// The per-zone event fan-out seam, or <see langword="null"/> for <see cref="NoEventFanOutStep"/>. It
     /// runs after the zone committed its tick and after its replication pass refreshed the observer alias
-    /// tables, and before the global domain and the persistence pump.
+    /// tables, and before the persistence pump.
     /// </param>
     /// <param name="spawnStep">
     /// The tick-start character spawn seam, or <see langword="null"/> when no session can request a spawn.
@@ -129,7 +125,6 @@ public sealed class ServerTickPipeline : ITickStep
     public ServerTickPipeline(
         ICommandIngressStep ingress,
         IZoneTickSource zones,
-        IGlobalDomainStep global,
         ISnapshotService snapshots,
         IContentReadiness content,
         IPersistenceTickStep persistence,
@@ -141,7 +136,6 @@ public sealed class ServerTickPipeline : ITickStep
     {
         _ingress = ingress ?? throw new ArgumentNullException(nameof(ingress));
         _zones = zones ?? throw new ArgumentNullException(nameof(zones));
-        _global = global ?? throw new ArgumentNullException(nameof(global));
         _snapshots = snapshots ?? throw new ArgumentNullException(nameof(snapshots));
         _content = content ?? throw new ArgumentNullException(nameof(content));
         _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
@@ -233,7 +227,6 @@ public sealed class ServerTickPipeline : ITickStep
             }
         }
 
-        var globalFaulted = ExecuteGlobalDomain(tick, revision, zonesTicked);
         var pump = _persistence.Pump(tick);
 
         // A faulted zone's half-applied world is discarded by the host after this tick returns, so it
@@ -246,7 +239,6 @@ public sealed class ServerTickPipeline : ITickStep
             ingress.Rejected,
             zonesTicked,
             zonesFaulted,
-            globalFaulted,
             pump.Enqueued,
             pump.Rejected,
             stateHash)
@@ -415,24 +407,5 @@ public sealed class ServerTickPipeline : ITickStep
         }
 
         return true;
-    }
-
-    /// <summary>Runs the global domain and reports a fault without aborting the persistence step.</summary>
-    private bool ExecuteGlobalDomain(Tick tick, CryBits.Core.Ids.ContentRevision revision, int zonesTicked)
-    {
-        try
-        {
-            _global.Execute(new GlobalDomainContext(tick, revision, zonesTicked));
-            return false;
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            _logger.LogError(
-                exception,
-                "The global domain faulted at tick {Tick}; zones keep running but the tick is reported unhealthy.",
-                tick.Value);
-
-            return true;
-        }
     }
 }

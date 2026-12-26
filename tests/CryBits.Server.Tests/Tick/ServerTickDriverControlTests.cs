@@ -94,7 +94,7 @@ public sealed class ServerTickDriverControlTests
                 _ticks.Add(tick.Value);
             }
 
-            return new TickResult(tick, 0, 0, 0, 0, false, 0, 0, 0);
+            return new TickResult(tick, 0, 0, 0, 0, 0, 0, 0);
         }
     }
 }

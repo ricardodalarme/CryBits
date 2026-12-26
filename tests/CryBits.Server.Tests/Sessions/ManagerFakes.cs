@@ -211,9 +211,6 @@ internal sealed class CoordinatedDrainSteps : ISessionDrainSteps
 
     public ValueTask LeavePartyAsync(SessionDrainContext context, CancellationToken cancellationToken = default) =>
         ValueTask.CompletedTask;
-
-    public ValueTask CancelTradeAsync(SessionDrainContext context, CancellationToken cancellationToken = default) =>
-        ValueTask.CompletedTask;
 }
 
 internal sealed class ThrowingEntryGate : CryBits.Server.World.IWorldEntryGate

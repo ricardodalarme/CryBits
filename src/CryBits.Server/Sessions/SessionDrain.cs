@@ -194,10 +194,6 @@ internal sealed class SessionDrain : IDisposable
                     "leave party",
                     () => _drainSteps.LeavePartyAsync(context, deadline.Token))
                 .ConfigureAwait(false);
-            await RunDrainStepAsync(
-                    "cancel trade",
-                    () => _drainSteps.CancelTradeAsync(context, deadline.Token))
-                .ConfigureAwait(false);
         }
         finally
         {

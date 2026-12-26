@@ -98,12 +98,6 @@ internal sealed class RecordingDrainSteps : ISessionDrainSteps
         Record("party");
         return ValueTask.CompletedTask;
     }
-
-    public ValueTask CancelTradeAsync(SessionDrainContext context, CancellationToken cancellationToken = default)
-    {
-        Record("trade");
-        return ValueTask.CompletedTask;
-    }
 }
 
 internal sealed class BlockingDrainSteps : ISessionDrainSteps
@@ -135,9 +129,6 @@ internal sealed class BlockingDrainSteps : ISessionDrainSteps
         ValueTask.CompletedTask;
 
     public ValueTask LeavePartyAsync(SessionDrainContext context, CancellationToken cancellationToken = default) =>
-        ValueTask.CompletedTask;
-
-    public ValueTask CancelTradeAsync(SessionDrainContext context, CancellationToken cancellationToken = default) =>
         ValueTask.CompletedTask;
 }
 

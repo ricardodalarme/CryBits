@@ -176,7 +176,6 @@ public static class ServerCompositionExtensions
             return new CharacterClaims(persistence.HasPendingSave, isLingering: persistence.Roster.IsLingering);
         });
         services.TryAddSingleton<ICharacterService, CharacterService>();
-        services.TryAddSingleton<ITradeSessionRegistry, TradeSessionRegistry>();
         services.TryAddSingleton<ISessionDrainSteps, SessionDrainer>();
 
         // The game is loaded when the graph is built, so a broken folder or module stops startup before anything listens.
@@ -390,7 +389,6 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<CharacterSpawner>>(),
                 provider.GetRequiredService<VariableStore>()));
 
-        services.TryAddSingleton<IGlobalDomainStep>(NoGlobalDomainStep.Instance);
 
         // The layout is the seam a host (or a test) replaces to supply its gameplay system set; an empty
         // layout is explicit, so a server that simulates no zone reports zero zones instead of inventing one.
@@ -412,7 +410,6 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<ServerMetrics>(),
                 provider.GetRequiredService<IOptions<ServerOptions>>(),
                 loggerFactory,
-                provider.GetRequiredService<IGlobalDomainStep>(),
                 tickMetrics: provider.GetRequiredService<TickMetrics>(),
                 presence: provider.GetRequiredService<ISessionPresenceSink>(),
                 spawnRequests: provider.GetRequiredService<CharacterSpawnQueue>(),

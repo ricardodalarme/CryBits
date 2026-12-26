@@ -323,7 +323,6 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         _drainer = new SessionDrainer(
             new TickCharacterSessionPersistence(Persistence),
             PartyService,
-            new TradeSessionRegistry(),
             NullLogger<SessionDrainer>.Instance,
             Metrics);
 

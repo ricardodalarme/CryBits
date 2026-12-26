@@ -37,7 +37,7 @@ public sealed class ServerTickPipelineTests
     private static readonly TickRate ThirtyHertz = new(30);
 
     [Fact]
-    public void Pipeline_RunsIngressZonesGlobalDomainPersistenceAndBaseline()
+    public void Pipeline_RunsIngressZonesPersistenceAndBaseline()
     {
         var order = new List<string>();
         var zone = TickTestKit.NewZone(TickTestKit.ZoneA);
@@ -47,14 +47,13 @@ public sealed class ServerTickPipelineTests
         var pipeline = NewPipeline(
             new RecordingIngressStep(order),
             new ZoneTickRegistry([plan]),
-            new RecordingGlobalDomainStep(order),
             snapshots,
             new FakeContentReadiness(TickTestKit.NewContent()),
             persistence);
 
         var result = pipeline.Execute(Tick.Zero);
 
-        Assert.Equal(["persistence:tick", "ingress", "zone", "global", "persistence"], order);
+        Assert.Equal(["persistence:tick", "ingress", "zone", "persistence"], order);
         Assert.Equal(1, result.ZonesTicked);
         Assert.False(result.IsFaulted);
         Assert.True(snapshots.HasBaseline(zone.Id));
@@ -76,7 +75,6 @@ public sealed class ServerTickPipelineTests
         var pipeline = NewPipeline(
             ingress,
             new ZoneTickRegistry([plan]),
-            NoGlobalDomainStep.Instance,
             new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()),
             new RecordingPersistenceStep(new List<string>()));
@@ -105,7 +103,6 @@ public sealed class ServerTickPipelineTests
         var pipeline = NewPipeline(
             new RecordingIngressStep(new List<string>()),
             plans,
-            NoGlobalDomainStep.Instance,
             new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()),
             new RecordingPersistenceStep(new List<string>()));
@@ -142,7 +139,6 @@ public sealed class ServerTickPipelineTests
         var pipeline = NewPipeline(
             new RecordingIngressStep(new List<string>()),
             plans,
-            NoGlobalDomainStep.Instance,
             new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()),
             new RecordingPersistenceStep(new List<string>()));
@@ -180,7 +176,6 @@ public sealed class ServerTickPipelineTests
         var pipeline = NewPipeline(
             new RecordingIngressStep(new List<string>()),
             plans,
-            NoGlobalDomainStep.Instance,
             new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()),
             new RecordingPersistenceStep(new List<string>()));
@@ -194,7 +189,6 @@ public sealed class ServerTickPipelineTests
             [
                 ZoneTickPlan.Create(healthyOnlyZone, Array.Empty<SystemDescriptor>()),
             ]),
-            NoGlobalDomainStep.Instance,
             new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()),
             new RecordingPersistenceStep(new List<string>()));
@@ -215,7 +209,6 @@ public sealed class ServerTickPipelineTests
         var pipeline = NewPipeline(
             new RecordingIngressStep(new List<string>()),
             new ZoneTickRegistry([plan]),
-            NoGlobalDomainStep.Instance,
             new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()),
             new RecordingPersistenceStep(new List<string>()));
@@ -251,7 +244,6 @@ public sealed class ServerTickPipelineTests
         var pipeline = NewPipeline(
             new RecordingIngressStep(new List<string>()),
             plans,
-            NoGlobalDomainStep.Instance,
             new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()),
             new RecordingPersistenceStep(new List<string>()),
@@ -285,7 +277,6 @@ public sealed class ServerTickPipelineTests
         var pipeline = NewPipeline(
             new RecordingIngressStep(new List<string>()),
             plans,
-            NoGlobalDomainStep.Instance,
             snapshots,
             new FakeContentReadiness(TickTestKit.NewContent()),
             new RecordingPersistenceStep(new List<string>()));
@@ -307,7 +298,6 @@ public sealed class ServerTickPipelineTests
         var pipeline = NewPipeline(
             new RecordingIngressStep(new List<string>()),
             new ZoneTickRegistry([plan]),
-            NoGlobalDomainStep.Instance,
             snapshots,
             new FakeContentReadiness(TickTestKit.NewContent()),
             new RecordingPersistenceStep(new List<string>()));
@@ -331,7 +321,6 @@ public sealed class ServerTickPipelineTests
         var pipeline = NewPipeline(
             new RecordingIngressStep(new List<string>()),
             new ZoneTickRegistry([plan]),
-            NoGlobalDomainStep.Instance,
             snapshots,
             new FakeContentReadiness(TickTestKit.NewContent()),
             new RecordingPersistenceStep(new List<string>()),
@@ -364,7 +353,6 @@ public sealed class ServerTickPipelineTests
         var pipeline = NewPipeline(
             ingress,
             new ZoneTickRegistry([plan]),
-            NoGlobalDomainStep.Instance,
             new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()) { IsContentReady = false },
             new RecordingPersistenceStep(new List<string>()));
@@ -388,7 +376,6 @@ public sealed class ServerTickPipelineTests
         var pipeline = NewPipeline(
             new RecordingIngressStep(new List<string>()),
             new ZoneTickRegistry([plan]),
-            NoGlobalDomainStep.Instance,
             new RecordingBaselineService(),
             new FakeContentReadiness(content) { LiveRevision = new ContentRevision(Guid.CreateVersion7()) },
             new RecordingPersistenceStep(new List<string>()));
@@ -424,7 +411,6 @@ public sealed class ServerTickPipelineTests
         var pipeline = NewPipeline(
             new RecordingIngressStep(new List<string>()),
             new ZoneTickRegistry([plan]),
-            NoGlobalDomainStep.Instance,
             new RecordingBaselineService(),
             new FakeContentReadiness(content),
             persistence);
@@ -467,7 +453,6 @@ public sealed class ServerTickPipelineTests
         var pipeline = NewPipeline(
             new RecordingIngressStep(new List<string>()),
             new ZoneTickRegistry([plan]),
-            NoGlobalDomainStep.Instance,
             new RecordingBaselineService(),
             new FakeContentReadiness(content),
             persistence);
@@ -513,7 +498,6 @@ public sealed class ServerTickPipelineTests
         var pipeline = NewPipeline(
             new RecordingIngressStep(order),
             new ZoneTickRegistry([plan]),
-            NoGlobalDomainStep.Instance,
             snapshots,
             new FakeContentReadiness(content),
             persistence,
@@ -567,7 +551,6 @@ public sealed class ServerTickPipelineTests
         var pipeline = NewPipeline(
             new RecordingIngressStep(new List<string>()),
             new ZoneTickRegistry([plan]),
-            NoGlobalDomainStep.Instance,
             new RecordingBaselineService(),
             new FakeContentReadiness(content),
             persistence);
@@ -635,7 +618,6 @@ public sealed class ServerTickPipelineTests
         var pipeline = NewPipeline(
             new RecordingIngressStep(new List<string>()),
             plans,
-            NoGlobalDomainStep.Instance,
             new RecordingBaselineService(),
             new FakeContentReadiness(content),
             persistence);
@@ -711,7 +693,6 @@ public sealed class ServerTickPipelineTests
         var pipeline = NewPipeline(
             new RecordingIngressStep(order),
             new ZoneTickRegistry([plan]),
-            NoGlobalDomainStep.Instance,
             snapshots,
             new FakeContentReadiness(content),
             persistence,
@@ -794,7 +775,6 @@ public sealed class ServerTickPipelineTests
         var pipeline = NewPipeline(
             new RecordingIngressStep(order),
             new ZoneTickRegistry([plan]),
-            NoGlobalDomainStep.Instance,
             snapshots,
             new FakeContentReadiness(content),
             persistence,
@@ -832,25 +812,6 @@ public sealed class ServerTickPipelineTests
     }
 
     [Fact]
-    public void Pipeline_GlobalDomainFaultIsReportedWithoutStoppingPersistence()
-    {
-        var persistence = new RecordingPersistenceStep(new List<string>());
-
-        var pipeline = NewPipeline(
-            new RecordingIngressStep(new List<string>()),
-            new ZoneTickRegistry([TickTestKit.NewPlan()]),
-            new ThrowingGlobalDomainStep(),
-            new RecordingBaselineService(),
-            new FakeContentReadiness(TickTestKit.NewContent()),
-            persistence);
-
-        var result = pipeline.Execute(Tick.Zero);
-
-        Assert.True(result.GlobalDomainFaulted);
-        Assert.Equal(1, persistence.Pumps);
-    }
-
-    [Fact]
     public void Pipeline_PropagatesADegradedPersistenceBoundary()
     {
         var persistence = new RecordingPersistenceStep(new List<string>()) { Degraded = true };
@@ -858,7 +819,6 @@ public sealed class ServerTickPipelineTests
         var pipeline = NewPipeline(
             new RecordingIngressStep(new List<string>()),
             new ZoneTickRegistry([TickTestKit.NewPlan()]),
-            NoGlobalDomainStep.Instance,
             new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()),
             persistence);
@@ -898,7 +858,6 @@ public sealed class ServerTickPipelineTests
         return NewPipeline(
             new RecordingIngressStep(new List<string>()),
             new ZoneTickRegistry([plan]),
-            NoGlobalDomainStep.Instance,
             new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()),
             new RecordingPersistenceStep(new List<string>()));
@@ -907,7 +866,6 @@ public sealed class ServerTickPipelineTests
     private static ServerTickPipeline NewPipeline(
         ICommandIngressStep ingress,
         IZoneTickSource zones,
-        IGlobalDomainStep global,
         ISnapshotService snapshots,
         IContentReadiness content,
         IPersistenceTickStep persistence,
@@ -917,7 +875,6 @@ public sealed class ServerTickPipelineTests
         new(
             ingress,
             zones,
-            global,
             snapshots,
             content,
             persistence,
@@ -992,21 +949,6 @@ public sealed class ServerTickPipelineTests
         }
     }
 
-    private sealed class RecordingGlobalDomainStep : IGlobalDomainStep
-    {
-        private readonly List<string> _order;
-
-        public RecordingGlobalDomainStep(List<string> order) => _order = order;
-
-        public void Execute(in GlobalDomainContext context) => _order.Add("global");
-    }
-
-    private sealed class ThrowingGlobalDomainStep : IGlobalDomainStep
-    {
-        public void Execute(in GlobalDomainContext context) =>
-            throw new InvalidOperationException("The global domain failed on purpose.");
-    }
-
     [Fact]
     public void Pipeline_FansFactsOutAfterReplicationAndBeforeThePersistencePump()
     {
@@ -1020,7 +962,6 @@ public sealed class ServerTickPipelineTests
         var pipeline = NewPipeline(
             new RecordingIngressStep(order),
             new ZoneTickRegistry([plan]),
-            new RecordingGlobalDomainStep(order),
             new RecordingBaselineService(),
             new FakeContentReadiness(TickTestKit.NewContent()),
             new RecordingPersistenceStep(order),
@@ -1030,9 +971,9 @@ public sealed class ServerTickPipelineTests
         TickResult result = pipeline.Execute(Tick.Zero);
 
         // The facts are drained after the replication pass refreshed the observer state, and before the
-        // global domain and the persistence pump run.
+        // persistence pump runs.
         Assert.Equal(
-            ["persistence:tick", "ingress", "zone", "replication", "fanout", "global", "persistence"],
+            ["persistence:tick", "ingress", "zone", "replication", "fanout", "persistence"],
             order);
         Assert.Equal(1, result.EventsConsumed);
         Assert.Equal(0, result.EventsDropped);

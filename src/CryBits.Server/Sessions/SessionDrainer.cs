@@ -29,7 +29,7 @@ public sealed record SessionDrainContext(
 /// </summary>
 /// <remarks>
 /// The actor calls the steps in declaration order: stop commands, flush the character snapshot, release
-/// aliases and reservations, leave the party, cancel trade. Transport close and the terminal transition
+/// aliases and reservations, leave the party. Transport close and the terminal transition
 /// happen after the steps, so a command cannot arrive between the flush and the close.
 /// </remarks>
 public interface ISessionDrainSteps
@@ -66,15 +66,10 @@ public interface ISessionDrainSteps
     /// <returns>A task that completes when membership is updated.</returns>
     ValueTask LeavePartyAsync(SessionDrainContext context, CancellationToken cancellationToken = default);
 
-    /// <summary>Cancels every trade the character is part of.</summary>
-    /// <param name="context">The drain facts.</param>
-    /// <param name="cancellationToken">Cancels the step.</param>
-    /// <returns>A task that completes when trade state is released.</returns>
-    ValueTask CancelTradeAsync(SessionDrainContext context, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
-/// The production drain sequence over the character, party, and trade services.
+/// The production drain sequence over the character and party services.
 /// </summary>
 /// <remarks>
 /// The job is enqueue-only: the actor's drain hands the snapshot to the persistence worker and never
@@ -85,27 +80,23 @@ public sealed class SessionDrainer : ISessionDrainSteps
 {
     private readonly ICharacterSessionPersistence _characters;
     private readonly IPartyService _parties;
-    private readonly ITradeSessionRegistry _trades;
     private readonly CryBits.Server.Observability.ServerMetrics? _metrics;
     private readonly Microsoft.Extensions.Logging.ILogger<SessionDrainer> _logger;
 
     /// <summary>Creates the drainer.</summary>
     /// <param name="characters">The character snapshot sink.</param>
     /// <param name="parties">The party service.</param>
-    /// <param name="trades">The trade registry.</param>
     /// <param name="logger">The logger.</param>
     /// <param name="metrics">The metrics recorder, or <see langword="null"/> when none is configured.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public SessionDrainer(
         ICharacterSessionPersistence characters,
         IPartyService parties,
-        ITradeSessionRegistry trades,
         Microsoft.Extensions.Logging.ILogger<SessionDrainer> logger,
         CryBits.Server.Observability.ServerMetrics? metrics = null)
     {
         _characters = characters ?? throw new ArgumentNullException(nameof(characters));
         _parties = parties ?? throw new ArgumentNullException(nameof(parties));
-        _trades = trades ?? throw new ArgumentNullException(nameof(trades));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _metrics = metrics;
     }
@@ -169,18 +160,5 @@ public sealed class SessionDrainer : ISessionDrainSteps
                 context.CharacterId,
                 result.Error.Code);
         }
-    }
-
-    /// <inheritdoc />
-    public ValueTask CancelTradeAsync(SessionDrainContext context, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(context);
-
-        if (context.CharacterId != Guid.Empty)
-        {
-            _trades.Cancel(context.CharacterId);
-        }
-
-        return ValueTask.CompletedTask;
     }
 }
