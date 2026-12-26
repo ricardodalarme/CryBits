@@ -39,15 +39,14 @@ internal static class QuestHandIn
 
         if (nextLog is { } log)
         {
-            if (world.Has<QuestLog>(actor))
+            // Adding marks nothing for replication; the write does.
+            if (!world.Has<QuestLog>(actor))
             {
-                using var write = world.Write<QuestLog>(actor);
-                write.Value = log;
+                world.Add(actor, default(QuestLog));
             }
-            else
-            {
-                world.Add(actor, log);
-            }
+
+            using var write = world.Write<QuestLog>(actor);
+            write.Value = log;
         }
 
         if (experience > 0)
