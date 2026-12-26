@@ -43,30 +43,49 @@ public sealed class OggSoundTests
     [Fact]
     public void An_ogg_track_plays_as_music()
     {
-        using SoundEffectInstance? probe = TryStream();
-        Assert.SkipWhen(probe is null, "This machine has no audio device.");
-
+        SkipWithoutAudio();
         var track = new AssetId(Guid.Parse("a7a50000-0000-4000-8000-000000000201"));
         using var board = new SoundBoard(
             Path.Combine(Path.GetTempPath(), "nonexistent-crybits-audio"), 0f, id => id == track ? Tone : null);
+        Assert.False(board.IsMusicPlaying);
+
         board.Music(track, MusicFade.Seconds);
         FrameworkDispatcher.Update();
 
-        probe!.Play();
-        FrameworkDispatcher.Update();
-        Assert.Equal(SoundState.Playing, probe.State);
-        Assert.InRange(((DynamicSoundEffectInstance)probe).PendingBufferCount, 1, 3);
+        Assert.True(board.IsMusicPlaying);
     }
 
-    private static SoundEffectInstance? TryStream()
+    [Fact]
+    public void Music_ogg_in_the_audio_folder_is_the_default_track_and_bad_files_are_skipped()
+    {
+        SkipWithoutAudio();
+        DirectoryInfo folder = Directory.CreateTempSubdirectory("crybits-audio");
+        try
+        {
+            File.WriteAllBytes(Path.Combine(folder.FullName, "bad.ogg"), [.. "OggSnot really"u8]);
+            File.WriteAllBytes(Path.Combine(folder.FullName, "bad.wav"), [.. "RIFFnot really"u8]);
+            File.WriteAllBytes(Path.Combine(folder.FullName, "music.ogg"), Tone);
+
+            using var board = new SoundBoard(folder.FullName, 0f);
+            FrameworkDispatcher.Update();
+
+            Assert.True(board.IsMusicPlaying);
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    private static void SkipWithoutAudio()
     {
         try
         {
-            return OggSound.Stream(Tone);
+            using SoundEffectInstance probe = OggSound.Stream(Tone);
         }
         catch (Exception exception) when (exception is NoAudioHardwareException or DllNotFoundException or TypeInitializationException)
         {
-            return null;
+            Assert.Skip("This machine has no audio device.");
         }
     }
 }

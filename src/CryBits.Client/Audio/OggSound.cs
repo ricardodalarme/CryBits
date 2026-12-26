@@ -10,6 +10,9 @@ public sealed class OggSound
     private readonly VorbisReader _reader;
     private readonly float[] _samples;
 
+    private const int MinSampleRate = 8_000;
+    private const int MaxSampleRate = 48_000;
+
     /// <summary>Opens a file.</summary>
     /// <param name="bytes">The whole <c>.ogg</c> file.</param>
     /// <exception cref="ArgumentException">The bytes are not a mono or stereo Ogg Vorbis file.</exception>
@@ -19,6 +22,13 @@ public sealed class OggSound
         if (_reader.Channels is < 1 or > 2)
         {
             throw new ArgumentException($"The sound has {_reader.Channels} channels; mono or stereo is required.", nameof(bytes));
+        }
+
+        if (_reader.SampleRate is < MinSampleRate or > MaxSampleRate)
+        {
+            throw new ArgumentException(
+                $"The sound has {_reader.SampleRate} samples a second; {MinSampleRate} to {MaxSampleRate} are supported.",
+                nameof(bytes));
         }
 
         // A quarter of a second: long enough to decode between frames, short enough to start at once.
@@ -78,7 +88,19 @@ public sealed class OggSound
     {
         var sound = new OggSound(bytes);
         var instance = new DynamicSoundEffectInstance(sound.SampleRate, (AudioChannels)sound.Channels);
-        instance.BufferNeeded += (_, _) => sound.Fill(instance);
+        instance.BufferNeeded += (_, _) =>
+        {
+            try
+            {
+                sound.Fill(instance);
+            }
+            catch (Exception exception) when (exception is InvalidDataException or ArgumentException or InvalidOperationException)
+            {
+                // Damaged later in the file: the music stops and the game goes on.
+                Console.Error.WriteLine($"A sound stopped early: {exception.Message}");
+                instance.Stop();
+            }
+        };
         sound.Fill(instance);
         return instance;
     }

@@ -46,18 +46,9 @@ public sealed class SoundBoard : IDisposable
 
         try
         {
-            foreach (var file in Directory.EnumerateFiles(folder).Where(IsSound))
+            foreach (var file in Directory.EnumerateFiles(folder).Where(IsSound).Order(StringComparer.Ordinal))
             {
-                string name = Path.GetFileNameWithoutExtension(file);
-                byte[] bytes = File.ReadAllBytes(file);
-                if (name == "music" && OggSound.Matches(bytes))
-                {
-                    _defaultOggTrack = bytes;
-                }
-                else
-                {
-                    _sounds[name] = Decode(bytes);
-                }
+                LoadFile(file);
             }
 
             _sounds.TryGetValue("music", out _defaultTrack);
@@ -68,6 +59,9 @@ public sealed class SoundBoard : IDisposable
             _sounds.Clear();
         }
     }
+
+    /// <summary>Whether the music is playing now.</summary>
+    public bool IsMusicPlaying => _music?.State == SoundState.Playing;
 
     /// <summary>Whether everything is silenced.</summary>
     public bool Muted { get; private set; }
@@ -266,8 +260,24 @@ public sealed class SoundBoard : IDisposable
         return Looped(Load(asset));
     }
 
-    private SoundEffectInstance? DefaultLoop() =>
-        _defaultOggTrack is { } bytes ? OggSound.Stream(bytes) : Looped(_defaultTrack);
+    private SoundEffectInstance? DefaultLoop()
+    {
+        if (_defaultOggTrack is { } bytes)
+        {
+            try
+            {
+                return OggSound.Stream(bytes);
+            }
+            catch (Exception exception) when (IsUnplayable(exception) && exception is not NoAudioHardwareException)
+            {
+                // Damaged past its header: report it once and go without.
+                _defaultOggTrack = null;
+                Console.Error.WriteLine($"Audio file music.ogg cannot be played: {exception.Message}");
+            }
+        }
+
+        return Looped(_defaultTrack);
+    }
 
     private static SoundEffectInstance? Looped(SoundEffect? sound)
     {
@@ -292,6 +302,34 @@ public sealed class SoundBoard : IDisposable
         if (Silenced)
         {
             instance.Pause();
+        }
+    }
+
+    // One bad file is reported and skipped; the others still play.
+    private void LoadFile(string file)
+    {
+        string name = Path.GetFileNameWithoutExtension(file);
+        try
+        {
+            byte[] bytes = File.ReadAllBytes(file);
+            if (name == "music" && OggSound.Matches(bytes))
+            {
+                _ = new OggSound(bytes);
+                _defaultOggTrack = bytes;
+                return;
+            }
+
+            SoundEffect sound = Decode(bytes);
+            if (_sounds.Remove(name, out SoundEffect? replaced))
+            {
+                replaced.Dispose();
+            }
+
+            _sounds[name] = sound;
+        }
+        catch (Exception exception) when (IsUnplayable(exception) && exception is not NoAudioHardwareException)
+        {
+            Console.Error.WriteLine($"Audio file {Path.GetFileName(file)} cannot be played: {exception.Message}");
         }
     }
 

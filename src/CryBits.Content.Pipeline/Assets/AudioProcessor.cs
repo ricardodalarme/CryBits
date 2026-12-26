@@ -196,9 +196,9 @@ internal static class AudioProcessor
         {
             diagnostics.Error(
                 CompileDiagnosticCodes.AudioInvalid,
-                "The file is not an Ogg Vorbis sound with one or two channels.",
+                "The file is not an Ogg Vorbis sound, mono or stereo, at 8,000 to 48,000 Hz.",
                 source,
-                "Export the file as Ogg Vorbis, mono or stereo, or convert it to WAV.");
+                "Export the file as Ogg Vorbis (not Opus) at 44,100 Hz, or convert it to WAV.");
             return null;
         }
 
@@ -240,7 +240,7 @@ internal static class AudioProcessor
         channels = bytes[packet + 11];
         uint rate = BinaryPrimitives.ReadUInt32LittleEndian(bytes[(packet + 12)..]);
         int last = bytes.LastIndexOf("OggS"u8);
-        if (channels is < 1 or > 2 || rate is 0 or > 192_000 || last + 14 > bytes.Length)
+        if (channels is < 1 or > 2 || rate is < 8_000 or > 48_000 || last + 14 > bytes.Length)
         {
             return false;
         }
