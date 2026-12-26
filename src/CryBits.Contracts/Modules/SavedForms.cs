@@ -24,7 +24,7 @@ public readonly record struct SaveScope(
 /// <typeparam name="TSelf">The component.</typeparam>
 /// <remarks>
 /// The text is a JSON object. A property of the loaded save that <see cref="Save"/> does not write is kept,
-/// so a key the content no longer defines is not lost.
+/// so a key the content no longer defines is not lost. Write an empty value rather than leaving a property out.
 /// </remarks>
 public interface ISavedForm<TSelf>
     where TSelf : unmanaged, ISavedForm<TSelf>

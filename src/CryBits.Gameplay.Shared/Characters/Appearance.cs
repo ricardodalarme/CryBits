@@ -36,13 +36,8 @@ public readonly record struct Appearance(
     /// <inheritdoc />
     public static string Save(in Appearance value, in SaveScope scope)
     {
-        var saved = new JsonObject();
-        if (!value.Look.IsEmpty)
-        {
-            saved["look"] = value.Look.Value;
-        }
-
-        return saved.ToJsonString();
+        // Written even when empty: a property left out would keep its stored value.
+        return new JsonObject { ["look"] = value.Look.Value }.ToJsonString();
     }
 
     /// <inheritdoc />
