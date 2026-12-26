@@ -116,6 +116,7 @@ public sealed class AvaloniaEditorDialogs : IEditorDialogs
         return new Window
         {
             Title = title,
+            Icon = (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.MainWindow?.Icon,
             Width = 520,
             Height = 220,
             MinWidth = 400,

@@ -5,7 +5,13 @@
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <RootNamespace>CryBits.Editor</RootNamespace>
     <AssemblyName>CryBits.Editor</AssemblyName>
+    <ApplicationIcon>Assets/crybits-editor.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <AvaloniaResource Include="Assets/crybits-editor.ico" />
+    <AvaloniaResource Include="Assets/crybits-editor.icns" />
+  </ItemGroup>
 
   <ItemGroup>
     <PackageReference Include="Avalonia" />

@@ -5,6 +5,7 @@
     xmlns:vm="using:CryBits.Editor.ViewModels"
     x:DataType="vm:ShellViewModel"
     Title="CryBits Content Editors"
+    Icon="avares://CryBits.Editor/Assets/crybits-editor.ico"
     Width="1440"
     Height="900"
     MinWidth="1024"

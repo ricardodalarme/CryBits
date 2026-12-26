@@ -5,7 +5,13 @@
     <RootNamespace>CryBits.Client.App</RootNamespace>
     <AssemblyName>CryBits.Client.App</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
+    <ApplicationIcon>Assets/crybits-client.ico</ApplicationIcon>
   </PropertyGroup>
+
+  <ItemGroup>
+    <!-- MonoGame reads the window and dock icon from this resource of the entry assembly. -->
+    <EmbeddedResource Include="Assets/Icon.bmp" LogicalName="Icon.bmp" />
+  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../CryBits.Client/CryBits.Client.csproj" />
