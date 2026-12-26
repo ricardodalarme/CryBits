@@ -24,6 +24,9 @@ internal static class RecordAccess
     private static readonly MethodInfo MemberwiseCloneMethod =
         typeof(object).GetMethod("MemberwiseClone", InstanceAny)!;
 
+    // The end of a version 7 id is random; its start is the time, the same for a minute.
+    private static string NewKey(string kind, Guid id) => FormattableString.Invariant($"{kind}_{id.ToString("N")[^8..]}");
+
     /// <summary>Creates a default definition value that carries the supplied identity.</summary>
     public static object CreateDefaultDefinition(Type definitionType, Guid id)
     {
@@ -42,12 +45,10 @@ internal static class RecordAccess
             },
             VariableDefinition variable => variable with
             {
-                Key = $"var_{id:N}"[..12],
                 Kind = VariableType.Switch,
             },
             StatusDefinition status => status with
             {
-                Key = $"status_{id:N}"[..15],
                 Polarity = StatusPolarity.Negative,
                 DurationTicks = 100,
                 MaxStacks = 1,
@@ -64,6 +65,13 @@ internal static class RecordAccess
             name.PropertyType == typeof(LocalizationKey))
         {
             SetDirect(definition, "Name", LocalizationKey.Empty);
+        }
+
+        // A key is refused when the file is read back, so a new entry starts with one.
+        if (definitionType.GetProperty("Key", InstancePublic)?.PropertyType == typeof(string))
+        {
+            var kind = definitionType.Name.Replace("Definition", string.Empty, StringComparison.Ordinal).ToLowerInvariant();
+            SetDirect(definition, "Key", NewKey(kind, id));
         }
 
         // Class records carry required string members (for example a dialogue node key). Give them an
