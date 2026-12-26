@@ -166,7 +166,9 @@ event; the server skips an event whose entity handle is not visible to that obse
 emitter refuses an envelope over the control-channel limit. The client runs the registered
 `HandleEvent` handlers and falls back to a system chat line when none is registered.
 
-Module components are still not replicated or saved (E03-06). A module event that names an entity
+A component marked `Saved = true` is saved with the character, in a section under its name. Module
+components are still not replicated (E03-06): `Owner = true` is recorded and nothing reads it yet. A
+module event that names an entity
 the observer cannot alias is skipped rather than sent with `EntityHandle.None`.
 
 ## Effects
@@ -227,7 +229,7 @@ module the program did not load.
 | Register | The engine handles today | Still to come |
 |---|---|---|
 | Definition | JSON loading, validation, references, game bundle | Editor form for every field |
-| Component | Storage, number, dirty tracking, state hash | Snapshots, saving |
+| Component | Storage, number, dirty tracking, state hash, saving when `Saved` | Snapshots |
 | Command | Number, serializer, decoder, ownership check, sequence, target aliases | Rate limit, dead check declaration |
 | Event | Number, serializer, audience, observer alias filtering, client handler | Phase visibility |
 | System | Order, checked writes, zone service factory | Timing metrics |
@@ -287,8 +289,8 @@ module can bring items, text and definitions of its own. Without `--modules`, th
   and the sample round-trips, but per-command rate limits and a declared works-while-dead flag are
   not part of the API yet. The handshake now compares the game's module contract; module event
   visibility is limited to one player or the whole zone.
-- **Saving and replication** of module components (E03-06). `MiningSkill` and `OreNode` are not
-  persisted or replicated; the ore node is visible because the sample gives it the ordinary NPC
+- **Replication** of module components (E03-06). `MiningSkill` is saved but never reaches the
+  client, and `OreNode` is neither saved nor replicated; the ore node is visible because the sample gives it the ordinary NPC
   content definition.
 - **Systems that write what built-in systems write.** A module system cannot write `InventoryState` in
   the simulation phase: it has no order against the built-in inventory system, so startup fails. The

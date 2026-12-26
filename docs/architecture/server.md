@@ -122,24 +122,21 @@ dotnet run -c Release --project benchmarks/CryBits.Benchmarks -- --check-budgets
 dotnet run -c Release --project benchmarks/CryBits.Benchmarks -- --micro            # single parts
 ```
 
-First measurement: Apple silicon (arm64), 16 GiB, macOS, .NET 11.0.1, 30 ticks a
-second, one zone, every player walking. The computer was busy with other work, so
-times are upper bounds. Allocation and bytes repeat within a few percent.
+Measured 2026-12-25 on an Apple M5, .NET 11, 30 ticks a second, one zone, every player walking,
+sending the way the UDP transport does. Two runs.
 
-| Players | Layout | Tick p99 ms | Allocated per tick | Snapshot bytes per player per tick |
+| Players | Layout | Tick p50 ms | Allocated per tick | Snapshot bytes per player per tick |
 |---:|---|---:|---:|---:|
-| 50 | spread | 60 | 0.24 MB | 0.6 kB |
-| 50 | one place | 44 | 0.48 MB | 2.2 kB |
-| 200 | spread | 32 | 1.1 MB | 0.9 kB |
-| 200 | one place | 87 | 6.2 MB | 8.5 kB |
-| 500 | spread | 41 | 4.3 MB | 1.8 kB |
-| 500 | one place | 702 | 36 MB | 21 kB |
+| 50 | spread | 5–6 | 0.7 MB | 0.6 kB |
+| 50 | one place | 3 | 0.9 MB | 1.1 kB |
+| 200 | spread | 4 | 2.8 MB | 0.9 kB |
+| 200 | one place | 19–20 | 8.1 MB | 1.1 kB |
+| 500 | spread | 16–18 | 8.6 MB | 1.1 kB |
+| 500 | one place | 231–245 | 42 MB | 1.1 kB |
 
-Proposed goals, not yet met in a crowd: tick p99 under 33 ms (one tick) up to 200
-players in one place, under 2 kB allocated per player per tick, and one snapshot
-per player in one packet. Until then `--check-budgets` fails only on a change for
-the worse from the table. Save delay against a real database is not measured yet:
-the load test saves to memory.
+Goals, not yet met in a crowd: tick under 12 ms with 200 players in one place and under 60 ms with
+500, then under one tick (33 ms). Save delay against a real database is not measured yet: the load
+test saves to memory.
 
 ## Scale
 
