@@ -1,5 +1,8 @@
 <p align="center">
-  <img src="https://camo.githubusercontent.com/28b7bc2cc8b19a661d442f25e2cc538071c2057b/687474703a2f2f696d673931302e696d616765736861636b2e75732f696d673931302f383237332f6b526d3561732e706e67">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/crybits-horizontal-color-on-dark.svg">
+    <img src="docs/images/crybits-horizontal-color.svg" alt="CryBits" width="420">
+  </picture>
 </p>
 
 CryBits is an open source engine for making your own 2D online RPG, written in C#. It aims to give you what RPG Maker gives you (maps, items, NPCs, classes, quests, events and editors), with a server that players connect to.
@@ -41,6 +44,7 @@ A game is a folder of plain files; see [`samples/StarterGame`](samples/StarterGa
 | `src/` | The engine: server, client, editor and command line |
 | `tests/` | Tests for every project, plus end-to-end and architecture tests |
 | `samples/` | The sample game |
+| `benchmarks/` | Speed measurements |
 | `docs/` | Architecture, decisions, guides and roadmap |
 
 ## Contributing
