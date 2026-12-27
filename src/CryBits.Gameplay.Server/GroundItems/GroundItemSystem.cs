@@ -1,3 +1,4 @@
+using CryBits.Core.Time;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
@@ -87,7 +88,7 @@ namespace CryBits.Gameplay.Server.GroundItems;
 public sealed class GroundItemSystem : ISystem
 {
     /// <summary>The default lifetime of a ground stack in ticks: five minutes at 30 Hz.</summary>
-    public const int DefaultDespawnTicks = 30 * 60 * 5;
+    public const int DefaultDespawnTicks = 5 * 60 * TickRate.DefaultHertz;
 
     /// <summary>The Chebyshev tile range within which an actor may pick a stack up.</summary>
     public const int PickupRangeTiles = 1;

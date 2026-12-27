@@ -39,7 +39,7 @@ internal sealed partial class WorldView
     public ulong ClockOffset { get; set; }
 
     /// <summary>The server's ticks per second.</summary>
-    public int TickRate { get; set; } = 30;
+    public int TickRate { get; set; } = CryBits.Core.Time.TickRate.DefaultHertz;
 
     /// <summary>The minute of the game day, or <see langword="null"/> for a game without a clock.</summary>
     public int? MinuteOfDay => _content.Rules.Clock.Runs

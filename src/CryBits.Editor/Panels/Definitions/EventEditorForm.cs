@@ -1,3 +1,4 @@
+using CryBits.Core.Time;
 using CryBits.Content.Pipeline.Session;
 using System.Collections.Immutable;
 using System.Collections.ObjectModel;
@@ -935,7 +936,7 @@ public sealed partial class EventEditorForm : ViewModelBase
             "If" => new IfCommand([new VariableCondition("self.done")], [], []),
             "Repeat" => new RepeatCommand([new BreakCommand()]),
             "Break" => new BreakCommand(),
-            "Wait" => new WaitCommand(30),
+            "Wait" => new WaitCommand(TickRate.DefaultHertz),
             "Notice" => new NoticeCommand(Write(default, "...", "notice", edits)),
             "Open shop" => new ShopCommand(_shops.IsEmpty ? default : _shops[0]),
             "Walk" => new WalkCommand(default, Direction.Down, 2),

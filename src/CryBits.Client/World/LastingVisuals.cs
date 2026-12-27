@@ -30,8 +30,10 @@ public readonly record struct BegunVisual(EntityKey Owner, VisualEffectDefinitio
 /// <param name="stage">Where the effects play.</param>
 public sealed class LastingVisuals(ContentSnapshot content, VisualStage stage)
 {
+    /// <summary>How many ticks the server runs in a second.</summary>
+    public int TickRate { get; set; } = CryBits.Core.Time.TickRate.DefaultHertz;
+
     /// <summary>How often the server moves a shot, in steps per second.</summary>
-    private const int TicksPerSecond = 30;
 
     // Never drawn further ahead of the server than this.
     private const double MaxAheadTicks = 2;
@@ -124,7 +126,7 @@ public sealed class LastingVisuals(ContentSnapshot content, VisualStage stage)
         }
         else
         {
-            track.Ahead = Math.Min(MaxAheadTicks, track.Ahead + (Math.Max(0, seconds) * TicksPerSecond));
+            track.Ahead = Math.Min(MaxAheadTicks, track.Ahead + (Math.Max(0, seconds) * TickRate));
         }
 
         track.Seen = true;
@@ -138,7 +140,7 @@ public sealed class LastingVisuals(ContentSnapshot content, VisualStage stage)
             var anchors = new VisualAnchors(at, at, at) { Angle = VisualAnchors.AngleOf(facing) };
             Hold(
                 new VisualHoldKey(owner, shot.Source, -track.Id), trail, anchors,
-                shot.VelocityX * TicksPerSecond / 1000.0, shot.VelocityY * TicksPerSecond / 1000.0);
+                shot.VelocityX * TickRate / 1000.0, shot.VelocityY * TickRate / 1000.0);
         }
     }
 

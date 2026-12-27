@@ -1,3 +1,4 @@
+using CryBits.Core.Time;
 using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
@@ -39,7 +40,7 @@ public sealed record FacingChoice(int Index, string Name)
 /// </remarks>
 public sealed partial class AnimationsViewModel
 {
-    private const int TicksPerSecond = 30;
+    private const int TicksPerSecond = TickRate.DefaultHertz;
 
     private readonly ObservableCollection<StepRow> _steps = [];
     private readonly ObservableCollection<FacingChoice> _facings = [];

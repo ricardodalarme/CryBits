@@ -1,3 +1,4 @@
+using CryBits.Core.Time;
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
@@ -10,7 +11,7 @@ namespace CryBits.Editor.Views;
 /// <summary>The live preview beside the visual effect form. Its clock runs only while it can be seen.</summary>
 public sealed partial class EffectPreviewView : UserControl
 {
-    private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(1d / 30) };
+    private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(1d / TickRate.DefaultHertz) };
     private readonly Stopwatch _since = new();
 
     /// <summary>Creates the view.</summary>

@@ -14,7 +14,6 @@ namespace CryBits.Gameplay.Server.Events;
 // The commands a maker adds to the chat.
 public sealed partial class EventSystem
 {
-    private const int TicksPerSecond = 30;
 
     // Whether the running command has done something its player could see, which keeps its cooldown.
     private const string Shown = "rpg.cmd.shown";
@@ -75,7 +74,7 @@ public sealed partial class EventSystem
                 }
 
                 var now = context.Tick.Tick.Value;
-                var wait = (long)page.CooldownSeconds * TicksPerSecond;
+                var wait = (long)page.CooldownSeconds * context.Tick.Rate.Hertz;
                 var ready = _variables.GetCharacterNumber(key, CooldownKey(id));
 
                 // Ticks start again with the server, so a time further off than the wait is from before.

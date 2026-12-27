@@ -380,7 +380,8 @@ public static class ServerCompositionExtensions
             new CharacterSpawner(
                 provider.GetRequiredService<PartyRegistry>(),
                 provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<CharacterSpawner>>(),
-                provider.GetRequiredService<VariableStore>()));
+                provider.GetRequiredService<VariableStore>(),
+                provider.GetRequiredService<IOptions<ServerOptions>>().Value.CreateTickRate()));
 
 
         // The layout is the seam a host (or a test) replaces to supply its gameplay system set; an empty

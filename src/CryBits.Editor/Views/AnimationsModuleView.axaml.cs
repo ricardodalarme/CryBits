@@ -1,3 +1,4 @@
+using CryBits.Core.Time;
 using Avalonia.Controls;
 using Avalonia.Interactivity;
 using Avalonia.Markup.Xaml;
@@ -13,7 +14,7 @@ namespace CryBits.Editor.Views;
 public sealed partial class AnimationsModuleView : UserControl
 {
     // The game runs at 30 ticks a second.
-    private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(1d / 30) };
+    private readonly DispatcherTimer _clock = new() { Interval = TimeSpan.FromSeconds(1d / TickRate.DefaultHertz) };
 
     /// <summary>Creates the view.</summary>
     public AnimationsModuleView()

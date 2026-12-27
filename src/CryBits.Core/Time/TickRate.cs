@@ -13,6 +13,14 @@ namespace CryBits.Core.Time;
 /// </remarks>
 public readonly record struct TickRate
 {
+    /// <summary>
+    /// The rate a server runs at unless told otherwise, and the one that durations written in ticks assume.
+    /// </summary>
+    public const int DefaultHertz = 30;
+
+    /// <summary>The <see cref="DefaultHertz"/> rate.</summary>
+    public static TickRate Default => new(DefaultHertz);
+
     /// <summary>The lowest supported tick rate.</summary>
     public const int MinHertz = 1;
 

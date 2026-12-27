@@ -1,3 +1,4 @@
+using CryBits.Core.Time;
 namespace CryBits.Gameplay.Server.Party;
 
 /// <summary>
@@ -32,10 +33,10 @@ public readonly record struct PartyRules
     public const int DefaultSizeLimit = 3;
 
     /// <summary>The default invite lifetime in ticks: thirty seconds at the 30 Hz authoritative rate.</summary>
-    public const int DefaultInviteExpiryTicks = 30 * 30;
+    public const int DefaultInviteExpiryTicks = 30 * TickRate.DefaultHertz;
 
     /// <summary>The default leader-offline grace period in ticks: sixty seconds at the 30 Hz rate.</summary>
-    public const int DefaultLeaderOfflineGraceTicks = 60 * 30;
+    public const int DefaultLeaderOfflineGraceTicks = 60 * TickRate.DefaultHertz;
 
     /// <summary>Creates party tunables.</summary>
     /// <param name="sizeLimit">

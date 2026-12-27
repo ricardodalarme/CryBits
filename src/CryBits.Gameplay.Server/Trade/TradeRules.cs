@@ -1,3 +1,4 @@
+using CryBits.Core.Time;
 namespace CryBits.Gameplay.Server.Trade;
 
 /// <summary>
@@ -18,13 +19,13 @@ namespace CryBits.Gameplay.Server.Trade;
 public readonly record struct TradeRules
 {
     /// <summary>The default invite lifetime in ticks: thirty seconds at the 30 Hz authoritative rate.</summary>
-    public const int DefaultInviteExpiryTicks = 30 * 30;
+    public const int DefaultInviteExpiryTicks = 30 * TickRate.DefaultHertz;
 
     /// <summary>The default offer/confirmation lifetime in ticks: thirty seconds at the 30 Hz rate.</summary>
-    public const int DefaultOfferTimeoutTicks = 30 * 30;
+    public const int DefaultOfferTimeoutTicks = 30 * TickRate.DefaultHertz;
 
     /// <summary>The default retention of a finished session in ticks: ten seconds at the 30 Hz rate.</summary>
-    public const int DefaultFinishedRetentionTicks = 10 * 30;
+    public const int DefaultFinishedRetentionTicks = 10 * TickRate.DefaultHertz;
 
     /// <summary>Creates trade tunables.</summary>
     /// <param name="inviteExpiryTicks">How long an unanswered trade invite stays acceptable. Must be positive.</param>

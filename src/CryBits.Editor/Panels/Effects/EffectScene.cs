@@ -1,3 +1,4 @@
+using CryBits.Core.Time;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -240,7 +241,7 @@ public static class EffectScene
 
         // Legs stop with the hit, as they do in the game.
         var stopped = Math.Min(milliseconds, options.OnSelf ? 0 : effect.HitStopMs);
-        var clock = (ulong)((milliseconds - stopped) * 30 / 1000);
+        var clock = (ulong)((milliseconds - stopped) * TickRate.DefaultHertz / 1000);
         AddCharacter(builder, content, classDefinition, casterSprite, from, options.Facing, clock, pixel, default, 0);
         if (!options.OnSelf)
         {
@@ -254,7 +255,7 @@ public static class EffectScene
             List<LightSource> lights = [];
             stage.AddLights(lights);
             new LightField().Add(
-                builder, view, tile / 4, LightField.Darkness(80), lights, (ulong)(milliseconds * 30 / 1000));
+                builder, view, tile / 4, LightField.Darkness(80), lights, (ulong)(milliseconds * TickRate.DefaultHertz / 1000));
         }
 
         if (stage.Flash() is { } flash)

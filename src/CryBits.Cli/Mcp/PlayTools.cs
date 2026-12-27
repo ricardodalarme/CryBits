@@ -1,3 +1,4 @@
+using CryBits.Core.Time;
 using CryBits.Client.Dialogues;
 using CryBits.Client.Shops;
 using CryBits.Client.Trade;
@@ -388,7 +389,7 @@ public sealed class PlayTools(PlaySession game)
         var ended = "ran out of swings";
         int deaths = game.With(() => who.Deaths);
         int cooldownTicks = game.With(() => game.Snapshot.Rules.Combat.AttackCooldownTicks);
-        int swingDelay = Math.Max(50, (cooldownTicks * 1000 / 30) + 80);
+        int swingDelay = Math.Max(50, (cooldownTicks * 1000 / TickRate.DefaultHertz) + 80);
         while (done < swings)
         {
             if (game.With(() => who.Deaths != deaths || who.Self is not { } self || self.Vitals.Hp <= 0))

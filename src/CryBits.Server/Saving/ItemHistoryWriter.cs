@@ -1,3 +1,4 @@
+using CryBits.Core.Time;
 using CryBits.Core.History;
 using CryBits.Gameplay.Server.History;
 using CryBits.Persistence.Models;
@@ -29,7 +30,7 @@ namespace CryBits.Server.Saving;
 public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
 {
     /// <summary>The default number of authoritative ticks across which tiny changes are joined.</summary>
-    public const int DefaultCoalesceTicks = 30;
+    public const int DefaultCoalesceTicks = TickRate.DefaultHertz;
 
     private const int BatchSize = 1000;
 

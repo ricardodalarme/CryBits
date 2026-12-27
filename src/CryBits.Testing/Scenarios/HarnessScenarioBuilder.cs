@@ -39,7 +39,7 @@ public sealed class HarnessScenarioBuilder
     private readonly HashSet<(MapId Map, TilePosition Tile)> _occupiedTiles = [];
 
     private MapId _map;
-    private TickRate _rate = new(30);
+    private TickRate _rate = TickRate.Default;
     private Tick _startTick = Tick.Zero;
     private int _tickCount = 60;
     private int _groundItemDespawnTicks = GroundItemSystem.DefaultDespawnTicks;

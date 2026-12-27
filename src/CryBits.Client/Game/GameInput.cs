@@ -22,7 +22,6 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
 {
     private const int ReachUnits = 2 * 1024;
     private const int BodyUnits = 640;
-    private const double TicksPerSecond = 30;
 
     private readonly ClientGraph _graph = graph;
     private readonly ScreenList _screens = screens;
@@ -159,7 +158,7 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
                     : _screens.Context.Content.Rules.Combat.AttackCooldownTicks;
 
                 // One tick to spare, so a repeat does not reach the server early.
-                _attackWait = (ticks + 1) / TicksPerSecond;
+                _attackWait = (ticks + 1) / (double)_graph.Session.Link.TickRate;
                 if (foe is not null)
                 {
                     target.Select(foe.Key);

@@ -26,7 +26,7 @@ public sealed record TickPersistenceOptions
     public const int DefaultDebounceSeconds = 5;
 
     /// <summary>The default age, in ticks, after which an unstored pair is logged as stuck.</summary>
-    public const int DefaultStuckTradeTicks = 15 * 30;
+    public const int DefaultStuckTradeTicks = 15 * TickRate.DefaultHertz;
 
     /// <summary>The maximum number of characters with a pending snapshot.</summary>
     public int Capacity { get; init; } = DefaultCapacity;

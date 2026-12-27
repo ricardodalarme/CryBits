@@ -8,10 +8,8 @@ namespace CryBits.Client.Statuses;
 /// <summary>How long a status lasts and the short form lists show beside a name.</summary>
 public static class StatusText
 {
-    private const long TicksPerSecond = 20;
-
     /// <summary>The whole seconds left, at least one while the status is on, or zero for one without an end.</summary>
-    public static int RemainingSeconds(long expiresAtTick, long currentTick)
+    public static int RemainingSeconds(long expiresAtTick, long currentTick, int ticksPerSecond)
     {
         if (expiresAtTick <= 0)
         {
@@ -24,7 +22,7 @@ public static class StatusText
             return 1;
         }
 
-        return (int)((remaining + TicksPerSecond - 1) / TicksPerSecond);
+        return (int)((remaining + ticksPerSecond - 1) / ticksPerSecond);
     }
 
     /// <summary>The statuses of one character as a bracketed list, or empty.</summary>
@@ -59,7 +57,7 @@ public static class StatusText
                 sb.Append(entry.Stacks.ToString(CultureInfo.InvariantCulture));
             }
 
-            var seconds = RemainingSeconds(entry.ExpiresAtTick, currentTick);
+            var seconds = RemainingSeconds(entry.ExpiresAtTick, currentTick, context.Session.Link.TickRate);
             if (seconds > 0)
             {
                 sb.Append(' ');

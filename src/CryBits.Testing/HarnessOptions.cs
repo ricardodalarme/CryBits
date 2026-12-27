@@ -47,7 +47,7 @@ public sealed record HarnessOptions
     public ulong WorldSeed { get; init; }
 
     /// <summary>Gets the fixed simulation frequency.</summary>
-    public TickRate Rate { get; init; } = new(30);
+    public TickRate Rate { get; init; } = TickRate.Default;
 
     /// <summary>Gets the first tick the run simulates.</summary>
     public Tick StartTick { get; init; } = Tick.Zero;

@@ -54,7 +54,7 @@ public sealed class ClientLink
     public ulong ClockOffset { get; private set; }
 
     /// <summary>The server's ticks per second.</summary>
-    public int TickRate { get; private set; } = 30;
+    public int TickRate { get; private set; } = CryBits.Core.Time.TickRate.DefaultHertz;
 
     internal void KeepClock(in ServerHello hello)
     {

@@ -1,3 +1,4 @@
+using CryBits.Core.Time;
 namespace CryBits.Server.Setup;
 
 /// <summary>
@@ -31,7 +32,7 @@ public sealed record ServerOptions
     public const int MaxInterestRadiusChunks = 32;
 
     /// <summary>The simulation frequency.</summary>
-    public int TickRate { get; init; } = 30;
+    public int TickRate { get; init; } = CryBits.Core.Time.TickRate.DefaultHertz;
 
     /// <summary>The snapshot frequency, in snapshots per second.</summary>
     /// <remarks>
@@ -41,7 +42,7 @@ public sealed record ServerOptions
     /// 1,100-byte packet budget, per-player snapshot bandwidth is about 10.8 KB/s at 10 Hz, 16.0 KB/s at
     /// 15 Hz, 20.2 KB/s at 20 Hz, and 31.3 KB/s at 30 Hz; every entity updates within six seconds.
     /// </remarks>
-    public int SnapshotRate { get; init; } = 30;
+    public int SnapshotRate { get; init; } = CryBits.Core.Time.TickRate.DefaultHertz;
 
     /// <summary>The maximum number of concurrent sessions.</summary>
     public int MaxSessions { get; init; } = 1000;

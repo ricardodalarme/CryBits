@@ -101,17 +101,21 @@ public sealed class CharacterSpawner : ICharacterSpawner
 
     private readonly PartyRegistry? _parties;
     private readonly VariableStore? _variables;
+    private readonly TickRate _rate;
     private readonly ILogger<CharacterSpawner> _logger;
 
     /// <summary>Creates the spawn producer.</summary>
     /// <param name="parties">The world-scoped party registry, or <see langword="null"/> when the host has no parties.</param>
     /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
     /// <param name="variables">The variable store restored from saved character variable sections, or <see langword="null"/>.</param>
+    /// <param name="rate">The tick rate of the server, or <see cref="TickRate.Default"/>.</param>
     public CharacterSpawner(
         PartyRegistry? parties = null,
         ILogger<CharacterSpawner>? logger = null,
-        VariableStore? variables = null)
+        VariableStore? variables = null,
+        TickRate? rate = null)
     {
+        _rate = rate ?? TickRate.Default;
         _parties = parties;
         _variables = variables;
         _logger = logger ?? NullLogger<CharacterSpawner>.Instance;
@@ -354,7 +358,7 @@ public sealed class CharacterSpawner : ICharacterSpawner
         var scope = new SaveScope(
             content,
             tick,
-            new TickRate(20).TicksFor(away),
+            _rate.TicksFor(away),
             (kind, key) => _logger.LogWarning(
                 "The saved {Kind} '{Key}' of character {CharacterId} is no longer defined by the content and is ignored.",
                 kind,

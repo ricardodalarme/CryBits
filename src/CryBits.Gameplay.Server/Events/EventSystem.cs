@@ -1,3 +1,4 @@
+using CryBits.Core.Time;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Effects;
 using CryBits.Gameplay.Shared.Ai;
@@ -90,7 +91,7 @@ public sealed partial class EventSystem : IDescribedSystem
     /// How long an event that repeats may keep a player still without asking them anything, in ticks. Past
     /// that it is ended, so a mistake in it cannot lock a character up.
     /// </summary>
-    public const int MaxHeldTicks = 30 * 120;
+    public const int MaxHeldTicks = 120 * TickRate.DefaultHertz;
 
     // How often the pages a player sees are looked at again when nothing of theirs changed.
     private const int ViewCadence = 6;
@@ -100,10 +101,10 @@ public sealed partial class EventSystem : IDescribedSystem
     private const int StepsWithoutPause = 1000;
 
     // How long a scene waits for an NPC another player's scene has, before it goes on without moving it.
-    private const int TakenWaitTicks = 30 * 20;
+    private const int TakenWaitTicks = 20 * TickRate.DefaultHertz;
 
     // What joining or changing zone starts waits this long, until the player's program can show it.
-    private const int SettleTicks = 30;
+    private const int SettleTicks = TickRate.DefaultHertz;
 
     private readonly VariableStore _variables;
     private readonly IPartyQuery? _parties;

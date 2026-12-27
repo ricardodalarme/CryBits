@@ -36,7 +36,7 @@ internal sealed partial class WorldView
     /// <summary>The seconds from an attacker starting to strike until the blow lands.</summary>
     public double HitDelaySeconds(EntityKey attacker) =>
         _replica.TryGet(attacker, out ReplicaEntity? entity) && BodyOf(entity) is { SpriteSheet: { } sheet } body
-            ? AnimationMarks.HitDelayTicks(body, CharacterAnimationPlayer.DirectionIndex(sheet.Directions, entity)) / 30.0
+            ? AnimationMarks.HitDelayTicks(body, CharacterAnimationPlayer.DirectionIndex(sheet.Directions, entity)) / (double)TickRate
             : 0;
 
     /// <summary>The seconds a damage or what it shows waits: only a blow that reaches its target has a marked step.</summary>

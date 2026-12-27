@@ -1,3 +1,4 @@
+using CryBits.Core.Time;
 using System.Collections.Immutable;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Quests;
@@ -68,7 +69,7 @@ internal sealed class HudWatch(ScreenContext context)
             target?.Profile,
             target?.ActiveStatuses,
             (self is not null && !self.ActiveStatuses.IsEmpty) || (target is not null && !target.ActiveStatuses.IsEmpty)
-                ? (long)(context.World.LastServerTick / 20)
+                ? (long)(context.World.LastServerTick / (ulong)context.Session.Link.TickRate)
                 : 0L,
             nearbyHash);
     }

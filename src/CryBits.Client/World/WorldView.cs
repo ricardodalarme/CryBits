@@ -97,7 +97,7 @@ internal sealed partial class WorldView : IDisposable
 
         // The shared animation clock advances with simulation time, independently of whether any
         // entity moved this frame, so idle, combat and tile animations stay alive while standing.
-        _animationRemainder += Math.Max(0.0, seconds) * 30.0;
+        _animationRemainder += Math.Max(0.0, seconds) * TickRate;
         if (_animationRemainder >= 1.0)
         {
             var elapsedTicks = (ulong)_animationRemainder;
@@ -160,7 +160,7 @@ internal sealed partial class WorldView : IDisposable
             }
 
             _newestTick = newest;
-            _tickRemainder += seconds * 30.0;
+            _tickRemainder += seconds * TickRate;
             int ticks = (int)_tickRemainder;
             if (ticks > 0)
             {
@@ -189,6 +189,7 @@ internal sealed partial class WorldView : IDisposable
         }
 
         _visuals.Advance(seconds, Anchors);
+        _lasting.TickRate = TickRate;
         _lasting.Update(_replica.Entities, seconds, Anchors);
         foreach (var begun in _lasting.Begun)
         {

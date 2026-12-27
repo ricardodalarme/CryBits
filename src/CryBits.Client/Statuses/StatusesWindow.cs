@@ -80,7 +80,7 @@ public sealed class StatusesWindow(ScreenContext context) : ClientWindow(context
         {
             var statusId = entry.StatusId;
             var canCancel = isSelf && def.Polarity == StatusPolarity.Positive;
-            var seconds = StatusText.RemainingSeconds(entry.ExpiresAtTick, currentTick);
+            var seconds = StatusText.RemainingSeconds(entry.ExpiresAtTick, currentTick, Context.Session.Link.TickRate);
             var badge = FormatStatusBadge(entry.Stacks, seconds);
             var tooltip = FormatStatusTooltip(def, entry, seconds, canCancel);
             var accent = def.Tint ?? StatusAccent(def.Polarity);
