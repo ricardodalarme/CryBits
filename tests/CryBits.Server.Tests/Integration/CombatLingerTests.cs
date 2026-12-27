@@ -34,6 +34,13 @@ public sealed class CombatLingerTests
 
         // Disconnect the session while in combat.
         actor.RequestAbort(SessionCloseReason.ClientRequest);
+        var deadline = DateTime.UtcNow.AddSeconds(5);
+        while (!actor.HasDisconnected && DateTime.UtcNow < deadline)
+        {
+            await Task.Delay(5, ct);
+        }
+
+        Assert.True(actor.HasDisconnected);
         var afterDisconnect = harness.Tick();
 
         // The character stays alive in the zone while combat is active.
