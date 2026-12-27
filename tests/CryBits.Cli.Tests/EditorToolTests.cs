@@ -513,6 +513,12 @@ public sealed class EditorToolTests
         {
             if (Directory.Exists(folder))
             {
+                // Git makes its objects read-only, and Windows refuses to delete a read-only file.
+                foreach (var file in Directory.EnumerateFiles(folder, "*", SearchOption.AllDirectories))
+                {
+                    File.SetAttributes(file, FileAttributes.Normal);
+                }
+
                 Directory.Delete(folder, recursive: true);
             }
         }
