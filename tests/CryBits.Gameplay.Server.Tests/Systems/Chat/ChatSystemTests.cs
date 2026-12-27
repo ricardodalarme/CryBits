@@ -191,7 +191,7 @@ public sealed class ChatSystemTests
         zone.Send(player, 1, ChatChannel.Global, "hi");
         zone.Run();
 
-        AssertRejected(zone, CommandRejectionReason.Unauthorized);
+        AssertRejected(zone, CommandRejectionReason.Muted);
     }
 
     /// <summary>A dead player cannot chat.</summary>

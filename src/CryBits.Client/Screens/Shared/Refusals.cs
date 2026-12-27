@@ -48,6 +48,7 @@ public static class Refusals
         CommandRejectionReason.MissingCostItem => "You lack what that spell costs.",
         CommandRejectionReason.NotEnoughMana => "Not enough mana.",
         CommandRejectionReason.UnknownSpell => "You do not know that spell.",
+        CommandRejectionReason.Muted => "You are muted and cannot chat.",
         _ => null,
     };
 }

@@ -96,4 +96,7 @@ public enum CommandRejectionReason
 
     /// <summary>A game's own refusal, named by <see cref="CommandRejectedEvent.Text"/>.</summary>
     Custom = 27,
+
+    /// <summary>The player was muted and may not chat.</summary>
+    Muted = 28,
 }

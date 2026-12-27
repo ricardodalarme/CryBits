@@ -123,7 +123,7 @@ public sealed class ChatSystem : ISystem
             var sender = world.Entities.Key(command.Actor);
             if (_moderation is not null && _moderation.IsSilenced(sender))
             {
-                Reject(context, command.Actor, command.Sequence, CommandRejectionReason.Unauthorized);
+                Reject(context, command.Actor, command.Sequence, CommandRejectionReason.Muted);
                 continue;
             }
 
