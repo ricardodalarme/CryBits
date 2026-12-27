@@ -527,7 +527,7 @@ public sealed class AgentMissionRunner(Repository repository)
                 Directory.Delete(path, recursive: true);
             }
         }
-        catch (IOException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
         }
     }

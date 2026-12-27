@@ -257,8 +257,9 @@ public sealed class DevServer : IDisposable
         {
             Directory.Delete(Folder, recursive: true);
         }
-        catch (IOException)
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
+            // Windows reports a file that is in use, such as a loaded module, with either exception.
             // A temporary folder that is still locked is left to the system.
         }
     }
