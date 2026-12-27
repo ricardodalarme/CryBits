@@ -240,12 +240,15 @@ public sealed partial class GumInterface
     /// <returns><see langword="true"/> when the selected cell was handled.</returns>
     internal bool EquipGrid()
     {
-        if (EnsureActiveGrid() is not { Model: { HasSelection: true } model } grid)
+        if (EnsureActiveGrid() is { Model: { HasSelection: true } model } grid)
         {
-            return false;
+            return grid.Equip(model.SelectedIndex);
         }
 
-        return grid.Equip(model.SelectedIndex);
+        // With no square chosen by keys, the one under the pointer.
+        Cursor cursor = GumService.Default.Cursor;
+        return GridAt(cursor.XRespectingGumZoomAndBounds(), cursor.YRespectingGumZoomAndBounds(), out ItemGrid? under, out int hit)
+            && under!.Equip(hit);
     }
 
     /// <summary>Equips the selection, or splits a picked-up stack with the gamepad button.</summary>
