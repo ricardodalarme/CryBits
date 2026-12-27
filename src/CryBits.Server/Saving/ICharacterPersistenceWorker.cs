@@ -67,6 +67,12 @@ public interface ICharacterPersistenceWorker
     /// </remarks>
     bool IsJointSavePending(Guid changeId);
 
+    /// <summary>Writes one character together with what its change carries, such as a bank.</summary>
+    /// <remarks>A worker without transactions refuses, so the move never happens.</remarks>
+    bool TryEnqueueChange(
+        CryBits.Persistence.Models.CharacterRecord record,
+        CryBits.Persistence.Outbox.OutboxMessage change) => false;
+
     /// <summary>Stops accepting snapshots and flushes everything already queued.</summary>
     /// <param name="timeout">The flush deadline, or <see langword="null"/> for the configured default.</param>
     /// <param name="cancellationToken">Cancels the wait.</param>

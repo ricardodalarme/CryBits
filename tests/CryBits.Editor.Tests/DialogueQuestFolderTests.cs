@@ -87,6 +87,7 @@ public sealed class DialogueQuestFolderTests : IDisposable
                     [.. snapshot.Definitions.Quests.Items, quest]),
                 Weathers = snapshot.Definitions.Weathers,
                 LootTables = snapshot.Definitions.LootTables,
+                Banks = snapshot.Definitions.Banks,
                 VisualEffects = snapshot.Definitions.VisualEffects,
             }.With(snapshot.Definitions.Get<CutsceneDefinition>()));
 
@@ -161,6 +162,7 @@ public sealed class DialogueQuestFolderTests : IDisposable
                 ]),
                 Weathers = savedFolder.Snapshot.Definitions.Weathers,
                 LootTables = savedFolder.Snapshot.Definitions.LootTables,
+                Banks = savedFolder.Snapshot.Definitions.Banks,
                 VisualEffects = savedFolder.Snapshot.Definitions.VisualEffects,
             }.With(savedFolder.Snapshot.Definitions.Get<CutsceneDefinition>()));
 

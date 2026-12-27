@@ -17,6 +17,17 @@ public static class InterfaceBindingNames
     /// <summary>The built-in ValueName text names.</summary>
     public static readonly ImmutableArray<string> Values =
     [
+        "bank.account",
+        "bank.amount",
+        "bank.buy_tab",
+        "bank.deposit",
+        "bank.mine",
+        "bank.money",
+        "bank.search",
+        "bank.sort",
+        "bank.status",
+        "bank.tab",
+        "bank.withdraw",
         "boss.health",
         "boss.health_percent",
         "boss.name",
@@ -43,6 +54,7 @@ public static class InterfaceBindingNames
         "game.hint",
         "game.notice",
         "hotbar.status",
+        "hud.bank_title",
         "hud.character_button",
         "hud.chat_placeholder",
         "hud.dialogue_leave",
@@ -192,6 +204,12 @@ public static class InterfaceBindingNames
     /// <summary>The built-in VisibleName flag names.</summary>
     public static readonly ImmutableArray<string> VisibleFlags =
     [
+        "bank.buy.visible",
+        "bank.mine.open",
+        "bank.shared.open",
+        "bank.shared.visible",
+        "bank.tabs.visible",
+        "bank.waiting",
         "boss.visible",
         "casting.visible",
         "cutscene.can_skip",
@@ -214,6 +232,7 @@ public static class InterfaceBindingNames
         "target.statuses_visible",
         "target.visible",
         "trade.waiting",
+        "window.bank",
         "window.character",
         "window.combat_log",
         "window.equipment",
@@ -245,8 +264,18 @@ public static class InterfaceBindingNames
         "client.show_login",
         "client.show_recover",
         "client.show_register",
+        "rpg.bank_account",
+        "rpg.bank_amount",
+        "rpg.bank_buy_tab",
+        "rpg.bank_clear",
+        "rpg.bank_deposit",
+        "rpg.bank_mine",
+        "rpg.bank_sort",
+        "rpg.bank_tab",
+        "rpg.bank_withdraw",
         "rpg.bind_selected_spell",
         "rpg.cast_selected_spell",
+        "rpg.close_bank",
         "rpg.close_combat_log",
         "rpg.close_equipment",
         "rpg.close_inventory",
@@ -317,6 +346,8 @@ public static class InterfaceBindingNames
     /// <summary>The built-in ListName names.</summary>
     public static readonly ImmutableArray<string> Lists =
     [
+        "bank.items",
+        "bank.tab_icon",
         "character.stats",
         "client.characters",
         "client.classes",

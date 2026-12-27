@@ -48,6 +48,7 @@ public sealed class EfPersistenceStore : IAsyncDisposable
         Outbox = new EfOutboxRepository(context, clock);
         History = new EfItemHistoryRepository(context);
         WorldVariables = new EfWorldVariableRepository(context);
+        Banks = new EfBankRepository(context);
         UnitOfWork = new EfUnitOfWork(context);
     }
 
@@ -74,6 +75,9 @@ public sealed class EfPersistenceStore : IAsyncDisposable
 
     /// <summary>The durable world-scope variables repository of this scope.</summary>
     public IWorldVariableRepository WorldVariables { get; }
+
+    /// <summary>What banks hold.</summary>
+    public IBankRepository Banks { get; }
 
     /// <summary>The unit of work of this scope.</summary>
     public IUnitOfWork UnitOfWork { get; }

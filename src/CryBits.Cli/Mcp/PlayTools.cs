@@ -1,4 +1,5 @@
 using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Bank;
 using CryBits.Client.Dialogues;
 using CryBits.Client.Shops;
 using CryBits.Client.Trade;
@@ -488,6 +489,42 @@ public sealed class PlayTools(PlaySession game)
         await EnsureShopOpenAsync(who, shop, cancellationToken).ConfigureAwait(false);
         return await Act(player, w => w.Session.Commands.SellAsync(shop.Id, wanted.Id, amount, cancellationToken), cancellationToken, waitForEvent: true).ConfigureAwait(false);
     });
+
+    [McpServerTool(Name = "bank_deposit"), Description("Put an inventory item, or money (item \"money\"), into the part of the open bank being looked at (see bank_do). Talk to a banker first. amount 0 means all.")]
+    public Task<string> BankDeposit(string player, string item, int amount = 0, CancellationToken cancellationToken = default) =>
+        item.Equals("money", StringComparison.OrdinalIgnoreCase)
+            ? Act(player, who => who.Session.Commands.SendModuleCommandAsync(
+                new MoveBankMoney(game.OpenBank(who).Place, amount > 0 ? amount : game.Money(who), Withdraw: false), cancellationToken), cancellationToken)
+            : Act(player, who =>
+            {
+                int slot = game.Slot(who, item);
+                int all = who.Self!.Inventory![slot].Amount;
+                return who.Session.Commands.SendModuleCommandAsync(
+                    new MoveBankItem(BankPlace.Bag, slot, game.OpenBank(who).Place, MoveBankItem.AnySlot, amount > 0 ? amount : all, 0), cancellationToken);
+            }, cancellationToken);
+
+    [McpServerTool(Name = "bank_withdraw"), Description("Take an item, or money (item \"money\"), out of the open bank. observe lists what it holds. amount 0 means all.")]
+    public Task<string> BankWithdraw(string player, string item, int amount = 0, CancellationToken cancellationToken = default) =>
+        item.Equals("money", StringComparison.OrdinalIgnoreCase)
+            ? Act(player, who => who.Session.Commands.SendModuleCommandAsync(
+                new MoveBankMoney(game.OpenBank(who).Place, amount > 0 ? amount : game.OpenBank(who).Money, Withdraw: true), cancellationToken), cancellationToken)
+            : Act(player, who =>
+            {
+                var stack = game.Banked(who, item);
+                return who.Session.Commands.SendModuleCommandAsync(
+                    new MoveBankItem(game.OpenBank(who).Place, stack.Slot, BankPlace.Bag, MoveBankItem.AnySlot, amount > 0 ? amount : stack.Amount, 0), cancellationToken);
+            }, cancellationToken);
+
+    [McpServerTool(Name = "bank_do"), Description("Other things in the open bank. action: mine or account (which part to look at), sort or buy_tab. tab counts from 0.")]
+    public Task<string> BankDo(string player, string action, int tab = 0, CancellationToken cancellationToken = default) =>
+        Act(player, who => action switch
+        {
+            "mine" => who.Session.Commands.SendModuleCommandAsync(new ViewBank(BankPlace.Personal), cancellationToken),
+            "account" => who.Session.Commands.SendModuleCommandAsync(new ViewBank(BankPlace.Shared), cancellationToken),
+            "sort" => who.Session.Commands.SendModuleCommandAsync(new SortBank(game.OpenBank(who).Place, tab), cancellationToken),
+            "buy_tab" => who.Session.Commands.SendModuleCommandAsync(new BuyBankTab(game.OpenBank(who).Place), cancellationToken),
+            _ => throw new InvalidOperationException("action must be mine, account, sort or buy_tab."),
+        }, cancellationToken);
 
     [McpServerTool(Name = "use_item"), Description("Use an inventory item, such as a potion.")]
     public Task<string> UseItem(string player, string item, CancellationToken cancellationToken = default) =>

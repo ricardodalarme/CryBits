@@ -30,6 +30,9 @@ public interface IPersistenceScope : IAsyncDisposable
     /// <summary>The durable world-scope variables repository.</summary>
     IWorldVariableRepository WorldVariables { get; }
 
+    /// <summary>What banks hold.</summary>
+    IBankRepository Banks { get; }
+
     /// <summary>The unit of work for atomic multi-record changes.</summary>
     IUnitOfWork UnitOfWork { get; }
 }

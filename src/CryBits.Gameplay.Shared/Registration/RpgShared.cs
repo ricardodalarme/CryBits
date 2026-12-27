@@ -1,5 +1,6 @@
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Gameplay.Shared.Combat;
@@ -48,6 +49,7 @@ public sealed class RpgShared : IGameModule
         game.AddComponent<ZoneTransfer>();
         game.AddComponent<HotbarState>();
         game.AddComponent<ShopSession>();
+        game.AddComponent<BankSession>();
         game.AddComponent<GroundItem>();
         game.AddComponent<DialogueSession>();
         game.AddComponent<QuestLog>();
@@ -67,6 +69,7 @@ public sealed class RpgShared : IGameModule
         game.AddComponent<Cutscenes.CutsceneWatch>();
         game.AddCommand<SetMapNote>();
         game.Add<Spells.SpellsModule>();
+        game.Add<Bank.BankModule>();
         game.Add<Chat.ChatModule>();
         game.Add<Combat.CombatModule>();
         game.Add<CryBits.Contracts.Common.CommonModule>();

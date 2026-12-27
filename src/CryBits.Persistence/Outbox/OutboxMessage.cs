@@ -46,6 +46,9 @@ public sealed record OutboxMessage(
     /// </summary>
     public ImmutableArray<ItemHistoryRecord> History { get; init; } = [];
 
+    /// <summary>Banks written with this change, in the same transaction.</summary>
+    public ImmutableArray<BankRecord> Banks { get; init; } = [];
+
     private readonly Guid _id = ModelValidation.RequireId(Id, nameof(Id));
     private readonly string _type = ModelValidation.RequireText(Type, nameof(Type));
     private readonly string _payloadJson = ModelValidation.RequireText(PayloadJson, nameof(PayloadJson));

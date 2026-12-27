@@ -1,0 +1,24 @@
+{
+  "banks": [
+    {
+      "id": "ba110000-0000-4000-8000-000000000001",
+      "name": "bank.village.name",
+      "description": "bank.village.description",
+      "tabSlots": 30,
+      "tabs": 1,
+      "sharedTabs": 1,
+      "buyableTabs": 2,
+      "tabPrice": 25,
+      "tabLooks": [
+        {
+          "name": "bank.tab.pack.name",
+          "icon": "6dfbfefe-61eb-5582-bd32-7021a60f1618"
+        },
+        {
+          "name": "bank.tab.spare.name",
+          "icon": "8783096b-6510-536a-b9c4-f967ffafdf08"
+        }
+      ]
+    }
+  ]
+}

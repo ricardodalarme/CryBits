@@ -55,7 +55,12 @@ public sealed class CommandEnumStabilityTests
         Assert.Equal(26, (int)CommandRejectionReason.Busy);
         Assert.Equal(27, (int)CommandRejectionReason.Custom);
         Assert.Equal(28, (int)CommandRejectionReason.Muted);
-        Assert.Equal(29, Enum.GetValues<CommandRejectionReason>().Length);
+        Assert.Equal(29, (int)CommandRejectionReason.BankInUse);
+        Assert.Equal(30, (int)CommandRejectionReason.BankRefused);
+        Assert.Equal(31, (int)CommandRejectionReason.Trading);
+        Assert.Equal(32, (int)CommandRejectionReason.BankFull);
+        Assert.Equal(33, (int)CommandRejectionReason.BankBound);
+        Assert.Equal(34, Enum.GetValues<CommandRejectionReason>().Length);
     }
 
     /// <summary>The reasons stay distinct, so no two causes share one wire value.</summary>

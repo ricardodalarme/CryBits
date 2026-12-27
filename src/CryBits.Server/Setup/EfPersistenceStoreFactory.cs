@@ -60,6 +60,7 @@ public sealed class EfPersistenceStoreFactory : IPersistenceStoreFactory
         public CryBits.Persistence.Repositories.IItemHistoryRepository History => _store.History;
 
         public CryBits.Persistence.Repositories.IWorldVariableRepository WorldVariables => _store.WorldVariables;
+        public CryBits.Persistence.Repositories.IBankRepository Banks => _store.Banks;
 
         public CryBits.Persistence.Transactions.IUnitOfWork UnitOfWork => _store.UnitOfWork;
 

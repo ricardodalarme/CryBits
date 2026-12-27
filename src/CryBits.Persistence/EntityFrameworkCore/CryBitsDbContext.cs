@@ -51,6 +51,9 @@ public abstract class CryBitsDbContext : DbContext
     /// <summary>The durable world-scope variables.</summary>
     public DbSet<WorldVariableStateEntity> WorldVariables => Set<WorldVariableStateEntity>();
 
+    /// <summary>What banks hold.</summary>
+    public DbSet<BankEntity> Banks => Set<BankEntity>();
+
     /// <summary>The provider this context was built for.</summary>
     public abstract PersistenceProvider Provider { get; }
 

@@ -1,3 +1,5 @@
+using CryBits.Gameplay.Server.Bank;
+using CryBits.Gameplay.Shared.Bank;
 using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
@@ -56,6 +58,7 @@ namespace CryBits.Gameplay.Server.Dialogues;
         typeof(NpcState),
         typeof(ZoneTransfer),
         typeof(ShopSession),
+        typeof(BankSession),
         typeof(ActiveStatuses),
         typeof(TextValues),
     ],
@@ -65,6 +68,7 @@ namespace CryBits.Gameplay.Server.Dialogues;
         typeof(QuestLog),
         typeof(InventoryState),
         typeof(ShopSession),
+        typeof(BankSession),
     ],
     RunsAfter = ["rpg.shops"],
     RunsBefore = ["rpg.chat"],
@@ -186,6 +190,13 @@ public sealed class DialogueSystem : ISystem
 
         var refusal = CommandRejectionReason.InvalidState;
         var opened = speaker.Shop is not null && OpenShop(context, actor, npc, out refusal);
+        if (speaker.Bank is { } bank && !NpcSight.Apart(context.World, actor, npc)
+            && context.World.Read<Position>(actor).World.DistanceSquared(context.World.Read<Position>(npc).World)
+                <= (long)InteractionRange * InteractionRange)
+        {
+            opened |= BankSystem.Open(context.World, context.Content, actor, bank);
+        }
+
         if (speaker.Dialogue is not null)
         {
             context.Events?.Emit(new DialogueShownEvent(actor, speaker.Id, default, 0, 0, context.Tick.Tick));

@@ -37,6 +37,9 @@ public enum ItemGridKind : byte
 
     /// <summary>The open shop's stock.</summary>
     Shop,
+
+    /// <summary>The open bank.</summary>
+    Bank,
 }
 
 /// <summary>One row of a list the interface fills.</summary>

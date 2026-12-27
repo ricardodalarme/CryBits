@@ -33,6 +33,7 @@ public sealed class CharacterService : ICharacterService
     private readonly CharacterClaims _claims;
     private readonly ModerationCache? _moderation;
     private readonly DeletedCharacters? _deleted;
+    private readonly BankLedger? _banks;
 
     // One server owns the database, so counting and inserting under one lock keeps the cap.
     private readonly SemaphoreSlim _createGate = new(1, 1);
@@ -43,15 +44,18 @@ public sealed class CharacterService : ICharacterService
     /// <param name="claims">The registry of characters in use, shared with the sessions.</param>
     /// <param name="moderation">The mute view told who owns each selected character, or <see langword="null"/>.</param>
     /// <param name="deletedCharacters">Where deletions are reported to the world, or <see langword="null"/>.</param>
+    /// <param name="banks">Loads a character's banks when it is selected.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public CharacterService(
         IPersistenceStoreFactory storeFactory,
         TimeProvider? timeProvider = null,
         CharacterClaims? claims = null,
         ModerationCache? moderation = null,
-        DeletedCharacters? deletedCharacters = null)
+        DeletedCharacters? deletedCharacters = null,
+        BankLedger? banks = null)
     {
         _deleted = deletedCharacters;
+        _banks = banks;
         _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
         _timeProvider = timeProvider ?? TimeProvider.System;
         _claims = claims ?? new CharacterClaims();
@@ -253,6 +257,12 @@ public sealed class CharacterService : ICharacterService
                 characterId,
                 accountId,
                 account.IsSuccess && (account.Value.Status & AccountStatusPolicy.Muted) != 0);
+        }
+
+        if (_banks is not null)
+        {
+            // Read now, off the tick: the simulation never waits for storage when a bank opens.
+            await _banks.LoadAsync(scope.Banks, record, cancellationToken).ConfigureAwait(false);
         }
 
         // A character's durable identity is also its stable world entity key: a reconnect and every party

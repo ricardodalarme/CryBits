@@ -1,4 +1,6 @@
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Bank;
+using CryBits.Gameplay.Shared.Bank;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Effects;
 using CryBits.Gameplay.Shared.Ai;
@@ -73,13 +75,14 @@ namespace CryBits.Gameplay.Server.Events;
         typeof(NpcState),
         typeof(MovementState),
         typeof(ShopSession),
+        typeof(BankSession),
         typeof(Appearance),
         typeof(NameStyle),
         typeof(TextValues),
         typeof(CutsceneWatch),
     ],
     Writes = [
-        typeof(EventViews), typeof(Position), typeof(ShopSession), typeof(HiddenNpcs), typeof(QuestLog),
+        typeof(EventViews), typeof(Position), typeof(ShopSession), typeof(BankSession), typeof(HiddenNpcs), typeof(QuestLog),
         typeof(InventoryState), typeof(Appearance), typeof(NameStyle), typeof(TextValues), typeof(CutsceneWatch),
     ],
     RunsAfter = ["rpg.map_area", "rpg.dialogue", "rpg.combat", "rpg.custom_vitals", "rpg.level_rewards"],
@@ -1445,6 +1448,10 @@ public sealed partial class EventSystem : IDescribedSystem
                     break;
                 case ShopCommand shop:
                     OpenShop(context, actor, shop);
+                    run = run with { Step = run.Step + 1 };
+                    break;
+                case BankCommand bank:
+                    BankSystem.Open(context.World, context.Content, actor, bank.Bank);
                     run = run with { Step = run.Step + 1 };
                     break;
                 case FaceCommand face:

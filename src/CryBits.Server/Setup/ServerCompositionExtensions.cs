@@ -311,6 +311,7 @@ public static class ServerCompositionExtensions
         // are registered as singletons so a drain step can be attached without re-composing the layout.
         services.TryAddSingleton<ITradeJournal>(provider => provider.GetRequiredService<TickCharacterPersistence>().Trades);
         services.TryAddSingleton<IItemCustodyJournal>(provider => provider.GetRequiredService<TickCharacterPersistence>().Ledger);
+        services.TryAddSingleton(provider => provider.GetRequiredService<TickCharacterPersistence>().Banks);
         services.TryAddSingleton<ServerItemHistoryJournal>();
         services.TryAddSingleton<IItemHistoryJournal>(provider => provider.GetRequiredService<ServerItemHistoryJournal>());
         services.TryAddSingleton(provider => new ItemHistoryWriter(
@@ -352,6 +353,7 @@ public static class ServerCompositionExtensions
                 modules: provider.GetRequiredService<GameModel>().Server(),
                 services: provider,
                 itemCustody: provider.GetRequiredService<IItemCustodyJournal>(),
+                bankVaults: provider.GetRequiredService<BankLedger>(),
                 itemHistory: provider.GetRequiredService<IItemHistoryJournal>(),
                 variables: provider.GetRequiredService<VariableStore>()));
         services.TryAddSingleton<IZoneLayout>(provider =>

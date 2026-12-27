@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Shared.Bank;
 using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Chat;
@@ -123,6 +124,7 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
     /// <see langword="null"/> when the game's module systems need none.
     /// </param>
     /// <param name="itemHistory">The item and money history port, or <see langword="null"/> when history is off.</param>
+    /// <param name="bankVaults">Where banks are kept, or <see langword="null"/> for memory only.</param>
     /// <param name="variables">The world's variable store, or <see langword="null"/> for a fresh one.</param>
     /// <exception cref="ArgumentNullException"><paramref name="zones"/> or <paramref name="saveSink"/> is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentException">
@@ -147,7 +149,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
         ServerModel? modules = null,
         IServiceProvider? services = null,
         IItemHistoryJournal? itemHistory = null,
-        VariableStore? variables = null)
+        VariableStore? variables = null,
+        IBankVaults? bankVaults = null)
     {
         ArgumentNullException.ThrowIfNull(zones);
         ArgumentNullException.ThrowIfNull(saveSink);
@@ -202,6 +205,7 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
 
         var parties = partyRegistry ?? new PartyRegistry(PartyRules.Default);
         var world = variables ?? new VariableStore();
+        var banks = bankVaults ?? new MemoryBankVaults();
         var definitions = new ZoneDefinition[ids.Count];
         var trades = new TradeRegistry[ids.Count];
 
@@ -229,7 +233,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
                 itemCustody,
                 itemHistory,
                 world,
-                copy);
+                copy,
+                banks);
 
             return (
                 ZoneDefinition.Create(
@@ -399,6 +404,7 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
     /// it the layout refuses construction instead of silently disabling custody.
     /// </param>
     /// <param name="itemHistory">The item and money history port, or <see langword="null"/> when history is off.</param>
+    /// <param name="bankVaults">Where banks are kept, or <see langword="null"/> for memory only.</param>
     /// <param name="variables">The world's variable store, or <see langword="null"/> for a fresh one.</param>
     /// <returns>The configured layout.</returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
@@ -423,7 +429,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
         IServiceProvider? services = null,
         IItemCustodyJournal? itemCustody = null,
         IItemHistoryJournal? itemHistory = null,
-        VariableStore? variables = null)
+        VariableStore? variables = null,
+        IBankVaults? bankVaults = null)
     {
         ArgumentNullException.ThrowIfNull(options);
 
@@ -477,7 +484,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
             modules: modules,
             services: services,
             itemHistory: itemHistory,
-            variables: variables);
+            variables: variables,
+            bankVaults: bankVaults);
     }
 
     /// <summary>Registers every engine component published by <see cref="Gameplay.Shared.Registration.RpgShared"/> in one world.</summary>
@@ -536,7 +544,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
         IItemCustodyJournal? custody,
         IItemHistoryJournal? history,
         VariableStore variables,
-        ZoneCopy? copy)
+        ZoneCopy? copy,
+        IBankVaults bankVaults)
     {
         IChatModerationQuery? moderation = services?.GetService(typeof(ModerationCache)) as IChatModerationQuery;
         var zoneServices = new ZoneServiceProvider(
@@ -552,7 +561,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
             saveOptions,
             fallback: services,
             variables: variables,
-            copy: copy);
+            copy: copy,
+            bankVaults: bankVaults);
 
         if (modules is null)
         {

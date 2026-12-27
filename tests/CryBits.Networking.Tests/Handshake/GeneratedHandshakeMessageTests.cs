@@ -264,7 +264,7 @@ public sealed class GeneratedHandshakeMessageTests
         // A message, channel or component change is a deliberate protocol break: update this literal in the
         // same commit, never to make an accidental drift pass.
         Assert.Equal(
-            "9236784cabc864cda10384d48864a293dcc5223f2368cfbf063753b4bd18972d",
+            "38b4e8ee13a47b6f661c67a886b9697172c1760026d651072e68b971731c787a",
             NetworkContract.HashFor(RpgShared.Model).ToHex());
     }
 

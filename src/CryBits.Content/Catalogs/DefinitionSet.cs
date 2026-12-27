@@ -42,6 +42,13 @@ public sealed record DefinitionSet
     /// </summary>
     public ImmutableArray<ModuleDefinitionDocument>? ModuleDocuments { get; init; }
 
+    /// <summary>The banks.</summary>
+    public DefinitionCatalog<BankDefinition> Banks
+    {
+        get => Get<BankDefinition>();
+        init => CatalogByType = Put(value);
+    }
+
     /// <summary>The dialogue catalog.</summary>
     public DefinitionCatalog<DialogueDefinition> Dialogues
     {

@@ -31,6 +31,7 @@ public sealed partial class GumInterface
         "InventoryWindow",
         "EquipmentWindow",
         "ShopWindow",
+        "BankWindow",
         "QuestLogWindow",
         "HotbarWindow",
         "PartyWindow",

@@ -1,5 +1,9 @@
 using CryBits.Core.Time;
+using CryBits.Content.Definitions;
 using CryBits.Core.History;
+using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Bank;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Server.History;
 using CryBits.Persistence.Models;
 using Microsoft.Extensions.Hosting;
@@ -202,6 +206,68 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
             await Task.Delay(TimeSpan.FromMilliseconds(500), _timeProvider, cancellationToken)
                 .ConfigureAwait(false);
         }
+    }
+
+    private static ItemHistoryFact Fact(
+        in BankChange change,
+        ItemHistoryKind kind,
+        ContentId<ItemDefinition> item,
+        long quantity,
+        long before,
+        long after,
+        bool isMoney) =>
+        new(
+            kind,
+            ItemHistoryReason.Bank,
+            change.Character,
+            default,
+            item,
+            (int)quantity,
+            (int)before,
+            (int)after,
+            isMoney,
+            change.Tick,
+            0,
+            default);
+
+    /// <summary>
+    /// The history of one bank change, for the transaction that stores it: what left or entered the bag was
+    /// moved, or destroyed when it paid for something.
+    /// </summary>
+    /// <param name="change">The change.</param>
+    public ImmutableArray<ItemHistoryRecord> BuildBankRows(in BankChange change)
+    {
+        var facts = ImmutableArray.CreateBuilder<ItemHistoryFact>();
+        var seen = new HashSet<ContentId<ItemDefinition>>();
+        var before = change.Before;
+        var after = change.Inventory;
+        for (var index = 0; index < InventoryState.Capacity * 2; index++)
+        {
+            var stack = index < InventoryState.Capacity
+                ? before.GetSlot(index)
+                : after.GetSlot(index - InventoryState.Capacity);
+            if (stack.IsEmpty || !seen.Add(stack.Item))
+            {
+                continue;
+            }
+
+            var was = ItemHistoryFacts.Total(before, stack.Item);
+            var now = ItemHistoryFacts.Total(after, stack.Item);
+            var isMoney = stack.Item.Equals(change.Currency);
+            var spent = isMoney ? change.Spent : 0;
+            var moved = Math.Abs(now - was) - spent;
+            if (moved > 0)
+            {
+                facts.Add(Fact(change, ItemHistoryKind.Moved, stack.Item, moved, was, now + spent, isMoney));
+            }
+
+            if (spent > 0)
+            {
+                facts.Add(Fact(change, ItemHistoryKind.Destroyed, stack.Item, spent, now + spent, now, isMoney));
+            }
+        }
+
+        return BuildTradeRows(facts.ToImmutable());
     }
 
     /// <summary>Turns the history of one trade into ledger rows, for the caller to store with the trade.</summary>

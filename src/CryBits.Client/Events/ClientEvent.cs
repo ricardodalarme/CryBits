@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Party;
@@ -54,6 +55,17 @@ public abstract record ClientEvent
 
     /// <summary>Gets the shop, for <see cref="ShopOpenedRaised"/>.</summary>
     public ContentId<ShopDefinition> ShopId { get; init; }
+
+    /// <summary>Gets the bank and what it holds, for <see cref="BankShownRaised"/>.</summary>
+    public BankShownEvent? Bank { get; init; }
+
+    /// <summary>Creates a bank-shown event.</summary>
+    public static ClientEvent BankShown(EntityKey entity, BankShownEvent bank) =>
+        new BankShownRaised { ServerTick = (ulong)bank.Tick.Value, Subject = entity, Bank = bank };
+
+    /// <summary>Creates a bank-closed event.</summary>
+    public static ClientEvent BankClosed(ulong serverTick, EntityKey entity) =>
+        new BankClosedRaised { ServerTick = serverTick, Subject = entity };
 
     /// <summary>Gets the speaker NPC, for <see cref="DialogueShownRaised"/>.</summary>
     public ContentId<NpcDefinition> SpeakerId { get; init; }
@@ -492,6 +504,12 @@ public sealed record ShopOpenedRaised : ClientEvent;
 
 /// <summary>The server closed the local player's shop.</summary>
 public sealed record ShopClosedRaised : ClientEvent;
+
+/// <summary>The local player's open bank, sent on opening and after every change.</summary>
+public sealed record BankShownRaised : ClientEvent;
+
+/// <summary>The server closed the local player's bank.</summary>
+public sealed record BankClosedRaised : ClientEvent;
 
 /// <summary>A dialogue node is shown to the local player.</summary>
 public sealed record DialogueShownRaised : ClientEvent;

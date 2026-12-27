@@ -101,6 +101,7 @@ public sealed class SoundBoard : IDisposable
         EntityDiedRaised => raised.Subject == self ? "death" : "kill",
         LevelUpRaised when raised.Subject == self => "levelup",
         ShopRaised when raised.Subject == self => "coin",
+        BankShownRaised when raised.Subject == self => "pickup",
         _ => null,
     };
 

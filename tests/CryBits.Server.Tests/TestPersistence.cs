@@ -266,7 +266,23 @@ internal sealed class FakePersistenceScope : IPersistenceScope
 
     public IUnitOfWork UnitOfWork { get; } = new NoopUnitOfWork();
 
+    public IBankRepository Banks { get; } = new FakeBankRepository();
+
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+}
+
+internal sealed class FakeBankRepository : IBankRepository
+{
+    private readonly Dictionary<(string, Guid), BankRecord> _rows = [];
+
+    public Task<IReadOnlyList<BankRecord>> ListAsync(IReadOnlyCollection<string> owners, CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<BankRecord>>([.. _rows.Values.Where(row => owners.Contains(row.Owner))]);
+
+    public Task SaveAsync(BankRecord record, CancellationToken cancellationToken = default)
+    {
+        _rows[(record.Owner, record.BankId)] = record;
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class FakeWorldVariableRepository : IWorldVariableRepository

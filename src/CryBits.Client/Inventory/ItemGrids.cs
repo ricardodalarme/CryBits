@@ -146,8 +146,7 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context)
             return false;
         }
 
-        (object? Inventory, object? Equipment, object? Hotbar) stamp =
-            (Context.Self?.Inventory, Context.Self?.Equipment, Context.Self?.Hotbar);
+        var stamp = Stamp();
         long now = Environment.TickCount64;
         foreach (ItemGridKind grid in grids)
         {
@@ -195,8 +194,7 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context)
             return;
         }
 
-        (object? Inventory, object? Equipment, object? Hotbar) stamp =
-            (Context.Self?.Inventory, Context.Self?.Equipment, Context.Self?.Hotbar);
+        var stamp = Stamp();
         long now = Environment.TickCount64;
         foreach (GridState state in _gridStates.Values)
         {
@@ -273,6 +271,10 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context)
         return false;
     }
 
+    // What the server may change in answer: a request is over when one of these is new.
+    private (object? Inventory, object? Equipment, object? Hotbar, object? Bank) Stamp() =>
+        (Context.Self?.Inventory, Context.Self?.Equipment, Context.Self?.Hotbar, Context.Game.Bank.Current);
+
     private GridState State(ItemGridKind grid)
     {
         if (!_gridStates.TryGetValue(grid, out GridState? state))
@@ -290,7 +292,7 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context)
         public string Pending = string.Empty;
         public string Message = string.Empty;
         public long Since;
-        public (object? Inventory, object? Equipment, object? Hotbar) Stamp;
+        public (object? Inventory, object? Equipment, object? Hotbar, object? Bank) Stamp;
     }
 
 }

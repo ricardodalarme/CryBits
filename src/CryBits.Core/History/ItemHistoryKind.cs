@@ -48,4 +48,7 @@ public enum ItemHistoryReason : byte
 
     /// <summary>Any other change.</summary>
     Other = 10,
+
+    /// <summary>Put into or taken out of a bank.</summary>
+    Bank = 11,
 }

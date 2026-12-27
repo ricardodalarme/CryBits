@@ -16138,6 +16138,1751 @@
           "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
+        },
+        {
+          "Name": "BankWindow.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -314.0
+        },
+        {
+          "Name": "BankWindow.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 78.0
+        },
+        {
+          "Name": "BankWindow.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "BankWindow.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "BankWindow.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BankWindow.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankWindow.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 300.0
+        },
+        {
+          "Name": "BankWindow.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankWindow.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 446.0
+        },
+        {
+          "Name": "BankWindow.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankWindow.HasEvents",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "BankWindow.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "window.bank"
+        },
+        {
+          "Name": "BankWindowBack.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "BankWindow"
+        },
+        {
+          "Name": "BankWindowBack.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "BankWindowBack.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "BankWindowBack.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankWindowBack.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankWindowBack.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BankWindowBack.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankWindowBack.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "BankWindowBack.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "BankWindowBack.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "BankWindowBack.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "BankWindowBack.IsFilled",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "BankWindowBack.FillRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 18
+        },
+        {
+          "Name": "BankWindowBack.FillGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 20
+        },
+        {
+          "Name": "BankWindowBack.FillBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 30
+        },
+        {
+          "Name": "BankWindowBack.FillAlpha",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 225
+        },
+        {
+          "Name": "BankWindowBack.StrokeRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 90
+        },
+        {
+          "Name": "BankWindowBack.StrokeGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 100
+        },
+        {
+          "Name": "BankWindowBack.StrokeBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 140
+        },
+        {
+          "Name": "BankWindowBack.StrokeWidth",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 1.0
+        },
+        {
+          "Name": "BankWindowTitle.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "BankWindow"
+        },
+        {
+          "Name": "BankWindowTitle.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 12.0
+        },
+        {
+          "Name": "BankWindowTitle.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "BankWindowTitle.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankWindowTitle.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankWindowTitle.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BankWindowTitle.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankWindowTitle.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 230.0
+        },
+        {
+          "Name": "BankWindowTitle.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankWindowTitle.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "BankWindowTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.bank_title"
+        },
+        {
+          "Name": "BankWindowClose.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "BankWindow"
+        },
+        {
+          "Name": "BankWindowClose.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -8.0
+        },
+        {
+          "Name": "BankWindowClose.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 8.0
+        },
+        {
+          "Name": "BankWindowClose.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "BankWindowClose.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "BankWindowClose.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BankWindowClose.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankWindowClose.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "BankWindowClose.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankWindowClose.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "BankWindowClose.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankWindowClose.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "X"
+        },
+        {
+          "Name": "BankWindowClose.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.close_bank"
+        },
+        {
+          "Name": "BankItems.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "BankWindow"
+        },
+        {
+          "Name": "BankItems.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "BankItems.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 124.0
+        },
+        {
+          "Name": "BankItems.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankItems.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankItems.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BankItems.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankItems.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 273.0
+        },
+        {
+          "Name": "BankItems.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankItems.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 234.0
+        },
+        {
+          "Name": "BankItems.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankItems.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankItems.StackSpacing",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 3.0
+        },
+        {
+          "Name": "BankItems.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "bank.items"
+        },
+        {
+          "Name": "BankItems.CellWidth",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "36"
+        },
+        {
+          "Name": "BankItems.CellHeight",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "36"
+        },
+        {
+          "Name": "BankItems.CellGap",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "3"
+        },
+        {
+          "Name": "BankMoney.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "BankWindow"
+        },
+        {
+          "Name": "BankMoney.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 12.0
+        },
+        {
+          "Name": "BankMoney.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 362.0
+        },
+        {
+          "Name": "BankMoney.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankMoney.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankMoney.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BankMoney.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankMoney.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 276.0
+        },
+        {
+          "Name": "BankMoney.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankMoney.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "BankMoney.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "bank.money"
+        },
+        {
+          "Name": "BankDeposit.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "BankWindow"
+        },
+        {
+          "Name": "BankDeposit.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "BankDeposit.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 380.0
+        },
+        {
+          "Name": "BankDeposit.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankDeposit.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankDeposit.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BankDeposit.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankDeposit.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 104.0
+        },
+        {
+          "Name": "BankDeposit.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankDeposit.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "BankDeposit.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankDeposit.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "BankDeposit.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "bank.deposit"
+        },
+        {
+          "Name": "BankDeposit.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.bank_deposit"
+        },
+        {
+          "Name": "BankAmount.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "BankWindow"
+        },
+        {
+          "Name": "BankAmount.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 120.0
+        },
+        {
+          "Name": "BankAmount.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 380.0
+        },
+        {
+          "Name": "BankAmount.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankAmount.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankAmount.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BankAmount.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankAmount.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 60.0
+        },
+        {
+          "Name": "BankAmount.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankAmount.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "BankAmount.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankAmount.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "BankAmount.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "bank.amount"
+        },
+        {
+          "Name": "BankAmount.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.bank_amount"
+        },
+        {
+          "Name": "BankWithdraw.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "BankWindow"
+        },
+        {
+          "Name": "BankWithdraw.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 186.0
+        },
+        {
+          "Name": "BankWithdraw.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 380.0
+        },
+        {
+          "Name": "BankWithdraw.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankWithdraw.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankWithdraw.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BankWithdraw.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankWithdraw.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 104.0
+        },
+        {
+          "Name": "BankWithdraw.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankWithdraw.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "BankWithdraw.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankWithdraw.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "BankWithdraw.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "bank.withdraw"
+        },
+        {
+          "Name": "BankWithdraw.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.bank_withdraw"
+        },
+        {
+          "Name": "BankWindowHint.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "BankWindow"
+        },
+        {
+          "Name": "BankWindowHint.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 12.0
+        },
+        {
+          "Name": "BankWindowHint.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 410.0
+        },
+        {
+          "Name": "BankWindowHint.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankWindowHint.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankWindowHint.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BankWindowHint.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankWindowHint.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 276.0
+        },
+        {
+          "Name": "BankWindowHint.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankWindowHint.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "BankWindowHint.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "bank.status"
+        },
+        {
+          "Name": "BankItems.CellComponent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Items/ItemCell",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "BankTab.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "BankWindow"
+        },
+        {
+          "Name": "BankTab.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 38.0
+        },
+        {
+          "Name": "BankTab.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 66.0
+        },
+        {
+          "Name": "BankTab.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankTab.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankTab.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BankTab.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankTab.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 112.0
+        },
+        {
+          "Name": "BankTab.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankTab.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "BankTab.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankTab.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "BankTab.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "bank.tab"
+        },
+        {
+          "Name": "BankTab.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.bank_tab"
+        },
+        {
+          "Name": "BankTab.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "bank.tabs.visible"
+        },
+        {
+          "Name": "BankBuyTab.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "BankWindow"
+        },
+        {
+          "Name": "BankBuyTab.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 154.0
+        },
+        {
+          "Name": "BankBuyTab.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 66.0
+        },
+        {
+          "Name": "BankBuyTab.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankBuyTab.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankBuyTab.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BankBuyTab.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankBuyTab.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 136.0
+        },
+        {
+          "Name": "BankBuyTab.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankBuyTab.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "BankBuyTab.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankBuyTab.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "BankBuyTab.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "bank.buy_tab"
+        },
+        {
+          "Name": "BankBuyTab.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.bank_buy_tab"
+        },
+        {
+          "Name": "BankBuyTab.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "bank.buy.visible"
+        },
+        {
+          "Name": "BankSearch.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "BankWindow"
+        },
+        {
+          "Name": "BankSearch.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "BankSearch.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 94.0
+        },
+        {
+          "Name": "BankSearch.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankSearch.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankSearch.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BankSearch.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankSearch.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 164.0
+        },
+        {
+          "Name": "BankSearch.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankSearch.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "BankSearch.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankSearch.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "bank.search"
+        },
+        {
+          "Name": "BankSort.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "BankWindow"
+        },
+        {
+          "Name": "BankSort.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 212.0
+        },
+        {
+          "Name": "BankSort.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 94.0
+        },
+        {
+          "Name": "BankSort.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankSort.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankSort.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BankSort.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankSort.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 78.0
+        },
+        {
+          "Name": "BankSort.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankSort.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "BankSort.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankSort.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "BankSort.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "bank.sort"
+        },
+        {
+          "Name": "BankSort.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.bank_sort"
+        },
+        {
+          "Name": "BankMine.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "BankWindow"
+        },
+        {
+          "Name": "BankMine.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "BankMine.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 36.0
+        },
+        {
+          "Name": "BankMine.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankMine.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankMine.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BankMine.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankMine.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 138.0
+        },
+        {
+          "Name": "BankMine.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankMine.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 24.0
+        },
+        {
+          "Name": "BankMine.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankMine.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "BankMine.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "bank.mine"
+        },
+        {
+          "Name": "BankMine.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.bank_mine"
+        },
+        {
+          "Name": "BankMine.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "bank.shared.visible"
+        },
+        {
+          "Name": "BankAccount.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "BankWindow"
+        },
+        {
+          "Name": "BankAccount.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 152.0
+        },
+        {
+          "Name": "BankAccount.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 36.0
+        },
+        {
+          "Name": "BankAccount.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankAccount.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankAccount.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BankAccount.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankAccount.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 138.0
+        },
+        {
+          "Name": "BankAccount.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankAccount.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 24.0
+        },
+        {
+          "Name": "BankAccount.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankAccount.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "BankAccount.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "bank.account"
+        },
+        {
+          "Name": "BankAccount.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.bank_account"
+        },
+        {
+          "Name": "BankAccount.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "bank.shared.visible"
+        },
+        {
+          "Name": "BankMineOpen.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "BankWindow"
+        },
+        {
+          "Name": "BankMineOpen.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "BankMineOpen.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 61.0
+        },
+        {
+          "Name": "BankMineOpen.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankMineOpen.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankMineOpen.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BankMineOpen.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankMineOpen.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 138.0
+        },
+        {
+          "Name": "BankMineOpen.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankMineOpen.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 3.0
+        },
+        {
+          "Name": "BankMineOpen.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankMineOpen.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "bank.mine.open"
+        },
+        {
+          "Name": "BankMineOpen.IsFilled",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "BankMineOpen.FillRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 255
+        },
+        {
+          "Name": "BankMineOpen.FillGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 215
+        },
+        {
+          "Name": "BankMineOpen.FillBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 90
+        },
+        {
+          "Name": "BankMineOpen.FillAlpha",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 255
+        },
+        {
+          "Name": "BankAccountOpen.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "BankWindow"
+        },
+        {
+          "Name": "BankAccountOpen.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 152.0
+        },
+        {
+          "Name": "BankAccountOpen.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 61.0
+        },
+        {
+          "Name": "BankAccountOpen.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankAccountOpen.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankAccountOpen.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BankAccountOpen.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankAccountOpen.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 138.0
+        },
+        {
+          "Name": "BankAccountOpen.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankAccountOpen.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 3.0
+        },
+        {
+          "Name": "BankAccountOpen.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankAccountOpen.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "bank.shared.open"
+        },
+        {
+          "Name": "BankAccountOpen.IsFilled",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "BankAccountOpen.FillRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 255
+        },
+        {
+          "Name": "BankAccountOpen.FillGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 215
+        },
+        {
+          "Name": "BankAccountOpen.FillBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 90
+        },
+        {
+          "Name": "BankAccountOpen.FillAlpha",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 255
+        },
+        {
+          "Name": "BankTabIcon.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "BankWindow"
+        },
+        {
+          "Name": "BankTabIcon.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "BankTabIcon.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 66.0
+        },
+        {
+          "Name": "BankTabIcon.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankTabIcon.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankTabIcon.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BankTabIcon.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankTabIcon.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "BankTabIcon.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankTabIcon.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "BankTabIcon.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankTabIcon.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "bank.tab_icon"
+        },
+        {
+          "Name": "BankTabIcon.CellComponent",
+          "Type": "string",
+          "SetsValue": true,
+          "IsCustomVariable": true,
+          "ValueAsString": "Items/ItemCell"
+        },
+        {
+          "Name": "BankTabIcon.CellWidth",
+          "Type": "string",
+          "SetsValue": true,
+          "IsCustomVariable": true,
+          "ValueAsString": "24"
+        },
+        {
+          "Name": "BankTabIcon.CellHeight",
+          "Type": "string",
+          "SetsValue": true,
+          "IsCustomVariable": true,
+          "ValueAsString": "24"
+        },
+        {
+          "Name": "BankTabIcon.CellGap",
+          "Type": "string",
+          "SetsValue": true,
+          "IsCustomVariable": true,
+          "ValueAsString": "0"
+        },
+        {
+          "Name": "BankTabIcon.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankSearchClear.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "BankWindow"
+        },
+        {
+          "Name": "BankSearchClear.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 176.0
+        },
+        {
+          "Name": "BankSearchClear.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 94.0
+        },
+        {
+          "Name": "BankSearchClear.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankSearchClear.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankSearchClear.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "BankSearchClear.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankSearchClear.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "BankSearchClear.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankSearchClear.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "BankSearchClear.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "BankSearchClear.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "X"
+        },
+        {
+          "Name": "BankSearchClear.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.bank_clear"
+        },
+        {
+          "Name": "BankWindowHint.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 34.0
+        },
+        {
+          "Name": "BankWindowHint.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
         }
       ]
     }
@@ -16969,6 +18714,86 @@
     },
     {
       "Name": "MapWindowCoords",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "BankWindow",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "BankWindowBack",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "BankWindowTitle",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "BankWindowClose",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "BankItems",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "BankMoney",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "BankDeposit",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "BankAmount",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "BankWithdraw",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "BankTab",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "BankBuyTab",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "BankSearch",
+      "BaseType": "Controls/TextBox"
+    },
+    {
+      "Name": "BankSort",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "BankMine",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "BankAccount",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "BankMineOpen",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "BankAccountOpen",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "BankTabIcon",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "BankSearchClear",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "BankWindowHint",
       "BaseType": "Controls/Label"
     }
   ]

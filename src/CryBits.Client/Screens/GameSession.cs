@@ -1,5 +1,6 @@
 using CryBits.Client.Combat;
 using CryBits.Client.Dialogues;
+using CryBits.Client.Inventory;
 using CryBits.Client.Maps;
 using CryBits.Client.Party;
 using CryBits.Client.Screens.Shared;
@@ -23,10 +24,11 @@ public sealed class GameSession
         Combat = new CombatState(context);
         Marks = new MapMarkBook(context, fogVersion);
         Shop = new ShopSession(context);
+        Bank = new BankState(context);
         Party = new PartyState(context, Names);
         Trade = new TradeState(context, Names);
         Dialogue = new DialogueState(context);
-        Parts = [Roster, Target, Combat, Marks, Shop, Party, Trade, Dialogue];
+        Parts = [Roster, Target, Combat, Marks, Shop, Bank, Party, Trade, Dialogue];
     }
 
     /// <summary>The names of the players met.</summary>
@@ -46,6 +48,9 @@ public sealed class GameSession
 
     /// <summary>The open shop.</summary>
     public ShopSession Shop { get; }
+
+    /// <summary>The open bank.</summary>
+    public BankState Bank { get; }
 
     /// <summary>The party window's roster, invitations and requests.</summary>
     public PartyState Party { get; }

@@ -1,3 +1,5 @@
+using CryBits.Gameplay.Server.Bank;
+using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Server.Registration;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
@@ -87,6 +89,10 @@ internal static class InventoryTestKit
     /// <summary>The shop the merchant NPC opens.</summary>
     internal static readonly ContentId<ShopDefinition> Market =
         new(Guid.Parse("20000000-0000-4000-8000-000000000001"));
+
+    /// <summary>A bank with tabs of four squares: one own, one shared, one for sale.</summary>
+    internal static readonly ContentId<BankDefinition> Vault =
+        new(Guid.Parse("40000000-0000-4000-8000-000000000001"));
 
     /// <summary>The merchant NPC that names <see cref="Market"/>.</summary>
     internal static readonly ContentId<NpcDefinition> Merchant =
@@ -224,6 +230,7 @@ internal static class InventoryTestKit
                 Price = 80,
                 EquipSlot = EquipmentSlot.Weapon,
                 RequiredClass = MageClass,
+                Bound = true,
             },
             new()
             {
@@ -340,6 +347,18 @@ internal static class InventoryTestKit
                 shops,
                 DefinitionCatalog<TilesetDefinition>.Empty)
             {
+                Banks = new DefinitionCatalog<BankDefinition>(
+                [
+                    new BankDefinition
+                    {
+                        Id = Vault,
+                        Name = new LocalizationKey("bank.vault.name"),
+                        TabSlots = 4,
+                        SharedTabs = 1,
+                        BuyableTabs = 1,
+                        TabPrice = 10,
+                    },
+                ]),
                 VisualEffects = new DefinitionCatalog<VisualEffectDefinition>(
                     [new VisualEffectDefinition { Id = Sparkle, Name = new LocalizationKey("effect.sparkle.name") }]),
             },
@@ -432,6 +451,7 @@ internal sealed class InventoryZone
         int maxApplicationsPerTick = EffectSystem.DefaultMaxApplicationsPerTick,
         CryBits.Gameplay.Server.History.IItemHistoryJournal? history = null)
     {
+        Banks = new MemoryBankVaults(_ => CoreSystemTestKit.Key(999));
         Content = content;
         World = NewWorld();
         Spatial = new ZoneSpatialIndex();
@@ -454,6 +474,8 @@ internal sealed class InventoryZone
             new ShopSystem(reservations, history),
             new DialogueSystem(reservations, history),
             new ChatSystem(),
+            new EventsStandIn(),
+            new BankSystem(Banks),
         ];
 
         var descriptors = new SystemDescriptor[systems.Length];
@@ -464,6 +486,9 @@ internal sealed class InventoryZone
 
         Graph = SystemGraph.Build(World.Components, descriptors, Boundary);
     }
+
+    /// <summary>The banks, with every player on one account.</summary>
+    internal MemoryBankVaults Banks { get; }
 
     /// <summary>The map every fixture entity stands on.</summary>
     internal MapId Map => CoreSystemTestKit.Map;
@@ -531,6 +556,7 @@ internal sealed class InventoryZone
         World.Add(handle, hotbar ?? HotbarState.Empty);
         World.Add(handle, session ?? default(ShopSession));
         World.Add(handle, default(DialogueSession));
+        World.Add(handle, default(BankSession));
         World.Add(handle, default(QuestLog));
         World.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
@@ -644,6 +670,22 @@ internal sealed class InventoryZone
     private static World NewWorld()
     {
         return RpgWorld.Create();
+    }
+}
+
+/// <summary>Stands for the event system, which the bank runs after and which needs a map of its own.</summary>
+[System(
+    Name = "rpg.events",
+    Phase = SystemPhase.Simulation,
+    Reads = [],
+    Writes = [],
+    RunsAfter = ["rpg.dialogue", "rpg.combat", "rpg.custom_vitals", "rpg.level_rewards"],
+    Cadence = 1)]
+internal sealed class EventsStandIn : ISystem
+{
+    /// <inheritdoc />
+    public void Execute(in SystemContext context)
+    {
     }
 }
 

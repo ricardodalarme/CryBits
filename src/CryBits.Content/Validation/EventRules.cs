@@ -447,6 +447,9 @@ internal static class EventRules
                 case ShopCommand shop when !context.Definitions.Shops.TryGet(shop.Shop, out _):
                     Fail("opens a shop that does not exist. Pick one of the game's shops.");
                     break;
+                case BankCommand bank when !context.Definitions.Banks.TryGet(bank.Bank, out _):
+                    Fail("opens a bank that does not exist. Pick one of the game's banks.");
+                    break;
                 case WalkCommand walk when !walk.Npc.IsEmpty && !context.Definitions.Npcs.TryGet(walk.Npc, out _):
                     Fail("walks an NPC that does not exist.");
                     break;

@@ -1,5 +1,7 @@
+using CryBits.Gameplay.Shared.Bank;
 using CryBits.Client.Dialogues;
 using CryBits.Client.Quests;
+using CryBits.Client.Inventory;
 using CryBits.Client.Shops;
 using CryBits.Client.Trade;
 using CryBits.Contracts.Common;
@@ -363,6 +365,12 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
             text.AppendLine($"shop: {ShopName(shop)}");
         }
 
+        if (screens.Game.Bank.Current is { } bank)
+        {
+            var held = bank.Items.Select(stack => string.Create(CultureInfo.InvariantCulture, $"{ItemName(stack.Item)} x{stack.Amount}"));
+            text.AppendLine(CultureInfo.InvariantCulture, $"bank ({(bank.Place == BankPlace.Shared ? "account" : "mine")}, {bank.BoughtTabs} bought tabs): {bank.Money} money; {(bank.Items.IsEmpty ? "no items" : string.Join(", ", held))}");
+        }
+
         return text.ToString().TrimEnd();
     }
 
@@ -622,6 +630,25 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
 
     private string SpellName(ContentId<SpellDefinition> id) =>
         Content.Definitions.Spells.TryGet(id, out SpellDefinition? spell) ? Text(spell.Name) : "unknown spell";
+
+    /// <summary>The bank a player has open.</summary>
+    public BankContents OpenBank(Player player) =>
+        player.Screens.Game.Bank.Current
+        ?? throw new InvalidOperationException($"{player.Name} has no bank open. Talk to a banker first.");
+
+    /// <summary>A stack in the open bank whose item name contains the text.</summary>
+    public BankStack Banked(Player player, string item) =>
+        OpenBank(player).Items.FirstOrDefault(stack => ItemName(stack.Item).Contains(item, StringComparison.OrdinalIgnoreCase)) is { Amount: > 0 } found
+            ? found
+            : throw new InvalidOperationException($"The bank holds no '{item}'.");
+
+    /// <summary>The money in a player's bag.</summary>
+    public int Money(Player player) =>
+        (int)Math.Min(
+            int.MaxValue,
+            player.Self?.Inventory?.Slots
+                .Where(slot => !slot.IsEmpty && Content.Definitions.Items.TryGet(slot.Item, out var item) && item.Kind == ItemKind.Currency)
+                .Sum(slot => (long)slot.Amount) ?? 0);
 
     /// <summary>The slot of the first inventory item whose name contains the text.</summary>
     public int Slot(Player player, string item)

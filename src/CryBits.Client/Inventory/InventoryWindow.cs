@@ -1,6 +1,7 @@
 using CryBits.Client.Events;
 using CryBits.Client.Screens;
 using CryBits.Client.Shops;
+using CryBits.Gameplay.Shared.Bank;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Content.Definitions;
@@ -33,7 +34,7 @@ public sealed class InventoryWindow : ClientWindow
     public override void OnEvent(in ClientEvent raised)
     {
         // The bag opens beside a shop, to sell from.
-        if (raised is ShopOpenedRaised && raised.Subject == Context.Player.Key)
+        if (raised is ShopOpenedRaised or BankShownRaised && raised.Subject == Context.Player.Key)
         {
             IsOpen = true;
         }
@@ -102,13 +103,16 @@ public sealed class InventoryWindow : ClientWindow
             var at = index;
             if (slot.IsEmpty
                 || !Context.Content.Definitions.Items.TryGet(slot.Item, out var item)
-                || !_filter.Fits(item))
+                || !_filter.Fits(item)
+                || !Context.Game.Bank.Matches(Context.Texts.Text(item.Name)))
             {
                 rows.Add(new ListEntry(string.Empty, () => { }, new ItemSlot(null, IsEmpty: true)));
                 continue;
             }
 
-            var hint = OpenShop.Current is not null
+            var hint = Context.Game.Bank.Current is not null
+                ? DepositHint()
+                : OpenShop.Current is not null
                 ? Context.Texts.Local("ui.inventory.hint_sell_one", "Click to sell one")
                 : item.EquipSlot is not null || item.EquipSlotId is not null
                     ? Context.Texts.Local("ui.inventory.hint_equip", "Click to equip")
@@ -135,9 +139,24 @@ public sealed class InventoryWindow : ClientWindow
         return rows;
     }
 
+    private string DepositHint() =>
+        Context.Game.Bank.Current is { } open
+        && Context.Content.Definitions.Banks.TryGet(open.Bank, out var bank) && bank.Fee > 0
+            ? Context.Texts.Format("ui.inventory.hint_deposit_fee", "Click to put it in the bank ({0} gold)", bank.Fee)
+            : Context.Texts.Local("ui.inventory.hint_deposit", "Click to put it in the bank");
+
     private void UseSlot(int index, InventorySlotView slot)
     {
-        if (OpenShop.Current is { } shop)
+        if (Context.Game.Bank.Current is { } bank)
+        {
+            var bankState = Context.Game.Bank;
+            _grids.Send(
+                [ItemGridKind.Inventory, ItemGridKind.Bank],
+                () => Context.Session.Commands.SendModuleCommandAsync(
+                    new MoveBankItem(
+                        BankPlace.Bag, index, bank.Place, MoveBankItem.AnySlot, bankState.Take(slot.Amount), bankState.Tab)));
+        }
+        else if (OpenShop.Current is { } shop)
         {
             _grids.Send(
                 [ItemGridKind.Inventory, ItemGridKind.Shop],

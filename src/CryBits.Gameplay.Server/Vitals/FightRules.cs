@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Contracts.Common;
@@ -222,7 +223,8 @@ public static class FightRules
 
     private static bool IsBusy(World world, EntityHandle entity) =>
         (world.Has<DialogueSession>(entity) && world.Read<DialogueSession>(entity).IsOpen)
-        || (world.Has<ShopSession>(entity) && world.Read<ShopSession>(entity).IsOpen);
+        || (world.Has<ShopSession>(entity) && world.Read<ShopSession>(entity).IsOpen)
+        || (world.Has<BankSession>(entity) && world.Read<BankSession>(entity).IsOpen);
 
     private static bool IsPlayer(World world, EntityHandle entity) =>
         !entity.IsNone && world.Entities.IsAlive(entity) && world.Has<PlayerProfile>(entity) && world.Has<Position>(entity);

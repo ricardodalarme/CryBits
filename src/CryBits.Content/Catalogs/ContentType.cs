@@ -48,6 +48,7 @@ public abstract class ContentType
         Engine<LootTableDefinition>(),
         Engine<EventDefinition>(),
         Engine<VisualEffectDefinition>(),
+        Engine<BankDefinition>(),
         Engine<CutsceneDefinition>(),
     ];
 

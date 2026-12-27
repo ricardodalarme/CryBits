@@ -107,6 +107,11 @@ public sealed class EfCharacterPersistenceWorker : ICharacterPersistenceWorker
     }
 
     /// <inheritdoc />
+    public bool TryEnqueueChange(
+        CryBits.Persistence.Models.CharacterRecord record,
+        CryBits.Persistence.Outbox.OutboxMessage change) => _worker.TryEnqueueWith(record, change);
+
+    /// <inheritdoc />
     public bool IsJointSavePending(Guid changeId) => _worker.IsJointSavePending(changeId);
 
     /// <inheritdoc />

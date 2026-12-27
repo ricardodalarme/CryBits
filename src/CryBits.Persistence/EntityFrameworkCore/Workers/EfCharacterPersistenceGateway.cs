@@ -90,6 +90,11 @@ public sealed class EfCharacterPersistenceGateway : ICharacterPersistenceGateway
 
         foreach (var change in changes)
         {
+            foreach (var bank in change.Banks)
+            {
+                await store.Banks.SaveAsync(bank, cancellationToken).ConfigureAwait(false);
+            }
+
             var appended = await store.Outbox.EnqueueAsync(change, cancellationToken).ConfigureAwait(false);
             // Already stored means an earlier attempt committed and its answer was lost.
             if (appended.IsFailure && appended.Error.Code != PersistenceErrors.Duplicate)

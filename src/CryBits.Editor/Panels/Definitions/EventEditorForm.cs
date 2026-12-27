@@ -49,6 +49,7 @@ public sealed partial class EventEditorForm : ViewModelBase
     private ImmutableArray<AssetId> _tracks = [];
     private ImmutableArray<ContentId<EventDefinition>> _shared = [];
     private ImmutableArray<ContentId<ShopDefinition>> _shops = [];
+    private ImmutableArray<ContentId<BankDefinition>> _banks = [];
     private ImmutableArray<ContentId<CutsceneDefinition>> _scenes = [];
     private ImmutableArray<ContentId<NpcDefinition>> _npcs = [];
     private ImmutableArray<ContentId<VisualEffectDefinition>> _visuals = [];
@@ -76,7 +77,7 @@ public sealed partial class EventEditorForm : ViewModelBase
 
     /// <summary>The commands that can be added.</summary>
     public IReadOnlyList<string> CommandKinds { get; } =
-        ["Say", "Choices", "Effects", "If", "Open shop", "Cutscene", "Walk", "Face", "Spawn NPC", "Remove NPC", "Hide NPC", "Show NPC", "Show effect", "Change look", "Set title", "Name colour", "Give quest", "Finish quest", "Wait", "Notice", "Sound", "Music", "Repeat", "Break", "Call", "End"];
+        ["Say", "Choices", "Effects", "If", "Open shop", "Open bank", "Cutscene", "Walk", "Face", "Spawn NPC", "Remove NPC", "Hide NPC", "Show NPC", "Show effect", "Change look", "Set title", "Name colour", "Give quest", "Finish quest", "Wait", "Notice", "Sound", "Music", "Repeat", "Break", "Call", "End"];
 
     /// <summary>What starts a page.</summary>
     public IReadOnlyList<string> Triggers { get; } = [
@@ -417,8 +418,24 @@ public sealed partial class EventEditorForm : ViewModelBase
         }
     }
 
+    /// <summary>The banks a command can open.</summary>
+    public IReadOnlyList<string> BankChoices { get; private set; } = [];
 
+    /// <summary>Whether the selected line opens a bank.</summary>
+    public bool HasBank => Line is { IsHeader: false, Command: BankCommand };
 
+    /// <summary>The bank opened.</summary>
+    public int BankIndex
+    {
+        get => Line?.Command is BankCommand bank ? _banks.IndexOf(bank.Bank) : -1;
+        set
+        {
+            if (!_loading && HasBank && (uint)value < (uint)_banks.Length && value != BankIndex && Line is { } line)
+            {
+                Replace(line.Block, line.Index, new BankCommand(_banks[value]), []);
+            }
+        }
+    }
 
     /// <summary>The cutscenes a command can play.</summary>
     public IReadOnlyList<string> SceneChoices { get; private set; } = [];
@@ -735,6 +752,12 @@ public sealed partial class EventEditorForm : ViewModelBase
         _shops = [.. shops.Select(static shop => shop.Id)];
         ShopChoices = [.. shops.Select(static shop => shop.Name)];
 
+        var banks = (draft?.Definitions.Get<BankDefinition>().Items ?? [])
+            .Select(bank => (bank.Id, Name: Read(bank.Name)))
+            .OrderBy(static bank => bank.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        _banks = [.. banks.Select(static bank => bank.Id)];
+        BankChoices = [.. banks.Select(static bank => bank.Name)];
 
         var scenes = (draft?.Definitions.Get<CutsceneDefinition>().Items ?? [])
             .Select(scene => (scene.Id, Name: Read(scene.Name)))
@@ -820,7 +843,7 @@ public sealed partial class EventEditorForm : ViewModelBase
                          nameof(LineIndex), nameof(HasText), nameof(Text), nameof(HasTicks), nameof(Ticks),
                          nameof(HasEffects), nameof(Effects), nameof(HasConditions), nameof(Conditions),
                          nameof(HasSound), nameof(SoundIndex), nameof(HasCall), nameof(CallIndex), nameof(CanAddChoice),
-                         nameof(HasShop), nameof(ShopIndex), nameof(HasScene), nameof(SceneIndex), nameof(SceneEveryTime),
+                         nameof(HasShop), nameof(ShopIndex), nameof(HasBank), nameof(BankIndex), nameof(HasScene), nameof(SceneIndex), nameof(SceneEveryTime),
                          nameof(HasWho), nameof(WayChoices), nameof(WhoIndex),
                          nameof(WayIndex), nameof(HasTiles), nameof(Tiles),
                          nameof(HasMusic), nameof(MusicIndex), nameof(HasVisual), nameof(VisualIndex), nameof(PlaceIndex),
@@ -985,6 +1008,7 @@ public sealed partial class EventEditorForm : ViewModelBase
             "Wait" => new WaitCommand(TickRate.DefaultHertz),
             "Notice" => new NoticeCommand(Write(default, "...", "notice", edits)),
             "Open shop" => new ShopCommand(_shops.IsEmpty ? default : _shops[0]),
+            "Open bank" => new BankCommand(_banks.IsEmpty ? default : _banks[0]),
             "Cutscene" => new CutsceneCommand(_scenes.IsEmpty ? default : _scenes[0]),
             "Walk" => new WalkCommand(default, Direction.Down, 2),
             "Face" => new FaceCommand(default, Direction.None),
@@ -1005,6 +1029,7 @@ public sealed partial class EventEditorForm : ViewModelBase
         };
         if (command is SoundCommand { Sound.IsEmpty: true } || (command is CallCommand && _shared.IsEmpty)
             || (command is ShopCommand && _shops.IsEmpty)
+            || (command is BankCommand && _banks.IsEmpty)
             || (command is CutsceneCommand && _scenes.IsEmpty)
             || (command is VisualCommand && _visuals.IsEmpty)
             || (command is LookCommand && _looks.IsEmpty)
@@ -1175,6 +1200,7 @@ public sealed partial class EventEditorForm : ViewModelBase
             NameColorCommand name => "Name colour " + (name.Color is { } tint ? NameColors.Format(tint) : "as usual"),
             QuestCommand quest => (quest.Finish ? "Finish quest " : "Give quest ") + QuestName(quest.Quest),
             CutsceneCommand scene => "Cutscene " + (_scenes.IndexOf(scene.Cutscene) is var shown && shown >= 0 ? SceneChoices[shown] : "(missing)"),
+            BankCommand bank => "Open bank " + (_banks.IndexOf(bank.Bank) is var vault && vault >= 0 ? BankChoices[vault] : "(missing)"),
             ShopCommand shop => "Open shop " + (_shops.IndexOf(shop.Shop) is var found && found >= 0 ? ShopChoices[found] : "(missing)"),
             WalkCommand walk => FormattableString.Invariant($"Walk {Cast(walk.Npc)} {walk.Tiles} tiles {walk.Direction}"),
             FaceCommand face => $"Turn {Cast(face.Npc)} " + (face.Direction == Direction.None ? "towards the other" : face.Direction.ToString()),

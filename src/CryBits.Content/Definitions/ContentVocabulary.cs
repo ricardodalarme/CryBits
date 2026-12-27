@@ -197,6 +197,7 @@ public sealed partial class ContentVocabulary
             .Register<SoundCommand>("sound")
             .Register<MusicCommand>("music")
             .Register<ShopCommand>("shop")
+            .Register<BankCommand>("bank")
             .Register<WalkCommand>("walk")
             .Register<FaceCommand>("face")
             .Register<SpawnNpcCommand>("spawn")

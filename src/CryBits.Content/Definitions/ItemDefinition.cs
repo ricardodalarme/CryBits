@@ -85,6 +85,10 @@ public sealed record ItemDefinition : Definition<ItemDefinition>
     [Form("Price", "The base purchase price in currency units.", Group = "Trade", Min = 0)]
     public required int Price { get; init; }
 
+    /// <summary>Whether the item stays with the character who has it: an account bank refuses it.</summary>
+    [Form("Bound to the character", "It cannot go into the part of a bank that an account shares.", Group = "Trade")]
+    public bool Bound { get; init; }
+
     /// <summary>
     /// The experience granted when the item is consumed, or zero when consuming it grants none.
     /// </summary>

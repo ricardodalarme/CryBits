@@ -53,6 +53,18 @@ internal static class GameplayRules
             ValidateShop(context, definition);
         }
 
+        foreach (var definition in context.Definitions.Banks.All)
+        {
+            Check(
+                context,
+                definition.TabSlots is >= 1 and <= BankDefinition.MaxTabSlots && definition.Tabs is >= 1
+                    && definition.SharedTabs >= 0 && definition.BuyableTabs >= 0 && definition.TabPrice >= 0
+                    && definition.StackSize >= 0 && definition.Fee >= 0
+                    && Math.Max(definition.Tabs, definition.SharedTabs) + definition.BuyableTabs <= BankDefinition.MaxTabs,
+                ValidationSources.Definition("bank", definition.Id.Value),
+                FormattableString.Invariant($"tabSlots must be 1 to {BankDefinition.MaxTabSlots}, tabs at least 1, and free plus bought tabs at most {BankDefinition.MaxTabs}"));
+        }
+
         ValidatePlayableClass(context);
         ValidateTileSizes(context);
         ValidateRules(context);

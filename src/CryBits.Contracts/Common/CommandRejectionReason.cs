@@ -99,4 +99,19 @@ public enum CommandRejectionReason
 
     /// <summary>The player was muted and may not chat.</summary>
     Muted = 28,
+
+    /// <summary>Another character of the account is using the bank.</summary>
+    BankInUse = 29,
+
+    /// <summary>The item cannot be put in a bank.</summary>
+    BankRefused = 30,
+
+    /// <summary>Not possible during a trade.</summary>
+    Trading = 31,
+
+    /// <summary>The bank has no room.</summary>
+    BankFull = 32,
+
+    /// <summary>The item stays with its character.</summary>
+    BankBound = 33,
 }

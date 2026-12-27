@@ -259,6 +259,10 @@ public sealed record SoundCommand(AssetId Sound) : EventCommand;
 /// <param name="Shop">The shop.</param>
 public sealed record ShopCommand(ContentId<ShopDefinition> Shop) : EventCommand;
 
+/// <summary>Opens a bank for the player where they stand, so a chest or a board can be a bank.</summary>
+/// <param name="Bank">The bank.</param>
+public sealed record BankCommand(ContentId<BankDefinition> Bank) : EventCommand;
+
 /// <summary>
 /// Walks the player, or the nearest NPC of one kind on the player's map, and waits until it arrives or
 /// something stops it. An NPC stays where it was walked until the event ends.

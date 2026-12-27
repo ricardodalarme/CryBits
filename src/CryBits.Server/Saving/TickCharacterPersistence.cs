@@ -177,6 +177,7 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
         JointSaves = new JointSaves(worker, Roster, Math.Max(resolved.StuckTradeTicks, 1), _logger);
         Ledger = new ItemLedger(worker, Scheduler, Roster, JointSaves, _timeProvider, metrics, _logger);
         Trades = new TradeLedger(worker, Scheduler, Roster, JointSaves, metrics, _logger, history);
+        Banks = new BankLedger(worker, Scheduler, Roster, _timeProvider, _logger, history);
         _worker = worker;
     }
 
@@ -194,6 +195,9 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
 
     /// <summary>The saves that write two characters at once.</summary>
     public JointSaves JointSaves { get; }
+
+    /// <summary>What banks hold.</summary>
+    public BankLedger Banks { get; }
 
     /// <summary>Whether a character is still in the world or has a save that is not stored yet.</summary>
     /// <param name="characterId">The durable character identity.</param>
@@ -585,6 +589,7 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
         _stagedSnapshots.Clear();
         Ledger.BeginZone(zone);
         Trades.BeginZone(zone);
+        Banks.BeginZone(zone);
         _stagingZone = zone;
     }
 
@@ -602,7 +607,7 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
                 $"The staged effects of zone {_stagingZone} cannot be prepared because the persistence boundary is sealed.");
         }
 
-        if (Trades.StagedCount == 0 && !Ledger.HasStaged)
+        if (Trades.StagedCount == 0 && !Ledger.HasStaged && Banks.StagedCount == 0)
         {
             return;
         }
@@ -611,7 +616,7 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
         var pairPickups = Ledger.PrepareStaged(zone);
         Trades.PrepareStaged(zone);
 
-        var pairs = Trades.StagedCount + pairPickups;
+        var pairs = Trades.StagedCount + pairPickups + Banks.StagedCount;
         if (pairs > 0 && !_worker.CanEnqueueTrades(pairs))
         {
             throw ItemLedger.CommitRefusal(
@@ -631,10 +636,14 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
         _stagingZone = ZoneId.Empty;
         Ledger.CloseZone();
         Trades.CloseZone();
+        Banks.CloseZone();
 
         try
         {
             AdoptStagedCustomEquipment();
+            // Bank moves happen first in a tick, so they are stored first: a pair saved later in the same tick
+            // already holds the bag after the move, and its write waits for this one.
+            Banks.CommitStaged(zone);
             // Ground items move before trades in the global-domain phase, so their effects commit first.
             Ledger.CommitStaged(zone);
             Trades.CommitStaged(zone);
@@ -660,6 +669,7 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
             _stagedSnapshots.Clear();
             Ledger.DiscardStaged();
             Trades.DiscardStaged();
+            Banks.DiscardStaged();
         }
     }
 
@@ -671,6 +681,7 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
         JointSaves.DiscardStaged();
         Ledger.DiscardStaged();
         Trades.DiscardStaged();
+        Banks.DiscardStaged();
     }
 
     /// <summary>
@@ -683,6 +694,7 @@ public sealed class TickCharacterPersistence : ICharacterSaveSink, ICharacterSav
         var saved = new HashSet<EntityKey>();
         Ledger.AddStagedKeys(saved);
         Trades.AddStagedKeys(saved);
+        Banks.AddStagedKeys(saved);
 
         lock (Roster.Gate)
         {

@@ -204,6 +204,13 @@ public sealed class EfCharacterRepository : ICharacterRepository
                 .ExecuteDeleteAsync(cancellationToken)
                 .ConfigureAwait(false);
 
+            // A crash in between leaves a row nobody can reach, never a character without its bank.
+            var owner = BankRecord.CharacterOwner(characterId);
+            await _context.Banks
+                .Where(bank => bank.Owner == owner)
+                .ExecuteDeleteAsync(cancellationToken)
+                .ConfigureAwait(false);
+
             return affected == 0
                 ? Result.Fail(PersistenceErrors.NotFoundError($"Character {characterId} does not exist."))
                 : Result.Ok();

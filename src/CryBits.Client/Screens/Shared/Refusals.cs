@@ -49,6 +49,11 @@ public static class Refusals
         CommandRejectionReason.NotEnoughMana => "Not enough mana.",
         CommandRejectionReason.UnknownSpell => "You do not know that spell.",
         CommandRejectionReason.Muted => "You are muted and cannot chat.",
+        CommandRejectionReason.BankInUse => "Another of your characters is using the bank.",
+        CommandRejectionReason.BankRefused => "The bank does not take that item.",
+        CommandRejectionReason.Trading => "Not while you are trading.",
+        CommandRejectionReason.BankFull => "The bank has no room for that.",
+        CommandRejectionReason.BankBound => "That item stays with this character.",
         _ => null,
     };
 }

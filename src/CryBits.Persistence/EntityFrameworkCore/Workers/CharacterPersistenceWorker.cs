@@ -274,20 +274,48 @@ public sealed class CharacterPersistenceWorker
                 return false;
             }
 
-            var group = new Group(change, _timeProvider.GetUtcNow());
-            foreach (var record in (ReadOnlySpan<CharacterRecord>)[first, second])
-            {
-                _due.Remove(record.Id);
-                _deferred.Remove(record.Id);
-                _retries.Remove(record.Id);
-                group.Members[record.Id] = record;
-            }
-
-            _groups.Add(group);
+            AddGroup(change, [first, second]);
         }
 
         _signal.Release();
         return true;
+    }
+
+    /// <summary>
+    /// Writes one character together with what its change carries, such as the bank it moved items with.
+    /// </summary>
+    /// <returns><see langword="false"/> when the worker is closed or full.</returns>
+    public bool TryEnqueueWith(CharacterRecord record, OutboxMessage change)
+    {
+        ArgumentNullException.ThrowIfNull(record);
+        ArgumentNullException.ThrowIfNull(change);
+
+        lock (_gate)
+        {
+            if (_closed || _groups.Count >= _options.Capacity)
+            {
+                return false;
+            }
+
+            AddGroup(change, [record]);
+        }
+
+        _signal.Release();
+        return true;
+    }
+
+    private void AddGroup(OutboxMessage change, ReadOnlySpan<CharacterRecord> records)
+    {
+        var group = new Group(change, _timeProvider.GetUtcNow());
+        foreach (var record in records)
+        {
+            _due.Remove(record.Id);
+            _deferred.Remove(record.Id);
+            _retries.Remove(record.Id);
+            group.Members[record.Id] = record;
+        }
+
+        _groups.Add(group);
     }
 
     /// <summary>Runs the worker until the token is cancelled, or it was flushed and everything is stored.</summary>
@@ -432,14 +460,17 @@ public sealed class CharacterPersistenceWorker
 
     private void PumpGroups(DateTimeOffset now)
     {
-        // A group waits for every older group that shares a character, so changes land in order.
+        // A group waits for every older group that shares a character or a bank, so changes land in order.
         HashSet<Guid> earlier = [];
+        HashSet<(string, Guid)> earlierBanks = [];
         foreach (var group in _groups)
         {
             var blocked = group.IsWriting
                 || group.DueAt > now
-                || group.Members.Keys.Any(id => earlier.Contains(id) || _inFlight.ContainsKey(id));
+                || group.Members.Keys.Any(id => earlier.Contains(id) || _inFlight.ContainsKey(id))
+                || group.Change.Banks.Any(bank => earlierBanks.Contains((bank.Owner, bank.BankId)));
             earlier.UnionWith(group.Members.Keys);
+            earlierBanks.UnionWith(group.Change.Banks.Select(static bank => (bank.Owner, bank.BankId)));
             if (blocked || !_saveSlots.Wait(0))
             {
                 continue;

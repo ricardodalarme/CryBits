@@ -1,5 +1,7 @@
+using CryBits.Gameplay.Shared.Bank;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Server.Ai;
+using CryBits.Gameplay.Server.Bank;
 using CryBits.Gameplay.Server.Chat;
 using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Death;
@@ -54,6 +56,7 @@ public sealed class ZoneServiceProvider : IServiceProvider
     private readonly VariableStore _variables;
     private readonly EventStage _eventStage = new();
     private readonly IServiceProvider? _fallback;
+    private readonly IBankVaults _bankVaults;
     private readonly ZoneCopy? _copy;
 
     /// <summary>Initializes the zone service provider.</summary>
@@ -70,6 +73,7 @@ public sealed class ZoneServiceProvider : IServiceProvider
     /// <param name="fallback">An optional host service provider consulted for any other service type.</param>
     /// <param name="variables">The variable store for character and world variables, or <see langword="null"/> for a new store.</param>
     /// <param name="copy">The map the zone is a copy of; <see langword="null"/> for a shared zone.</param>
+    /// <param name="bankVaults">Where banks are kept, or <see langword="null"/> to keep them in memory.</param>
     public ZoneServiceProvider(
         TradeRegistry trades,
         PartyRegistry parties,
@@ -83,7 +87,8 @@ public sealed class ZoneServiceProvider : IServiceProvider
         CharacterSaveOptions? saveOptions = null,
         IServiceProvider? fallback = null,
         VariableStore? variables = null,
-        ZoneCopy? copy = null)
+        ZoneCopy? copy = null,
+        IBankVaults? bankVaults = null)
     {
         ArgumentNullException.ThrowIfNull(trades);
         ArgumentNullException.ThrowIfNull(parties);
@@ -101,6 +106,7 @@ public sealed class ZoneServiceProvider : IServiceProvider
         _saveOptions = saveOptions;
         _variables = variables ?? new VariableStore();
         _fallback = fallback;
+        _bankVaults = bankVaults ?? new MemoryBankVaults();
         _copy = copy;
     }
 
@@ -112,6 +118,11 @@ public sealed class ZoneServiceProvider : IServiceProvider
         if (serviceType == typeof(TradeRegistry) || serviceType == typeof(IInventoryReservationQuery))
         {
             return _trades;
+        }
+
+        if (serviceType == typeof(IBankVaults))
+        {
+            return _bankVaults;
         }
 
         if (serviceType == typeof(PartyRegistry))
@@ -289,6 +300,8 @@ public sealed class RpgServer : IServerModule
                     Optional<EventStage>(services),
                     Optional<IGameDay>(services))),
             static s => s.AddSystem(
+                services => new BankSystem(Require<IBankVaults>(services), Require<TradeRegistry>(services))),
+            static s => s.AddSystem(
                 services => new DialogueSystem(
                     Require<TradeRegistry>(services),
                     Optional<IItemHistoryJournal>(services),
@@ -347,6 +360,7 @@ public sealed class RpgServer : IServerModule
         server.Game.AddServer<PartyServer>();
         server.Game.AddServer<ProgressionServer>();
         server.Game.AddServer<ShopsServer>();
+        server.Game.AddServer<BankServer>();
         server.Game.AddServer<SpawningServer>();
         server.Game.AddServer<TradeServer>();
 

@@ -78,6 +78,7 @@
     {
       "id": "e2203100-0000-4000-8000-000000000002",
       "name": "item.aegis_scroll.name",
+      "bound": true,
       "description": "item.aegis_scroll.description",
       "icon": "6dfbfefe-61eb-5582-bd32-7021a60f1618",
       "kind": "consumable",

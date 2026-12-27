@@ -17,4 +17,7 @@ public static class ItemGridNames
 
     /// <summary>The shop's stock.</summary>
     public const string Shop = "shop.stock";
+
+    /// <summary>The open bank.</summary>
+    public const string Bank = "bank.items";
 }

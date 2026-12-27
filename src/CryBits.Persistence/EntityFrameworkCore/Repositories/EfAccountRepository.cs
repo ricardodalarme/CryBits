@@ -229,6 +229,13 @@ public sealed class EfAccountRepository : IAccountRepository
                     .ConfigureAwait(false);
             }
 
+            List<string> owners =
+                [BankRecord.AccountOwner(accountId), .. characterIds.Select(BankRecord.CharacterOwner)];
+            await _context.Banks
+                .Where(bank => owners.Contains(bank.Owner))
+                .ExecuteDeleteAsync(cancellationToken)
+                .ConfigureAwait(false);
+
             var affected = await _context.Accounts
                 .Where(account => account.Id == accountId && account.Version == expectedVersion)
                 .ExecuteDeleteAsync(cancellationToken)

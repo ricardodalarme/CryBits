@@ -45,6 +45,7 @@ public sealed class BuiltInWindows : IClientModule
         client.Game.AddClient(new Party.PartyClient());
         client.Game.AddClient(new Progression.ProgressionClient());
         client.Game.AddClient(new Shops.ShopsClient());
+        client.Game.AddClient(new Inventory.BankClient());
         client.Game.AddClient(new Trade.TradeClient());
         client
         // Prediction reads a refusal before any handler; the screens show nothing for it.
@@ -74,6 +75,8 @@ public sealed class BuiltInWindows : IClientModule
         .AddWindow("rpg.key_bindings", context => new KeyBindingsWindow(context))
         // Before the heads-up display, so Enter in the map's boxes does not open the chat.
         .AddWindow("rpg.map", context => new MapWindow(context))
+        // Before the HUD, which opens the chat on Enter: a bank's search box keeps that key.
+        .AddWindow("rpg.bank", context => new Inventory.BankWindow(context))
         .AddWindow("rpg.hud", context => new HudWindow(context))
         .AddWindow("rpg.quests", context => new QuestsWindow(context))
         .AddWindow("rpg.spell_book", context => new SpellBookWindow(context))
