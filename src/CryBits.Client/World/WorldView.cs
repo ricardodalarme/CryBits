@@ -47,6 +47,7 @@ internal sealed partial class WorldView : IDisposable
     private readonly InterpolationClock _clock = new(delayTicks: 1);
 
     private EntityKey _player;
+    private MapContent? _map;
     private readonly int _fontHeight;
     private ulong _newestTick;
     private double _tickRemainder;
@@ -205,6 +206,7 @@ internal sealed partial class WorldView : IDisposable
     public void Draw(MapContent map, EntityKey player, int width, int height)
     {
         _player = player;
+        _map = map;
         _visuals.Viewer = player;
         var scale = Display.WorldScale(width, height, _content.Rules.TileSize);
         CameraView camera = SceneShake(Shaken(Camera(player, width, height, scale)));
@@ -296,7 +298,7 @@ internal sealed partial class WorldView : IDisposable
             where T : unmanaged => entity.TryGet(out component);
     }
 
-    /// <summary>The camera that follows the player.</summary>
+    /// <summary>The camera that follows the player and stays over the map it last drew.</summary>
     public CameraView Camera(EntityKey player, int width, int height, int scale)
     {
         WorldPosition focus = _replica.TryGet(player, out ReplicaEntity? self) ? Placement(self) : default;
@@ -310,14 +312,20 @@ internal sealed partial class WorldView : IDisposable
         var zoom = Scene is { } playing ? (int)Math.Round(CryBits.Rendering.Cutscenes.CutsceneStage.Zoom(playing, _sceneTicks)) : 100;
         var numerator = scale * _content.Rules.TileSize * zoom;
         var denominator = WorldUnits.PerTile * 100;
-        return new CameraView(
+        return OverMap(new CameraView(
             Snap(focus.X - (int)((long)width * denominator / numerator / 2)),
             Snap(focus.Y - (int)((long)height * denominator / numerator / 2)),
             numerator,
             denominator,
             width,
-            height);
+            height));
     }
+
+    // The one place the camera is held to the map: following, cutscenes, shakes and clicks all pass here.
+    private CameraView OverMap(CameraView camera, WorldPosition shake = default) =>
+        _map is { } map
+            ? camera.KeptInside(WorldBounds.FromTiles(map.Definition.Bounds), ArtPixel, shake)
+            : camera.WithOrigin(new WorldPosition(camera.OriginX + shake.X, camera.OriginY + shake.Y));
 
     private CharacterAnimationCue? CueFor(ReplicaEntity entity) =>
         _puppetCues.TryGetValue(entity.Key, out var acting) ? acting : _animationCues.CueFor(entity);

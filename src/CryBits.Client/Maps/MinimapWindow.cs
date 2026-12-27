@@ -107,9 +107,12 @@ public sealed class MinimapWindow(ScreenContext context) : ClientWindow(context)
         }
 
         int span = MinimapSceneBuilder.VisibleSpanTiles(Zoom) * WorldUnits.PerTile;
+        WorldPosition focus = Context.Content.Maps.TryGet(Context.World.CurrentMap, out MapContent? map)
+            ? MinimapSceneBuilder.Focus(map.Definition.Bounds, self.Position.World, Zoom, IsRound)
+            : self.Position.World;
         var at = new WorldPosition(
-            self.Position.World.X + (int)((across - 0.5f) * span),
-            self.Position.World.Y + (int)((down - 0.5f) * span));
+            focus.X + (int)((across - 0.5f) * span),
+            focus.Y + (int)((down - 0.5f) * span));
 
         // Within a twenty-fourth of the view either way, about the size of the flag on screen.
         Marks.ToggleNote(at, span / 24, string.Empty);

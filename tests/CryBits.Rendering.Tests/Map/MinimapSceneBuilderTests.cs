@@ -70,6 +70,30 @@ public sealed class MinimapSceneBuilderTests
         Assert.Equal(new WorldPosition(5120, 5120), exits[2].Position);
     }
 
+    [Theory]
+    [InlineData(1, 1, 14, 14)]
+    [InlineData(20, 1, 20, 14)]
+    [InlineData(59, 39, 46, 26)]
+    public void The_view_stops_at_the_maps_edges(int x, int y, int focusX, int focusY) =>
+        Assert.Equal(Tile(focusX, focusY), MinimapSceneBuilder.Focus(new TileRect(0, 0, 60, 40), Tile(x, y), 2, round: false));
+
+    [Fact]
+    public void A_map_smaller_than_the_view_is_centred() =>
+        Assert.Equal(Tile(5, 4), MinimapSceneBuilder.Focus(new TileRect(0, 0, 10, 8), Tile(1, 1), 2, round: false));
+
+    [Fact]
+    public void A_round_view_keeps_the_player_inside_the_circle_at_a_corner()
+    {
+        WorldPosition player = Tile(0, 0);
+        WorldPosition focus = MinimapSceneBuilder.Focus(new TileRect(0, 0, 60, 40), player, 2, round: true);
+
+        PointF at = MinimapSceneBuilder.WorldToView(player, focus, 100, 2);
+
+        Assert.InRange(MathF.Sqrt(MathF.Pow(at.X - 50, 2) + MathF.Pow(at.Y - 50, 2)), 44f, 46f);
+    }
+
+    private static WorldPosition Tile(int x, int y) => new(x * WorldUnits.PerTile, y * WorldUnits.PerTile);
+
     [Fact]
     public void AppendMarkers_ClipsExitsOutsideRoundCircle_AndShiftsPlayerTipByFacing()
     {

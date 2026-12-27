@@ -183,11 +183,7 @@ internal sealed partial class WorldView
     private CameraView Shaken(CameraView camera)
     {
         var (x, y) = _visuals.Shake(ArtPixel);
-        return x == 0 && y == 0
-            ? camera
-            : new CameraView(
-                camera.OriginX + x, camera.OriginY + y, camera.ZoomNumerator, camera.ZoomDenominator,
-                camera.ViewportWidth, camera.ViewportHeight);
+        return x == 0 && y == 0 ? camera : OverMap(camera, new WorldPosition(x, y));
     }
 
     private void AddEffectFlash(DrawListBuilder overlays, CameraView camera)

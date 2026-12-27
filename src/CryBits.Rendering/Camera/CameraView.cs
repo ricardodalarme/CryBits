@@ -203,6 +203,38 @@ public readonly record struct CameraView
         }
     }
 
+    /// <summary>
+    /// Holds the view over a map, so nothing outside it is shown. A map narrower or lower than the view is
+    /// centred on that axis.
+    /// </summary>
+    /// <param name="map">The rectangle of the map, in world units.</param>
+    /// <param name="step">The grid the origin stays on, usually one art pixel in world units.</param>
+    /// <param name="shake">
+    /// A shake added to the view. It moves a centred map, and never past the edge of a larger one.
+    /// </param>
+    public CameraView KeptInside(WorldBounds map, int step, WorldPosition shake = default)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(step);
+
+        var view = VisibleWorld;
+        return this with
+        {
+            OriginX = KeptAxis(OriginX, shake.X, view.Width, map.X, map.Width, step),
+            OriginY = KeptAxis(OriginY, shake.Y, view.Height, map.Y, map.Height, step),
+        };
+    }
+
+    private static int KeptAxis(int origin, int shake, int view, int start, int length, int step)
+    {
+        if (view >= length)
+        {
+            return start - (FloorDiv((view - (long)length) / 2, step) * step) + shake;
+        }
+
+        var last = start + (FloorDiv((long)length - view, step) * step);
+        return Math.Clamp(origin + shake, start, last);
+    }
+
     /// <summary>Divides and rounds towards negative infinity using 64-bit arithmetic.</summary>
     /// <param name="value">The dividend.</param>
     /// <param name="divisor">The positive divisor.</param>

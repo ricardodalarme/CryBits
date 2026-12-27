@@ -7,6 +7,40 @@ namespace CryBits.Rendering.Tests.Camera;
 /// <summary>World/screen transforms at integer pixel boundaries.</summary>
 public sealed class CameraViewTests
 {
+    [Theory]
+    [InlineData(-500, -500, 0, 0)]
+    [InlineData(4000, 3000, 4000, 3000)]
+    [InlineData(99999, 99999, 14400, 12000)]
+    public void A_view_kept_inside_a_larger_map_stops_at_its_edges(int x, int y, int keptX, int keptY)
+    {
+        // 800 by 608 pixels at 32 units each see 25600 by 19456 units.
+        var view = new CameraView(x, y, 1, 32, 800, 608);
+
+        var kept = view.KeptInside(new WorldBounds(0, 0, 40000, 31456), 32);
+
+        Assert.Equal(new WorldPosition(keptX, keptY), kept.Origin);
+    }
+
+    [Fact]
+    public void A_map_smaller_than_the_view_on_one_axis_is_centred_on_that_axis()
+    {
+        var view = new CameraView(700, 700, 1, 32, 800, 608);
+
+        var kept = view.KeptInside(new WorldBounds(0, 0, 12800, 30000), 32);
+
+        Assert.Equal(new WorldPosition(-6400, 700), kept.Origin);
+    }
+
+    [Fact]
+    public void A_shake_moves_a_centred_map_and_never_passes_the_edge_of_a_larger_one()
+    {
+        var view = new CameraView(0, 700, 1, 32, 800, 608);
+
+        var kept = view.KeptInside(new WorldBounds(0, 0, 40000, 12800), 32, new WorldPosition(-64, 64));
+
+        Assert.Equal(new WorldPosition(0, -3328 + 64), kept.Origin);
+    }
+
     [Fact]
     public void DefaultZoomMapsOnePixelToThirtyTwoWorldUnits()
     {

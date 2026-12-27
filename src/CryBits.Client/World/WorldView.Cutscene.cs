@@ -164,9 +164,7 @@ internal sealed partial class WorldView
         }
 
         var (x, y) = CutsceneStage.Shake(scene, _sceneTicks);
-        return new CameraView(
-            camera.OriginX + (x * ArtPixel), camera.OriginY + (y * ArtPixel),
-            camera.ZoomNumerator, camera.ZoomDenominator, camera.ViewportWidth, camera.ViewportHeight);
+        return x == 0 && y == 0 ? camera : OverMap(camera, new WorldPosition(x * ArtPixel, y * ArtPixel));
     }
 
     private void DrawScene(CutsceneDefinition scene, int width, int height)

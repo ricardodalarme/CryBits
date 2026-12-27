@@ -95,9 +95,10 @@ internal sealed class MinimapRenderer(
         device.Clear(VoidColor);
 
         // Draw the zoomed window of the cached map texture.
+        WorldPosition focus = MinimapSceneBuilder.Focus(map.Definition.Bounds, playerPosition, zoom, round);
         RectF mapDest = MinimapSceneBuilder.MapDestinationInView(
             map.Definition.Bounds,
-            playerPosition,
+            focus,
             viewPixels,
             zoom);
         var destination = new Rectangle(
@@ -124,7 +125,8 @@ internal sealed class MinimapRenderer(
             zoom,
             round,
             scale,
-            CollectionsMarshal.AsSpan(_placed));
+            CollectionsMarshal.AsSpan(_placed),
+            focus);
         renderer.Draw(_markers.Build(), pixelCamera);
 
         // Mask corners to premultiplied transparent when round, then draw the border frame.

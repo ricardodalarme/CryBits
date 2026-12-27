@@ -59,6 +59,12 @@ internal sealed partial class WorldView
                 ? sprite.PivotY
                 : 12;
             var top = (screen.Y - (camera.PixelsFor(above * WorldUnits.PerTile / _content.Rules.TileSize))) / ui;
+            // The camera stops at the map's edge, so a character in the top row keeps its name on screen.
+            if (screen.Y >= 0)
+            {
+                top = Math.Max(top, _fontHeight * 2);
+            }
+
             if (Describe(entity, player, screen.X / ui, top) is { } subject)
             {
                 subjects.Add(subject);

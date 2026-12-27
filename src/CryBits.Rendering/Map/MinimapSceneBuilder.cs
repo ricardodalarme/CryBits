@@ -191,6 +191,42 @@ public static class MinimapSceneBuilder
     }
 
     /// <summary>
+    /// Where the corner minimap looks: at the player, held inside the map so nothing beyond its edges shows. A
+    /// map smaller than the view is centred on that axis.
+    /// </summary>
+    /// <param name="mapBounds">The map's tile bounds.</param>
+    /// <param name="player">The local player's world position.</param>
+    /// <param name="zoom">The zoom level.</param>
+    /// <param name="round">
+    /// Whether the minimap is circular. A corner of the map lies outside the circle, so there the view gives way
+    /// just enough to keep the player inside it.
+    /// </param>
+    public static WorldPosition Focus(TileRect mapBounds, WorldPosition player, int zoom, bool round)
+    {
+        int span = VisibleSpanTiles(zoom) * WorldUnits.PerTile;
+        int x = FocusAxis(player.X, mapBounds.X * WorldUnits.PerTile, mapBounds.Width * WorldUnits.PerTile, span);
+        int y = FocusAxis(player.Y, mapBounds.Y * WorldUnits.PerTile, mapBounds.Height * WorldUnits.PerTile, span);
+        if (round)
+        {
+            float dx = player.X - x;
+            float dy = player.Y - y;
+            float distance = MathF.Sqrt((dx * dx) + (dy * dy));
+            float rim = span * 0.45f;
+            if (distance > rim)
+            {
+                float pull = 1f - (rim / distance);
+                x += (int)MathF.Round(dx * pull);
+                y += (int)MathF.Round(dy * pull);
+            }
+        }
+
+        return new WorldPosition(x, y);
+    }
+
+    private static int FocusAxis(int player, int start, int length, int span) =>
+        length <= span ? start + (length / 2) : Math.Clamp(player, start + (span / 2), start + length - (span / 2));
+
+    /// <summary>
     /// Computes the destination rectangle of a map's baked surface inside the minimap viewport.
     /// </summary>
     /// <param name="mapBounds">The map's tile bounds.</param>
@@ -237,7 +273,7 @@ public static class MinimapSceneBuilder
     /// list in 1:1 minimap pixel coordinates.
     /// </summary>
     /// <param name="builder">The draw list builder to append to.</param>
-    /// <param name="playerPosition">The local player's world position (centered in the minimap).</param>
+    /// <param name="playerPosition">The local player's world position.</param>
     /// <param name="playerFacing">The local player's facing direction.</param>
     /// <param name="exits">The map's exit markers.</param>
     /// <param name="viewPixels">The square minimap side length, in pixels.</param>
@@ -245,6 +281,7 @@ public static class MinimapSceneBuilder
     /// <param name="round">Whether the minimap is circular rather than square.</param>
     /// <param name="pixelScale">The UI pixel scale factor (>= 1).</param>
     /// <param name="marks">The people and places to mark, drawn under the player's pointer.</param>
+    /// <param name="focus">The world position at the centre of the minimap; the player's when omitted.</param>
     public static void AppendMarkers(
         DrawListBuilder builder,
         WorldPosition playerPosition,
@@ -254,7 +291,8 @@ public static class MinimapSceneBuilder
         int zoom,
         bool round,
         int pixelScale = 1,
-        ReadOnlySpan<MinimapMark> marks = default)
+        ReadOnlySpan<MinimapMark> marks = default,
+        WorldPosition? focus = null)
     {
         ArgumentNullException.ThrowIfNull(builder);
         if (viewPixels <= 0)
@@ -267,10 +305,11 @@ public static class MinimapSceneBuilder
         float margin = 5f * unit;
         float maxRadius = Math.Max(0f, center - margin);
         float maxRadiusSq = maxRadius * maxRadius;
+        WorldPosition view = focus ?? playerPosition;
 
         for (var i = 0; i < exits.Length; i++)
         {
-            PointF at = WorldToView(exits[i].Position, playerPosition, viewPixels, zoom);
+            PointF at = WorldToView(exits[i].Position, view, viewPixels, zoom);
             if (round)
             {
                 float dx = at.X - center;
@@ -293,7 +332,7 @@ public static class MinimapSceneBuilder
         for (var i = 0; i < marks.Length; i++)
         {
             MinimapMark mark = marks[i];
-            PointF at = WorldToView(mark.Position, playerPosition, viewPixels, zoom);
+            PointF at = WorldToView(mark.Position, view, viewPixels, zoom);
             float dx = at.X - center;
             float dy = at.Y - center;
             float reach = round ? MathF.Sqrt((dx * dx) + (dy * dy)) : MathF.Max(MathF.Abs(dx), MathF.Abs(dy));
@@ -312,7 +351,8 @@ public static class MinimapSceneBuilder
             MinimapGlyphs.Append(builder, mark.Kind, MathF.Round(at.X), MathF.Round(at.Y), unit * 2, unit, sort);
         }
 
-        AppendPlayerPointer(builder, MathF.Round(center), MathF.Round(center), playerFacing, unit);
+        PointF self = WorldToView(playerPosition, view, viewPixels, zoom);
+        AppendPlayerPointer(builder, MathF.Round(self.X), MathF.Round(self.Y), playerFacing, unit);
     }
 
     /// <summary>How a whole map fits a picture: screen pixels per world unit and where its corner goes.</summary>
