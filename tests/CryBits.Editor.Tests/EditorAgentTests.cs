@@ -77,6 +77,40 @@ public sealed class EditorAgentTests
     });
 
     [Fact]
+    public Task A_new_events_typed_name_is_kept_when_its_trigger_is_chosen() => AvaloniaTestHost.RunAsync(async () =>
+    {
+        var ct = TestContext.Current.CancellationToken;
+        string folder = StarterGameCopy.Create();
+        try
+        {
+            var dialogs = new EditorAgentDialogs();
+            using var provider = EditorComposition.Build(
+                new EditorShellOptions { ValidationDebounce = TimeSpan.FromMilliseconds(20) },
+                dialogs);
+            ShellViewModel shell = provider.GetRequiredService<ShellViewModel>();
+            ShellWindow window = provider.GetRequiredService<ShellWindow>();
+            window.Show();
+            AvaloniaTestHost.Pump();
+            var agent = new EditorAgent(window, shell, dialogs);
+            await agent.OpenAsync(folder, ct);
+            await agent.ChooseAsync("Modules", "Definitions", ct);
+            await agent.ClickAsync("Events", ct);
+            await agent.ClickAsync("New definition", ct);
+
+            await agent.TypeAsync("Cave scene", "Event name", commit: true, ct);
+            var chosen = await agent.ChooseAsync("Page trigger", "3", ct);
+
+            Assert.Contains(chosen.Controls, static c => c.Name == "Event name" && c.Value == "Cave scene");
+            window.Close();
+            AvaloniaTestHost.Pump();
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    });
+
+    [Fact]
     public Task Ctrl_Z_in_a_field_undoes_the_project_edit_and_leaves_it_clean() => AvaloniaTestHost.RunAsync(async () =>
     {
         string folder = StarterGameCopy.Create();

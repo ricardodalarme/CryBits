@@ -213,6 +213,8 @@ public sealed class EditorAgent
             else if (control is TextBox box)
             {
                 box.RaiseEvent(new KeyEventArgs { RoutedEvent = InputElement.KeyDownEvent, Key = Key.Enter });
+                // Many fields take their value when they are left, as a person leaves them for the next one.
+                box.RaiseEvent(new FocusChangedEventArgs(InputElement.LostFocusEvent) { OldFocusedElement = box });
             }
         }
 
