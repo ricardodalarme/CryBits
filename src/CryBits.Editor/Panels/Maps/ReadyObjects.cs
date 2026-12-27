@@ -198,7 +198,7 @@ public static partial class ReadyObjects
         ReadyObjectKind.Rest => "What it says when resting (optional)",
         ReadyObjectKind.RespawnShrine => "What it says when touched (optional)",
         ReadyObjectKind.Pickup => "Notice when picked up (optional)",
-        ReadyObjectKind.GatheringSpot => "What it says when gathered (optional)",
+        ReadyObjectKind.GatheringSpot => "Its name, shown while gathering (optional)",
         ReadyObjectKind.QuestBoard => "What the board says (optional)",
         ReadyObjectKind.Ladder => "Notice when climbed (optional)",
         ReadyObjectKind.HiddenPassage => "Notice when discovered (optional)",
@@ -259,7 +259,7 @@ public static partial class ReadyObjects
         ArgumentNullException.ThrowIfNull(map);
         ArgumentNullException.ThrowIfNull(form);
 
-        if (map.Events.Any(placed => Covers(placed, tile)))
+        if (map.Events.Any(placed => Covers(placed, tile)) || map.Npcs.Any(placed => placed.Position == tile))
         {
             return ([], "An object already stands on that tile.");
         }
@@ -330,11 +330,27 @@ public static partial class ReadyObjects
             }
         }
 
+        if (form.Kind == ReadyObjectKind.GatheringSpot && form.Picture.IsEmpty)
+        {
+            return ([], "Choose how the spot looks.");
+        }
+
         var edits = ImmutableArray.CreateBuilder<WorkspaceEdit>();
         var reservedKeys = new HashSet<LocalizationKey>();
 
         LocalizationKey Line(string typed, string fallback, string suffix) =>
             AllocateLine(content.Localization, edits, reservedKeys, typed, fallback, suffix);
+
+        if (form.Kind == ReadyObjectKind.GatheringSpot)
+        {
+            if (!content.Maps.TryGet(map.Id, out var spotMap))
+            {
+                return ([], "Open a map first.");
+            }
+
+            AddGatheringSpot(spotMap, tile, form, Line(form.Text, Title(form.Kind), "name"), edits);
+            return (edits.ToImmutable(), null);
+        }
 
         var name = Line(string.Empty, Title(form.Kind), "name");
         var pages = BuildPages(content, map, tile, form, Line);
@@ -368,7 +384,7 @@ public static partial class ReadyObjects
 
         if (map.Events.FirstOrDefault(placed => Covers(placed, tile)) is not { } placement)
         {
-            return [];
+            return RemoveGatheringSpot(content, map, tile);
         }
 
         var edits = ImmutableArray.CreateBuilder<WorkspaceEdit>();
@@ -383,6 +399,92 @@ public static partial class ReadyObjects
 
         edits.Add(new RemoveDefinitionEdit<EventDefinition>(placement.Event));
         RemoveUnusedLocalizationKeys(content, placement.Event, definition, edits);
+        return edits.ToImmutable();
+    }
+
+    /// <summary>The gathering spot standing on a tile, as the NPC that is one.</summary>
+    public static NpcDefinition? GatheringSpotAt(ContentSnapshot content, MapDefinition map, TilePosition tile)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        ArgumentNullException.ThrowIfNull(map);
+        return map.Npcs.FirstOrDefault(placed => placed.Position == tile) is { } placement
+            && content.Definitions.Npcs.TryGet(placement.Npc, out var npc)
+            && npc.Gathering is not null
+                ? npc
+                : null;
+    }
+
+    // A spot is an NPC that cannot be harmed, what is gathered from it, and its place on the map.
+    private static void AddGatheringSpot(
+        MapContent mapContent,
+        TilePosition tile,
+        ReadyObject form,
+        LocalizationKey name,
+        ImmutableArray<WorkspaceEdit>.Builder edits)
+    {
+        var spot = new GatheringDefinition
+        {
+            Id = new ContentId<GatheringDefinition>(Guid.NewGuid()),
+            Name = name,
+            Results = [new RecipeItem { Item = form.Item, Amount = form.Amount }],
+            BackSeconds = form.Seconds,
+            EmptyPicture = form.PictureAfter,
+        };
+        var npc = new NpcDefinition
+        {
+            Id = new ContentId<NpcDefinition>(Guid.NewGuid()),
+            Name = name,
+            Sprite = form.Picture,
+            Behavior = NpcBehavior.Idle,
+            Unattackable = true,
+            Stats = new StatBlock(1, 1, 1, 1, 1),
+            Vitals = new Content.Definitions.Vitals(1, 0, 1, 0),
+            AggroRangeTiles = 0,
+            MovementSpeed = 1,
+            ExperienceReward = 0,
+            RespawnSeconds = 0,
+            Gathering = spot.Id,
+        };
+        edits.Add(new AddDefinitionEdit<GatheringDefinition>(spot));
+        edits.Add(new AddDefinitionEdit<NpcDefinition>(npc));
+        edits.AddRange(MapEditFactory.AddNpc(mapContent, new NpcPlacement(npc.Id, tile)));
+    }
+
+    // Takes the spot off the map. What the tool made for it goes too, unless something else uses it.
+    private static ImmutableArray<WorkspaceEdit> RemoveGatheringSpot(ContentSnapshot content, MapDefinition map, TilePosition tile)
+    {
+        if (GatheringSpotAt(content, map, tile) is not { } npc
+            || !content.Definitions.GatheringSpots.TryGet(npc.Gathering!.Value, out var spot))
+        {
+            return [];
+        }
+
+        var edits = ImmutableArray.CreateBuilder<WorkspaceEdit>();
+        if (!content.Maps.TryGet(map.Id, out var mapContent))
+        {
+            return [];
+        }
+
+        edits.AddRange(MapEditFactory.RemoveNpc(mapContent, map.Npcs.First(placed => placed.Position == tile)));
+        var others = content.Maps.Items.SelectMany(static other => other.Definition.Npcs)
+            .Count(placed => placed.Includes(npc.Id));
+        var shared = content.Definitions.Npcs.Items.Any(other => other.Id != npc.Id && other.Gathering == npc.Gathering);
+        // The tool gives both one name; a maker who changed either keeps them.
+        if (others > 1 || shared || npc.Name != spot.Name || !npc.Name.Value.StartsWith("event.", StringComparison.Ordinal))
+        {
+            return edits.ToImmutable();
+        }
+
+        edits.Add(new RemoveDefinitionEdit<NpcDefinition>(npc.Id));
+        edits.Add(new RemoveDefinitionEdit<GatheringDefinition>(spot.Id));
+        foreach (var locale in content.Localization.SortedLocales)
+        {
+            if (content.Localization.Locales[locale].Entries.ContainsKey(npc.Name))
+            {
+                edits.Add(new SetLocalizationEdit(locale, npc.Name, null));
+            }
+        }
+
         return edits.ToImmutable();
     }
 

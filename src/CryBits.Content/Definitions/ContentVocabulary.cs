@@ -1,8 +1,8 @@
-using CryBits.Core.Collections;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.RegularExpressions;
+using CryBits.Core.Collections;
 
 namespace CryBits.Content.Definitions;
 

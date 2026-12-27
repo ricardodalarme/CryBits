@@ -1,26 +1,26 @@
+using CryBits.Gameplay.Shared.Registration;
+using CryBits.Gameplay.Shared.Effects;
 using CryBits.Client.Combat;
 using CryBits.Client.Dialogues;
-using CryBits.Client.Events;
 using CryBits.Client.Hotbar;
 using CryBits.Client.Inventory;
 using CryBits.Client.Maps;
-using CryBits.Client.Modules;
 using CryBits.Client.Party;
 using CryBits.Client.Progression;
 using CryBits.Client.Quests;
-using CryBits.Client.Screens.Hud;
-using CryBits.Client.Screens.KeyBindings;
-using CryBits.Client.Screens.Menus;
-using CryBits.Client.Screens.Settings;
 using CryBits.Client.Shops;
 using CryBits.Client.Spells;
 using CryBits.Client.Statuses;
 using CryBits.Client.Trade;
+using CryBits.Client.Events;
+using CryBits.Gameplay.Shared.Spells;
+using CryBits.Client.Modules;
+using CryBits.Client.Screens.Hud;
+using CryBits.Client.Screens.KeyBindings;
+using CryBits.Client.Screens.Menus;
+using CryBits.Client.Screens.Settings;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Effects;
-using CryBits.Gameplay.Shared.Registration;
-using CryBits.Gameplay.Shared.Spells;
 
 namespace CryBits.Client.Screens;
 
@@ -47,6 +47,7 @@ public sealed class BuiltInWindows : IClientModule
         client.Game.AddClient(new Inventory.BankClient());
         client.Game.AddClient(new Trade.TradeClient());
         client.Game.AddClient(new Inventory.CraftingClient());
+        client.Game.AddClient(new Inventory.GatheringClient());
         client.Game.AddClient(new Progression.SocialClient());
         client
         // Prediction reads a refusal before any handler; the screens show nothing for it.

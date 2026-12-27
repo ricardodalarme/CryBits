@@ -1,8 +1,8 @@
-using CryBits.Content.Definitions;
-using CryBits.Content.Formulas;
-using CryBits.Content.Rules;
 using CryBits.Core.Ids;
+using CryBits.Content.Formulas;
 using CryBits.Core.Math;
+using CryBits.Content.Definitions;
+using CryBits.Content.Rules;
 
 namespace CryBits.Content.Validation;
 
@@ -108,6 +108,36 @@ internal static class GameplayRules
                     "The recipe gives back one of its own materials in a larger amount, so players can make it without end.",
                     at);
             }
+        }
+
+        foreach (var npc in context.Definitions.Npcs.All)
+        {
+            if (npc.Gathering is not null)
+            {
+                // Otherwise it could be killed or walk off while gathered from, or talk instead of being gathered.
+                Check(context, npc is { Unattackable: true, Behavior: NpcBehavior.Idle, Conversation: null },
+                    ValidationSources.Definition("npc", npc.Id.Value),
+                    "a gathering spot cannot be attacked, stands idle and has no conversation");
+            }
+        }
+
+        foreach (var definition in context.Definitions.GatheringSpots.All)
+        {
+            var at = ValidationSources.Definition("gathering spot", definition.Id.Value);
+            Check(context, definition.Ticks is >= 1 and <= GatheringDefinition.MaxTicks, at,
+                FormattableString.Invariant($"the time must be 1 to {GatheringDefinition.MaxTicks} ticks"));
+            Check(context, definition.Uses is >= 1 and <= GatheringDefinition.MaxUses, at,
+                FormattableString.Invariant($"the uses must be 1 to {GatheringDefinition.MaxUses}"));
+            Check(context, definition.BackSeconds is >= 1 and <= GatheringDefinition.MaxBackSeconds, at,
+                FormattableString.Invariant($"it must be back after 1 to {GatheringDefinition.MaxBackSeconds} seconds"));
+            Check(
+                context,
+                definition.Results.Length <= RecipeDefinition.MaxItems
+                    && definition.Results.All(static part => part.Amount is >= 1 and <= RecipeDefinition.MaxAmount),
+                at,
+                FormattableString.Invariant($"it gives at most {RecipeDefinition.MaxItems} items, each 1 to {RecipeDefinition.MaxAmount}"));
+            Check(context, !definition.Results.IsEmpty || definition.Loot is not null, at, "it must give something");
+            ConditionRules.Validate(context, definition.Conditions, at, "conditions");
         }
 
         ValidatePlayableClass(context);

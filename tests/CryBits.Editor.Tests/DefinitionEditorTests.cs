@@ -1,16 +1,16 @@
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Diffs;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
+using System.Collections.Immutable;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Services;
-using System.Collections.Immutable;
 using Xunit;
 
 namespace CryBits.Editor.Tests;
@@ -492,6 +492,7 @@ public sealed class DefinitionEditorTests
                 ContentType.Of<ChatChannelDefinition>(),
                 ContentType.Of<CraftingStationDefinition>(),
                 ContentType.Of<RecipeDefinition>(),
+                ContentType.Of<GatheringDefinition>(),
                 ContentType.Of<EventDefinition>(),
             ],
             module.Kinds);

@@ -37,6 +37,10 @@ public sealed class CraftingWindow : ClientWindow
             {
                 // Without a crafting place there is only something to show when a recipe needs none.
                 _anywhere = Context.Content.Definitions.Recipes.Items.Any(static recipe => recipe.Station is null);
+                if (_anywhere)
+                {
+                    State.Check();
+                }
             }
             else if (IsOpen)
             {
@@ -54,6 +58,12 @@ public sealed class CraftingWindow : ClientWindow
     /// <inheritdoc />
     public override void Update()
     {
+        // A crafting place takes over from the window opened anywhere, so walking away closes it.
+        if (State.Current is not null)
+        {
+            _anywhere = false;
+        }
+
         var job = State.Job;
         var now = job.IsWorking ? Progress(job) : 0;
         if (IsOpen && _stamp != (job, now))
@@ -169,7 +179,7 @@ public sealed class CraftingWindow : ClientWindow
             >= tool.Amount;
 
     private bool CanMake(RecipeDefinition recipe) =>
-        Affordable(recipe) > 0 && recipe.Tools.All(tool => HasTool(recipe, tool));
+        !State.IsLocked(recipe.Id) && Affordable(recipe) > 0 && recipe.Tools.All(tool => HasTool(recipe, tool));
 
     // The number asked for, never more than the bag is enough for now.
     private int Wanted() => Math.Clamp(_count, 1, Chosen() is { } recipe ? Math.Max(1, Affordable(recipe)) : 1);
@@ -249,6 +259,11 @@ public sealed class CraftingWindow : ClientWindow
             return rows;
         }
 
+        if (State.IsLocked(recipe.Id))
+        {
+            rows.Add(Row(Context.Texts.Local("ui.crafting.locked", "You do not meet the requirements (missing)"), 100, Short));
+        }
+
         foreach (var part in recipe.Ingredients)
         {
             var held = Held(part.Item);
@@ -300,7 +315,9 @@ public sealed class CraftingWindow : ClientWindow
     {
         if (!CanMake(recipe))
         {
-            _grids.Say(ItemGridKind.Crafting, Affordable(recipe) == 0
+            _grids.Say(ItemGridKind.Crafting, State.IsLocked(recipe.Id)
+                ? Context.Texts.Local("ui.crafting.locked", "You do not meet the requirements (missing)")
+                : Affordable(recipe) == 0
                 ? Context.Texts.Local("ui.refusal.missing_ingredients", "You do not have the materials for that.")
                 : Context.Texts.Local("ui.refusal.missing_tool", "You do not have the tool for that."));
             Context.Changed();

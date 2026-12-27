@@ -1,10 +1,10 @@
+using CryBits.Content.Pipeline.Session;
+using CryBits.Content.Definitions;
+using CryBits.Content.Catalogs;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Logging;
 using Avalonia.VisualTree;
-using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
-using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Editor.Composition;
 using CryBits.Editor.Panels.Definitions;
@@ -218,7 +218,7 @@ public sealed class ShellHeadlessTests
         var view = Assert.IsType<DefinitionModuleView>(FindModuleHost(window)!.Presenter?.Child);
         var tabs = view.GetVisualDescendants().OfType<TabControl>().First();
         Assert.Equal(
-            ["Classes", "Items", "NPCs", "Shops", "Dialogues", "Quests", "Stats", "Vitals", "Slots", "Categories", "Damage", "Rarities", "Weather", "Variables", "Statuses", "Spells", "Loot", "Effects", "Banks", "Cutscenes", "Gestures", "Chat channels", "Crafting places", "Recipes", "Events"],
+            ["Classes", "Items", "NPCs", "Shops", "Dialogues", "Quests", "Stats", "Vitals", "Slots", "Categories", "Damage", "Rarities", "Weather", "Variables", "Statuses", "Spells", "Loot", "Effects", "Banks", "Cutscenes", "Gestures", "Chat channels", "Crafting places", "Recipes", "Gathering spots", "Events"],
             tabs.Items.OfType<TabItem>().Select(static tab => tab.Header?.ToString()).ToArray());
 
         var module = Assert.IsType<DefinitionEditorViewModel>(

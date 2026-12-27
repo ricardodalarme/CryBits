@@ -51,7 +51,6 @@ public static partial class ReadyObjects
                 new VariableCondition("self.opened", VariableScope.World),
                 "It is empty."),
             ReadyObjectKind.Pickup => BuildPickupPages(form, line),
-            ReadyObjectKind.GatheringSpot => BuildGatheringPages(form, after, line),
             ReadyObjectKind.QuestBoard => BuildBoardPages(content, form, line),
             ReadyObjectKind.PressurePlate =>
             [
@@ -387,43 +386,6 @@ public static partial class ReadyObjects
                 Conditions = [new FormulaCondition($"world.self.ready > tick && world.self.ready <= tick + {delay}")],
                 Blocks = false,
                 Layer = EventLayer.Below,
-            },
-        ];
-    }
-
-    private static ImmutableArray<EventPage> BuildGatheringPages(
-        ReadyObject form,
-        AssetId after,
-        Func<string, string, string, LocalizationKey> line)
-    {
-        var delay = string.Create(CultureInfo.InvariantCulture, $"{form.Seconds} * hertz");
-        return
-        [
-            new EventPage
-            {
-                Picture = form.Picture,
-                Blocks = true,
-                Commands =
-                [
-                    new EffectsCommand(
-                    [
-                        new GiveItemEffect(form.Item, form.Amount),
-                        new SetVariableEffect("self.ready", VariableScope.Character, VariableOperation.Set, 1)
-                        {
-                            AmountFormula = $"tick + {delay}",
-                        },
-                    ]),
-                    new SayCommand(line(form.Text, "You gather something.", "gathered")),
-                ],
-            },
-
-            // The upper bound keeps a spot from staying empty when the server's clock starts again.
-            new EventPage
-            {
-                Conditions = [new FormulaCondition($"var.self.ready > tick && var.self.ready <= tick + {delay}")],
-                Picture = after,
-                Blocks = true,
-                Commands = [new SayCommand(line(string.Empty, "There is nothing to gather yet.", "waiting"))],
             },
         ];
     }

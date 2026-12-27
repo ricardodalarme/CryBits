@@ -13,6 +13,7 @@ public sealed class CraftingServer : IServerModule
         server
             .SendEvent<CraftingOpenedEvent>(static (in CraftingOpenedEvent f, IEventViewer viewer) => f.Entity == viewer.Player && viewer.Sees(f.Entity))
             .SendEvent<CraftingClosedEvent>(static (in CraftingClosedEvent f, IEventViewer viewer) => f.Entity == viewer.Player && viewer.Sees(f.Entity))
+            .SendEvent<RecipeCheckedEvent>(static (in RecipeCheckedEvent f, IEventViewer viewer) => f.Entity == viewer.Player && viewer.Sees(f.Entity))
             .SendEvent<CraftFailedEvent>(static (in CraftFailedEvent f, IEventViewer viewer) => f.Entity == viewer.Player && viewer.Sees(f.Entity))
             .SendEvent<ItemCraftedEvent>(static (in ItemCraftedEvent f, IEventViewer viewer) => f.Entity == viewer.Player && viewer.Sees(f.Entity));
     }

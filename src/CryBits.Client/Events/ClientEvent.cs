@@ -1,16 +1,16 @@
-using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
-using CryBits.Contracts.Common;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
+using CryBits.Gameplay.Shared.Social;
 using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Chat;
+using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Party;
-using CryBits.Gameplay.Shared.Social;
-using CryBits.Gameplay.Shared.Spells;
 using CryBits.Gameplay.Shared.Trade;
-using CryBits.Networking.Messages;
+using CryBits.Gameplay.Shared.Spells;
+using CryBits.Content.Catalogs;
 using System.Collections.Immutable;
+using CryBits.Content.Definitions;
+using CryBits.Core.Ids;
+using CryBits.Networking.Messages;
+using CryBits.Core.Math;
 
 namespace CryBits.Client.Events;
 
@@ -84,9 +84,23 @@ public abstract record ClientEvent
     public static ClientEvent Crafted(ulong serverTick, EntityKey entity, ContentId<RecipeDefinition> recipe) =>
         new CraftedRaised { ServerTick = serverTick, Subject = entity, RecipeId = recipe };
 
+    /// <summary>Gets whether the player meets what the recipe requires, for <see cref="RecipeCheckedRaised"/>.</summary>
+    public bool Allowed { get; init; }
+
+    /// <summary>Creates a recipe-checked event.</summary>
+    public static ClientEvent RecipeChecked(ulong serverTick, EntityKey entity, ContentId<RecipeDefinition> recipe, bool allowed) =>
+        new RecipeCheckedRaised { ServerTick = serverTick, Subject = entity, RecipeId = recipe, Allowed = allowed };
+
     /// <summary>Creates a recipe-failed event.</summary>
     public static ClientEvent CraftFailed(ulong serverTick, EntityKey entity, ContentId<RecipeDefinition> recipe) =>
         new CraftFailedRaised { ServerTick = serverTick, Subject = entity, RecipeId = recipe };
+
+    /// <summary>Gets the item received, for <see cref="GatheredRaised"/>; empty when nothing was found.</summary>
+    public ContentId<ItemDefinition> ItemId { get; init; }
+
+    /// <summary>Creates a gathered event.</summary>
+    public static ClientEvent Gathered(ulong serverTick, EntityKey entity, ContentId<ItemDefinition> item, int amount) =>
+        new GatheredRaised { ServerTick = serverTick, Subject = entity, ItemId = item, Amount = amount };
 
     /// <summary>Gets the bank and what it holds, for <see cref="BankShownRaised"/>.</summary>
     public BankShownEvent? Bank { get; init; }
@@ -566,11 +580,17 @@ public sealed record CraftingOpenedRaised : ClientEvent;
 /// <summary>The server closed the local player's crafting place.</summary>
 public sealed record CraftingClosedRaised : ClientEvent;
 
+/// <summary>The server said whether the local player may make a recipe.</summary>
+public sealed record RecipeCheckedRaised : ClientEvent;
+
 /// <summary>The local player made a recipe.</summary>
 public sealed record CraftedRaised : ClientEvent;
 
 /// <summary>The local player's attempt at a recipe did not succeed.</summary>
 public sealed record CraftFailedRaised : ClientEvent;
+
+/// <summary>The local player gathered something.</summary>
+public sealed record GatheredRaised : ClientEvent;
 
 /// <summary>A dialogue node is shown to the local player.</summary>
 public sealed record DialogueShownRaised : ClientEvent;

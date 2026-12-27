@@ -1,6 +1,6 @@
+using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
-using System.Collections.Immutable;
 
 namespace CryBits.Client.Interface;
 

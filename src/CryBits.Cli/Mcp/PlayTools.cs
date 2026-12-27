@@ -1,14 +1,14 @@
+using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Bank;
 using CryBits.Client.Dialogues;
 using CryBits.Client.Shops;
 using CryBits.Client.Trade;
-using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
+using CryBits.Gameplay.Shared.Dialogues;
+using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Core.Time;
-using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Crafting;
-using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Rendering.Views;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
@@ -205,7 +205,8 @@ public sealed class PlayTools(PlaySession game)
             int rejections = game.With(() => who.Rejections);
             await game.SendAsync(() => who.Session.Commands.InteractAsync(npc.Key, cancellationToken)).ConfigureAwait(false);
             answered = await PlaySession.UntilAsync(
-                () => game.With(() => who.InteractionChanges > before || who.Rejections > rejections),
+                () => game.With(() => who.InteractionChanges > before || who.Rejections > rejections
+                    || who.Screens.Game.Gathering.Job.IsWorking),
                 3,
                 cancellationToken).ConfigureAwait(false);
             if (answered && game.With(() => who.Rejections == rejections))
@@ -224,7 +225,8 @@ public sealed class PlayTools(PlaySession game)
         return game.With(() =>
         {
             bool shown = answered && (who.Screens.Game.Dialogue.IsOpen || who.Screens.Get<ShopWindow>().Shop is not null
-                || who.Screens.Game.Bank.Current is not null || who.Screens.Game.Crafting.Current is not null);
+                || who.Screens.Game.Bank.Current is not null || who.Screens.Game.Crafting.Current is not null
+                || who.Screens.Game.Gathering.Job.IsWorking);
             string lead = shown ? $"arrived, talked to {target}" : $"{walked}, but {target} did not answer";
             return $"{lead}\n{game.Dialogue(who)}\n{game.Status(who)}\n{PlaySession.News(who)}";
         });

@@ -1,12 +1,12 @@
 using CryBits.Client.Chat;
 using CryBits.Client.Screens.Shared;
 using CryBits.Client.Events;
-using CryBits.Client.Input;
-using CryBits.Client.Interface;
 using CryBits.Client.Screens;
 using CryBits.Client.Shops;
-using CryBits.Content.Definitions;
 using CryBits.Gameplay.Shared.Bank;
+using CryBits.Client.Input;
+using CryBits.Client.Interface;
+using CryBits.Content.Definitions;
 using CryBits.Rendering.Views;
 using System.Globalization;
 

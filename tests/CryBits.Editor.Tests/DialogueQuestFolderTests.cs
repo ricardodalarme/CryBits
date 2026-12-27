@@ -1,9 +1,9 @@
+using CryBits.Editor.Services;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Pipeline.Folders;
 using CryBits.Core.Ids;
-using CryBits.Editor.Services;
 using Xunit;
 
 namespace CryBits.Editor.Tests;
@@ -90,6 +90,7 @@ public sealed class DialogueQuestFolderTests : IDisposable
                 Banks = snapshot.Definitions.Banks,
                 CraftingStations = snapshot.Definitions.CraftingStations,
                 Recipes = snapshot.Definitions.Recipes,
+                GatheringSpots = snapshot.Definitions.GatheringSpots,
                 VisualEffects = snapshot.Definitions.VisualEffects,
             }.With(snapshot.Definitions.Get<CutsceneDefinition>()));
 
@@ -167,6 +168,7 @@ public sealed class DialogueQuestFolderTests : IDisposable
                 Banks = savedFolder.Snapshot.Definitions.Banks,
                 CraftingStations = savedFolder.Snapshot.Definitions.CraftingStations,
                 Recipes = savedFolder.Snapshot.Definitions.Recipes,
+                GatheringSpots = savedFolder.Snapshot.Definitions.GatheringSpots,
                 VisualEffects = savedFolder.Snapshot.Definitions.VisualEffects,
             }.With(savedFolder.Snapshot.Definitions.Get<CutsceneDefinition>()));
 

@@ -1,0 +1,36 @@
+{
+  "gatheringSpots": [
+    {
+      "id": "c4a70000-0000-4000-8000-000000000301",
+      "name": "gathering.bone_pile.name",
+      "description": "gathering.bone_pile.description",
+      "ticks": 60,
+      "results": [
+        {
+          "item": "550d0047-dcc8-5699-b697-30affb9a9f62",
+          "amount": 1
+        }
+      ],
+      "loot": "10070000-0000-4000-8000-000000000003",
+      "uses": 3,
+      "backSeconds": 60,
+      "emptyPicture": "c4a70000-0000-4000-8000-0000000000b3"
+    },
+    {
+      "id": "c4a70000-0000-4000-8000-000000000302",
+      "name": "gathering.spider_nest.name",
+      "description": "gathering.spider_nest.description",
+      "tool": "f9100000-0000-4000-8000-000000000001",
+      "ticks": 90,
+      "results": [
+        {
+          "item": "f21f7048-93cd-51f4-92ce-eb96c393eab7",
+          "amount": 1
+        }
+      ],
+      "uses": 2,
+      "backSeconds": 90,
+      "emptyPicture": "c4a70000-0000-4000-8000-0000000000b4"
+    }
+  ]
+}

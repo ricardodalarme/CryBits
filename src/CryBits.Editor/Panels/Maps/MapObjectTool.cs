@@ -265,7 +265,9 @@ public sealed class MapObjectTool : ViewModelBase
     public bool HasSelection =>
         _inspector.HasSelection
         && _draft.Map is { } map
-        && map.Definition.Events.Any(placed => ReadyObjects.Covers(placed, _inspector.SelectedTile));
+        && (map.Definition.Events.Any(placed => ReadyObjects.Covers(placed, _inspector.SelectedTile))
+            || (_draft.Session?.TryGetDraftSnapshot(out var content) == true
+                && ReadyObjects.GatheringSpotAt(content, map.Definition, _inspector.SelectedTile) is not null));
 
     /// <summary>Removes the object on the selected tile.</summary>
     public RelayCommand RemoveSelectedCommand =>

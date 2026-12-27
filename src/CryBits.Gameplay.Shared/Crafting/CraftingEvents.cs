@@ -25,6 +25,15 @@ public readonly partial record struct CraftingClosedEvent(EntityHandle Entity, T
 [Event("rpg.crafted")]
 public readonly partial record struct ItemCraftedEvent(EntityHandle Entity, ContentId<RecipeDefinition> Recipe, Tick Tick);
 
+/// <summary>A fact for one player: whether they meet what a recipe requires, answering <see cref="CheckRecipes"/>.</summary>
+/// <param name="Entity">The player.</param>
+/// <param name="Recipe">The recipe.</param>
+/// <param name="Allowed">Whether they may make it now.</param>
+/// <param name="Tick">The tick.</param>
+[Event("rpg.craft_checked")]
+public readonly partial record struct RecipeCheckedEvent(
+    EntityHandle Entity, ContentId<RecipeDefinition> Recipe, bool Allowed, Tick Tick);
+
 /// <summary>A fact for one player: an attempt at a recipe did not succeed.</summary>
 /// <param name="Entity">The player.</param>
 /// <param name="Recipe">The recipe.</param>

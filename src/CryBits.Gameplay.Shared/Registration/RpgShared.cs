@@ -1,6 +1,4 @@
-using CryBits.Contracts.Components;
 using CryBits.Contracts.Modules;
-using CryBits.Contracts.Movement;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Characters;
@@ -13,13 +11,15 @@ using CryBits.Gameplay.Shared.GroundItems;
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Maps;
+using CryBits.Contracts.Movement;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Spawning;
-using CryBits.Gameplay.Shared.Spells;
 using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Gameplay.Shared.Spells;
+using CryBits.Contracts.Components;
 
 namespace CryBits.Gameplay.Shared.Registration;
 
@@ -52,6 +52,8 @@ public sealed class RpgShared : IGameModule
         game.AddComponent<BankSession>();
         game.AddComponent<Crafting.CraftingSession>();
         game.AddComponent<Crafting.CraftingJob>();
+        game.AddComponent<Gathering.GatheringJob>();
+        game.AddComponent<Gathering.GatheringNode>();
         game.AddComponent<GroundItem>();
         game.AddComponent<DialogueSession>();
         game.AddComponent<QuestLog>();
@@ -76,6 +78,7 @@ public sealed class RpgShared : IGameModule
         game.Add<Chat.ChatModule>();
         game.Add<Combat.CombatModule>();
         game.Add<Crafting.CraftingModule>();
+        game.Add<Gathering.GatheringModule>();
         game.Add<CryBits.Contracts.Common.CommonModule>();
         game.Add<Cutscenes.CutscenesModule>();
         game.Add<Death.DeathModule>();

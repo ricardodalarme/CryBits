@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Shared.Bank;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Server.Ai;
 using CryBits.Gameplay.Server.Bank;
@@ -26,7 +27,6 @@ using CryBits.Gameplay.Server.Statuses;
 using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Server.Vitals;
-using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Simulation.Modules;
 using CryBits.Simulation.Zones;
@@ -302,6 +302,13 @@ public sealed class RpgServer : IServerModule
             static s => s.AddSystem(
                 services => new BankSystem(Require<IBankVaults>(services), Require<TradeRegistry>(services))),
             static s => s.AddSystem(
+                services => new Gathering.GatheringSystem(
+                    Require<TradeRegistry>(services),
+                    Optional<IItemHistoryJournal>(services),
+                    Optional<VariableStore>(services),
+                    Require<PartyRegistry>(services),
+                    Optional<IGameDay>(services))),
+            static s => s.AddSystem(
                 services => new Crafting.CraftingSystem(
                     Require<TradeRegistry>(services),
                     Optional<IItemHistoryJournal>(services),
@@ -374,6 +381,7 @@ public sealed class RpgServer : IServerModule
         server.Game.AddServer<ShopsServer>();
         server.Game.AddServer<BankServer>();
         server.Game.AddServer<Crafting.CraftingServer>();
+        server.Game.AddServer<Gathering.GatheringServer>();
         server.Game.AddServer<Social.SocialServer>();
         server.Game.AddServer<SpawningServer>();
         server.Game.AddServer<TradeServer>();

@@ -1,21 +1,22 @@
+using CryBits.Gameplay.Shared.Bank;
 using CryBits.Client.Dialogues;
-using CryBits.Client.Events;
-using CryBits.Client.Inventory;
 using CryBits.Client.Quests;
-using CryBits.Client.Screens;
-using CryBits.Client.Session;
+using CryBits.Client.Inventory;
 using CryBits.Client.Shops;
 using CryBits.Client.Trade;
+using CryBits.Contracts.Common;
+using CryBits.Gameplay.Shared.Spells;
+using System.Collections.Immutable;
+using CryBits.Client.Events;
+using CryBits.Client.Screens;
+using CryBits.Client.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Contracts.Common;
-using CryBits.Core.Ids;
-using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Events;
-using CryBits.Gameplay.Shared.Spells;
+using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Gathering;
 using CryBits.Rendering.Views;
-using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
@@ -384,6 +385,12 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         if (job.IsWorking && Content.Definitions.Recipes.TryGet(job.Recipe, out var making))
         {
             text.AppendLine(CultureInfo.InvariantCulture, $"making {Text(making.Name)}: {job.Remaining} left");
+        }
+
+        if (player.Screens.Game.Gathering.Job is { IsWorking: true } gathering
+            && Content.Definitions.GatheringSpots.TryGet(gathering.Spot, out var spot))
+        {
+            text.AppendLine(CultureInfo.InvariantCulture, $"gathering at {Text(spot.Name)}");
         }
 
         return text.ToString().TrimEnd();

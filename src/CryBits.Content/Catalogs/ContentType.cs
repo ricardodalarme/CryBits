@@ -54,6 +54,7 @@ public abstract class ContentType
         Engine<ChatChannelDefinition>(),
         Engine<CraftingStationDefinition>(),
         Engine<RecipeDefinition>(),
+        Engine<GatheringDefinition>(),
     ];
 
     /// <summary>The record one definition of the type is.</summary>

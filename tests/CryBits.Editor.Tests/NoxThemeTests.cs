@@ -1,11 +1,11 @@
+using CryBits.Content.Pipeline.Session;
+using CryBits.Content.Definitions;
+using CryBits.Content.Catalogs;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Headless;
 using Avalonia.Logging;
 using Avalonia.VisualTree;
-using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
-using CryBits.Content.Pipeline.Session;
 using CryBits.Editor.Composition;
 using CryBits.Editor.Panels.Definitions;
 using CryBits.Editor.Panels.Maps;
@@ -151,7 +151,7 @@ public sealed partial class NoxThemeTests
                 Avalonia.Automation.AutomationProperties.GetName(control),
                 "Definition kinds",
                 StringComparison.Ordinal));
-        Assert.Equal(25, tabs.ItemCount);
+        Assert.Equal(26, tabs.ItemCount);
         var tabsOrigin = tabs.TranslatePoint(default, view)!.Value;
         foreach (var tab in tabs.Items.OfType<TabItem>())
         {

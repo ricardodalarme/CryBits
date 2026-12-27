@@ -16,8 +16,10 @@ using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Gathering;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Maps;
+using CryBits.Gameplay.Shared.Spells;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
@@ -38,7 +40,9 @@ namespace CryBits.Gameplay.Server.Crafting;
     Reads = [
         typeof(CraftingSession),
         typeof(CraftingJob),
+        typeof(GatheringJob),
         typeof(AttackState),
+        typeof(Casting),
         typeof(EquipmentState),
         typeof(InventoryState),
         typeof(Position),
@@ -46,7 +50,7 @@ namespace CryBits.Gameplay.Server.Crafting;
         typeof(VitalPools),
     ],
     Writes = [typeof(InventoryState), typeof(CraftingSession), typeof(CraftingJob)],
-    RunsAfter = ["rpg.shops", "rpg.dialogue", "rpg.events", "rpg.bank"],
+    RunsAfter = ["rpg.shops", "rpg.dialogue", "rpg.events", "rpg.bank", "rpg.gathering"],
     RunsBefore = ["rpg.effects"],
     Cadence = 1)]
 public sealed class CraftingSystem(
@@ -119,6 +123,12 @@ public sealed class CraftingSystem(
                 }
             }
 
+            var checks = commands.Get<PlayerCommand<CheckRecipes>>();
+            for (var index = 0; index < checks.Length; index++)
+            {
+                Check(context, checks[index].Actor);
+            }
+
             var crafts = commands.Get<PlayerCommand<CraftRecipe>>();
             for (var index = 0; index < crafts.Length; index++)
             {
@@ -177,6 +187,12 @@ public sealed class CraftingSystem(
             return;
         }
 
+        if (world.Has<GatheringJob>(actor) && world.Read<GatheringJob>(actor).IsWorking)
+        {
+            Reject(context, actor, sequence, CommandRejectionReason.Occupied);
+            return;
+        }
+
         // A new request replaces what was being made: nothing of that one was taken yet.
         Stop(world, actor);
         if (Plan(context, actor, sequence, recipe, out _, out _) is { } refusal)
@@ -205,11 +221,37 @@ public sealed class CraftingSystem(
     private void Continue(in SystemContext context, EntityHandle actor, CraftingJob job)
     {
         var world = context.World;
-        if (Away(world, actor)
-            || !TryFind(context, actor, job.Recipe, out var recipe)
-            || world.Read<Position>(actor) is var position && (position.Map != job.Map || position.World != job.At)
-            || (world.Has<AttackState>(actor) && world.Read<AttackState>(actor).LastHitTick > job.StartTick))
+        if (Away(world, actor))
         {
+            Stop(world, actor);
+            return;
+        }
+
+        var position = world.Read<Position>(actor);
+        CommandRejectionReason? interrupted = position.Map != job.Map || position.World != job.At
+            ? CommandRejectionReason.Moved
+            // Damage over time lands after this system, so a hit of the starting tick counts.
+            : world.Has<AttackState>(actor) && world.Read<AttackState>(actor).LastHitTick >= job.StartTick
+                ? CommandRejectionReason.Attacked
+                : null;
+        if (interrupted is { } why)
+        {
+            Reject(context, actor, 0, why);
+            Stop(world, actor);
+            return;
+        }
+
+        if (!TryFind(context, actor, job.Recipe, out var recipe))
+        {
+            Stop(world, actor);
+            return;
+        }
+
+        // Swinging at something or preparing a spell ends the run.
+        if ((world.Has<AttackState>(actor) && world.Read<AttackState>(actor).LastSwingTick >= job.StartTick)
+            || (world.Has<Casting>(actor) && world.Read<Casting>(actor).IsCasting))
+        {
+            Reject(context, actor, 0, CommandRejectionReason.Occupied);
             Stop(world, actor);
             return;
         }
@@ -244,6 +286,38 @@ public sealed class CraftingSystem(
                 || (world.Has<CraftingSession>(actor) && world.Read<CraftingSession>(actor).Station == station));
     }
 
+    private ConditionResult Meets(in SystemContext context, EntityHandle actor, uint salt, RecipeDefinition recipe)
+    {
+        var conditions = new ConditionContext(
+            context.World,
+            context.Content,
+            actor,
+            variables: variables,
+            parties: parties,
+            random: ConditionRandom.For(context, actor, salt),
+            tick: context.Tick,
+            day: day);
+        return ConditionEvaluator.EvaluateAll(in conditions, recipe.Conditions);
+    }
+
+    // Tells the player which of the recipes within reach they may make, so the window can say so.
+    private void Check(in SystemContext context, EntityHandle actor)
+    {
+        if (!context.World.Entities.IsAlive(actor))
+        {
+            return;
+        }
+
+        foreach (var recipe in context.Content.Definitions.Recipes.All)
+        {
+            if (!recipe.Conditions.IsDefaultOrEmpty && TryFind(context, actor, recipe.Id, out _))
+            {
+                context.Events?.Emit(new RecipeCheckedEvent(
+                    actor, recipe.Id, Meets(context, actor, 0, recipe).Passed, context.Tick.Tick));
+            }
+        }
+    }
+
     // What the bag would be after one attempt, whichever way it goes, or why there can be none.
     private CommandRejectionReason? Plan(
         in SystemContext context,
@@ -261,16 +335,7 @@ public sealed class CraftingSystem(
 
         if (!recipe.Conditions.IsDefaultOrEmpty)
         {
-            var conditions = new ConditionContext(
-                world,
-                context.Content,
-                actor,
-                variables: variables,
-                parties: parties,
-                random: ConditionRandom.For(context, actor, salt),
-                tick: context.Tick,
-                day: day);
-            var allowed = ConditionEvaluator.EvaluateAll(in conditions, recipe.Conditions);
+            var allowed = Meets(context, actor, salt, recipe);
             if (!allowed.Passed)
             {
                 ConditionRandom.Explain(context, actor, allowed.FailureReason);

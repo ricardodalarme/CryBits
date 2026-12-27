@@ -13,6 +13,9 @@ public sealed class CraftingClient : IClientModule
             ClientEvent.CraftingOpened((ulong)opened.Tick.Value, events.KeyOf(opened.Entity), opened.Station)))
         .HandleEvent<CraftingClosedEvent>(static (closed, events) => events.Publish(
             ClientEvent.CraftingClosed((ulong)closed.Tick.Value, events.KeyOf(closed.Entity))))
+        .HandleEvent<RecipeCheckedEvent>(static (checkedRecipe, events) => events.Publish(
+            ClientEvent.RecipeChecked(
+                (ulong)checkedRecipe.Tick.Value, events.KeyOf(checkedRecipe.Entity), checkedRecipe.Recipe, checkedRecipe.Allowed)))
         .HandleEvent<CraftFailedEvent>(static (failed, events) => events.Publish(
             ClientEvent.CraftFailed((ulong)failed.Tick.Value, events.KeyOf(failed.Entity), failed.Recipe)))
         .HandleEvent<ItemCraftedEvent>(static (made, events) => events.Publish(

@@ -322,6 +322,39 @@ public sealed class CraftingTests
             journal.Facts.Select(static fact => (fact.Item, fact.Reason)).OrderBy(static fact => fact.Item == InventoryTestKit.Plate));
     }
 
+    /// <summary>A hit that lands after crafting ran, in the tick a run started, still ends it.</summary>
+    [Fact]
+    public void A_hit_in_the_starting_tick_ends_a_run()
+    {
+        var (zone, player) = AtForge(InventoryTestKit.Inventory((InventoryTestKit.Rock, 2)));
+        Send(zone, player, 2, InventoryTestKit.SlowPlate, count: 2);
+        Run(zone, 2, 2);
+        var attack = zone.World.Read<AttackState>(player);
+        using (var write = zone.World.Write<AttackState>(player))
+        {
+            write.Value = attack with { LastHitTick = 2 };
+        }
+
+        Run(zone, 3, 3);
+
+        Assert.False(zone.World.Read<CraftingJob>(player).IsWorking);
+        Assert.Equal(CommandRejectionReason.Attacked, Refusal(zone));
+        Assert.Equal((2, 0), Held(zone, player));
+    }
+
+    /// <summary>The server says which recipes with requirements the player may make.</summary>
+    [Fact]
+    public void Asking_tells_whether_requirements_are_met()
+    {
+        var (zone, player) = AtForge(InventoryTestKit.Inventory());
+
+        zone.AddCommand(new PlayerCommand<CheckRecipes>(player, 2, default));
+        zone.RunPhase(SystemPhase.Simulation, 2);
+
+        var told = Assert.Single(zone.Events<RecipeCheckedEvent>().ToArray());
+        Assert.Equal((InventoryTestKit.ExpertPlate, false), (told.Recipe, told.Allowed));
+    }
+
     private sealed class Journal : IItemHistoryJournal
     {
         public List<ItemHistoryFact> Facts { get; } = [];

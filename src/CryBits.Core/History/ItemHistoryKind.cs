@@ -54,4 +54,7 @@ public enum ItemHistoryReason : byte
 
     /// <summary>Materials used and results made by crafting.</summary>
     Crafting = 12,
+
+    /// <summary>Items gathered from a spot.</summary>
+    Gathering = 13,
 }

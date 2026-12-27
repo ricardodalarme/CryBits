@@ -30,6 +30,16 @@
           "weight": 1
         }
       ]
+    },
+    {
+      "id": "10070000-0000-4000-8000-000000000003",
+      "name": "loot.bone_pile.name",
+      "entries": [
+        {
+          "item": "999f43ea-f03a-56e1-8edf-df6fa5b226d6",
+          "chancePerMille": 200
+        }
+      ]
     }
   ]
 }

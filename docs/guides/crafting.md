@@ -29,7 +29,8 @@ A game without recipes and crafting places shows nothing of this.
 Talk to the crafting place, or press **H** anywhere for the recipes that need no place. Click a
 recipe to choose it, then click it again or press **Make**. **-** and **+** set how many to make; they
 are made one after another, with a progress bar, and **Stop** ends the run. Moving, being hit,
-closing the window or losing the connection ends it too. The window lists each material and tool with
+closing the window or losing the connection ends it too, and the game says why when you moved or were
+hit. A recipe whose requirement you do not meet is marked and cannot be made. The window lists each material and tool with
 what the player has, and says which are missing. It closes when the player walks away from the place.
 
 ## Nothing is lost
@@ -37,6 +38,17 @@ what the player has, and says which are missing. It closes when the player walks
 Each item made takes its materials and gives its results in one step, when its time is up. If the
 materials are not all there, or the results do not fit in the bag, nothing is taken. An interrupted run
 keeps what is already made and every material not yet used.
+
+## Gathering
+
+In the editor, open **Gathering spots** and add one: what it gives, how long it takes, an optional
+tool and requirement, how often it can be gathered and when it is back, and a picture for when it is
+empty. Then give an NPC the spot in its **Gathering spot** field and place it on a map.
+
+Players talk to it. A bar shows the time, and the items arrive when it is full, until the spot is
+empty or they move or are hit. One player gathers from a spot at a time: whoever started first.
+Another is told it is in use. A full bag takes nothing and does not wear the spot. Whether a spot is
+empty is not saved: after a server restart every spot is full again.
 
 ## Scripts and modules
 

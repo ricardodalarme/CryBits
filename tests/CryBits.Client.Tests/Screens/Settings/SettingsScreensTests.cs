@@ -1,6 +1,6 @@
+using CryBits.Client.Party;
 using CryBits.Client.Game;
 using CryBits.Client.Input;
-using CryBits.Client.Party;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
 using CryBits.Client.Screens.Hud;

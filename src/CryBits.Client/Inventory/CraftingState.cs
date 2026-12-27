@@ -9,6 +9,7 @@ namespace CryBits.Client.Inventory;
 /// <summary>The crafting place the player has open, and what they are making.</summary>
 public sealed class CraftingState(ScreenContext context) : ScreenPart(context)
 {
+    private readonly HashSet<ContentId<RecipeDefinition>> _locked = [];
     private ContentId<CraftingStationDefinition>? _station;
 
     /// <summary>The open crafting place, or <see langword="null"/> when none is open.</summary>
@@ -27,6 +28,13 @@ public sealed class CraftingState(ScreenContext context) : ScreenPart(context)
 
     /// <summary>What the server says is being made; empty when nothing is.</summary>
     public CraftingJob Job => Context.Self?.Get<CraftingJob>() ?? default;
+
+    /// <summary>Whether the server said the player does not meet what a recipe requires.</summary>
+    public bool IsLocked(ContentId<RecipeDefinition> recipe) => _locked.Contains(recipe);
+
+    /// <summary>Asks the server which recipes within reach the player may make.</summary>
+    public void Check() =>
+        _ = Context.Requests.Run(async () => await Context.Session.Commands.SendModuleCommandAsync(new CheckRecipes()));
 
     /// <summary>Closes the window and tells the server, which also stops what is being made.</summary>
     public void Leave()
@@ -53,14 +61,24 @@ public sealed class CraftingState(ScreenContext context) : ScreenPart(context)
 
         switch (raised)
         {
+            case RecipeCheckedRaised:
+                _ = raised.Allowed ? _locked.Remove(raised.RecipeId) : _locked.Add(raised.RecipeId);
+                Context.Changed();
+                break;
+            // Making something or gaining a level can change what is allowed.
+            case LevelUpRaised when Current is not null:
+                Check();
+                break;
             case CraftingOpenedRaised:
                 Current = raised.StationId;
+                Check();
                 break;
             case CraftingClosedRaised:
                 Current = null;
                 break;
             case CraftedRaised when Context.Content.Definitions.Recipes.TryGet(raised.RecipeId, out var recipe):
                 Context.Log.Add(Context.Texts.Format("ui.crafting.made", "You made {0}.", Context.Texts.Text(recipe.Name)));
+                Check();
                 break;
             case CraftFailedRaised when Context.Content.Definitions.Recipes.TryGet(raised.RecipeId, out var recipe):
                 Context.Log.Add(Context.Texts.Format("ui.crafting.failed", "{0} did not work.", Context.Texts.Text(recipe.Name)));

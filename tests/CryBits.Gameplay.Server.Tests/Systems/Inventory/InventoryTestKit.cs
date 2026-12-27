@@ -1,48 +1,50 @@
-using CryBits.Content.Assets;
-using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
-using CryBits.Content.Localization;
-using CryBits.Content.Rules;
-using CryBits.Contracts.Movement;
-using CryBits.Core.Collections;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
-using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Bank;
+using CryBits.Gameplay.Shared.Bank;
+using CryBits.Gameplay.Server.Registration;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Dialogues;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Hotbar;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Contracts.Movement;
+using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Server.Chat;
 using CryBits.Gameplay.Server.Combat;
-using CryBits.Gameplay.Server.Crafting;
 using CryBits.Gameplay.Server.Death;
 using CryBits.Gameplay.Server.Dialogues;
-using CryBits.Gameplay.Server.Effects;
 using CryBits.Gameplay.Server.Equipment;
 using CryBits.Gameplay.Server.Hotbar;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Progression;
-using CryBits.Gameplay.Server.Registration;
 using CryBits.Gameplay.Server.Shops;
-using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Server.Vitals;
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Bank;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.Crafting;
-using CryBits.Gameplay.Shared.Dialogues;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Hotbar;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Quests;
-using CryBits.Gameplay.Shared.Shops;
-using CryBits.Gameplay.Shared.Spawning;
-using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Content.Assets;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Content.Rules;
+using CryBits.Core.Collections;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Crafting;
+using CryBits.Gameplay.Server.Gathering;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
+using CryBits.Gameplay.Server.Effects;
+using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Simulation.Zones;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Crafting;
+using CryBits.Gameplay.Shared.Gathering;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Inventory;
 
@@ -135,6 +137,26 @@ internal static class InventoryTestKit
     /// <summary>The NPC that names <see cref="Forge"/>.</summary>
     internal static readonly ContentId<NpcDefinition> Smith =
         new(Guid.Parse("30000000-0000-4000-8000-000000000003"));
+
+    /// <summary>One rock every three ticks, twice, then empty for a second.</summary>
+    internal static readonly ContentId<GatheringDefinition> RockVein =
+        new(Guid.Parse("52000000-0000-4000-8000-000000000001"));
+
+    /// <summary>The same, with a sword at hand.</summary>
+    internal static readonly ContentId<GatheringDefinition> HardVein =
+        new(Guid.Parse("52000000-0000-4000-8000-000000000002"));
+
+    /// <summary>Always one gold.</summary>
+    internal static readonly ContentId<LootTableDefinition> VeinFinds =
+        new(Guid.Parse("52000000-0000-4000-8000-000000000003"));
+
+    /// <summary>The NPC that is a <see cref="RockVein"/>.</summary>
+    internal static readonly ContentId<NpcDefinition> Vein =
+        new(Guid.Parse("30000000-0000-4000-8000-000000000004"));
+
+    /// <summary>The NPC that is a <see cref="HardVein"/>.</summary>
+    internal static readonly ContentId<NpcDefinition> Seam =
+        new(Guid.Parse("30000000-0000-4000-8000-000000000005"));
 
     /// <summary>The merchant NPC that names <see cref="Market"/>.</summary>
     internal static readonly ContentId<NpcDefinition> Merchant =
@@ -391,6 +413,8 @@ internal static class InventoryTestKit
                 RespawnSeconds = 0,
                 Station = Forge,
             },
+            Spot(Vein, RockVein),
+            Spot(Seam, HardVein),
         ]);
 
         return new ContentSnapshot(
@@ -414,6 +438,20 @@ internal static class InventoryTestKit
                         BuyableTabs = 1,
                         TabPrice = 10,
                     },
+                ]),
+                LootTables = new DefinitionCatalog<LootTableDefinition>(
+                [
+                    new LootTableDefinition
+                    {
+                        Id = VeinFinds,
+                        Name = new LocalizationKey("loot.finds.name"),
+                        Entries = [new LootTableEntry { Item = Gold, ChancePerMille = 1000 }],
+                    },
+                ]),
+                GatheringSpots = new DefinitionCatalog<GatheringDefinition>(
+                [
+                    OneRockSpot(RockVein),
+                    OneRockSpot(HardVein) with { Tool = Sword, Loot = VeinFinds },
                 ]),
                 CraftingStations = new DefinitionCatalog<CraftingStationDefinition>(
                 [
@@ -449,6 +487,32 @@ internal static class InventoryTestKit
             rules ?? Rules(),
             LocalizationSet.Empty);
     }
+
+    private static NpcDefinition Spot(ContentId<NpcDefinition> id, ContentId<GatheringDefinition> spot) => new()
+    {
+        Id = id,
+        Name = new LocalizationKey("npc.plain.name"),
+        Sprite = CoreSystemTestKit.Asset,
+        Behavior = NpcBehavior.Idle,
+        Stats = new StatBlock(1, 1, 1, 1, 1),
+        Vitals = new Content.Definitions.Vitals(10, 0, 10, 0),
+        AggroRangeTiles = 0,
+        MovementSpeed = 0,
+        ExperienceReward = 0,
+        RespawnSeconds = 0,
+        Unattackable = true,
+        Gathering = spot,
+    };
+
+    private static GatheringDefinition OneRockSpot(ContentId<GatheringDefinition> id) => new()
+    {
+        Id = id,
+        Name = new LocalizationKey("gathering.vein.name"),
+        Ticks = 3,
+        Results = [new RecipeItem { Item = Rock }],
+        Uses = 2,
+        BackSeconds = 1,
+    };
 
     private static RecipeDefinition OneRock(ContentId<RecipeDefinition> id) => new()
     {
@@ -563,6 +627,7 @@ internal sealed class InventoryZone
             new EquipmentSystem(reservations),
             new ShopSystem(reservations, history),
             new DialogueSystem(reservations, history),
+            new GatheringSystem(reservations, history),
             new ChatSystem(),
             new EventsStandIn(),
             new BankSystem(Banks),
@@ -649,6 +714,7 @@ internal sealed class InventoryZone
         World.Add(handle, default(DialogueSession));
         World.Add(handle, default(BankSession));
         World.Add(handle, default(CraftingSession)); World.Add(handle, default(CraftingJob));
+        World.Add(handle, default(GatheringJob));
         World.Add(handle, default(QuestLog));
         World.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));

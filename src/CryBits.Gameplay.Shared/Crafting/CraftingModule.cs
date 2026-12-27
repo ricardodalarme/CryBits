@@ -12,10 +12,12 @@ public sealed class CraftingModule : IGameModule
         game
             .AddCommand<CraftRecipe>()
             .AddCommand<StopCrafting>()
+            .AddCommand<CheckRecipes>()
             .AddCommand<CloseCrafting>()
             .AddEvent<CraftingOpenedEvent>()
             .AddEvent<CraftingClosedEvent>()
             .AddEvent<ItemCraftedEvent>()
-            .AddEvent<CraftFailedEvent>();
+            .AddEvent<CraftFailedEvent>()
+            .AddEvent<RecipeCheckedEvent>();
     }
 }

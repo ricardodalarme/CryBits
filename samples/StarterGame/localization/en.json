@@ -871,6 +871,23 @@
     "ui.crafting.chance": "Chance {0}%, materials lost on failure",
     "ui.crafting.chance_keep": "Chance {0}%, materials kept on failure",
     "ui.refusal.missing_tool": "You do not have the tool for that.",
-    "ui.refusal.missing_ingredients": "You do not have the materials for that."
+    "ui.refusal.missing_ingredients": "You do not have the materials for that.",
+    "gathering.bone_pile.name": "Old bones",
+    "gathering.bone_pile.description": "Bones picked clean long ago.",
+    "gathering.spider_nest.name": "Spider nest",
+    "gathering.spider_nest.description": "Fangs stick out of the webbing. A dagger cuts them loose.",
+    "npc.bone_pile.name": "Old bones",
+    "npc.bone_pile.description": "Talk to it to gather.",
+    "npc.spider_nest.name": "Spider nest",
+    "npc.spider_nest.description": "Talk to it with a dagger to gather.",
+    "loot.bone_pile.name": "Bone pile finds",
+    "ui.gathering.got": "You got {0} x{1}.",
+    "ui.gathering.nothing": "You found nothing this time.",
+    "ui.refusal.spot_empty": "There is nothing left here yet.",
+    "ui.refusal.spot_in_use": "Someone else is using that.",
+    "ui.refusal.occupied": "You are doing something else now.",
+    "ui.refusal.moved": "You moved, so you stopped.",
+    "ui.refusal.attacked": "You were hit, so you stopped.",
+    "ui.crafting.locked": "You do not meet the requirements (missing)"
   }
 }

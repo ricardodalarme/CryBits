@@ -33,7 +33,6 @@ public sealed class ReadyObjectTests : IDisposable
     [InlineData(ReadyObjectKind.RespawnShrine)]
     [InlineData(ReadyObjectKind.Pickup)]
     [InlineData(ReadyObjectKind.PressurePlate)]
-    [InlineData(ReadyObjectKind.GatheringSpot)]
     [InlineData(ReadyObjectKind.QuestBoard)]
     [InlineData(ReadyObjectKind.MonsterGate)]
     [InlineData(ReadyObjectKind.Ladder)]
@@ -72,6 +71,45 @@ public sealed class ReadyObjectTests : IDisposable
 
         Assert.Equal(events, Events());
         Assert.Equal(placed, Placed());
+        Assert.Equal(textKeys, LocalizationEntryCount());
+    }
+
+    [Fact]
+    public async Task A_gathering_spot_is_placed_as_a_spot_and_removed_without_leaving_anything()
+    {
+        var snapshot = EditorProjects.Open(_game).Snapshot;
+        var (npcs, spots) = (snapshot.Definitions.Npcs.Count, snapshot.Definitions.GatheringSpots.Count);
+        var warnings = ContentValidator.Validate(snapshot).Diagnostics.Count;
+        var textKeys = LocalizationEntryCount();
+        var tile = new TilePosition(2, 2);
+        var form = new ReadyObject(ReadyObjectKind.GatheringSpot)
+        {
+            Item = snapshot.Definitions.Items.Items[0].Id,
+            Amount = 2,
+            Seconds = 15,
+            Text = "Berry bush",
+            Picture = snapshot.Definitions.Npcs.Items[0].Sprite,
+        };
+
+        await Save(content =>
+        {
+            var (edits, problem) = ReadyObjects.Place(content, content.Maps.Items[0].Definition, tile, form);
+            Assert.Null(problem);
+            return edits;
+        });
+
+        var placed = EditorProjects.Open(_game).Snapshot;
+        var npc = ReadyObjects.GatheringSpotAt(placed, placed.Maps.Items[0].Definition, tile);
+        Assert.NotNull(npc);
+        var spot = placed.Definitions.GatheringSpots.Get(npc.Gathering!.Value);
+        Assert.Equal((form.Item, 2, 15), (spot.Results[0].Item, spot.Results[0].Amount, spot.BackSeconds));
+        Assert.Equal(warnings, ContentValidator.Validate(placed).Diagnostics.Count);
+
+        await Save(content => ReadyObjects.Remove(content, content.Maps.Items[0].Definition, tile));
+
+        var removed = EditorProjects.Open(_game).Snapshot;
+        Assert.Equal((npcs, spots), (removed.Definitions.Npcs.Count, removed.Definitions.GatheringSpots.Count));
+        Assert.Null(ReadyObjects.GatheringSpotAt(removed, removed.Maps.Items[0].Definition, tile));
         Assert.Equal(textKeys, LocalizationEntryCount());
     }
 

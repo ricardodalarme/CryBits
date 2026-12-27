@@ -30,6 +30,10 @@ public readonly partial record struct CraftRecipe(ContentId<RecipeDefinition> Re
 [Command("rpg.craft_stop")]
 public readonly partial record struct StopCrafting;
 
+/// <summary>Ask which of the recipes within reach may be made, answered by a <see cref="RecipeCheckedEvent"/> each.</summary>
+[Command("rpg.craft_check")]
+public readonly partial record struct CheckRecipes;
+
 /// <summary>Leave the open crafting place.</summary>
 [Command("rpg.craft_close")]
 public readonly partial record struct CloseCrafting;

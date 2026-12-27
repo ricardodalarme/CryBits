@@ -1,7 +1,7 @@
+using System.Collections.Immutable;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using System.Collections.Immutable;
 
 namespace CryBits.Content.Definitions;
 

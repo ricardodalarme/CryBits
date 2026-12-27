@@ -1,20 +1,20 @@
+using CryBits.Core.Time;
+using CryBits.Content.Pipeline.Session;
+using System.Collections.Immutable;
+using System.Collections.ObjectModel;
+using System.Text.RegularExpressions;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Core.Time;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Panels.Text;
 using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
-using System.Collections.Immutable;
-using System.Collections.ObjectModel;
-using System.Text.RegularExpressions;
 
 namespace CryBits.Editor.Panels.Definitions;
 

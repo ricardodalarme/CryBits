@@ -1,5 +1,5 @@
-using CryBits.Contracts.Common;
 using System.Text.Json;
+using CryBits.Contracts.Common;
 
 namespace CryBits.Client.Screens.Shared;
 
@@ -57,6 +57,11 @@ public static class Refusals
         CommandRejectionReason.GestureLocked => "You have not earned that gesture yet.",
         CommandRejectionReason.MissingIngredients => "You do not have the materials for that.",
         CommandRejectionReason.MissingTool => "You do not have the tool for that.",
+        CommandRejectionReason.Moved => "You moved, so you stopped.",
+        CommandRejectionReason.Attacked => "You were hit, so you stopped.",
+        CommandRejectionReason.Occupied => "You are doing something else now.",
+        CommandRejectionReason.SpotEmpty => "There is nothing left here yet.",
+        CommandRejectionReason.SpotInUse => "Someone else is using that.",
         _ => null,
     };
 }
