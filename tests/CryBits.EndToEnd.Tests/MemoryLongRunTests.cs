@@ -64,7 +64,7 @@ public sealed class MemoryLongRunTests
                     "type password123", "click Confirm", "type password123", "key Enter", "screen Login",
                     "click Username", "type longrun1", "click Password", "type password123", "key Enter",
                     "screen Characters", "click CharacterName", "type Longrun", "click CreateButton",
-                    "expect CharacterList Longrun", "click PlayButton", "screen Hud",
+                    "screen Hud",
                 ])
             {
                 await StepAsync(client, step, ct);

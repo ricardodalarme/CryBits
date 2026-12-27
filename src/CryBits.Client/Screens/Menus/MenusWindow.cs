@@ -74,6 +74,9 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
     /// <summary>The name typed for a new character.</summary>
     public Func<string> NewCharacterName { get; set; } = () => string.Empty;
 
+    /// <summary>Empties the name box of the character screen once its name has been used.</summary>
+    public Action ClearNewCharacterName { get; set; } = () => { };
+
     private enum NewAccountProblem : byte
     {
         None,
@@ -208,6 +211,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         else if (screen == nameof(ClientScreen.Characters))
         {
             NewCharacterName = () => ui.TextBox("CharacterName").Text ?? string.Empty;
+            ClearNewCharacterName = () => ui.TextBox("CharacterName").Text = string.Empty;
             ShowPreview(ui);
         }
     }
@@ -607,13 +611,18 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
                 name,
                 _picker.Class?.Id.Value ?? Guid.Empty,
                 _picker.Look?.Id.Value ?? Guid.Empty);
-            Status = result.Succeeded
-                ? Context.Texts.Format("ui.characters.ready", "{0} is ready. Press Play.", name)
-                : result.Error!;
-            await RefreshCharactersAsync();
-            if (result.Succeeded)
+            if (!result.Succeeded)
             {
-                _character = Math.Max(0, _characters.ToList().FindIndex(c => c.Name == name));
+                Status = result.Error!;
+                return;
+            }
+
+            ClearNewCharacterName();
+            await RefreshCharactersAsync();
+            _character = Math.Max(0, _characters.ToList().FindIndex(c => c.Name == name));
+            if (_characters.ElementAtOrDefault(_character) is { } created)
+            {
+                await EnterWorldAsync(created);
             }
         });
     }
@@ -701,6 +710,11 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
             return;
         }
 
+        await EnterWorldAsync(chosen);
+    });
+
+    private async Task EnterWorldAsync(AccountCharacter chosen)
+    {
         // Before asking: what the server tells on entry belongs to the new game.
         Context.NewGame();
         Status = Context.Texts.Local("ui.login.entering_world", "Entering the world...");
@@ -713,7 +727,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
 
         Status = string.Empty;
         Screen = ClientScreen.Hud;
-    });
+    }
 
     private void Run(Func<Task> work)
     {

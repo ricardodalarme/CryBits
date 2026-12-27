@@ -320,7 +320,6 @@
     "ui.characters.class_stats": "Health {0}   Mana {1}",
     "ui.characters.unknown_class": "Adventurer",
     "ui.characters.name_too_short": "A character name needs 3 or more letters or digits.",
-    "ui.characters.ready": "{0} is ready. Press Play.",
     "ui.characters.none_to_delete": "There is no character to delete.",
     "ui.characters.confirm_delete": "Press Delete again to delete {0} for good.",
     "ui.characters.deleted": "{0} was deleted.",

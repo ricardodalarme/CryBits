@@ -651,7 +651,7 @@ public sealed class EditorPlayService : IEditorPlayService
             "click CharacterName",
             "type " + _options.TestCharacter,
             "click CreateButton",
-            "expect CharacterList " + _options.TestCharacter,
+            "screen Hud",
             "quit",
             string.Empty,
         ]);

@@ -366,6 +366,38 @@ public sealed partial class OnlineTwoPlayerTests
     }
 
     [Fact]
+    public async Task A_new_character_enters_the_world_at_once_and_a_refused_one_stays_on_the_screen()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using Server server = await Server.StartAsync(ct);
+        await using (LiveClientSession setup = server.Client())
+        {
+            await JoinAsync(setup, "first_owner", "Alice", ct);
+            AssertOk(await setup.DisconnectAsync(ct));
+        }
+
+        await using LiveClientSession client = server.Client();
+        AssertOk(await client.Accounts.RegisterAsync("creator", "password-1", ct));
+        ScreenList screens = Screens(client);
+        screens.Get<MenusWindow>().LogIn("creator", "password-1");
+        await PumpUntilAsync(screens, () => screens.Screen == ClientScreen.Characters, ct);
+
+        var cleared = 0;
+        screens.Get<MenusWindow>().ClearNewCharacterName = () => cleared++;
+        screens.Get<MenusWindow>().NewCharacterName = () => "Alice";
+        screens.Bindings.Actions["client.create_character"]();
+        var refusedFrom = screens.Get<MenusWindow>().Status;
+        await PumpUntilAsync(screens, () => screens.Get<MenusWindow>().Status != refusedFrom, ct);
+        Assert.Equal(ClientScreen.Characters, screens.Screen);
+        Assert.Equal(0, cleared);
+
+        screens.Get<MenusWindow>().NewCharacterName = () => "Carla";
+        screens.Bindings.Actions["client.create_character"]();
+        await PumpUntilAsync(screens, () => screens.Screen == ClientScreen.Hud, ct);
+        Assert.Equal(1, cleared);
+    }
+
+    [Fact]
     public async Task A_one_time_gift_stays_taken_after_a_relog_and_a_restart()
     {
         CancellationToken ct = TestContext.Current.CancellationToken;

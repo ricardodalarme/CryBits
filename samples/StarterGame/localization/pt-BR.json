@@ -321,7 +321,6 @@
     "ui.characters.class_stats": "Vida {0}   Mana {1}",
     "ui.characters.unknown_class": "Aventureiro",
     "ui.characters.name_too_short": "O nome do personagem precisa de 3 ou mais letras ou dígitos.",
-    "ui.characters.ready": "{0} está pronto. Pressione Jogar.",
     "ui.characters.none_to_delete": "Não há personagem para excluir.",
     "ui.characters.confirm_delete": "Pressione Excluir novamente para excluir {0} de vez.",
     "ui.characters.deleted": "{0} foi excluído.",

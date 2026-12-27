@@ -12,8 +12,6 @@ screen Characters
 click CharacterName
 type Hero{id}
 click CreateButton
-expect CharacterList Hero
-click PlayButton
 screen Hud
 wait 1
 key I
