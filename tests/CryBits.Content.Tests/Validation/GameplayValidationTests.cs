@@ -1,10 +1,10 @@
 using CryBits.Content.Catalogs;
-using CryBits.Content.Localization;
-using CryBits.Core.Ids;
 using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
 using CryBits.Content.Rules;
 using CryBits.Content.Validation;
 using CryBits.Core.Diagnostics;
+using CryBits.Core.Ids;
 
 namespace CryBits.Content.Tests.Validation;
 
@@ -82,6 +82,26 @@ public sealed class GameplayValidationTests
             ValidationCodes.InvalidMaxStack,
             DiagnosticSeverity.Error,
             FormattableString.Invariant($"item/{ValidationTestData.ItemId.Value:D}"));
+    }
+
+    /// <summary>A recipe that gives back more of what it uses is a warning, not an error.</summary>
+    [Theory]
+    [InlineData(1, false)]
+    [InlineData(3, true)]
+    public void A_recipe_that_multiplies_its_own_material_is_warned_about(int made, bool warned)
+    {
+        var recipe = new RecipeDefinition
+        {
+            Id = new(Guid.Parse("51000000-0000-4000-8000-000000000001")),
+            Name = ValidationTestData.FirstMapNameKey,
+            Ingredients = [new RecipeItem { Item = ValidationTestData.ItemId, Amount = 2 }],
+            Results = [new RecipeItem { Item = ValidationTestData.ItemId, Amount = made }],
+        };
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(recipes: [recipe]));
+
+        Assert.Equal(warned, report.Diagnostics.Any(static found => found.Code == ValidationCodes.RecipeMakesItsMaterial));
+        Assert.True(report.Diagnostics.All(static found => found.Severity != DiagnosticSeverity.Error));
     }
 
     /// <summary>A loot chance above 1000 per mille is rejected.</summary>

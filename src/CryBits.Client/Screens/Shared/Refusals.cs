@@ -1,5 +1,5 @@
-using System.Text.Json;
 using CryBits.Contracts.Common;
+using System.Text.Json;
 
 namespace CryBits.Client.Screens.Shared;
 
@@ -55,6 +55,8 @@ public static class Refusals
         CommandRejectionReason.BankFull => "The bank has no room for that.",
         CommandRejectionReason.BankBound => "That item stays with this character.",
         CommandRejectionReason.GestureLocked => "You have not earned that gesture yet.",
+        CommandRejectionReason.MissingIngredients => "You do not have the materials for that.",
+        CommandRejectionReason.MissingTool => "You do not have the tool for that.",
         _ => null,
     };
 }

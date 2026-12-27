@@ -32,6 +32,7 @@ public sealed partial class GumInterface
         "CharacterWindow",
         "ShopWindow",
         "BankWindow",
+        "CraftingWindow",
         "QuestLogWindow",
         "HotbarWindow",
         "PartyWindow",
@@ -1061,8 +1062,10 @@ public sealed partial class GumInterface
         {
             var (visual, bar, text) = bars[index];
             visual.Visible = index < entries.Count;
-            // One bar fills the list; more are paired so a game with several stays compact.
-            visual.Width = entries.Count > 1 ? (container.AbsoluteWidth - container.StackSpacing) / 2 : container.AbsoluteWidth;
+            // One bar fills the list; a list that wraps pairs more of them so a game with several stays compact.
+            visual.Width = entries.Count > 1 && container.WrapsChildren
+                ? (container.AbsoluteWidth - container.StackSpacing) / 2
+                : container.AbsoluteWidth;
             if (index < entries.Count && entries[index].Bar is { } fill)
             {
                 text.Text = entries[index].Text;

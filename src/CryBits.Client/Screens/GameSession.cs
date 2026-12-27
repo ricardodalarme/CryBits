@@ -1,5 +1,3 @@
-using CryBits.Contracts.Common;
-using CryBits.Core.Ids;
 using CryBits.Client.Combat;
 using CryBits.Client.Dialogues;
 using CryBits.Client.Inventory;
@@ -8,6 +6,8 @@ using CryBits.Client.Party;
 using CryBits.Client.Screens.Shared;
 using CryBits.Client.Shops;
 using CryBits.Client.Trade;
+using CryBits.Contracts.Common;
+using CryBits.Core.Ids;
 
 namespace CryBits.Client.Screens;
 
@@ -27,10 +27,13 @@ public sealed class GameSession
         Marks = new MapMarkBook(context, fogVersion);
         Shop = new ShopSession(context);
         Bank = new BankState(context);
+        Crafting = new CraftingState(context);
         Party = new PartyState(context, Names);
         Trade = new TradeState(context, Names);
         Dialogue = new DialogueState(context);
-        Parts = [Roster, Target, Combat, Marks, Shop, Bank, Party, Trade, Dialogue];
+        // What a trade holds is not there to craft with.
+        Crafting.IsOffered = slot => Trade.Offers.Any(offer => offer.InventorySlot == slot);
+        Parts = [Roster, Target, Combat, Marks, Shop, Bank, Crafting, Party, Trade, Dialogue];
     }
 
     /// <summary>What the chat box remembers.</summary>
@@ -60,6 +63,9 @@ public sealed class GameSession
 
     /// <summary>The open bank.</summary>
     public BankState Bank { get; }
+
+    /// <summary>The open crafting place.</summary>
+    public CraftingState Crafting { get; }
 
     /// <summary>The party window's roster, invitations and requests.</summary>
     public PartyState Party { get; }

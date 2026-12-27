@@ -52,6 +52,8 @@ public abstract class ContentType
         Engine<CutsceneDefinition>(),
         Engine<EmoteDefinition>(),
         Engine<ChatChannelDefinition>(),
+        Engine<CraftingStationDefinition>(),
+        Engine<RecipeDefinition>(),
     ];
 
     /// <summary>The record one definition of the type is.</summary>

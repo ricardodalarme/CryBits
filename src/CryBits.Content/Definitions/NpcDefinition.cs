@@ -1,7 +1,7 @@
-using System.ComponentModel;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using System.Collections.Immutable;
+using System.ComponentModel;
 
 namespace CryBits.Content.Definitions;
 
@@ -30,7 +30,7 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     [Browsable(false)]
     public bool IsLandmark =>
         Unattackable
-        || (Behavior != NpcBehavior.Aggressive && (Shop is not null || Bank is not null || Conversation is not null || Dialogue is not null));
+        || (Behavior != NpcBehavior.Aggressive && (Shop is not null || Bank is not null || Station is not null || Conversation is not null || Dialogue is not null));
 
     /// <summary>The title shown under the name, or <see langword="null"/> for none.</summary>
     [Form("Title", "A second line under the name, such as Blacksmith.", Group = "General")]
@@ -188,6 +188,10 @@ public sealed record NpcDefinition : Definition<NpcDefinition>
     /// <summary>The bank the NPC opens when talked to, or <see langword="null"/> when it keeps none.</summary>
     [Form("Bank", "The bank the NPC opens when talked to.", Group = "Rewards")]
     public ContentId<BankDefinition>? Bank { get; init; }
+
+    /// <summary>The crafting place the NPC offers when talked to, or <see langword="null"/> when it offers none.</summary>
+    [Form("Crafting place", "Talking to it opens crafting here, as for an anvil or a smith.", Group = "Rewards")]
+    public ContentId<CraftingStationDefinition>? Station { get; init; }
 
     /// <summary>The combat level of the NPC, used for level-difference experience scaling. Defaults to 1.</summary>
     [Form("Level", "Used when experience scales with the level difference to the player.", Group = "Rewards", Min = 1)]

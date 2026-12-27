@@ -15,7 +15,7 @@ partial class SqliteCryBitsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227052519_BankItemHistory";
+    public override string LastMigrationId => "20261227153841_CraftingItemHistory";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -446,7 +446,7 @@ partial class SqliteCryBitsDbContextModelSnapshot : ModelSnapshot
 
                         t.HasCheckConstraint("ck_item_history_kind", "\"Kind\" IN (0, 1, 2)");
 
-                        t.HasCheckConstraint("ck_item_history_reason", "\"Reason\" IN (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11)");
+                        t.HasCheckConstraint("ck_item_history_reason", "\"Reason\" IN (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12)");
 
                         t.HasCheckConstraint("ck_item_history_reference", "\"Reference\" >= 0");
 

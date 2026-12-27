@@ -1,51 +1,53 @@
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Content.Maps;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
+using CryBits.Contracts.Movement;
+using CryBits.Contracts.Movement.Free;
+using CryBits.Core.Collections;
+using CryBits.Core.Determinism;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Bank;
-using CryBits.Gameplay.Shared.Bank;
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Effects;
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Cutscenes;
+using CryBits.Gameplay.Server.Chat;
+using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Server.Crafting;
 using CryBits.Gameplay.Server.Cutscenes;
+using CryBits.Gameplay.Server.Effects;
+using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.History;
+using CryBits.Gameplay.Server.Inventory;
+using CryBits.Gameplay.Server.Movement;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Quests;
+using CryBits.Gameplay.Server.Requests;
+using CryBits.Gameplay.Server.Shops;
+using CryBits.Gameplay.Server.Variables;
+using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Bank;
+using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Chat;
-using CryBits.Contracts.Common;
+using CryBits.Gameplay.Shared.Crafting;
+using CryBits.Gameplay.Shared.Cutscenes;
+using CryBits.Gameplay.Shared.Effects;
 using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Events;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Maps;
-using CryBits.Contracts.Movement;
+using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Quests;
 using CryBits.Gameplay.Shared.Shops;
 using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Shared.Statuses;
-using CryBits.Gameplay.Server.Chat;
-using CryBits.Gameplay.Server.History;
-using CryBits.Gameplay.Server.Party;
-using CryBits.Gameplay.Server.Quests;
-using CryBits.Gameplay.Server.Shops;
-using CryBits.Contracts.Movement.Free;
-using CryBits.Core.Collections;
-using CryBits.Content.Localization;
+using CryBits.Gameplay.Shared.Vitals;
+using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Scheduling;
 using System.Collections.Immutable;
 using System.Globalization;
-using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
-using CryBits.Content.Maps;
-using CryBits.Gameplay.Shared.Events;
-using CryBits.Core.Determinism;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
-using CryBits.Gameplay.Server.Conditions;
-using CryBits.Simulation.Ecs;
-using CryBits.Gameplay.Server.Effects;
-using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Variables;
-using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Server.Formulas;
-using CryBits.Gameplay.Server.Inventory;
-using CryBits.Gameplay.Server.Movement;
-using CryBits.Gameplay.Server.Requests;
-using CryBits.Gameplay.Server.Vitals;
 
 namespace CryBits.Gameplay.Server.Events;
 
@@ -76,13 +78,14 @@ namespace CryBits.Gameplay.Server.Events;
         typeof(MovementState),
         typeof(ShopSession),
         typeof(BankSession),
+        typeof(CraftingSession),
         typeof(Appearance),
         typeof(NameStyle),
         typeof(TextValues),
         typeof(CutsceneWatch),
     ],
     Writes = [
-        typeof(EventViews), typeof(Position), typeof(ShopSession), typeof(BankSession), typeof(HiddenNpcs), typeof(QuestLog),
+        typeof(EventViews), typeof(Position), typeof(ShopSession), typeof(BankSession), typeof(CraftingSession), typeof(HiddenNpcs), typeof(QuestLog),
         typeof(InventoryState), typeof(Appearance), typeof(NameStyle), typeof(TextValues), typeof(CutsceneWatch),
     ],
     RunsAfter = ["rpg.map_area", "rpg.dialogue", "rpg.combat", "rpg.custom_vitals", "rpg.level_rewards"],
@@ -1448,6 +1451,10 @@ public sealed partial class EventSystem : IDescribedSystem
                     break;
                 case ShopCommand shop:
                     OpenShop(context, actor, shop);
+                    run = run with { Step = run.Step + 1 };
+                    break;
+                case CraftingCommand craft:
+                    CraftingSystem.Open(context.World, context.Content, actor, craft.Station);
                     run = run with { Step = run.Step + 1 };
                     break;
                 case BankCommand bank:

@@ -1,13 +1,13 @@
-using CryBits.Gameplay.Server.Bank;
-using CryBits.Gameplay.Shared.Bank;
-using CryBits.Contracts.Modules;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Server.Bank;
 using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Server.Crafting;
 using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Inventory;
@@ -19,7 +19,9 @@ using CryBits.Gameplay.Server.Statuses;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Events;
@@ -59,6 +61,7 @@ namespace CryBits.Gameplay.Server.Dialogues;
         typeof(ZoneTransfer),
         typeof(ShopSession),
         typeof(BankSession),
+        typeof(CraftingSession),
         typeof(ActiveStatuses),
         typeof(TextValues),
     ],
@@ -69,6 +72,7 @@ namespace CryBits.Gameplay.Server.Dialogues;
         typeof(InventoryState),
         typeof(ShopSession),
         typeof(BankSession),
+        typeof(CraftingSession),
     ],
     RunsAfter = ["rpg.shops"],
     RunsBefore = ["rpg.chat"],
@@ -195,6 +199,11 @@ public sealed class DialogueSystem : ISystem
                 <= (long)InteractionRange * InteractionRange)
         {
             opened |= BankSystem.Open(context.World, context.Content, actor, bank);
+        }
+
+        if (speaker.Station is { } station && !NpcSight.Apart(context.World, actor, npc))
+        {
+            opened |= CraftingSystem.Open(context.World, context.Content, actor, station);
         }
 
         if (speaker.Dialogue is not null)

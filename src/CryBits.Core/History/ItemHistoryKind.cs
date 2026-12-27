@@ -51,4 +51,7 @@ public enum ItemHistoryReason : byte
 
     /// <summary>Put into or taken out of a bank.</summary>
     Bank = 11,
+
+    /// <summary>Materials used and results made by crafting.</summary>
+    Crafting = 12,
 }

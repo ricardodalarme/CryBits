@@ -1,0 +1,54 @@
+{
+  "npcs": [
+    {
+      "id": "c4a70000-0000-4000-8000-000000000201",
+      "name": "npc.anvil.name",
+      "description": "npc.anvil.description",
+      "unattackable": true,
+      "sprite": "c4a70000-0000-4000-8000-0000000000a1",
+      "behavior": "idle",
+      "stats": {
+        "strength": 5,
+        "endurance": 20,
+        "intelligence": 10,
+        "agility": 3,
+        "will": 10
+      },
+      "vitals": {
+        "hp": 500,
+        "mp": 0,
+        "maxHp": 500,
+        "maxMp": 0
+      },
+      "aggroRangeTiles": 0,
+      "movementSpeed": 32,
+      "respawnSeconds": 5,
+      "station": "c4a70000-0000-4000-8000-000000000001"
+    },
+    {
+      "id": "c4a70000-0000-4000-8000-000000000202",
+      "name": "npc.alchemy_table.name",
+      "description": "npc.alchemy_table.description",
+      "unattackable": true,
+      "sprite": "c4a70000-0000-4000-8000-0000000000a2",
+      "behavior": "idle",
+      "stats": {
+        "strength": 5,
+        "endurance": 20,
+        "intelligence": 10,
+        "agility": 3,
+        "will": 10
+      },
+      "vitals": {
+        "hp": 500,
+        "mp": 0,
+        "maxHp": 500,
+        "maxMp": 0
+      },
+      "aggroRangeTiles": 0,
+      "movementSpeed": 32,
+      "respawnSeconds": 5,
+      "station": "c4a70000-0000-4000-8000-000000000002"
+    }
+  ]
+}

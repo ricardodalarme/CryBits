@@ -1,8 +1,8 @@
+using CryBits.Core.Collections;
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
 using System.Text.RegularExpressions;
-using CryBits.Core.Collections;
 
 namespace CryBits.Content.Definitions;
 
@@ -198,6 +198,7 @@ public sealed partial class ContentVocabulary
             .Register<MusicCommand>("music")
             .Register<ShopCommand>("shop")
             .Register<BankCommand>("bank")
+            .Register<CraftingCommand>("crafting")
             .Register<WalkCommand>("walk")
             .Register<FaceCommand>("face")
             .Register<SpawnNpcCommand>("spawn")

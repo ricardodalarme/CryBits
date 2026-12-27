@@ -1,21 +1,21 @@
-using CryBits.Gameplay.Shared.Bank;
 using CryBits.Client.Dialogues;
-using CryBits.Client.Quests;
-using CryBits.Client.Inventory;
-using CryBits.Client.Shops;
-using CryBits.Client.Trade;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Spells;
-using System.Collections.Immutable;
 using CryBits.Client.Events;
+using CryBits.Client.Inventory;
+using CryBits.Client.Quests;
 using CryBits.Client.Screens;
 using CryBits.Client.Session;
+using CryBits.Client.Shops;
+using CryBits.Client.Trade;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
-using CryBits.Gameplay.Shared.Events;
+using CryBits.Contracts.Common;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Bank;
+using CryBits.Gameplay.Shared.Events;
+using CryBits.Gameplay.Shared.Spells;
 using CryBits.Rendering.Views;
+using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
@@ -371,8 +371,37 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
             text.AppendLine(CultureInfo.InvariantCulture, $"bank ({(bank.Place == BankPlace.Shared ? "account" : "mine")}, {bank.BoughtTabs} bought tabs): {bank.Money} money; {(bank.Items.IsEmpty ? "no items" : string.Join(", ", held))}");
         }
 
+        if (screens.Game.Crafting.Current is { } station)
+        {
+            var name = Content.Definitions.CraftingStations.TryGet(station, out var place) ? Text(place.Name) : "unknown";
+            var recipes = Recipes(station).Select(recipe => string.Create(
+                CultureInfo.InvariantCulture,
+                $"{Text(recipe.Name)} (needs {string.Join(", ", recipe.Ingredients.Select(part => $"{ItemName(part.Item)} x{part.Amount}"))})"));
+            text.AppendLine(CultureInfo.InvariantCulture, $"crafting at {name}: {string.Join("; ", recipes)}");
+        }
+
+        var job = screens.Game.Crafting.Job;
+        if (job.IsWorking && Content.Definitions.Recipes.TryGet(job.Recipe, out var making))
+        {
+            text.AppendLine(CultureInfo.InvariantCulture, $"making {Text(making.Name)}: {job.Remaining} left");
+        }
+
         return text.ToString().TrimEnd();
     }
+
+    /// <summary>A recipe the player can work on here whose name contains the text.</summary>
+    public RecipeDefinition Recipe(Player player, string name)
+    {
+        var station = player.Screens.Game.Crafting.Current;
+        var recipes = Recipes(station).ToList();
+        return recipes.FirstOrDefault(recipe => Text(recipe.Name).Equals(name, StringComparison.OrdinalIgnoreCase))
+            ?? recipes.FirstOrDefault(recipe => Text(recipe.Name).Contains(name, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException(
+                $"Nothing named '{name}' is made here. Recipes: {string.Join(", ", recipes.Select(recipe => Text(recipe.Name)))}.");
+    }
+
+    private IEnumerable<RecipeDefinition> Recipes(ContentId<CraftingStationDefinition>? station) =>
+        Content.Definitions.Recipes.Items.Where(recipe => recipe.Station is null || recipe.Station == station);
 
     /// <summary>The open trade window as text, or <c>trade: (none)</c>. Call inside <see cref="With{T}"/>.</summary>
     public string Trade(Player player)

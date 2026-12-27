@@ -1,5 +1,5 @@
-using CryBits.Gameplay.Shared.Chat;
 using CryBits.Contracts.Common;
+using CryBits.Gameplay.Shared.Chat;
 
 namespace CryBits.Gameplay.Shared.Tests.Commands;
 
@@ -62,7 +62,9 @@ public sealed class CommandEnumStabilityTests
         Assert.Equal(32, (int)CommandRejectionReason.BankFull);
         Assert.Equal(33, (int)CommandRejectionReason.BankBound);
         Assert.Equal(34, (int)CommandRejectionReason.GestureLocked);
-        Assert.Equal(35, Enum.GetValues<CommandRejectionReason>().Length);
+        Assert.Equal(35, (int)CommandRejectionReason.MissingIngredients);
+        Assert.Equal(36, (int)CommandRejectionReason.MissingTool);
+        Assert.Equal(37, Enum.GetValues<CommandRejectionReason>().Length);
     }
 
     /// <summary>The reasons stay distinct, so no two causes share one wire value.</summary>

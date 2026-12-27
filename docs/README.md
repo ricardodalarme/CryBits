@@ -15,6 +15,7 @@
 | Add gestures, and let players look at each other | [Gestures and profiles](guides/gestures-and-profiles.md) |
 | Use and set up the minimap | [The minimap and the map](guides/minimap.md) |
 | Keep items and money in a bank | [Banks](guides/bank.md) |
+| Let players make items | [Crafting](guides/crafting.md) |
 
 Guides for making a game (first map, first item, first module) will be written once
 the steps work from start to finish.

@@ -1,29 +1,30 @@
-using CryBits.Gameplay.Shared.Social;
-using CryBits.Gameplay.Shared.Bank;
-using CryBits.Gameplay.Shared.Registration;
-using CryBits.Gameplay.Shared.Effects;
-using System.Reflection;
-using CryBits.Gameplay.Shared.Chat;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Death;
-using CryBits.Gameplay.Shared.Dialogues;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.GroundItems;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Party;
-using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Shops;
-using CryBits.Gameplay.Shared.Spawning;
-using CryBits.Gameplay.Shared.Statuses;
-using CryBits.Gameplay.Shared.Trade;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Bank;
+using CryBits.Gameplay.Shared.Chat;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Crafting;
+using CryBits.Gameplay.Shared.Death;
+using CryBits.Gameplay.Shared.Dialogues;
+using CryBits.Gameplay.Shared.Effects;
+using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Events;
+using CryBits.Gameplay.Shared.GroundItems;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Party;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Registration;
+using CryBits.Gameplay.Shared.Shops;
+using CryBits.Gameplay.Shared.Social;
+using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Shared.Statuses;
+using CryBits.Gameplay.Shared.Trade;
+using System.Reflection;
 
 namespace CryBits.Gameplay.Shared.Tests.Events;
 
@@ -316,6 +317,10 @@ public sealed class EventContractTests
         new ShopClosedEvent(Entity, Tick),
         new BankShownEvent(Entity, default, BankPlace.Personal, true, 1, 0, 0, 1, default, 0, Tick),
         new BankClosedEvent(Entity, Tick),
+        new CraftFailedEvent(Entity, default, Tick),
+        new CraftingOpenedEvent(Entity, default, Tick),
+        new CraftingClosedEvent(Entity, Tick),
+        new ItemCraftedEvent(Entity, default, Tick),
         new PlayerInspectedEvent(Entity, FixedString64.From("Hero"), default, default, 1, true, default, default, Tick),
         new DialogueShownEvent(Entity, default, default, 0, 0, Tick),
         new DialogueClosedEvent(Entity, Tick),

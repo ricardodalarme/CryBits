@@ -127,6 +127,9 @@ public enum InputAction : byte
 
     /// <summary>Press to put a link to the item under the pointer in the chat box.</summary>
     LinkItem = 40,
+
+    /// <summary>Press to open or close the recipes that need no crafting place.</summary>
+    Crafting = 41,
 }
 
 /// <summary>Stable groupings of <see cref="InputAction"/> values.</summary>
@@ -173,6 +176,7 @@ public static class InputActions
         InputAction.Emotes,
         InputAction.Profile,
         InputAction.LinkItem,
+        InputAction.Crafting,
     ];
 
     /// <summary>The hotbar bindings in slot order; index zero is <see cref="InputAction.Hotbar1"/>.</summary>

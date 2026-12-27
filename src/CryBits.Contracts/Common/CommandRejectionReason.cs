@@ -117,4 +117,10 @@ public enum CommandRejectionReason
 
     /// <summary>The player has not found or earned that gesture.</summary>
     GestureLocked = 34,
+
+    /// <summary>The bag does not hold what a recipe uses up.</summary>
+    MissingIngredients = 35,
+
+    /// <summary>A recipe needs a tool the player does not have.</summary>
+    MissingTool = 36,
 }

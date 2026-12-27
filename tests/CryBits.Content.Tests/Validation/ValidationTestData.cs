@@ -159,6 +159,7 @@ internal static class ValidationTestData
     /// <param name="localization">The localization set, or <see langword="null"/> for the fixture keys.</param>
     /// <param name="lootTables">The loot tables, none by default.</param>
     /// <param name="variables">The declared variables, none by default.</param>
+    /// <param name="recipes">The recipes; none by default.</param>
     /// <returns>A published snapshot carrying the supplied or default content.</returns>
     public static ContentSnapshot CreateSnapshot(
         IEnumerable<ClassDefinition>? classes = null,
@@ -174,7 +175,8 @@ internal static class ValidationTestData
         GameRules? rules = null,
         LocalizationSet? localization = null,
         IEnumerable<LootTableDefinition>? lootTables = null,
-        IEnumerable<VariableDefinition>? variables = null) =>
+        IEnumerable<VariableDefinition>? variables = null,
+        IEnumerable<RecipeDefinition>? recipes = null) =>
         new(
             Revision,
             ContentSchemaVersion.Current,
@@ -190,6 +192,7 @@ internal static class ValidationTestData
                 Events = new DefinitionCatalog<EventDefinition>(events ?? []),
                 LootTables = new DefinitionCatalog<LootTableDefinition>(lootTables ?? []),
                 Variables = new DefinitionCatalog<VariableDefinition>(variables ?? []),
+                Recipes = new DefinitionCatalog<RecipeDefinition>(recipes ?? []),
                 Weathers = new DefinitionCatalog<WeatherDefinition>(
                     [new WeatherDefinition { Id = WeatherId, Name = FirstMapNameKey }]),
             },

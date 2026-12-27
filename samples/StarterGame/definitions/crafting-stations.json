@@ -1,0 +1,14 @@
+{
+  "craftingStations": [
+    {
+      "id": "c4a70000-0000-4000-8000-000000000001",
+      "name": "crafting.anvil.name",
+      "description": "crafting.anvil.description"
+    },
+    {
+      "id": "c4a70000-0000-4000-8000-000000000002",
+      "name": "crafting.alchemy.name",
+      "description": "crafting.alchemy.description"
+    }
+  ]
+}

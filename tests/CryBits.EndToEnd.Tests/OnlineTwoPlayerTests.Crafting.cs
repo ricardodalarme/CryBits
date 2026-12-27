@@ -1,0 +1,111 @@
+using CryBits.Client.Session;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Pipeline;
+using CryBits.Content.Reading;
+using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Crafting;
+using CryBits.Networking.Versioning;
+using CryBits.Server.Setup;
+
+namespace CryBits.EndToEnd.Tests;
+
+public sealed partial class OnlineTwoPlayerTests
+{
+    /// <summary>Ten are asked for and the connection goes part way: what was paid matches what was made.</summary>
+    [Fact]
+    public async Task Losing_the_connection_while_crafting_leaves_materials_and_results_that_match()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        DirectoryInfo folder = Directory.CreateTempSubdirectory("crybits-craft-");
+        var gold = new ContentId<ItemDefinition>(Guid.Parse("eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3"));
+        var antidote = new ContentId<ItemDefinition>(Guid.Parse("e2203100-0000-4000-8000-000000000003"));
+        var recipe = new ContentId<RecipeDefinition>(Guid.Parse("c4a70000-0000-4000-8000-0000000001ff"));
+        try
+        {
+            BuildStarterGameWithRecipe(
+                folder.FullName,
+                $$"""
+                { "recipes": [ {
+                  "id": "{{recipe.Value}}", "name": "recipe.antidote.name", "craftTicks": 10,
+                  "ingredients": [ { "item": "{{gold.Value}}", "amount": 3 } ],
+                  "results": [ { "item": "{{antidote.Value}}", "amount": 1 } ]
+                } ] }
+                """);
+            int goldBefore;
+            await using (var server = await Server.StartAsync(folder, ct))
+            {
+                await using (LiveClientSession client = server.Client())
+                {
+                    await JoinAsync(client, "crafting_player", "Alice", ct);
+                    await WaitUntilAsync(() => Sees(client, client) && Count(client, gold) > 0, client.Pump, ct);
+                    goldBefore = Count(client, gold);
+                    Assert.True(goldBefore >= 30);
+                    await client.Commands.SendModuleCommandAsync(new CraftRecipe(recipe, 10), ct);
+                    await WaitUntilAsync(() => Count(client, antidote) >= 2, client.Pump, ct);
+                    AssertOk(await client.DisconnectAsync(ct));
+                }
+
+                await using LiveClientSession again = server.Client();
+                await LogInAndSelectAsync(again, "crafting_player", ct);
+                await WaitUntilAsync(() => Sees(again, again) && Count(again, gold) > 0, again.Pump, ct);
+                AssertPaidFor(again);
+                AssertOk(await again.DisconnectAsync(ct));
+            }
+
+            await using var restarted = await Server.StartAsync(folder, ct);
+            await using LiveClientSession last = restarted.Client();
+            await LogInAndSelectAsync(last, "crafting_player", ct);
+            await WaitUntilAsync(() => Sees(last, last) && Count(last, gold) > 0, last.Pump, ct);
+            AssertPaidFor(last);
+
+            void AssertPaidFor(LiveClientSession client)
+            {
+                var made = Count(client, antidote);
+                Assert.InRange(made, 2, 9);
+                Assert.Equal(goldBefore - (3 * made), Count(client, gold));
+            }
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
+    // The sample game with one more recipe file, built as the server reads it.
+    private static void BuildStarterGameWithRecipe(string output, string recipes)
+    {
+        var root = new DirectoryInfo(AppContext.BaseDirectory);
+        while (root is not null && !File.Exists(Path.Combine(root.FullName, "CryBits.slnx")))
+        {
+            root = root.Parent;
+        }
+
+        Assert.NotNull(root);
+        var sample = Path.Combine(root.FullName, "samples", "StarterGame");
+        var copy = Directory.CreateTempSubdirectory("crybits-source-");
+        try
+        {
+            foreach (var file in Directory.EnumerateFiles(sample, "*", SearchOption.AllDirectories))
+            {
+                var target = Path.Combine(copy.FullName, Path.GetRelativePath(sample, file));
+                Directory.CreateDirectory(Path.GetDirectoryName(target)!);
+                File.Copy(file, target);
+            }
+
+            File.WriteAllText(Path.Combine(copy.FullName, "definitions", "recipes-test.json"), recipes);
+            ContentCompileResult result = ContentCompiler.Compile(new ContentCompileRequest(
+                copy.FullName,
+                Path.Combine(copy.FullName, "assets"),
+                ContentRevision.New(),
+                ContentSchemaVersion.Current,
+                Strict: true,
+                Path.Combine(output, GameContent.BundleName)));
+            Assert.True(result.Success, string.Join(Environment.NewLine, result.Diagnostics.Select(d => d.Message)));
+        }
+        finally
+        {
+            copy.Delete(recursive: true);
+        }
+    }
+}

@@ -1,0 +1,138 @@
+{
+  "recipes": [
+    {
+      "id": "c4a70000-0000-4000-8000-000000000101",
+      "name": "recipe.health_potion.name",
+      "station": "c4a70000-0000-4000-8000-000000000002",
+      "ingredients": [
+        {
+          "item": "9c7aae7c-3b47-5c1a-9269-1f8c2646e76a",
+          "amount": 2
+        },
+        {
+          "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3",
+          "amount": 3
+        }
+      ],
+      "results": [
+        {
+          "item": "3f3fbc82-1cc1-57c1-8981-958a3893510d",
+          "amount": 1
+        }
+      ],
+      "craftTicks": 45
+    },
+    {
+      "id": "c4a70000-0000-4000-8000-000000000102",
+      "name": "recipe.antidote.name",
+      "station": "c4a70000-0000-4000-8000-000000000002",
+      "ingredients": [
+        {
+          "item": "f21f7048-93cd-51f4-92ce-eb96c393eab7",
+          "amount": 1
+        },
+        {
+          "item": "9c7aae7c-3b47-5c1a-9269-1f8c2646e76a",
+          "amount": 1
+        }
+      ],
+      "results": [
+        {
+          "item": "e2203100-0000-4000-8000-000000000003",
+          "amount": 1
+        }
+      ],
+      "craftTicks": 45
+    },
+    {
+      "id": "c4a70000-0000-4000-8000-000000000103",
+      "name": "recipe.greater_health_potion.name",
+      "station": "c4a70000-0000-4000-8000-000000000002",
+      "ingredients": [
+        {
+          "item": "3f3fbc82-1cc1-57c1-8981-958a3893510d",
+          "amount": 2
+        },
+        {
+          "item": "999f43ea-f03a-56e1-8edf-df6fa5b226d6",
+          "amount": 1
+        }
+      ],
+      "results": [
+        {
+          "item": "32e02faa-524d-5750-9661-d9718adeb94f",
+          "amount": 1
+        }
+      ],
+      "craftTicks": 90,
+      "chance": 75
+    },
+    {
+      "id": "c4a70000-0000-4000-8000-000000000104",
+      "name": "recipe.short_sword.name",
+      "station": "c4a70000-0000-4000-8000-000000000001",
+      "ingredients": [
+        {
+          "item": "550d0047-dcc8-5699-b697-30affb9a9f62",
+          "amount": 3
+        },
+        {
+          "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3",
+          "amount": 20
+        }
+      ],
+      "results": [
+        {
+          "item": "0b1de99b-9414-59df-a0c0-9fbb9833456c",
+          "amount": 1
+        }
+      ],
+      "craftTicks": 90
+    },
+    {
+      "id": "c4a70000-0000-4000-8000-000000000105",
+      "name": "recipe.iron_shield.name",
+      "station": "c4a70000-0000-4000-8000-000000000001",
+      "ingredients": [
+        {
+          "item": "550d0047-dcc8-5699-b697-30affb9a9f62",
+          "amount": 5
+        },
+        {
+          "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3",
+          "amount": 40
+        }
+      ],
+      "results": [
+        {
+          "item": "e74dccda-2a29-553f-baeb-8edf5829c9ea",
+          "amount": 1
+        }
+      ],
+      "craftTicks": 120
+    },
+    {
+      "id": "c4a70000-0000-4000-8000-000000000106",
+      "name": "recipe.venom_vial.name",
+      "ingredients": [
+        {
+          "item": "f21f7048-93cd-51f4-92ce-eb96c393eab7",
+          "amount": 2
+        }
+      ],
+      "tools": [
+        {
+          "item": "f9100000-0000-4000-8000-000000000001",
+          "amount": 1
+        }
+      ],
+      "results": [
+        {
+          "item": "e2203100-0000-4000-8000-000000000004",
+          "amount": 1
+        }
+      ],
+      "craftTicks": 30
+    }
+  ]
+}

@@ -1,6 +1,6 @@
-using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
+using System.Collections.Immutable;
 
 namespace CryBits.Client.Interface;
 
@@ -40,6 +40,9 @@ public enum ItemGridKind : byte
 
     /// <summary>The open bank.</summary>
     Bank,
+
+    /// <summary>The recipes of the open crafting place.</summary>
+    Crafting,
 }
 
 /// <summary>One row of a list the interface fills.</summary>

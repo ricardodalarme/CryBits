@@ -17459,6 +17459,931 @@
           "ValueAsInt": 0
         },
         {
+          "Name": "CraftingWindow.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -314.0
+        },
+        {
+          "Name": "CraftingWindow.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 78.0
+        },
+        {
+          "Name": "CraftingWindow.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "CraftingWindow.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "CraftingWindow.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CraftingWindow.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingWindow.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 300.0
+        },
+        {
+          "Name": "CraftingWindow.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingWindow.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 448.0
+        },
+        {
+          "Name": "CraftingWindow.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingWindow.HasEvents",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "CraftingWindow.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "window.crafting"
+        },
+        {
+          "Name": "CraftingWindowBack.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CraftingWindow"
+        },
+        {
+          "Name": "CraftingWindowBack.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "CraftingWindowBack.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "CraftingWindowBack.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingWindowBack.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingWindowBack.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CraftingWindowBack.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingWindowBack.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "CraftingWindowBack.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "CraftingWindowBack.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "CraftingWindowBack.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "CraftingWindowBack.IsFilled",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "CraftingWindowBack.FillRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 18
+        },
+        {
+          "Name": "CraftingWindowBack.FillGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 20
+        },
+        {
+          "Name": "CraftingWindowBack.FillBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 30
+        },
+        {
+          "Name": "CraftingWindowBack.FillAlpha",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 225
+        },
+        {
+          "Name": "CraftingWindowBack.StrokeRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 90
+        },
+        {
+          "Name": "CraftingWindowBack.StrokeGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 100
+        },
+        {
+          "Name": "CraftingWindowBack.StrokeBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 140
+        },
+        {
+          "Name": "CraftingWindowBack.StrokeWidth",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 1.0
+        },
+        {
+          "Name": "CraftingWindowTitle.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CraftingWindow"
+        },
+        {
+          "Name": "CraftingWindowTitle.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 12.0
+        },
+        {
+          "Name": "CraftingWindowTitle.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "CraftingWindowTitle.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingWindowTitle.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingWindowTitle.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CraftingWindowTitle.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingWindowTitle.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 230.0
+        },
+        {
+          "Name": "CraftingWindowTitle.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingWindowTitle.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "CraftingWindowTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "crafting.title"
+        },
+        {
+          "Name": "CraftingWindowClose.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CraftingWindow"
+        },
+        {
+          "Name": "CraftingWindowClose.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -8.0
+        },
+        {
+          "Name": "CraftingWindowClose.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 8.0
+        },
+        {
+          "Name": "CraftingWindowClose.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "CraftingWindowClose.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "CraftingWindowClose.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CraftingWindowClose.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingWindowClose.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "CraftingWindowClose.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingWindowClose.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "CraftingWindowClose.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingWindowClose.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "X"
+        },
+        {
+          "Name": "CraftingWindowClose.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.close_crafting"
+        },
+        {
+          "Name": "CraftingRecipes.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CraftingWindow"
+        },
+        {
+          "Name": "CraftingRecipes.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "CraftingRecipes.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 44.0
+        },
+        {
+          "Name": "CraftingRecipes.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingRecipes.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingRecipes.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CraftingRecipes.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingRecipes.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 273.0
+        },
+        {
+          "Name": "CraftingRecipes.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingRecipes.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 156.0
+        },
+        {
+          "Name": "CraftingRecipes.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingRecipes.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingRecipes.StackSpacing",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 3.0
+        },
+        {
+          "Name": "CraftingRecipes.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "crafting.recipes"
+        },
+        {
+          "Name": "CraftingRecipes.CellWidth",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "36"
+        },
+        {
+          "Name": "CraftingRecipes.CellHeight",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "36"
+        },
+        {
+          "Name": "CraftingRecipes.CellGap",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "3"
+        },
+        {
+          "Name": "CraftingRecipes.CellComponent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Items/ItemCell",
+          "IsCustomVariable": true
+        },
+        {
+          "Name": "CraftingChosen.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CraftingWindow"
+        },
+        {
+          "Name": "CraftingChosen.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 12.0
+        },
+        {
+          "Name": "CraftingChosen.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 208.0
+        },
+        {
+          "Name": "CraftingChosen.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingChosen.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingChosen.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CraftingChosen.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingChosen.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 276.0
+        },
+        {
+          "Name": "CraftingChosen.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingChosen.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "CraftingChosen.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "crafting.chosen"
+        },
+        {
+          "Name": "CraftingMaterials.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CraftingWindow"
+        },
+        {
+          "Name": "CraftingMaterials.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "CraftingMaterials.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 234.0
+        },
+        {
+          "Name": "CraftingMaterials.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingMaterials.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingMaterials.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingMaterials.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingMaterials.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 273.0
+        },
+        {
+          "Name": "CraftingMaterials.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingMaterials.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 132.0
+        },
+        {
+          "Name": "CraftingMaterials.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingMaterials.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "crafting.materials"
+        },
+        {
+          "Name": "CraftingMaterials.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CraftingMaterials.StackSpacing",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 2.0
+        },
+        {
+          "Name": "CraftingLess.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CraftingWindow"
+        },
+        {
+          "Name": "CraftingLess.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "CraftingLess.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 374.0
+        },
+        {
+          "Name": "CraftingLess.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingLess.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingLess.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CraftingLess.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingLess.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 44.0
+        },
+        {
+          "Name": "CraftingLess.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingLess.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "CraftingLess.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingLess.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "CraftingLess.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "crafting.less"
+        },
+        {
+          "Name": "CraftingLess.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.craft_less"
+        },
+        {
+          "Name": "CraftingMake.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CraftingWindow"
+        },
+        {
+          "Name": "CraftingMake.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 64.0
+        },
+        {
+          "Name": "CraftingMake.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 374.0
+        },
+        {
+          "Name": "CraftingMake.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingMake.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingMake.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CraftingMake.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingMake.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 173.0
+        },
+        {
+          "Name": "CraftingMake.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingMake.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "CraftingMake.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingMake.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "CraftingMake.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "crafting.make"
+        },
+        {
+          "Name": "CraftingMake.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.craft"
+        },
+        {
+          "Name": "CraftingMore.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CraftingWindow"
+        },
+        {
+          "Name": "CraftingMore.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 243.0
+        },
+        {
+          "Name": "CraftingMore.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 374.0
+        },
+        {
+          "Name": "CraftingMore.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingMore.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingMore.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CraftingMore.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingMore.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 44.0
+        },
+        {
+          "Name": "CraftingMore.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingMore.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "CraftingMore.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingMore.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "CraftingMore.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "crafting.more"
+        },
+        {
+          "Name": "CraftingMore.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.craft_more"
+        },
+        {
+          "Name": "CraftingWindowHint.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CraftingWindow"
+        },
+        {
+          "Name": "CraftingWindowHint.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 12.0
+        },
+        {
+          "Name": "CraftingWindowHint.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 408.0
+        },
+        {
+          "Name": "CraftingWindowHint.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingWindowHint.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingWindowHint.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CraftingWindowHint.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingWindowHint.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 276.0
+        },
+        {
+          "Name": "CraftingWindowHint.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingWindowHint.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "CraftingWindowHint.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "crafting.status"
+        },
+        {
+          "Name": "CraftingWindowHint.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 34.0
+        },
+        {
+          "Name": "CraftingWindowHint.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
           "Name": "ChatLinks.Parent",
           "Type": "string",
           "SetsValue": true,
@@ -20246,6 +21171,50 @@
     },
     {
       "Name": "BankWindowHint",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "CraftingWindow",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "CraftingWindowBack",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "CraftingWindowTitle",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "CraftingWindowClose",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "CraftingRecipes",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "CraftingChosen",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "CraftingMaterials",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "CraftingLess",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "CraftingMake",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "CraftingMore",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "CraftingWindowHint",
       "BaseType": "Controls/Label"
     },
     {

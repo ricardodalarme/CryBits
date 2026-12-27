@@ -1,7 +1,7 @@
-using System.Collections.Immutable;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using System.Collections.Immutable;
 
 namespace CryBits.Content.Definitions;
 
@@ -262,6 +262,10 @@ public sealed record ShopCommand(ContentId<ShopDefinition> Shop) : EventCommand;
 /// <summary>Opens a bank for the player where they stand, so a chest or a board can be a bank.</summary>
 /// <param name="Bank">The bank.</param>
 public sealed record BankCommand(ContentId<BankDefinition> Bank) : EventCommand;
+
+/// <summary>Opens a crafting place for the player where they stand, so a book or a campfire can be one.</summary>
+/// <param name="Station">The crafting place.</param>
+public sealed record CraftingCommand(ContentId<CraftingStationDefinition> Station) : EventCommand;
 
 /// <summary>
 /// Walks the player, or the nearest NPC of one kind on the player's map, and waits until it arrives or

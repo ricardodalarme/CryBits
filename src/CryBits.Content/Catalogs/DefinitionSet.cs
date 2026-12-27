@@ -49,6 +49,20 @@ public sealed record DefinitionSet
         init => CatalogByType = Put(value);
     }
 
+    /// <summary>The crafting places.</summary>
+    public DefinitionCatalog<CraftingStationDefinition> CraftingStations
+    {
+        get => Get<CraftingStationDefinition>();
+        init => CatalogByType = Put(value);
+    }
+
+    /// <summary>The recipes.</summary>
+    public DefinitionCatalog<RecipeDefinition> Recipes
+    {
+        get => Get<RecipeDefinition>();
+        init => CatalogByType = Put(value);
+    }
+
     /// <summary>The gestures players can make.</summary>
     public DefinitionCatalog<EmoteDefinition> Emotes
     {

@@ -1,13 +1,14 @@
-using CryBits.Core.Time;
-using CryBits.Gameplay.Shared.Bank;
 using CryBits.Client.Dialogues;
 using CryBits.Client.Shops;
 using CryBits.Client.Trade;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Common;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Bank;
+using CryBits.Gameplay.Shared.Crafting;
+using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Rendering.Views;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
@@ -181,7 +182,7 @@ public sealed class PlayTools(PlaySession game)
     /// <param name="target">An entity id or part of the NPC name.</param>
     /// <param name="cancellationToken">Cancels the walk or the command.</param>
     /// <returns>The dialogue or shop the client shows.</returns>
-    [McpServerTool(Name = "talk"), Description("Walk next to an NPC (#id or part of its name) and talk to it. Returns the shown speaker, text, offered choices and any open shop.")]
+    [McpServerTool(Name = "talk"), Description("Walk next to an NPC (#id or part of its name) and talk to it. Returns the shown speaker, text, offered choices and any open shop, bank or crafting place.")]
     public Task<string> Talk(
         string player,
         [Description("#id or part of an NPC name")] string target,
@@ -222,7 +223,8 @@ public sealed class PlayTools(PlaySession game)
 
         return game.With(() =>
         {
-            bool shown = answered && (who.Screens.Game.Dialogue.IsOpen || who.Screens.Get<ShopWindow>().Shop is not null);
+            bool shown = answered && (who.Screens.Game.Dialogue.IsOpen || who.Screens.Get<ShopWindow>().Shop is not null
+                || who.Screens.Game.Bank.Current is not null || who.Screens.Game.Crafting.Current is not null);
             string lead = shown ? $"arrived, talked to {target}" : $"{walked}, but {target} did not answer";
             return $"{lead}\n{game.Dialogue(who)}\n{game.Status(who)}\n{PlaySession.News(who)}";
         });
@@ -525,6 +527,19 @@ public sealed class PlayTools(PlaySession game)
             "buy_tab" => who.Session.Commands.SendModuleCommandAsync(new BuyBankTab(game.OpenBank(who).Place), cancellationToken),
             _ => throw new InvalidOperationException("action must be mine, account, sort or buy_tab."),
         }, cancellationToken);
+
+    [McpServerTool(Name = "craft"), Description("Make a recipe, or several one after another. Talk to the anvil or other crafting place first for its recipes; those that need none work anywhere. observe shows what is being made. Moving or being hit stops it.")]
+    public Task<string> Craft(
+        string player,
+        [Description("Part of the recipe's name, or 'stop' to stop making")] string recipe,
+        [Description("How many to make")] int count = 1,
+        CancellationToken cancellationToken = default) =>
+        Act(
+            player,
+            who => recipe.Equals("stop", StringComparison.OrdinalIgnoreCase)
+                ? who.Session.Commands.SendModuleCommandAsync(new StopCrafting(), cancellationToken)
+                : who.Session.Commands.SendModuleCommandAsync(new CraftRecipe(game.Recipe(who, recipe).Id, count), cancellationToken),
+            cancellationToken);
 
     [McpServerTool(Name = "use_item"), Description("Use an inventory item, such as a potion.")]
     public Task<string> UseItem(string player, string item, CancellationToken cancellationToken = default) =>

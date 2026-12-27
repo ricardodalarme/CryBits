@@ -1,19 +1,20 @@
-using CryBits.Gameplay.Server.Registration;
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Dialogues;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Hotbar;
-using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Content.Assets;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Content.Localization;
+using CryBits.Content.Rules;
 using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Quests;
-using CryBits.Gameplay.Shared.Shops;
-using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Core.Collections;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
+using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Chat;
 using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Death;
 using CryBits.Gameplay.Server.Dialogues;
+using CryBits.Gameplay.Server.Effects;
 using CryBits.Gameplay.Server.Equipment;
+using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.GroundItems;
 using CryBits.Gameplay.Server.Hotbar;
 using CryBits.Gameplay.Server.Inventory;
@@ -21,38 +22,42 @@ using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Progression;
 using CryBits.Gameplay.Server.Quests;
+using CryBits.Gameplay.Server.Registration;
 using CryBits.Gameplay.Server.Shops;
 using CryBits.Gameplay.Server.Spawning;
+using CryBits.Gameplay.Server.Tests.Systems.Core;
+using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Server.Vitals;
-using System.Collections.Immutable;
-using CryBits.Content.Assets;
-using CryBits.Content.Catalogs;
-using CryBits.Content.Definitions;
-using CryBits.Content.Localization;
-using CryBits.Content.Rules;
-using CryBits.Core.Collections;
-using CryBits.Core.Ids;
-using CryBits.Core.Math;
-using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Crafting;
+using CryBits.Gameplay.Shared.Dialogues;
+using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Events;
+using CryBits.Gameplay.Shared.Hotbar;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Shared.Shops;
+using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Effects;
-using CryBits.Gameplay.Server.Variables;
-using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Simulation.Zones;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Vitals;
-using CryBits.Gameplay.Server.Formulas;
+using System.Collections.Immutable;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Dialogues;
 
 /// <summary>Deterministic content and a zone fixture for dialogue and quest tests.</summary>
 internal static class DialogueQuestTestKit
 {
+    /// <summary>A crafting place an event can open.</summary>
+    internal static readonly ContentId<CraftingStationDefinition> Campfire =
+        new(Guid.Parse("50000000-0000-4000-8000-0000000000c1"));
+
     /// <summary>The currency item.</summary>
     internal static readonly ContentId<ItemDefinition> Gold =
         new(Guid.Parse("10000000-0000-4000-8000-000000000001"));
@@ -413,6 +418,8 @@ internal static class DialogueQuestTestKit
                 DefinitionCatalog<TilesetDefinition>.Empty)
             {
                 Dialogues = dialogues,
+                CraftingStations = new DefinitionCatalog<CraftingStationDefinition>(
+                    [new CraftingStationDefinition { Id = Campfire, Name = new LocalizationKey("station.campfire.name") }]),
                 Quests = quests,
             },
             CoreSystemTestKit.NewMapCatalog(includeWarpMap: true),
@@ -614,6 +621,7 @@ internal sealed class DialogueQuestZone
         World.Add(handle, EquipmentState.Empty);
         World.Add(handle, HotbarState.Empty);
         World.Add(handle, default(ShopSession));
+        World.Add(handle, default(CraftingSession));
         World.Add(handle, default(DialogueSession));
         World.Add(handle, default(EventViews));
         World.Add(handle, default(CryBits.Gameplay.Shared.Cutscenes.CutsceneWatch));

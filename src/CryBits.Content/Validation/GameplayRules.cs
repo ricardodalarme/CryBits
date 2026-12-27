@@ -1,8 +1,8 @@
-using CryBits.Core.Ids;
-using CryBits.Content.Formulas;
-using CryBits.Core.Math;
 using CryBits.Content.Definitions;
+using CryBits.Content.Formulas;
 using CryBits.Content.Rules;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
 
 namespace CryBits.Content.Validation;
 
@@ -63,6 +63,51 @@ internal static class GameplayRules
                     && Math.Max(definition.Tabs, definition.SharedTabs) + definition.BuyableTabs <= BankDefinition.MaxTabs,
                 ValidationSources.Definition("bank", definition.Id.Value),
                 FormattableString.Invariant($"tabSlots must be 1 to {BankDefinition.MaxTabSlots}, tabs at least 1, and free plus bought tabs at most {BankDefinition.MaxTabs}"));
+        }
+
+        foreach (var definition in context.Definitions.Recipes.All)
+        {
+            var at = ValidationSources.Definition("recipe", definition.Id.Value);
+            Check(
+                context,
+                definition.Ingredients.Length is >= 1 and <= RecipeDefinition.MaxItems,
+                at,
+                FormattableString.Invariant($"materials must list 1 to {RecipeDefinition.MaxItems} items"));
+            Check(
+                context,
+                definition.Results.Length is >= 1 and <= RecipeDefinition.MaxItems,
+                at,
+                FormattableString.Invariant($"results must list 1 to {RecipeDefinition.MaxItems} items"));
+            Check(
+                context,
+                definition.Ingredients.Concat(definition.Results)
+                    .All(static part => part.Amount is >= 1 and <= RecipeDefinition.MaxAmount),
+                at,
+                FormattableString.Invariant($"every amount must be 1 to {RecipeDefinition.MaxAmount}"));
+            Check(
+                context,
+                definition.Tools.Length <= RecipeDefinition.MaxItems
+                    && definition.Tools.All(static part => part.Amount is >= 1 and <= RecipeDefinition.MaxAmount),
+                at,
+                FormattableString.Invariant($"tools must list at most {RecipeDefinition.MaxItems} items"));
+            Check(context, definition.Chance is >= 1 and <= 100, at, "the chance must be 1 to 100");
+            Check(
+                context,
+                definition.CraftTicks is >= 0 and <= RecipeDefinition.MaxCraftTicks,
+                at,
+                FormattableString.Invariant($"the time must be 0 to {RecipeDefinition.MaxCraftTicks} ticks"));
+            ConditionRules.Validate(context, definition.Conditions, at, "conditions");
+            if (definition.Results.GroupBy(static part => part.Item).Any(made =>
+            {
+                var used = definition.Ingredients.Where(part => part.Item == made.Key).Sum(static part => (long)part.Amount);
+                return used > 0 && made.Sum(static part => (long)part.Amount) > used;
+            }))
+            {
+                context.Warning(
+                    ValidationCodes.RecipeMakesItsMaterial,
+                    "The recipe gives back one of its own materials in a larger amount, so players can make it without end.",
+                    at);
+            }
         }
 
         ValidatePlayableClass(context);

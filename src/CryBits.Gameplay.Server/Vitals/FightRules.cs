@@ -1,19 +1,20 @@
-using CryBits.Gameplay.Shared.Bank;
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Dialogues;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Shops;
-using CryBits.Gameplay.Server.Party;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
-using CryBits.Simulation.Ecs;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Bank;
+using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Crafting;
+using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Shops;
+using CryBits.Simulation.Ecs;
 
 namespace CryBits.Gameplay.Server.Vitals;
 
@@ -224,7 +225,8 @@ public static class FightRules
     private static bool IsBusy(World world, EntityHandle entity) =>
         (world.Has<DialogueSession>(entity) && world.Read<DialogueSession>(entity).IsOpen)
         || (world.Has<ShopSession>(entity) && world.Read<ShopSession>(entity).IsOpen)
-        || (world.Has<BankSession>(entity) && world.Read<BankSession>(entity).IsOpen);
+        || (world.Has<BankSession>(entity) && world.Read<BankSession>(entity).IsOpen)
+        || (world.Has<CraftingSession>(entity) && world.Read<CraftingSession>(entity).IsOpen);
 
     private static bool IsPlayer(World world, EntityHandle entity) =>
         !entity.IsNone && world.Entities.IsAlive(entity) && world.Has<PlayerProfile>(entity) && world.Has<Position>(entity);

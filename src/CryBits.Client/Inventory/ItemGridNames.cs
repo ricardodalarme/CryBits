@@ -20,4 +20,7 @@ public static class ItemGridNames
 
     /// <summary>The open bank.</summary>
     public const string Bank = "bank.items";
+
+    /// <summary>The recipes of the open crafting place.</summary>
+    public const string Recipes = "crafting.recipes";
 }

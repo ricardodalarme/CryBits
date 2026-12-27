@@ -1,26 +1,26 @@
-using CryBits.Gameplay.Shared.Registration;
-using CryBits.Gameplay.Shared.Effects;
 using CryBits.Client.Combat;
 using CryBits.Client.Dialogues;
+using CryBits.Client.Events;
 using CryBits.Client.Hotbar;
 using CryBits.Client.Inventory;
 using CryBits.Client.Maps;
+using CryBits.Client.Modules;
 using CryBits.Client.Party;
 using CryBits.Client.Progression;
 using CryBits.Client.Quests;
-using CryBits.Client.Shops;
-using CryBits.Client.Spells;
-using CryBits.Client.Statuses;
-using CryBits.Client.Trade;
-using CryBits.Client.Events;
-using CryBits.Gameplay.Shared.Spells;
-using CryBits.Client.Modules;
 using CryBits.Client.Screens.Hud;
 using CryBits.Client.Screens.KeyBindings;
 using CryBits.Client.Screens.Menus;
 using CryBits.Client.Screens.Settings;
+using CryBits.Client.Shops;
+using CryBits.Client.Spells;
+using CryBits.Client.Statuses;
+using CryBits.Client.Trade;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
+using CryBits.Gameplay.Shared.Effects;
+using CryBits.Gameplay.Shared.Registration;
+using CryBits.Gameplay.Shared.Spells;
 
 namespace CryBits.Client.Screens;
 
@@ -46,6 +46,7 @@ public sealed class BuiltInWindows : IClientModule
         client.Game.AddClient(new Shops.ShopsClient());
         client.Game.AddClient(new Inventory.BankClient());
         client.Game.AddClient(new Trade.TradeClient());
+        client.Game.AddClient(new Inventory.CraftingClient());
         client.Game.AddClient(new Progression.SocialClient());
         client
         // Prediction reads a refusal before any handler; the screens show nothing for it.
@@ -80,6 +81,7 @@ public sealed class BuiltInWindows : IClientModule
         .AddWindow("rpg.map", context => new MapWindow(context))
         // Before the HUD, which opens the chat on Enter: a bank's search box keeps that key.
         .AddWindow("rpg.bank", context => new Inventory.BankWindow(context))
+        .AddWindow("rpg.crafting", context => new Inventory.CraftingWindow(context))
         .AddWindow("rpg.hud", context => new HudWindow(context))
         .AddWindow("rpg.quests", context => new QuestsWindow(context))
         .AddWindow("rpg.spell_book", context => new SpellBookWindow(context))

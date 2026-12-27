@@ -1,16 +1,16 @@
-using CryBits.Gameplay.Shared.Social;
+using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Contracts.Common;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Chat;
-using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Party;
-using CryBits.Gameplay.Shared.Trade;
+using CryBits.Gameplay.Shared.Social;
 using CryBits.Gameplay.Shared.Spells;
-using CryBits.Content.Catalogs;
-using System.Collections.Immutable;
-using CryBits.Content.Definitions;
-using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Trade;
 using CryBits.Networking.Messages;
-using CryBits.Core.Math;
+using System.Collections.Immutable;
 
 namespace CryBits.Client.Events;
 
@@ -65,6 +65,28 @@ public abstract record ClientEvent
 
     /// <summary>Gets the shop, for <see cref="ShopOpenedRaised"/>.</summary>
     public ContentId<ShopDefinition> ShopId { get; init; }
+
+    /// <summary>Gets the crafting place, for <see cref="CraftingOpenedRaised"/>.</summary>
+    public ContentId<CraftingStationDefinition> StationId { get; init; }
+
+    /// <summary>Gets the recipe, for <see cref="CraftedRaised"/> and <see cref="CraftFailedRaised"/>.</summary>
+    public ContentId<RecipeDefinition> RecipeId { get; init; }
+
+    /// <summary>Creates a crafting-opened event.</summary>
+    public static ClientEvent CraftingOpened(ulong serverTick, EntityKey entity, ContentId<CraftingStationDefinition> station) =>
+        new CraftingOpenedRaised { ServerTick = serverTick, Subject = entity, StationId = station };
+
+    /// <summary>Creates a crafting-closed event.</summary>
+    public static ClientEvent CraftingClosed(ulong serverTick, EntityKey entity) =>
+        new CraftingClosedRaised { ServerTick = serverTick, Subject = entity };
+
+    /// <summary>Creates a recipe-made event.</summary>
+    public static ClientEvent Crafted(ulong serverTick, EntityKey entity, ContentId<RecipeDefinition> recipe) =>
+        new CraftedRaised { ServerTick = serverTick, Subject = entity, RecipeId = recipe };
+
+    /// <summary>Creates a recipe-failed event.</summary>
+    public static ClientEvent CraftFailed(ulong serverTick, EntityKey entity, ContentId<RecipeDefinition> recipe) =>
+        new CraftFailedRaised { ServerTick = serverTick, Subject = entity, RecipeId = recipe };
 
     /// <summary>Gets the bank and what it holds, for <see cref="BankShownRaised"/>.</summary>
     public BankShownEvent? Bank { get; init; }
@@ -537,6 +559,18 @@ public sealed record BankShownRaised : ClientEvent;
 
 /// <summary>The server closed the local player's bank.</summary>
 public sealed record BankClosedRaised : ClientEvent;
+
+/// <summary>A crafting place opened for the local player.</summary>
+public sealed record CraftingOpenedRaised : ClientEvent;
+
+/// <summary>The server closed the local player's crafting place.</summary>
+public sealed record CraftingClosedRaised : ClientEvent;
+
+/// <summary>The local player made a recipe.</summary>
+public sealed record CraftedRaised : ClientEvent;
+
+/// <summary>The local player's attempt at a recipe did not succeed.</summary>
+public sealed record CraftFailedRaised : ClientEvent;
 
 /// <summary>A dialogue node is shown to the local player.</summary>
 public sealed record DialogueShownRaised : ClientEvent;

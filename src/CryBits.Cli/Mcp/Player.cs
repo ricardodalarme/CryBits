@@ -210,6 +210,8 @@ public sealed class Player : IAsyncDisposable
                 break;
             case ShopOpenedRaised:
             case ShopClosedRaised:
+            case CraftingOpenedRaised:
+            case BankShownRaised:
                 InteractionChanges++;
                 break;
             case CommandRejectedRaised:

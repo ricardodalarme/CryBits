@@ -174,6 +174,9 @@ public static class ValidationCodes
     /// <summary>A localization key referenced by content is missing from the fallback locale.</summary>
     public const string MissingKey = "content.localization.missing-key";
 
+    /// <summary>A recipe gives back more of a material than it uses.</summary>
+    public const string RecipeMakesItsMaterial = "content.gameplay.recipe-makes-its-material";
+
     /// <summary>A locale defines a key with empty text.</summary>
     public const string EmptyTranslation = "content.localization.empty-translation";
 }

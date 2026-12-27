@@ -1,6 +1,6 @@
-using CryBits.Client.Party;
 using CryBits.Client.Game;
 using CryBits.Client.Input;
+using CryBits.Client.Party;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
 using CryBits.Client.Screens.Hud;
@@ -198,7 +198,7 @@ public sealed class SettingsScreensTests
         Assert.Equal(0, screens.Get<KeyBindingsWindow>().BindingPage);
         screens.Bindings.Actions["rpg.key_bindings_prev"]();
         Assert.Equal(3, screens.Get<KeyBindingsWindow>().BindingPage);
-        Assert.Equal(8, screens.Bindings.Lists[KeyBindingsWindow.KeyBindingsList]().Count);
+        Assert.Equal(9, screens.Bindings.Lists[KeyBindingsWindow.KeyBindingsList]().Count);
         Assert.Contains("4/4", screens.Bindings.Values["keybindings.page"](), StringComparison.Ordinal);
 
         screens.Bindings.Actions["rpg.key_bindings_reset"]();

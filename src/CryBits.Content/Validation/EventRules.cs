@@ -1,9 +1,9 @@
-using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using System.Collections.Immutable;
 
 namespace CryBits.Content.Validation;
 
@@ -446,6 +446,9 @@ internal static class EventRules
                     break;
                 case ShopCommand shop when !context.Definitions.Shops.TryGet(shop.Shop, out _):
                     Fail("opens a shop that does not exist. Pick one of the game's shops.");
+                    break;
+                case CraftingCommand craft when !context.Definitions.CraftingStations.TryGet(craft.Station, out _):
+                    Fail("opens a crafting place that does not exist. Pick one of the game's crafting places.");
                     break;
                 case BankCommand bank when !context.Definitions.Banks.TryGet(bank.Bank, out _):
                     Fail("opens a bank that does not exist. Pick one of the game's banks.");

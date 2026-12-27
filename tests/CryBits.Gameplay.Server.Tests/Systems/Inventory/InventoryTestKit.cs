@@ -1,46 +1,48 @@
-using CryBits.Gameplay.Server.Bank;
-using CryBits.Gameplay.Shared.Bank;
-using CryBits.Gameplay.Server.Registration;
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Gameplay.Shared.Dialogues;
-using CryBits.Gameplay.Shared.Equipment;
-using CryBits.Gameplay.Shared.Hotbar;
-using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Contracts.Movement;
-using CryBits.Gameplay.Shared.Quests;
-using CryBits.Gameplay.Shared.Shops;
-using CryBits.Gameplay.Server.Chat;
-using CryBits.Gameplay.Server.Combat;
-using CryBits.Gameplay.Server.Death;
-using CryBits.Gameplay.Server.Dialogues;
-using CryBits.Gameplay.Server.Equipment;
-using CryBits.Gameplay.Server.Hotbar;
-using CryBits.Gameplay.Server.Inventory;
-using CryBits.Gameplay.Server.Movement;
-using CryBits.Gameplay.Server.Progression;
-using CryBits.Gameplay.Server.Shops;
-using CryBits.Gameplay.Server.Vitals;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Rules;
+using CryBits.Contracts.Movement;
 using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Server.Bank;
+using CryBits.Gameplay.Server.Chat;
+using CryBits.Gameplay.Server.Combat;
+using CryBits.Gameplay.Server.Crafting;
+using CryBits.Gameplay.Server.Death;
+using CryBits.Gameplay.Server.Dialogues;
+using CryBits.Gameplay.Server.Effects;
+using CryBits.Gameplay.Server.Equipment;
+using CryBits.Gameplay.Server.Hotbar;
+using CryBits.Gameplay.Server.Inventory;
+using CryBits.Gameplay.Server.Movement;
+using CryBits.Gameplay.Server.Progression;
+using CryBits.Gameplay.Server.Registration;
+using CryBits.Gameplay.Server.Shops;
+using CryBits.Gameplay.Server.Tests.Systems.Core;
+using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Bank;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Crafting;
+using CryBits.Gameplay.Shared.Dialogues;
+using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Hotbar;
+using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Progression;
+using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Shared.Shops;
+using CryBits.Gameplay.Shared.Spawning;
+using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;
-using CryBits.Gameplay.Server.Effects;
-using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Simulation.Zones;
-using CryBits.Gameplay.Shared.Combat;
-using CryBits.Gameplay.Shared.Progression;
-using CryBits.Gameplay.Shared.Spawning;
-using CryBits.Gameplay.Shared.Vitals;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Inventory;
 
@@ -93,6 +95,46 @@ internal static class InventoryTestKit
     /// <summary>A bank with tabs of four squares: one own, one shared, one for sale.</summary>
     internal static readonly ContentId<BankDefinition> Vault =
         new(Guid.Parse("40000000-0000-4000-8000-000000000001"));
+
+    /// <summary>The crafting place of the fixture.</summary>
+    internal static readonly ContentId<CraftingStationDefinition> Forge =
+        new(Guid.Parse("50000000-0000-4000-8000-000000000001"));
+
+    /// <summary>Makes one plate of three rocks and two gold at the <see cref="Forge"/>.</summary>
+    internal static readonly ContentId<RecipeDefinition> ForgePlate =
+        new(Guid.Parse("51000000-0000-4000-8000-000000000001"));
+
+    /// <summary>A second crafting place.</summary>
+    internal static readonly ContentId<CraftingStationDefinition> Loom =
+        new(Guid.Parse("50000000-0000-4000-8000-000000000002"));
+
+    /// <summary>One plate of one rock at the forge, three ticks each.</summary>
+    internal static readonly ContentId<RecipeDefinition> SlowPlate =
+        new(Guid.Parse("51000000-0000-4000-8000-000000000002"));
+
+    /// <summary>One plate of one rock, made anywhere.</summary>
+    internal static readonly ContentId<RecipeDefinition> HandPlate =
+        new(Guid.Parse("51000000-0000-4000-8000-000000000003"));
+
+    /// <summary>One plate of one rock, made anywhere with a sword at hand.</summary>
+    internal static readonly ContentId<RecipeDefinition> ToolPlate =
+        new(Guid.Parse("51000000-0000-4000-8000-000000000004"));
+
+    /// <summary>A one in a hundred chance that loses the rock.</summary>
+    internal static readonly ContentId<RecipeDefinition> LuckyPlate =
+        new(Guid.Parse("51000000-0000-4000-8000-000000000005"));
+
+    /// <summary>A one in a hundred chance that keeps the rock.</summary>
+    internal static readonly ContentId<RecipeDefinition> SafePlate =
+        new(Guid.Parse("51000000-0000-4000-8000-000000000006"));
+
+    /// <summary>One plate of one rock from level two.</summary>
+    internal static readonly ContentId<RecipeDefinition> ExpertPlate =
+        new(Guid.Parse("51000000-0000-4000-8000-000000000007"));
+
+    /// <summary>The NPC that names <see cref="Forge"/>.</summary>
+    internal static readonly ContentId<NpcDefinition> Smith =
+        new(Guid.Parse("30000000-0000-4000-8000-000000000003"));
 
     /// <summary>The merchant NPC that names <see cref="Market"/>.</summary>
     internal static readonly ContentId<NpcDefinition> Merchant =
@@ -335,6 +377,20 @@ internal static class InventoryTestKit
                 ExperienceReward = 0,
                 RespawnSeconds = 0,
             },
+            new NpcDefinition
+            {
+                Id = Smith,
+                Name = new LocalizationKey("npc.smith.name"),
+                Sprite = CoreSystemTestKit.Asset,
+                Behavior = NpcBehavior.Idle,
+                Stats = new StatBlock(1, 1, 1, 1, 1),
+                Vitals = new Content.Definitions.Vitals(10, 0, 10, 0),
+                AggroRangeTiles = 0,
+                MovementSpeed = 0,
+                ExperienceReward = 0,
+                RespawnSeconds = 0,
+                Station = Forge,
+            },
         ]);
 
         return new ContentSnapshot(
@@ -359,6 +415,32 @@ internal static class InventoryTestKit
                         TabPrice = 10,
                     },
                 ]),
+                CraftingStations = new DefinitionCatalog<CraftingStationDefinition>(
+                [
+                    new CraftingStationDefinition { Id = Forge, Name = new LocalizationKey("station.forge.name") },
+                    new CraftingStationDefinition { Id = Loom, Name = new LocalizationKey("station.loom.name") },
+                ]),
+                Recipes = new DefinitionCatalog<RecipeDefinition>(
+                [
+                    new RecipeDefinition
+                    {
+                        Id = ForgePlate,
+                        Name = new LocalizationKey("recipe.plate.name"),
+                        Station = Forge,
+                        Ingredients =
+                        [
+                            new RecipeItem { Item = Rock, Amount = 3 },
+                            new RecipeItem { Item = Gold, Amount = 2 },
+                        ],
+                        Results = [new RecipeItem { Item = Plate }],
+                    },
+                    OneRock(SlowPlate) with { Station = Forge, CraftTicks = 3 },
+                    OneRock(HandPlate),
+                    OneRock(ToolPlate) with { Tools = [new RecipeItem { Item = Sword }] },
+                    OneRock(LuckyPlate) with { Chance = 1 },
+                    OneRock(SafePlate) with { Chance = 1, KeepOnFailure = true },
+                    OneRock(ExpertPlate) with { Conditions = [new LevelCondition(2)] },
+                ]),
                 VisualEffects = new DefinitionCatalog<VisualEffectDefinition>(
                     [new VisualEffectDefinition { Id = Sparkle, Name = new LocalizationKey("effect.sparkle.name") }]),
             },
@@ -367,6 +449,14 @@ internal static class InventoryTestKit
             rules ?? Rules(),
             LocalizationSet.Empty);
     }
+
+    private static RecipeDefinition OneRock(ContentId<RecipeDefinition> id) => new()
+    {
+        Id = id,
+        Name = new LocalizationKey("recipe.plate.name"),
+        Ingredients = [new RecipeItem { Item = Rock }],
+        Results = [new RecipeItem { Item = Plate }],
+    };
 
     /// <summary>Creates the game rules the fixtures pin: no regeneration and fast movement.</summary>
     /// <param name="combat">The combat rules, or <see langword="null"/> for the default.</param>
@@ -476,6 +566,7 @@ internal sealed class InventoryZone
             new ChatSystem(),
             new EventsStandIn(),
             new BankSystem(Banks),
+            new CraftingSystem(reservations, history),
         ];
 
         var descriptors = new SystemDescriptor[systems.Length];
@@ -557,6 +648,7 @@ internal sealed class InventoryZone
         World.Add(handle, session ?? default(ShopSession));
         World.Add(handle, default(DialogueSession));
         World.Add(handle, default(BankSession));
+        World.Add(handle, default(CraftingSession)); World.Add(handle, default(CraftingJob));
         World.Add(handle, default(QuestLog));
         World.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));

@@ -1,31 +1,32 @@
-using System.Text.Json;
-using CryBits.Simulation.Modules;
-using CryBits.Content.Serialization;
-using CryBits.Gameplay.Server.Conditions;
-using CryBits.Gameplay.Shared.Registration;
-using Mining.Server;
-using Mining.Shared;
-using CryBits.Contracts.Modules;
-using CryBits.Gameplay.Shared.Effects;
-using CryBits.Gameplay.Shared.Ai;
-using CryBits.Gameplay.Shared.Characters;
-using CryBits.Contracts.Common;
-using CryBits.Gameplay.Shared.Quests;
-using CryBits.Gameplay.Shared.Shops;
-using CryBits.Gameplay.Server.Events;
-using System.Collections.Immutable;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
-using CryBits.Gameplay.Shared.Events;
+using CryBits.Content.Serialization;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Simulation.Scheduling;
+using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Server.Events;
 using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Server.Tests.Systems.Dialogues;
 using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Crafting;
+using CryBits.Gameplay.Shared.Effects;
+using CryBits.Gameplay.Shared.Events;
+using CryBits.Gameplay.Shared.Quests;
+using CryBits.Gameplay.Shared.Registration;
+using CryBits.Gameplay.Shared.Shops;
+using CryBits.Simulation.Modules;
+using CryBits.Simulation.Scheduling;
+using Mining.Server;
+using Mining.Shared;
+using System.Collections.Immutable;
+using System.Text.Json;
 
 namespace CryBits.Gameplay.Server.Tests.Systems.Events;
 
@@ -50,6 +51,18 @@ public sealed class EventSceneTests
         game.Run(2);
 
         Assert.False(game.World.World.Read<ShopSession>(player).IsOpen);
+    }
+
+    [Fact]
+    public void An_event_opens_a_crafting_place_where_the_player_stands()
+    {
+        var game = new Game(holds: false, new CraftingCommand(DialogueQuestTestKit.Campfire));
+        var player = game.Join(1);
+
+        game.Use(player);
+        game.Run(2);
+
+        Assert.Equal(DialogueQuestTestKit.Campfire, game.World.World.Read<CraftingSession>(player).Station);
     }
 
     [Fact]

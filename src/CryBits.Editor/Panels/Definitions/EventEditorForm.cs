@@ -1,20 +1,20 @@
-using CryBits.Core.Time;
-using CryBits.Content.Pipeline.Session;
-using System.Collections.Immutable;
-using System.Collections.ObjectModel;
-using System.Text.RegularExpressions;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
+using CryBits.Content.Pipeline.Session;
 using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Core.Time;
 using CryBits.Editor.Panels.Definitions.Forms;
 using CryBits.Editor.Panels.Properties;
 using CryBits.Editor.Panels.Text;
 using CryBits.Editor.Services;
 using CryBits.Editor.ViewModels;
+using System.Collections.Immutable;
+using System.Collections.ObjectModel;
+using System.Text.RegularExpressions;
 
 namespace CryBits.Editor.Panels.Definitions;
 
@@ -50,6 +50,7 @@ public sealed partial class EventEditorForm : ViewModelBase
     private ImmutableArray<ContentId<EventDefinition>> _shared = [];
     private ImmutableArray<ContentId<ShopDefinition>> _shops = [];
     private ImmutableArray<ContentId<BankDefinition>> _banks = [];
+    private ImmutableArray<ContentId<CraftingStationDefinition>> _stations = [];
     private ImmutableArray<ContentId<CutsceneDefinition>> _scenes = [];
     private ImmutableArray<ContentId<NpcDefinition>> _npcs = [];
     private ImmutableArray<ContentId<VisualEffectDefinition>> _visuals = [];
@@ -77,7 +78,7 @@ public sealed partial class EventEditorForm : ViewModelBase
 
     /// <summary>The commands that can be added.</summary>
     public IReadOnlyList<string> CommandKinds { get; } =
-        ["Say", "Choices", "Effects", "If", "Open shop", "Open bank", "Cutscene", "Walk", "Face", "Spawn NPC", "Remove NPC", "Hide NPC", "Show NPC", "Show effect", "Change look", "Set title", "Name colour", "Give quest", "Finish quest", "Wait", "Notice", "Sound", "Music", "Repeat", "Break", "Call", "End"];
+        ["Say", "Choices", "Effects", "If", "Open shop", "Open bank", "Open crafting", "Cutscene", "Walk", "Face", "Spawn NPC", "Remove NPC", "Hide NPC", "Show NPC", "Show effect", "Change look", "Set title", "Name colour", "Give quest", "Finish quest", "Wait", "Notice", "Sound", "Music", "Repeat", "Break", "Call", "End"];
 
     /// <summary>What starts a page.</summary>
     public IReadOnlyList<string> Triggers { get; } = [
@@ -437,6 +438,25 @@ public sealed partial class EventEditorForm : ViewModelBase
         }
     }
 
+    /// <summary>The crafting places a command can open.</summary>
+    public IReadOnlyList<string> StationChoices { get; private set; } = [];
+
+    /// <summary>Whether the selected line opens a crafting place.</summary>
+    public bool HasStation => Line is { IsHeader: false, Command: CraftingCommand };
+
+    /// <summary>The crafting place opened.</summary>
+    public int StationIndex
+    {
+        get => Line?.Command is CraftingCommand craft ? _stations.IndexOf(craft.Station) : -1;
+        set
+        {
+            if (!_loading && HasStation && (uint)value < (uint)_stations.Length && value != StationIndex && Line is { } line)
+            {
+                Replace(line.Block, line.Index, new CraftingCommand(_stations[value]), []);
+            }
+        }
+    }
+
     /// <summary>The cutscenes a command can play.</summary>
     public IReadOnlyList<string> SceneChoices { get; private set; } = [];
 
@@ -758,6 +778,12 @@ public sealed partial class EventEditorForm : ViewModelBase
             .ToList();
         _banks = [.. banks.Select(static bank => bank.Id)];
         BankChoices = [.. banks.Select(static bank => bank.Name)];
+        var stations = (draft?.Definitions.Get<CraftingStationDefinition>().Items ?? [])
+            .Select(station => (station.Id, Name: Read(station.Name)))
+            .OrderBy(static station => station.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        _stations = [.. stations.Select(static station => station.Id)];
+        StationChoices = [.. stations.Select(static station => station.Name)];
 
         var scenes = (draft?.Definitions.Get<CutsceneDefinition>().Items ?? [])
             .Select(scene => (scene.Id, Name: Read(scene.Name)))
@@ -843,7 +869,7 @@ public sealed partial class EventEditorForm : ViewModelBase
                          nameof(LineIndex), nameof(HasText), nameof(Text), nameof(HasTicks), nameof(Ticks),
                          nameof(HasEffects), nameof(Effects), nameof(HasConditions), nameof(Conditions),
                          nameof(HasSound), nameof(SoundIndex), nameof(HasCall), nameof(CallIndex), nameof(CanAddChoice),
-                         nameof(HasShop), nameof(ShopIndex), nameof(HasBank), nameof(BankIndex), nameof(HasScene), nameof(SceneIndex), nameof(SceneEveryTime),
+                         nameof(HasShop), nameof(ShopIndex), nameof(HasBank), nameof(BankIndex), nameof(HasStation), nameof(StationIndex), nameof(HasScene), nameof(SceneIndex), nameof(SceneEveryTime),
                          nameof(HasWho), nameof(WayChoices), nameof(WhoIndex),
                          nameof(WayIndex), nameof(HasTiles), nameof(Tiles),
                          nameof(HasMusic), nameof(MusicIndex), nameof(HasVisual), nameof(VisualIndex), nameof(PlaceIndex),
@@ -1009,6 +1035,7 @@ public sealed partial class EventEditorForm : ViewModelBase
             "Notice" => new NoticeCommand(Write(default, "...", "notice", edits)),
             "Open shop" => new ShopCommand(_shops.IsEmpty ? default : _shops[0]),
             "Open bank" => new BankCommand(_banks.IsEmpty ? default : _banks[0]),
+            "Open crafting" => new CraftingCommand(_stations.IsEmpty ? default : _stations[0]),
             "Cutscene" => new CutsceneCommand(_scenes.IsEmpty ? default : _scenes[0]),
             "Walk" => new WalkCommand(default, Direction.Down, 2),
             "Face" => new FaceCommand(default, Direction.None),
@@ -1030,6 +1057,7 @@ public sealed partial class EventEditorForm : ViewModelBase
         if (command is SoundCommand { Sound.IsEmpty: true } || (command is CallCommand && _shared.IsEmpty)
             || (command is ShopCommand && _shops.IsEmpty)
             || (command is BankCommand && _banks.IsEmpty)
+            || (command is CraftingCommand && _stations.IsEmpty)
             || (command is CutsceneCommand && _scenes.IsEmpty)
             || (command is VisualCommand && _visuals.IsEmpty)
             || (command is LookCommand && _looks.IsEmpty)
@@ -1201,6 +1229,7 @@ public sealed partial class EventEditorForm : ViewModelBase
             QuestCommand quest => (quest.Finish ? "Finish quest " : "Give quest ") + QuestName(quest.Quest),
             CutsceneCommand scene => "Cutscene " + (_scenes.IndexOf(scene.Cutscene) is var shown && shown >= 0 ? SceneChoices[shown] : "(missing)"),
             BankCommand bank => "Open bank " + (_banks.IndexOf(bank.Bank) is var vault && vault >= 0 ? BankChoices[vault] : "(missing)"),
+            CraftingCommand craft => "Open crafting " + (_stations.IndexOf(craft.Station) is var place && place >= 0 ? StationChoices[place] : "(missing)"),
             ShopCommand shop => "Open shop " + (_shops.IndexOf(shop.Shop) is var found && found >= 0 ? ShopChoices[found] : "(missing)"),
             WalkCommand walk => FormattableString.Invariant($"Walk {Cast(walk.Npc)} {walk.Tiles} tiles {walk.Direction}"),
             FaceCommand face => $"Turn {Cast(face.Npc)} " + (face.Direction == Direction.None ? "towards the other" : face.Direction.ToString()),
