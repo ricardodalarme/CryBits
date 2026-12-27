@@ -41,6 +41,10 @@ public static class Walking
     /// consider only the static walls of the map.
     /// </param>
     /// <param name="shut">Tiles that map events block for this player, or <see langword="null"/>.</param>
+    /// <remarks>
+    /// A route stays a tile away from warps it is not going to when it can: steering answers late on a
+    /// busy machine, and a body that runs past a corner there leaves the map.
+    /// </remarks>
     /// <returns>
     /// The next tile of a shortest route, or <see langword="null"/> when the goal cannot be reached. The goal
     /// tile itself may be occupied: the walker stops next to a character before stepping onto it.
@@ -59,6 +63,47 @@ public static class Walking
             return goal;
         }
 
+        var berth = WarpBerth(content, map, goal);
+        berth.UnionWith(occupied ?? (IEnumerable<TilePosition>)[]);
+        return Search(content, map, from, goal, berth, shut) ?? Search(content, map, from, goal, occupied, shut);
+    }
+
+    // The warps that do not lead where the walker is going, each with the tiles around it.
+    private static HashSet<TilePosition> WarpBerth(ContentSnapshot content, MapId map, TilePosition goal)
+    {
+        var tiles = new HashSet<TilePosition>();
+        if (!content.Maps.TryGet(map, out var found))
+        {
+            return tiles;
+        }
+
+        foreach (var warp in found.Definition.Warps)
+        {
+            if (Math.Max(Math.Abs(warp.From.X - goal.X), Math.Abs(warp.From.Y - goal.Y)) <= 1)
+            {
+                continue;
+            }
+
+            for (var y = -1; y <= 1; y++)
+            {
+                for (var x = -1; x <= 1; x++)
+                {
+                    tiles.Add(new TilePosition(warp.From.X + x, warp.From.Y + y));
+                }
+            }
+        }
+
+        return tiles;
+    }
+
+    private static TilePosition? Search(
+        ContentSnapshot content,
+        MapId map,
+        TilePosition from,
+        TilePosition goal,
+        IReadOnlySet<TilePosition>? avoided,
+        IReadOnlySet<TilePosition>? shut)
+    {
         var collision = new MapCatalogCollision(content.Maps);
         var seen = new HashSet<TilePosition> { from };
         var queue = new Queue<(TilePosition Tile, TilePosition? First)>();
@@ -73,7 +118,7 @@ public static class Walking
                     || (collision.IsInBounds(map, next)
                         && !collision.IsBlocked(map, next)
                         && (shut is null || !shut.Contains(next))
-                        && (occupied is null || !occupied.Contains(next)));
+                        && (avoided is null || !avoided.Contains(next)));
                 if (!open || !seen.Add(next))
                 {
                     continue;

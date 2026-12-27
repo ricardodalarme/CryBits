@@ -60,6 +60,23 @@ public sealed class WalkingTests
         Assert.Equal(new TilePosition(19, 16), Walking.NextStep(content, village, from, from));
     }
 
+    [Fact]
+    public void Route_keeps_away_from_a_warp_it_is_not_going_to()
+    {
+        ContentSnapshot content = StarterContent();
+        MapId village = NamedMap(content, "Clearing village");
+
+        // From below the door of the house to the road into the wilds, which ends on a warp of its own.
+        var goal = new TilePosition(39, 14);
+        List<TilePosition>? route = Plan(content, village, new(10, 23), goal, occupied: null);
+        List<TilePosition>? into = Plan(content, village, new(10, 23), new(10, 21), occupied: null);
+
+        Assert.NotNull(route);
+        Assert.Equal(goal, route[^1]);
+        Assert.DoesNotContain(route, tile => tile.X is >= 8 and <= 11 && tile.Y is >= 20 and <= 22);
+        Assert.NotNull(into);
+    }
+
     private static List<TilePosition>? Plan(
         ContentSnapshot content,
         MapId map,
