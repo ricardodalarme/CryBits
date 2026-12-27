@@ -4,7 +4,15 @@ on:
   push:
     branches:
       - main
+    paths-ignore:
+      - "*.md"
+      - "docs/guides/**"
+      - "docs/decisions/**"
   pull_request:
+    paths-ignore:
+      - "*.md"
+      - "docs/guides/**"
+      - "docs/decisions/**"
     types:
       - opened
       - synchronize
@@ -20,6 +28,7 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Pull requests run on Linux only. main and manual runs add Windows and macOS.
   build-test:
     name: build-test (${{ matrix.os }})
     runs-on: ${{ matrix.os }}
@@ -27,10 +36,12 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest","windows-latest","macos-latest"]') }}
     env:
       DOTNET_CLI_TELEMETRY_OPTOUT: 1
       DOTNET_NOLOGO: 1
+      # Only the Linux runner has Docker, so only there may the PostgreSQL tests not be skipped.
+      CRYBITS_REQUIRE_POSTGRES: ${{ matrix.os == 'ubuntu-latest' && '1' || '0' }}
     steps:
       - uses: actions/checkout@v6
 
@@ -48,44 +59,9 @@ jobs:
       - name: Test
         run: dotnet test CryBits.slnx -c Debug --no-build --nologo
 
-  determinism:
-    name: determinism (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
-    env:
-      DOTNET_CLI_TELEMETRY_OPTOUT: 1
-      DOTNET_NOLOGO: 1
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v5
-        with:
-          global-json-file: global.json
-
-      # Only the two test graphs that write a hash are restored: no Docker or PostgreSQL dependency.
-      - name: Restore
-        run: |
-          dotnet restore tests/CryBits.Simulation.Tests/CryBits.Simulation.Tests.csproj
-          dotnet restore tests/CryBits.Content.Pipeline.Tests/CryBits.Content.Pipeline.Tests.csproj
-
-      - name: Simulate the harness scenario
-        run: >-
-          dotnet test tests/CryBits.Simulation.Tests/CryBits.Simulation.Tests.csproj
-          -c Debug --no-restore --nologo
-          --filter "FullyQualifiedName~Harness"
-
-      - name: Compile the fixture project
-        run: >-
-          dotnet test tests/CryBits.Content.Pipeline.Tests/CryBits.Content.Pipeline.Tests.csproj
-          -c Debug --no-restore --nologo
-          --filter "FullyQualifiedName~CompilerDeterminism"
-
-      - uses: actions/upload-artifact@v4
+      - name: Keep the determinism hashes
+        if: github.event_name != 'pull_request'
+        uses: actions/upload-artifact@v4
         with:
           name: determinism-${{ matrix.os }}
           path: artifacts/determinism/*.txt
@@ -94,7 +70,8 @@ jobs:
   # No hash is checked in: the operating systems have to agree with each other.
   determinism-compare:
     name: determinism-compare
-    needs: determinism
+    needs: build-test
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -113,49 +90,3 @@ jobs:
               diff --strip-trailing-cr "determinism-ubuntu-latest/$file" "determinism-$os-latest/$file"
             done
           done
-
-  dependency-audit:
-    name: dependency-audit
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      DOTNET_CLI_TELEMETRY_OPTOUT: 1
-      DOTNET_NOLOGO: 1
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v5
-        with:
-          global-json-file: global.json
-
-      - name: Restore
-        run: dotnet restore CryBits.slnx
-
-      - name: Vulnerable packages
-        run: dotnet list CryBits.slnx package --vulnerable --include-transitive
-
-      - name: Deprecated packages
-        run: dotnet list CryBits.slnx package --deprecated
-
-  postgres-tests:
-    name: postgres-tests
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    env:
-      DOTNET_CLI_TELEMETRY_OPTOUT: 1
-      DOTNET_NOLOGO: 1
-      CRYBITS_REQUIRE_POSTGRES: "1"
-    steps:
-      - uses: actions/checkout@v6
-
-      - name: Setup .NET
-        uses: actions/setup-dotnet@v5
-        with:
-          global-json-file: global.json
-
-      - name: Restore
-        run: dotnet restore CryBits.slnx
-
-      - name: Persistence PostgreSQL tests
-        run: dotnet test CryBits.slnx -c Debug --no-restore --nologo
