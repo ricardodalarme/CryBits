@@ -92,6 +92,12 @@ public sealed class SessionReceiveRouter
             return;
         }
 
+        // The inbox of a session that is leaving refuses everything, which is not overload.
+        if (actor.IsLeaving)
+        {
+            return;
+        }
+
         _logger.LogWarning(
             "Session {SessionId} exceeded its inbox capacity and is being closed as overload.",
             actor.Id);

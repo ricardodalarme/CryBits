@@ -25,7 +25,7 @@ internal sealed class KickCommand : AdminCommandHandler
 
     private Result<AdminResult> Kick(AdminCommand command)
     {
-        if (command.Arguments.Count is < 1 or > 2 || string.IsNullOrWhiteSpace(command.Arguments[0]))
+        if (command.Arguments.Count < 1 || string.IsNullOrWhiteSpace(command.Arguments[0]))
         {
             return Result<AdminResult>.Fail(
                 AdminErrors.InvalidArgumentsError("Usage: kick <player> [reason]."));

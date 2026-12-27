@@ -63,5 +63,6 @@ handler.
 Enter the world with any character. Two ore nodes sit one and two tiles east of the village
 starting spot. Stand on or next to one (any neighbouring tile, including diagonally) and press
 **E**. The chat log shows `Mined Copper ore (+25 experience, mining level 1).`; mine again after the
-short cooldown to see the experience grow. If you are too far away the server answers
-`Too far away.`, and a swing during the cooldown answers `Wait a moment before doing that again.`
+short cooldown to see the experience grow. **E** only picks a node up to two tiles away, and does
+nothing further out; a node it picks that is not on a neighbouring tile answers `Too far away.`, and a
+swing during the cooldown answers `Wait a moment before doing that again.`

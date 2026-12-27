@@ -183,7 +183,7 @@ public sealed class AdminCommandsTests
         var admin = CreateAdmin(harness);
         SessionActor actor = await harness.CompleteHandshakeAsync(ct);
 
-        var result = await admin.ExecuteAsync(new AdminCommand("kick", ["Alice", "spam"]), ct);
+        var result = await admin.ExecuteAsync(new AdminCommand("kick", ["Alice", "spam", "in", "chat"]), ct);
 
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
         Assert.Equal("1", result.Value.Values["disconnected"]);
@@ -191,7 +191,7 @@ public sealed class AdminCommandsTests
         Assert.Equal(SessionCloseReason.Kicked, actor.CloseReason);
         var audit = Assert.Single(Audits(harness));
         Assert.Equal("kick", audit.Command);
-        Assert.Equal("Alice spam", audit.Target);
+        Assert.Equal("Alice spam in chat", audit.Target);
         Assert.Equal("succeeded", audit.Outcome);
     }
 

@@ -852,6 +852,12 @@ public sealed class ServerIngress : ICommandIngressStep
     /// <summary>Closes a session through the actor's public abort request.</summary>
     private void CloseSession(SessionActor actor, SessionCloseReason reason, string detail)
     {
+        if (actor.IsLeaving)
+        {
+            Purge(actor.Id);
+            return;
+        }
+
         _logger.LogWarning("Session {SessionId} is being closed because {Detail}.", actor.Id, detail);
         _metrics?.SessionClosed();
         actor.RequestAbort(reason);

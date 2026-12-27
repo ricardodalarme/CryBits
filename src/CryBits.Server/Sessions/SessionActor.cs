@@ -219,6 +219,13 @@ public sealed class SessionActor : IAsyncDisposable
     /// <summary>Returns whether <see cref="Disconnected"/> has fired.</summary>
     public bool HasDisconnected => _closer.HasDisconnected;
 
+    /// <summary>
+    /// Whether the session is on its way out, as when the server stops or reloads. What its client still sends
+    /// is dropped without being reported as a fault.
+    /// </summary>
+    public bool IsLeaving =>
+        AbortReason != SessionCloseReason.None || State is SessionState.Draining or SessionState.Closed;
+
     /// <summary>The number of messages waiting in the bounded inbox.</summary>
     public int InboxCount => _inbox.Count;
 
@@ -727,6 +734,11 @@ public sealed class SessionActor : IAsyncDisposable
                     () => _machine.Touch(_clock.NowMilliseconds),
                     cancellationToken)
                 .ConfigureAwait(false))
+        {
+            return;
+        }
+
+        if (IsLeaving)
         {
             return;
         }

@@ -30,7 +30,7 @@ internal sealed class BanCommand : AdminCommandHandler
         AdminCommand command,
         CancellationToken cancellationToken)
     {
-        if (command.Arguments.Count is < 1 or > 2 || string.IsNullOrWhiteSpace(command.Arguments[0]))
+        if (command.Arguments.Count < 1 || string.IsNullOrWhiteSpace(command.Arguments[0]))
         {
             return Result<AdminResult>.Fail(
                 AdminErrors.InvalidArgumentsError("Usage: ban <account|character|address> [reason]."));

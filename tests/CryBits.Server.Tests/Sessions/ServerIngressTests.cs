@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using CryBits.Contracts.Common;
 using CryBits.Core.Time;
 using CryBits.Networking.Abstractions;
@@ -173,6 +174,57 @@ public sealed class ServerIngressTests
         Assert.Equal(1, result.ClosedSessions);
         Assert.NotEqual(SessionCloseReason.None, actor.AbortReason);
         Assert.Equal(0, blocking.Count);
+    }
+
+    [Fact]
+    public void WhatALeavingSessionStillSentIsDroppedWithoutAWarning()
+    {
+        var queue = new SessionCommandQueue(1);
+        var actor = new SessionActor(
+            new SessionId(Guid.CreateVersion7()),
+            new FakeServerClock(),
+            new SessionFrames(new RecordingTransport()),
+            new RecordingDrainSteps(),
+            queue,
+            new FakeEntryGate(),
+            new CryBits.Server.Setup.SessionTimeoutOptions(),
+            8);
+        queue.TryEnqueue(IngressTestKit.Command(actor.Id, 1));
+        actor.RequestAbort(SessionCloseReason.ServerShutdown);
+        var manager = new TestSessionManager();
+        manager.Live.Add(actor);
+        var logger = new WarningLogger();
+        var ingress = NewIngress(
+            queue, manager, [], new RecordingCommandDecoder(), IngressTestKit.Transitional, logger: logger);
+
+        _ = ingress.Drain(Tick.Zero);
+
+        Assert.Empty(logger.Warnings);
+        Assert.Equal(SessionCloseReason.ServerShutdown, actor.AbortReason);
+        Assert.Equal(0, queue.Count);
+    }
+
+    private sealed class WarningLogger : ILogger<ServerIngress>
+    {
+        public List<string> Warnings { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel >= LogLevel.Warning)
+            {
+                Warnings.Add(formatter(state, exception));
+            }
+        }
     }
 
     [Fact]
@@ -719,7 +771,8 @@ public sealed class ServerIngressTests
         IReadOnlyList<ZoneTickPlan> plans,
         ICommandMessageDecoder decoder,
         ServerIngressOptions? options = null,
-        ICommandRejectionSink? rejections = null) =>
+        ICommandRejectionSink? rejections = null,
+        ILogger<ServerIngress>? logger = null) =>
         new(
             source,
             sessions,
@@ -727,5 +780,6 @@ public sealed class ServerIngressTests
             decoder,
             rejections ?? new RecordingRejectionSink(),
             ThirtyHertz,
-            options);
+            options,
+            logger: logger);
 }
