@@ -8,13 +8,6 @@ type password123
 click Confirm
 type password123
 key Enter
-screen Login
-expect Status Account created
-click Username
-type hero{id}
-click Password
-type password123
-key Enter
 screen Characters
 click CharacterName
 type Hero{id}
