@@ -85,6 +85,8 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     private readonly ILogger _logger;
     private readonly TickRecorder? _recorder;
     private readonly SavedStates _states;
+    private readonly DeletedCharacters? _deletedCharacters;
+    private readonly PartyRegistry? _parties;
     private readonly UtcGameDay? _gameDay;
     private readonly ServerTickPipeline _pipeline;
     private readonly ServerTickDriver _driver;
@@ -130,6 +132,7 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     /// <param name="states">The state that belongs to no entity, captured after every tick.</param>
     /// <param name="game">The game whose components clients are sent.</param>
     /// <param name="tuning">Bounds and policies, or <see langword="null"/> for the defaults.</param>
+    /// <param name="deletedCharacters">The characters deleted since the last tick, or <see langword="null"/>.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>
     /// <exception cref="ArgumentException">The declared zone layout is not usable.</exception>
@@ -160,8 +163,11 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         VariableStore? variables,
         SavedStates states,
         ServerModel game,
-        TickTuning? tuning = null)
+        TickTuning? tuning = null,
+        DeletedCharacters? deletedCharacters = null)
     {
+        _deletedCharacters = deletedCharacters;
+        _parties = parties;
         _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
         _metrics = metrics ?? throw new ArgumentNullException(nameof(metrics));
         _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
@@ -455,6 +461,7 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         Directory.EnsureZones();
         Placement.PruneClosedSessions();
         _tickSessions.Capture();
+        ForgetDeletedCharacters(tick);
 
         var result = _pipeline.Execute(tick);
         _partyReplication.EmitChanges();
@@ -484,6 +491,14 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         _recorder?.EndTick(Directory.Zones, _states);
 
         return result;
+    }
+
+    private void ForgetDeletedCharacters(Tick tick)
+    {
+        while (_deletedCharacters?.TryTake(out var character) == true)
+        {
+            _ = _parties?.TryLeave(tick, character, out _);
+        }
     }
 
     // Clients learn content when they join, so after a change every session ends and its player joins again.

@@ -32,6 +32,7 @@ public sealed class CharacterService : ICharacterService
     private readonly TimeProvider _timeProvider;
     private readonly CharacterClaims _claims;
     private readonly ModerationCache? _moderation;
+    private readonly DeletedCharacters? _deleted;
 
     // One server owns the database, so counting and inserting under one lock keeps the cap.
     private readonly SemaphoreSlim _createGate = new(1, 1);
@@ -41,13 +42,16 @@ public sealed class CharacterService : ICharacterService
     /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
     /// <param name="claims">The registry of characters in use, shared with the sessions.</param>
     /// <param name="moderation">The mute view told who owns each selected character, or <see langword="null"/>.</param>
+    /// <param name="deletedCharacters">Where deletions are reported to the world, or <see langword="null"/>.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public CharacterService(
         IPersistenceStoreFactory storeFactory,
         TimeProvider? timeProvider = null,
         CharacterClaims? claims = null,
-        ModerationCache? moderation = null)
+        ModerationCache? moderation = null,
+        DeletedCharacters? deletedCharacters = null)
     {
+        _deleted = deletedCharacters;
         _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
         _timeProvider = timeProvider ?? TimeProvider.System;
         _claims = claims ?? new CharacterClaims();
@@ -206,7 +210,13 @@ public sealed class CharacterService : ICharacterService
         }
 
         var deleted = await scope.Characters.DeleteAsync(characterId, cancellationToken).ConfigureAwait(false);
-        return deleted.IsSuccess ? deleted : Result.Fail(MapPersistenceError(deleted.Error));
+        if (deleted.IsFailure)
+        {
+            return Result.Fail(MapPersistenceError(deleted.Error));
+        }
+
+        _deleted?.Add(characterId);
+        return deleted;
     }
 
     /// <inheritdoc />

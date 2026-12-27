@@ -282,7 +282,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             id => Persistence!.HasPendingSave(id),
             TimeSpan.FromSeconds(1),
             id => Persistence!.Roster.IsLingering(id));
-        Characters = characters ?? new CharacterService(StoreFactory, claims: Claims, moderation: Moderation);
+        Characters = characters ?? new CharacterService(StoreFactory, claims: Claims, moderation: Moderation, deletedCharacters: Deleted);
         Spawner = spawnerFactory?.Invoke(Parties) ?? new CharacterSpawner(Parties);
         Worker = new RepositoryWriteWorker(CharactersRepository);
         Persistence = new TickCharacterPersistence(
@@ -397,14 +397,15 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             spawnRequests: SpawnRequests,
             spawner: Spawner,
             moduleEvents: new ModuleEventDispatcher(RpgServer.CreateDefaultGame()),
-            parties: null,
+            parties: Parties,
             adminTeleports: AdminTeleports,
             recorder: null,
             gameDay: null,
             claims: Claims,
             variables: null,
             states: new SavedStates([]),
-            game: RpgServer.CreateDefaultGame().Server());
+            game: RpgServer.CreateDefaultGame().Server(),
+            deletedCharacters: Deleted);
 
         if (publishContent)
         {
@@ -484,6 +485,8 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
     }
 
     public CharacterClaims Claims { get; }
+
+    public DeletedCharacters Deleted { get; } = new();
 
     public IAuthenticationService Authentication { get; }
 

@@ -2,6 +2,7 @@ using CryBits.Gameplay.Shared.Party;
 using System.Buffers;
 using System.Text;
 using System.Text.Json;
+using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Simulation.State;
 using CryBits.Core.Time;
@@ -36,7 +37,8 @@ namespace CryBits.Gameplay.Server.Party;
 /// <para>
 /// The registry records a <see cref="PartyChangeFact"/> per membership change, drained by the coordinator,
 /// never by a zone system: see <see cref="PendingChanges"/>. It is saved as <see cref="ISavedState"/>:
-/// parties and their members survive a restart, invites do not.
+/// parties and their members survive a restart, invites do not. A member stays one while offline, and
+/// leaves by leaving, being removed, or having the character deleted.
 /// </para>
 /// </remarks>
 public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
@@ -553,6 +555,31 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
         return true;
     }
 
+    /// <summary>Keeps what a member is called, so that the party can still name it while it is away.</summary>
+    /// <param name="member">The durable identity of the member.</param>
+    /// <param name="name">The character name.</param>
+    public void Remember(EntityKey member, FixedString64 name)
+    {
+        if (name.IsEmpty
+            || !TryFindPartyOf(member, out var index)
+            || !TryFindMember(index, member, out var slot)
+            || _parties[index].Members[slot].Name.Equals(name))
+        {
+            return;
+        }
+
+        Preserve();
+        _parties[index].Members[slot].Name = name;
+        _revision++;
+    }
+
+    /// <summary>Gets the name last kept for a member, or an empty one.</summary>
+    /// <param name="member">The durable identity of the member.</param>
+    public FixedString64 NameOf(EntityKey member) =>
+        TryFindPartyOf(member, out var index) && TryFindMember(index, member, out var slot)
+            ? _parties[index].Members[slot].Name
+            : default;
+
     /// <summary>Marks a member as online, clearing its offline grace timer.</summary>
     /// <param name="member">The durable identity of the member.</param>
     /// <returns><see langword="true"/> when the member belongs to a party.</returns>
@@ -689,6 +716,13 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
                 }
 
                 json.WriteEndArray();
+                json.WriteStartArray("names");
+                for (var slot = 0; slot < record.MemberCount; slot++)
+                {
+                    json.WriteStringValue(record.Members[slot].Name.ToString());
+                }
+
+                json.WriteEndArray();
                 json.WriteEndObject();
             }
 
@@ -709,7 +743,7 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
         ArgumentNullException.ThrowIfNull(data);
 
         ulong next;
-        var read = new List<(ulong Id, EntityKey Leader, EntityKey[] Members)>();
+        var read = new List<(ulong Id, EntityKey Leader, EntityKey[] Members, string[] Names)>();
         try
         {
             using var document = JsonDocument.Parse(data);
@@ -719,7 +753,10 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
                 read.Add((
                     party.GetProperty("id").GetUInt64(),
                     new EntityKey(party.GetProperty("leader").GetGuid()),
-                    [.. party.GetProperty("members").EnumerateArray().Select(member => new EntityKey(member.GetGuid()))]));
+                    [.. party.GetProperty("members").EnumerateArray().Select(member => new EntityKey(member.GetGuid()))],
+                    party.TryGetProperty("names", out var names)
+                        ? [.. names.EnumerateArray().Select(static name => name.GetString() ?? string.Empty)]
+                        : []));
             }
         }
         catch (Exception exception) when (exception is JsonException or KeyNotFoundException or InvalidOperationException or FormatException)
@@ -729,7 +766,7 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
 
         Clear();
         var whole = true;
-        foreach (var (id, leader, members) in read)
+        foreach (var (id, leader, members, names) in read)
         {
             if (!Restore(new PartyId(id), leader, members))
             {
@@ -737,9 +774,13 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
                 continue;
             }
 
-            foreach (var member in members)
+            for (var index = 0; index < members.Length; index++)
             {
-                _ = SetOffline(member, Tick.Zero);
+                _ = SetOffline(members[index], Tick.Zero);
+                if (index < names.Length && names[index].Length > 0)
+                {
+                    Remember(members[index], FixedString64.From(names[index]));
+                }
             }
         }
 
@@ -1214,6 +1255,7 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
     private struct MemberState
     {
         public EntityKey Key;
+        public FixedString64 Name;
         public long OfflineSinceTick;
         public bool Offline;
     }

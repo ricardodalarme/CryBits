@@ -130,6 +130,7 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredService<IBanService>()));
         services.TryAddSingleton<IRecoveryMailer, NoopRecoveryMailer>();
+        services.TryAddSingleton<DeletedCharacters>();
         services.TryAddSingleton<IAccountRecoveryService>(provider =>
             new AccountRecoveryService(
                 provider.GetRequiredService<IPersistenceStoreFactory>(),
@@ -137,7 +138,8 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<IAccountSessionTerminator>(),
                 provider.GetRequiredService<IRecoveryMailer>(),
                 provider.GetRequiredService<TimeProvider>(),
-                logger: provider.GetService<Microsoft.Extensions.Logging.ILogger<AccountRecoveryService>>()));
+                logger: provider.GetService<Microsoft.Extensions.Logging.ILogger<AccountRecoveryService>>(),
+                deletedCharacters: provider.GetRequiredService<DeletedCharacters>()));
         services.TryAddSingleton<IRegistrationService>(provider =>
         {
             var options = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
@@ -413,7 +415,8 @@ public static class ServerCompositionExtensions
                 claims: provider.GetRequiredService<CharacterClaims>(),
                 variables: provider.GetRequiredService<VariableStore>(),
                 states: provider.GetRequiredService<SavedStates>(),
-                game: provider.GetRequiredService<GameModel>().Server());
+                game: provider.GetRequiredService<GameModel>().Server(),
+                deletedCharacters: provider.GetRequiredService<DeletedCharacters>());
         });
         services.TryAddSingleton<IServerTickHost>(provider => provider.GetRequiredService<TickLoop>());
         services.TryAddSingleton<ITickControl>(provider => provider.GetRequiredService<TickLoop>());

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Core.Results;
 using CryBits.Networking.Messages;
 using CryBits.Persistence;
@@ -270,6 +271,7 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
     private readonly IRecoveryMailer? _mailer;
     private readonly TimeProvider _time;
     private readonly ILogger<AccountRecoveryService> _logger;
+    private readonly DeletedCharacters? _deleted;
     private readonly TimeSpan _resetTokenLifetime;
     private readonly AttemptLimiter _requestNames;
     private readonly AttemptLimiter _requestAddresses;
@@ -285,6 +287,7 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
     /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
     /// <param name="resetTokenLifetime">How long a reset token stays valid, or <see langword="null"/> for the default.</param>
     /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
+    /// <param name="deletedCharacters">Where deletions are reported to the world, or <see langword="null"/>.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The token lifetime is not positive.</exception>
     public AccountRecoveryService(
@@ -294,8 +297,10 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
         IRecoveryMailer? mailer = null,
         TimeProvider? timeProvider = null,
         TimeSpan? resetTokenLifetime = null,
-        ILogger<AccountRecoveryService>? logger = null)
+        ILogger<AccountRecoveryService>? logger = null,
+        DeletedCharacters? deletedCharacters = null)
     {
+        _deleted = deletedCharacters;
         _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
         _passwordHasher = passwordHasher ?? throw new ArgumentNullException(nameof(passwordHasher));
         _sessions = sessions;
@@ -615,6 +620,12 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
             return Result.Fail(RecoveryErrors.InvalidCurrentPasswordError());
         }
 
+        var characters = await scope.Characters.ListByAccountAsync(account.Id, cancellationToken).ConfigureAwait(false);
+        if (characters.IsFailure)
+        {
+            return Result.Fail(RecoveryErrors.PersistenceFailedError(characters.Error));
+        }
+
         var deleted = await scope.Accounts
             .DeleteAsync(account.Id, account.Version, cancellationToken)
             .ConfigureAwait(false);
@@ -629,6 +640,7 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
                 });
         }
 
+        ReportDeleted(characters.Value);
         EndSessions(account.Id, account.Version + 1);
         _logger.LogInformation("Deleted account {AccountId}.", account.Id);
         return Result.Ok();
@@ -681,6 +693,12 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
             return verification;
         }
 
+        var characters = await scope.Characters.ListByAccountAsync(account.Id, cancellationToken).ConfigureAwait(false);
+        if (characters.IsFailure)
+        {
+            return Result.Fail(RecoveryErrors.PersistenceFailedError(characters.Error));
+        }
+
         var deleted = await scope.Accounts
             .DeleteAsync(account.Id, account.Version, cancellationToken)
             .ConfigureAwait(false);
@@ -692,6 +710,7 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
                     : RecoveryErrors.PersistenceFailedError(deleted.Error));
         }
 
+        ReportDeleted(characters.Value);
         EndSessions(account.Id, account.Version + 1);
         _logger.LogInformation("Deleted account {AccountId} with a reset token.", account.Id);
         return Result.Ok();
@@ -949,6 +968,14 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
         }
 
         return _accountActions.TryTake(accountId.ToString("D"));
+    }
+
+    private void ReportDeleted(ImmutableArray<CharacterRecord> characters)
+    {
+        foreach (var character in characters)
+        {
+            _deleted?.Add(character.Id);
+        }
     }
 
     private void EndSessions(Guid accountId, long credentialVersion)

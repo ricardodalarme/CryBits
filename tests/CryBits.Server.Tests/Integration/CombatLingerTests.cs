@@ -215,6 +215,37 @@ public sealed class CombatLingerTests
         Assert.True(harness.CharactersRepository.Characters.ContainsKey(harness.Character.Id));
     }
 
+    [Fact]
+    public async Task A_deleted_character_leaves_its_party()
+    {
+        await using var harness = new OnlineServerHarness();
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        var other = Guid.NewGuid();
+        harness.SeedParty(other, harness.Character.Id);
+        harness.Tick();
+
+        var deleted = await harness.Characters.DeleteAsync(harness.Account.Id, harness.Character.Id, ct);
+        harness.Tick();
+
+        Assert.True(deleted.IsSuccess);
+        Assert.False(harness.Parties.TryGetParty(new EntityKey(harness.Character.Id), out _));
+        Assert.False(harness.Parties.TryGetParty(new EntityKey(other), out _));
+    }
+
+    [Fact]
+    public async Task The_party_keeps_the_name_of_a_member_it_has_seen()
+    {
+        await using var harness = new OnlineServerHarness();
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        var key = new EntityKey(harness.Character.Id);
+        harness.SeedParty(harness.Character.Id, Guid.NewGuid());
+
+        _ = await harness.CompleteHandshakeAsync(ct);
+        harness.Tick();
+
+        Assert.Equal(harness.Character.NameDisplay, harness.Parties.NameOf(key).ToString());
+    }
+
     private static async Task<(EntityHandle Handle, SessionActor Actor)> DisconnectInCombatAsync(
         OnlineServerHarness harness,
         CancellationToken ct)

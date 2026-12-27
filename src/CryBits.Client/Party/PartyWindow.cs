@@ -50,7 +50,11 @@ public sealed class PartyWindow(ScreenContext context) : ClientWindow(context)
                 ? Context.Texts.Local("ui.party.you", " (you)")
                 : string.Empty;
             string health;
-            if (Party.TryGetRosterMember(member, out ClientPartyMember rosterMember))
+            if (Party.TryGetRosterMember(member, out ClientPartyMember rosterMember) && rosterMember.MaxHp == 0)
+            {
+                health = Context.Texts.Local("ui.party.offline", "offline");
+            }
+            else if (Party.TryGetRosterMember(member, out rosterMember))
             {
                 health = string.Create(
                     CultureInfo.InvariantCulture,

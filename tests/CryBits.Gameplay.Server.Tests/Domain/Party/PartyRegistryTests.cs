@@ -1,3 +1,5 @@
+using CryBits.Simulation.State;
+using CryBits.Core.Collections;
 using CryBits.Gameplay.Shared.Party;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Core.Ids;
@@ -736,5 +738,20 @@ public sealed class PartyRegistryTests
             Assert.True(registry.TryInvite(DomainTestKit.At(0), leader, members[index], out _));
             Assert.True(registry.TryAccept(DomainTestKit.At(1), leader, members[index], out _));
         }
+    }
+
+    [Fact]
+    public void A_saved_party_still_names_its_members_after_a_restart()
+    {
+        var (leader, member) = (DomainTestKit.Key(1), DomainTestKit.Key(2));
+        var before = new PartyRegistry(PartyRules.Default);
+        Assert.True(before.Restore(new PartyId(1), leader, [leader, member]));
+        before.Remember(member, FixedString64.From("Bruna"));
+        var after = new PartyRegistry(PartyRules.Default);
+
+        Assert.True(((ISavedState)after).TryRead(((ISavedState)before).Write()));
+
+        Assert.Equal("Bruna", after.NameOf(member).ToString());
+        Assert.True(after.NameOf(leader).IsEmpty);
     }
 }

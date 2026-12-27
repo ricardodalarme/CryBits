@@ -188,6 +188,12 @@ internal sealed class PartyReplication
                 var vitals = zone.World.Read<CryBits.Gameplay.Shared.Vitals.VitalPools>(memberEntry.LocalPlayer);
                 hp = vitals.Hp;
                 maxHp = vitals.MaxHp;
+                _parties!.Remember(member, name);
+            }
+            else
+            {
+                // Away: the name it had, and no health.
+                name = _parties!.NameOf(member);
             }
 
             members[index] = new PartyMemberState(member, name, hp, maxHp);
