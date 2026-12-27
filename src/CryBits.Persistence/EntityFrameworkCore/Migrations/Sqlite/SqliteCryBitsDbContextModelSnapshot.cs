@@ -15,7 +15,7 @@ partial class SqliteCryBitsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227161119_GatheringItemHistory";
+    public override string LastMigrationId => "20261227175625_CharacterFloor";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -237,6 +237,9 @@ partial class SqliteCryBitsDbContextModelSnapshot : ModelSnapshot
                     .IsRequired()
                     .HasMaxLength(16)
                     .HasColumnType("TEXT");
+
+                b.Property<int>("Floor")
+                    .HasColumnType("INTEGER");
 
                 b.Property<string>("GoodsJson")
                     .IsRequired()

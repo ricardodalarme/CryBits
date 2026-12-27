@@ -154,6 +154,6 @@ public static class PositionInterpolator
         }
 
         WorldPosition world = WorldPosition.Lerp(older.World, newer.World, fraction, FractionScale);
-        return new PositionView(older.Tile, world, older.Facing);
+        return older with { World = world };
     }
 }

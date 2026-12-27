@@ -19,6 +19,7 @@ namespace CryBits.Gameplay.Shared.Spells;
 /// <param name="VelocityY">Vertical travel per tick in world units.</param>
 /// <param name="Remaining">World units left before it falls.</param>
 /// <param name="Hits">How many more characters it may hit.</param>
+/// <param name="Floor">The floor it was launched from and flies on.</param>
 /// <param name="LastHit">The character it passed through last, which is not hit again.</param>
 /// <param name="Map">The map it flies over.</param>
 public readonly record struct Projectile(
@@ -29,7 +30,8 @@ public readonly record struct Projectile(
     int VelocityX,
     int VelocityY,
     int Remaining,
-    int Hits,
+    short Hits,
+    short Floor,
     EntityHandle LastHit,
     MapId Map)
 {

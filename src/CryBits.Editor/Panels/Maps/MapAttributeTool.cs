@@ -22,6 +22,8 @@ public sealed class MapAttributeTool : ViewModelBase
     public RelayCommand ApplyCommand { get; }
 
     private bool _attributeBlocked;
+    private bool _attributeBridge;
+    private bool _attributeStairs;
     private int _attributeLight;
     private string _attributeTrigger = string.Empty;
 
@@ -43,6 +45,34 @@ public sealed class MapAttributeTool : ViewModelBase
         {
             if (SetProperty(ref _attributeBlocked, value))
             {
+                OnPropertyChanged(nameof(Summary));
+            }
+        }
+    }
+
+    /// <summary>Whether the attribute tool writes a bridge over the tile.</summary>
+    public bool Bridge
+    {
+        get => _attributeBridge;
+        set
+        {
+            if (SetProperty(ref _attributeBridge, value))
+            {
+                Stairs &= !value;
+                OnPropertyChanged(nameof(Summary));
+            }
+        }
+    }
+
+    /// <summary>Whether the attribute tool writes stairs up to the bridge tiles that touch the tile.</summary>
+    public bool Stairs
+    {
+        get => _attributeStairs;
+        set
+        {
+            if (SetProperty(ref _attributeStairs, value))
+            {
+                Bridge &= !value;
                 OnPropertyChanged(nameof(Summary));
             }
         }
@@ -95,7 +125,7 @@ public sealed class MapAttributeTool : ViewModelBase
     /// <summary>The attribute values the attribute tool and inspector will stage.</summary>
     public string Summary =>
         FormattableString.Invariant(
-            $"attribute editor: blocked {Blocked} · light {Light} · trigger {(Trigger.Length == 0 ? "—" : Trigger)}");
+            $"attribute editor: blocked {Blocked} · bridge {Bridge} · stairs {Stairs} · light {Light} · trigger {(Trigger.Length == 0 ? "—" : Trigger)}");
 
     /// <summary>Stages the inspector's attribute values on the selected tile.</summary>
     /// <returns><see langword="true"/> when an edit was staged.</returns>
@@ -123,6 +153,8 @@ public sealed class MapAttributeTool : ViewModelBase
         TileAttribute merged = current with
         {
             Blocked = Blocked,
+            Bridge = Bridge,
+            Stairs = Stairs,
             Light = Light,
             LightColor = Light == 0
                 ? null
@@ -139,6 +171,8 @@ public sealed class MapAttributeTool : ViewModelBase
     internal void Load(TileAttribute? attribute)
     {
         Blocked = attribute?.Blocked ?? false;
+        Bridge = attribute?.Bridge ?? false;
+        Stairs = attribute?.Stairs ?? false;
         Light = attribute?.Light ?? 0;
         _customLightColor = attribute?.LightColor;
         var preset = Array.IndexOf(LightColors, attribute?.LightColor);

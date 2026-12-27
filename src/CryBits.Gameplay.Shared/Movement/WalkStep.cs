@@ -18,6 +18,9 @@ public readonly record struct WalkModifiers(int SpeedPercent, bool CannotMove, b
 /// <summary>One step of a walking character, the same on the server and in the client's prediction.</summary>
 public static class WalkStep
 {
+    // The floor can change between two parts of a longer move, so a dash sees the walls of the floor it is on.
+    private const int Stride = WorldUnits.PerTile / 4;
+
     /// <summary>Reads what the statuses change about walking.</summary>
     /// <param name="content">The status definitions.</param>
     /// <param name="statuses">The statuses on the character; empty slots are skipped.</param>
@@ -78,8 +81,102 @@ public static class WalkStep
         int speed,
         in WalkModifiers modifiers)
     {
-        var result = FreeMovementKernel.Move(walls, origin.World, CharacterBody.Box, heading, speed, CharacterBody.CornerNudge);
+        var moved = Carry(walls, origin, heading, speed, CharacterBody.CornerNudge);
         var facing = modifiers.CannotTurn ? Direction.None : heading.Facing;
-        return origin with { World = result.Position, Facing = facing == Direction.None ? origin.Facing : facing };
+        return moved with { Facing = facing == Direction.None ? origin.Facing : facing };
+    }
+
+    /// <summary>
+    /// Carries a body between the walls of its floor and onto the floor it ends up on, without turning it.
+    /// </summary>
+    /// <param name="walls">The walls of its map, as it sees them.</param>
+    /// <param name="origin">Where it stands.</param>
+    /// <param name="heading">Which way it is carried.</param>
+    /// <param name="distance">How far.</param>
+    /// <param name="cornerNudge">The largest corner overlap it slips past.</param>
+    public static Position Carry(IWallGrid walls, in Position origin, Heading heading, int distance, int cornerNudge)
+    {
+        ArgumentNullException.ThrowIfNull(walls);
+
+        var at = origin;
+        var parts = Math.Max(1, IntegerMath.CeilDiv(distance, Stride));
+        for (var part = 1; part <= parts; part++)
+        {
+            var length = (distance * part / parts) - (distance * (part - 1) / parts);
+            at = CarryOnce(walls, at, heading, length, cornerNudge);
+        }
+
+        return at;
+    }
+
+    private static Position CarryOnce(IWallGrid walls, in Position origin, Heading heading, int distance, int cornerNudge)
+    {
+        var standing = walls.FloorsAt(origin.Tile);
+        var world = FreeMovementKernel.Move(
+            new FloorWalls<IWallGrid>(walls, origin.Floor, standing),
+            origin.World,
+            CharacterBody.Box,
+            heading,
+            distance,
+            cornerNudge).Position;
+        var tile = world.ToTile();
+        if (tile == origin.Tile)
+        {
+            return origin with { World = world };
+        }
+
+        var under = walls.FloorsAt(tile);
+        var floor = Floors.After(origin.Floor, standing, under);
+        // Other walls hold from here on. A body that hangs into one of them is moved clear now: the kernel only
+        // tests the tiles a body newly enters, so it could otherwise walk on through the side of a bridge.
+        if (floor != origin.Floor || under != standing)
+        {
+            world = MoveClear(new FloorWalls<IWallGrid>(walls, floor, under), world);
+        }
+
+        return origin with { World = world, Floor = floor };
+    }
+
+    /// <summary>Moves a body whose centre is on an open tile out of the walls around that tile.</summary>
+    private static WorldPosition MoveClear(FloorWalls<IWallGrid> walls, WorldPosition at)
+    {
+        var tile = at.ToTile();
+        if (walls.IsSolid(tile))
+        {
+            return at;
+        }
+
+        var (halfWidth, halfHeight) = (CharacterBody.Box.HalfWidth, CharacterBody.Box.HalfHeight);
+        var left = tile.X * WorldUnits.PerTile;
+        var top = tile.Y * WorldUnits.PerTile;
+
+        // Which neighbours the body reaches into, and by how much.
+        var overX = Math.Max(left - (at.X - halfWidth), 0) - Math.Max(at.X + halfWidth - (left + WorldUnits.PerTile), 0);
+        var overY = Math.Max(top - (at.Y - halfHeight), 0) - Math.Max(at.Y + halfHeight - (top + WorldUnits.PerTile), 0);
+        var (x, y) = (at.X, at.Y);
+        if (overY != 0 && walls.IsSolid(new TilePosition(tile.X, tile.Y - Math.Sign(overY))))
+        {
+            (y, overY) = (y + overY, 0);
+        }
+
+        if (overX != 0 && walls.IsSolid(new TilePosition(tile.X - Math.Sign(overX), tile.Y)))
+        {
+            (x, overX) = (x + overX, 0);
+        }
+
+        if (overX != 0 && overY != 0
+            && walls.IsSolid(new TilePosition(tile.X - Math.Sign(overX), tile.Y - Math.Sign(overY))))
+        {
+            if (Math.Abs(overY) <= Math.Abs(overX))
+            {
+                y += overY;
+            }
+            else
+            {
+                x += overX;
+            }
+        }
+
+        return new WorldPosition(x, y);
     }
 }

@@ -468,6 +468,16 @@
                                         <StackPanel Spacing="3">
                                             <TextBlock Text="Tile attribute" FontSize="11" Opacity="0.7" />
                                             <CheckBox Content="Blocked" IsChecked="{Binding Attribute.Blocked, Mode=TwoWay}" />
+                                            <CheckBox
+                                                Content="Bridge (walk over and under)"
+                                                AutomationProperties.Name="Bridge"
+                                                ToolTip.Tip="A walkway on the raised floor. Paint its picture on the Fringe layer. The Blocked mark and collision of the tile are about the ground below."
+                                                IsChecked="{Binding Attribute.Bridge, Mode=TwoWay}" />
+                                            <CheckBox
+                                                Content="Stairs (up to a bridge)"
+                                                AutomationProperties.Name="Stairs"
+                                                ToolTip.Tip="Leads from the ground up to every bridge tile that touches it."
+                                                IsChecked="{Binding Attribute.Stairs, Mode=TwoWay}" />
                                             <Grid ColumnDefinitions="*,*" ColumnSpacing="4">
                                                 <TextBox
                                                     AutomationProperties.Name="Attribute light"

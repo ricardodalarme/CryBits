@@ -40,6 +40,12 @@ public sealed record TileAttribute
     /// <summary>Gets a value indicating whether the tile is authored as blocked.</summary>
     public bool Blocked { get; init; }
 
+    /// <summary>Whether a walkway of the raised floor crosses the tile. The ground below keeps its own walls.</summary>
+    public bool Bridge { get; init; }
+
+    /// <summary>Whether the tile is stairs between the ground and the bridge tiles that touch it.</summary>
+    public bool Stairs { get; init; }
+
     /// <summary>The warp applied when an actor steps on the tile, or <see langword="null"/> when none.</summary>
     public WarpTarget? Warp { get; init; }
 
@@ -76,5 +82,5 @@ public sealed record TileAttribute
     }
 
     /// <summary>Returns <see langword="true"/> when the attribute carries no payload.</summary>
-    public bool IsEmpty => !Blocked && Warp is null && Spawn is null && _light == 0 && _trigger is null;
+    public bool IsEmpty => !Blocked && !Bridge && !Stairs && Warp is null && Spawn is null && _light == 0 && _trigger is null;
 }

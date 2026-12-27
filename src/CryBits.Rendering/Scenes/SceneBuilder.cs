@@ -245,7 +245,9 @@ public sealed class SceneBuilder
                 ? entity.Position.World
                 : request.Placement(entity);
 
-            int layer = entity.Kind is EntityKind.GroundItem or EntityKind.Effect
+            int layer = (request.Floor?.Invoke(entity) ?? entity.Position.Floor) != 0
+                ? SceneLayers.RaisedCharacters
+                : entity.Kind is EntityKind.GroundItem or EntityKind.Effect
                 ? SceneLayers.GroundEntities
                 : SceneLayers.Characters;
 

@@ -275,6 +275,7 @@ public sealed class GroundItemSystem : ISystem
             command.Command.Amount,
             position.Map,
             position.Tile,
+            position.Floor,
             tick,
             dropOwner,
             dropOwnedUntil,
@@ -327,6 +328,7 @@ public sealed class GroundItemSystem : ISystem
         var groundPosition = world.Read<Position>(command.Command.GroundItem);
 
         if (actorPosition.Map != groundPosition.Map
+            || !Floors.Meet(context.Content.Maps, actorPosition, groundPosition)
             || ChebyshevDistance(actorPosition.Tile, groundPosition.Tile) > PickupRangeTiles)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.OutOfRangeTarget);
@@ -594,6 +596,7 @@ public sealed class GroundItemSystem : ISystem
                 drop.Amount,
                 position.Map,
                 position.Tile,
+                position.Floor,
                 tick,
                 owner,
                 // Personal loot stays its player's for as long as it lies there.
@@ -746,6 +749,7 @@ public sealed class GroundItemSystem : ISystem
         int amount,
         MapId map,
         TilePosition tile,
+        int floor,
         long tick,
         EntityKey owner,
         long ownedUntilTick,
@@ -755,7 +759,7 @@ public sealed class GroundItemSystem : ISystem
         spawnIndex++;
 
         var handle = world.Create(key);
-        var position = new Position(map, tile.ToWorldCenter(), Direction.Down);
+        var position = new Position(map, tile.ToWorldCenter(), Direction.Down, floor);
 
         world.Add(handle, position);
         world.Add(handle, new GroundItem(item, amount, DespawnTick(context, tick), owner, ownedUntilTick));
@@ -781,6 +785,7 @@ public sealed class GroundItemSystem : ISystem
             var position = world.Read<Position>(other);
             if (position.Map == at.Map
                 && position.Tile == at.Tile
+                && position.Floor == at.Floor
                 && world.Read<GroundItem>(other).Owner.Equals(key)
                 && _personal.Contains(world.Entities.Key(other))
                 && !IsStaged(other))

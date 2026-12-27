@@ -1,3 +1,4 @@
+using CryBits.Content.Maps;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
@@ -151,7 +152,14 @@ public sealed class CharacterSpawner : ICharacterSpawner
         }
 
         var walls = new MapWalls(new MapCatalogCollision(content.Maps), position.Map);
-        if (!FreeMovementKernel.Fits(walls, position.World, CharacterBody.Box))
+        // A bridge that is gone since the character was saved leaves it on the ground.
+        if ((walls.FloorsAt(position.Tile) & FloorTiles.Bridge) == 0)
+        {
+            position = position with { Floor = Floors.Ground };
+        }
+
+        var around = new FloorWalls<MapWalls>(walls, position.Floor, walls.FloorsAt(position.Tile));
+        if (!FreeMovementKernel.Fits(around, position.World, CharacterBody.Box))
         {
             if (!TryFindFreeTile(walls, position.Tile, out TilePosition free))
             {
@@ -160,7 +168,7 @@ public sealed class CharacterSpawner : ICharacterSpawner
                         $"No free spawn tile is available for map {position.Map} near {position.Tile}."));
             }
 
-            position = position with { World = free.ToWorldCenter() };
+            position = position with { World = free.ToWorldCenter(), Floor = Floors.Ground };
         }
 
         PlayerProfile profile;
@@ -411,7 +419,7 @@ public sealed class CharacterSpawner : ICharacterSpawner
         out Position position,
         out Error error)
     {
-        position = new Position(spawn.State.Map, spawn.State.World, spawn.State.Facing);
+        position = new Position(spawn.State.Map, spawn.State.World, spawn.State.Facing, spawn.State.Floor);
         error = default;
 
         if (MapBelongs(content, zone, position.Map))

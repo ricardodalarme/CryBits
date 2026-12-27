@@ -71,4 +71,7 @@ public sealed class EventWalls : IWallGrid
 
     /// <inheritdoc />
     public bool IsSolid(TilePosition tile) => _blocked.Contains(tile) || _walls.IsSolid(tile);
+
+    /// <inheritdoc />
+    public FloorTiles FloorsAt(TilePosition tile) => _walls.FloorsAt(tile);
 }

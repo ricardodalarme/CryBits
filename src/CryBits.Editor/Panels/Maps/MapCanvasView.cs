@@ -184,6 +184,11 @@ public sealed class MapCanvasView : ViewModelBase, IMapCanvasSource, IDisposable
             }
         }
 
+        foreach (var command in Floors(map))
+        {
+            yield return command;
+        }
+
         foreach (var area in map.Definition.Areas)
         {
             var color = area.Kind switch
@@ -264,6 +269,38 @@ public sealed class MapCanvasView : ViewModelBase, IMapCanvasSource, IDisposable
                 Rgba.White,
                 SpriteFlip.None);
         }
+    }
+
+    // A bridge is shaded with a rail on two sides; stairs are three steps. Shape tells them apart, not only colour.
+    private static IEnumerable<DrawCommand> Floors(MapContent map)
+    {
+        foreach (var chunk in map.Chunks.Values)
+        {
+            var origin = chunk.Coord.ToTileRect();
+            foreach (var (index, attribute) in chunk.SortedAttributes)
+            {
+                var tile = new TilePosition(
+                    origin.X + (index % ChunkCoord.SizeInTiles), origin.Y + (index / ChunkCoord.SizeInTiles));
+                var at = tile.ToWorld();
+                if (attribute.Bridge)
+                {
+                    yield return Marker(tile, new Rgba(255, 190, 60, 70));
+                    yield return Bar(at.X, at.Y, new Rgba(255, 190, 60, 220));
+                    yield return Bar(at.X, at.Y + WorldUnits.PerTile - (WorldUnits.PerTile / 8), new Rgba(255, 190, 60, 220));
+                }
+
+                if (attribute.Stairs)
+                {
+                    for (var step = 0; step < 3; step++)
+                    {
+                        yield return Bar(at.X, at.Y + (step * WorldUnits.PerTile / 3) + (WorldUnits.PerTile / 12), new Rgba(255, 255, 255, 200));
+                    }
+                }
+            }
+        }
+
+        static DrawQuad Bar(int x, int y, Rgba color) => new(
+            RectF.FromWorld(x, y, WorldUnits.PerTile, WorldUnits.PerTile / 8), color, SceneLayers.Overlays, y + 1);
     }
 
     private static DrawQuad Marker(TilePosition tile, Rgba color)

@@ -1,3 +1,4 @@
+using CryBits.Content.Maps;
 using CryBits.Core.Math;
 
 namespace CryBits.Contracts.Movement.Free;
@@ -15,4 +16,8 @@ public interface IWallGrid
     /// <param name="tile">The tile to test.</param>
     /// <returns><see langword="true"/> for walls and for tiles outside the map.</returns>
     bool IsSolid(TilePosition tile);
+
+    /// <summary>What a tile carries above the ground. A wall source without floors has none.</summary>
+    /// <param name="tile">The tile to test.</param>
+    FloorTiles FloorsAt(TilePosition tile) => FloorTiles.None;
 }

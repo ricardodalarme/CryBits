@@ -566,6 +566,33 @@ public sealed class ContentTools(ContentSession projects)
             },
             cancellationToken).ConfigureAwait(false));
 
+    /// <summary>Marks a rectangle of tiles as bridge or stairs.</summary>
+    [McpServerTool(Name = "paint_floor"), Description("Mark a rectangle of map tiles as a bridge (walked over and under), as stairs (the way up from the ground to every touching bridge tile), or as neither ('ground'). The tile's blocked mark stays the ground's. Paint the bridge picture on the fringe layer with paint_area.")]
+    public Task<string> PaintFloor(
+        string project,
+        [Description("Map UUID")] string map,
+        [Description("Left tile X")] int x,
+        [Description("Top tile Y")] int y,
+        [Description("Rectangle width in tiles")] int width,
+        [Description("Rectangle height in tiles")] int height,
+        [Description("bridge, stairs or ground")] string kind,
+        CancellationToken cancellationToken = default) => Run(async () =>
+        await projects.WithProjectAsync(
+            project,
+            content =>
+            {
+                var mark = kind.Trim().ToLowerInvariant();
+                if (mark is not ("bridge" or "stairs" or "ground"))
+                {
+                    throw new ContentToolException("content.map.paint-choice", "'kind' is bridge, stairs or ground.");
+                }
+
+                var result = content.PaintFloor(
+                    ParseMapId(map), x, y, width, height, bridge: mark == "bridge", stairs: mark == "stairs");
+                return Mutation(FormattableString.Invariant($"paint {mark} {width}x{height} at {x},{y}"), result);
+            },
+            cancellationToken).ConfigureAwait(false));
+
     /// <summary>Places an NPC placement on a map tile.</summary>
     /// <param name="project">The project folder path.</param>
     /// <param name="map">The map UUID.</param>
@@ -829,7 +856,7 @@ public sealed class ContentTools(ContentSession projects)
     /// <param name="height">Optional height in tiles.</param>
     /// <param name="cancellationToken">Cancels waiting for the project lock or the tool call.</param>
     /// <returns>The text map and list of placed things.</returns>
-    [McpServerTool(Name = "show_map"), Description("Show a small text view of a map: '#' blocked, '.' walkable, 'N' NPC placement, 'W' warp, 'P' player spawn, 'E' event spawn, 'S' other spawn. Optional x/y/width/height selects an area; by default up to 78x30 tiles are shown. Lists NPC placements, spawns and warps below the grid.")]
+    [McpServerTool(Name = "show_map"), Description("Show a small text view of a map: '#' blocked, '.' walkable, 'N' NPC placement, 'W' warp, 'P' player spawn, 'E' event spawn, 'S' other spawn, '=' bridge, '^' stairs. Optional x/y/width/height selects an area; by default up to 78x30 tiles are shown. Lists NPC placements, spawns and warps below the grid.")]
     public Task<string> ShowMap(
         string project,
         [Description("Map UUID")] string map,
@@ -1021,7 +1048,7 @@ public sealed class ContentTools(ContentSession projects)
             text.AppendLine(string.Create(CultureInfo.InvariantCulture, $"{tileY,4} |{new string(line)}|"));
         }
 
-        text.AppendLine("legend: # blocked, . walkable, N NPC, W warp, P player spawn, E event spawn");
+        text.AppendLine("legend: # blocked, . walkable, N NPC, W warp, P player spawn, E event spawn, = bridge, ^ stairs");
         if (definition.Npcs.Length > 0)
         {
             text.AppendLine("npcs:");
@@ -1087,6 +1114,13 @@ public sealed class ContentTools(ContentSession projects)
         }
 
         var coord = TileGeometry.ChunkOf(position);
+        if (map.TryGetChunk(coord, out var floored) &&
+            floored.TryGetAttribute(TileGeometry.LocalIndex(position), out var floor) &&
+            (floor.Bridge || floor.Stairs))
+        {
+            return floor.Bridge ? '=' : '^';
+        }
+
         if (map.TryGetChunk(coord, out var chunk) &&
             chunk.Collision.IsBlocked(
                 TileGeometry.LocalX(TileGeometry.LocalIndex(position)),

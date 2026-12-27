@@ -431,6 +431,16 @@ public static class MapChunkCodec
             flags |= AttributeFlags.Blocked;
         }
 
+        if (attribute.Bridge)
+        {
+            flags |= AttributeFlags.Bridge;
+        }
+
+        if (attribute.Stairs)
+        {
+            flags |= AttributeFlags.Stairs;
+        }
+
         if (attribute.Warp is not null)
         {
             flags |= AttributeFlags.Warp;
@@ -639,6 +649,8 @@ public static class MapChunkCodec
             new TileAttribute
             {
                 Blocked = (flags & AttributeFlags.Blocked) != 0,
+                Bridge = (flags & AttributeFlags.Bridge) != 0,
+                Stairs = (flags & AttributeFlags.Stairs) != 0,
                 Warp = warp,
                 Spawn = spawn,
                 Light = light,
@@ -703,6 +715,8 @@ public static class MapChunkCodec
         Light = 8,
         Trigger = 16,
         LightStyle = 32,
-        All = Blocked | Warp | Spawn | Light | Trigger | LightStyle,
+        Bridge = 64,
+        Stairs = 128,
+        All = Blocked | Warp | Spawn | Light | Trigger | LightStyle | Bridge | Stairs,
     }
 }

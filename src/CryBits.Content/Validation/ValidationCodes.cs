@@ -179,4 +179,10 @@ public static class ValidationCodes
 
     /// <summary>A locale defines a key with empty text.</summary>
     public const string EmptyTranslation = "content.localization.empty-translation";
+
+    /// <summary>Stairs that touch no bridge tile, so they lead nowhere.</summary>
+    public const string StairsToNowhere = "content.spatial.stairs-to-nowhere";
+
+    /// <summary>A bridge that no stairs touch, so nobody can walk onto it.</summary>
+    public const string BridgeWithoutStairs = "content.spatial.bridge-without-stairs";
 }

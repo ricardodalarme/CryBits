@@ -92,7 +92,7 @@ public sealed class ZoneTravelTests
         var source = setup.Source.World;
         var casting = Casting.Empty
             .Begin(new(Guid.NewGuid()), setup.Player, 1, 90, 0, 0)
-            .WithProjectile(0, new Projectile(Guid.NewGuid(), setup.Player, 1, 1, 1, 0, 10, 1, setup.Player, CoreSystemTestKit.Map));
+            .WithProjectile(0, new Projectile(Guid.NewGuid(), setup.Player, 1, 1, 1, 0, 10, 1, 0, setup.Player, CoreSystemTestKit.Map));
         source.Add(setup.Player, casting);
         source.Add(setup.Player, new DialogueSession(setup.Player, new(Guid.NewGuid()), 2));
         source.Add(setup.Player, new MapAreaContact(7));

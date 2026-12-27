@@ -1,3 +1,4 @@
+using CryBits.Contracts.Movement;
 using CryBits.Client.Party;
 using CryBits.Client.Screens;
 using CryBits.Contracts.Common;
@@ -278,10 +279,19 @@ public sealed class PlayerTarget(ScreenContext context, PartyRoster party) : Scr
         && Context.Content.Definitions.Npcs.TryGet(npc, out var definition)
         && definition.Behavior != NpcBehavior.Idle;
 
-    private static bool InRange(ReplicaEntity self, ReplicaEntity other, long rangeSquared)
+    private bool InRange(ReplicaEntity self, ReplicaEntity other, long rangeSquared)
     {
+        var map = Context.World.CurrentMap;
+        if (!Floors.Meet(Context.Content.Maps, Place(map, self), Place(map, other)))
+        {
+            return false;
+        }
+
         long x = other.Position.World.X - self.Position.World.X;
         long y = other.Position.World.Y - self.Position.World.Y;
         return (x * x) + (y * y) <= rangeSquared;
     }
+
+    private static Position Place(MapId map, ReplicaEntity entity) =>
+        new(map, entity.Position.World, Direction.None, entity.Position.Floor);
 }

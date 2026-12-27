@@ -82,6 +82,7 @@ public sealed class NpcBrainSystem : ISystem
     private readonly List<SlotMask> _slotMasks = [];
 
     private MapCatalogCollision? _collision;
+    private MapCatalogCollision? _sight;
     private ContentSnapshot? _collisionContent;
     private int _searches;
     private long _tick;
@@ -107,7 +108,9 @@ public sealed class NpcBrainSystem : ISystem
         if (!ReferenceEquals(_collisionContent, context.Content))
         {
             _collisionContent = context.Content;
-            _collision = new MapCatalogCollision(context.Content.Maps);
+            // NPCs walk the ground only, so their paths go around stairs.
+            _collision = new MapCatalogCollision(context.Content.Maps, groundOnly: true);
+            _sight = new MapCatalogCollision(context.Content.Maps);
         }
 
         _searches = 0;
@@ -328,7 +331,7 @@ public sealed class NpcBrainSystem : ISystem
                     }
 
                     var reaches = target == handle
-                        || SpellSystem.CanReach(_collision!, position, world.Read<Position>(target), spell);
+                        || SpellSystem.CanReach(_sight!, position, world.Read<Position>(target), spell);
                     if (reaches)
                     {
                         return new Choice(index, id, target);

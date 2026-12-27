@@ -35,6 +35,7 @@ namespace CryBits.Persistence.Models;
 /// <param name="Sections">The named, versioned sections of the character.</param>
 /// <param name="CustomEquipment">The equipped items in content-defined equipment slots.</param>
 /// <param name="Owed">Items the character is owed, such as a dropped stack still on the ground.</param>
+/// <param name="Floor">The floor the character stood on: the ground, or a bridge.</param>
 public sealed record CharacterState(
     ZoneId Zone,
     MapId Map,
@@ -49,7 +50,8 @@ public sealed record CharacterState(
     DateTimeOffset LastSeenAt,
     ImmutableArray<ModuleSaveSection> Sections = default,
     ImmutableArray<CustomEquipmentSlotState> CustomEquipment = default,
-    ImmutableArray<OwedItemState> Owed = default)
+    ImmutableArray<OwedItemState> Owed = default,
+    int Floor = 0)
 {
     /// <summary>The maximum display-name length accepted by the durable document.</summary>
     public const int MaxDisplayNameLength = 64;
@@ -177,6 +179,7 @@ public sealed record CharacterState(
         && Map == other.Map
         && World == other.World
         && Facing == other.Facing
+        && Floor == other.Floor
         && ClassId == other.ClassId
         && string.Equals(DisplayName, other.DisplayName, StringComparison.Ordinal)
         && Level == other.Level

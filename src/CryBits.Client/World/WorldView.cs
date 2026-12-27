@@ -226,7 +226,7 @@ internal sealed partial class WorldView : IDisposable
                     overlays.Add(new DrawQuad(
                         new RectF(at.X - lightRadius, at.Y - lightRadius, lightRadius * 2, lightRadius * 2),
                         light,
-                        SceneLayers.GroundEntities,
+                        entity.Position.Floor != 0 ? SceneLayers.RaisedCharacters : SceneLayers.GroundEntities,
                         at.Y - 1));
                 }
 
@@ -234,7 +234,7 @@ internal sealed partial class WorldView : IDisposable
                     item.Icon,
                     new RectF(at.X - 384, at.Y - 384, 768, 768),
                     null,
-                    SceneLayers.GroundEntities,
+                    entity.Position.Floor != 0 ? SceneLayers.RaisedCharacters : SceneLayers.GroundEntities,
                     at.Y,
                     Rgba.White,
                     SpriteFlip.None));
@@ -258,6 +258,7 @@ internal sealed partial class WorldView : IDisposable
             AnimationTick = _animationTick,
             AnimationCue = CueFor,
             Placement = Pushed,
+            Floor = FloorOf,
             Flash = entity => _feel.FlashOf(entity.Key),
             Overlays = overlays.Build(),
             Puppets = _puppets,
@@ -396,6 +397,10 @@ internal sealed partial class WorldView : IDisposable
         _adapter.Dispose();
         _batch.Dispose();
     }
+
+    // The player is drawn where the prediction has them, so also on the floor it has them on.
+    private int FloorOf(ReplicaEntity entity) =>
+        entity.Key == _player && _prediction() is { } predicted ? predicted.Position.Floor : entity.Position.Floor;
 
     /// <summary>Where an entity is drawn this frame, on a whole art pixel so nothing shimmers.</summary>
     public WorldPosition Placement(ReplicaEntity entity)

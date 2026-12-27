@@ -1,4 +1,5 @@
 using CryBits.Content.Catalogs;
+using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Contracts.Movement.Collision;
@@ -12,4 +13,7 @@ public readonly record struct MapWalls(MapCatalogCollision Collision, MapId Map)
 {
     /// <inheritdoc />
     public bool IsSolid(TilePosition tile) => Collision.IsBlocked(Map, tile);
+
+    /// <inheritdoc />
+    public FloorTiles FloorsAt(TilePosition tile) => Collision.FloorsAt(Map, tile);
 }

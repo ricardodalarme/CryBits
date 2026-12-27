@@ -45,7 +45,8 @@ public static class CharacterStateJson
                 [.. state.Equipment.Select(slot => new SavedWorn(slot.Slot.ToString(), slot.Item.Value))],
                 [.. state.CustomEquipment.Select(slot => new SavedCustomWorn(slot.SlotKey, slot.Copy, slot.Item.Value))],
                 [.. state.Owed.Select(owed => new SavedOwed(owed.Item.Value, owed.Amount, owed.MaxStack))]),
-            [.. state.Sections.Select(section => new SavedSection(section.Name, section.Version, section.Data))]);
+            [.. state.Sections.Select(section => new SavedSection(section.Name, section.Version, section.Data))],
+            state.Floor);
     }
 
     /// <summary>Builds the state, throwing on anything a durable invariant refuses.</summary>
@@ -63,7 +64,8 @@ public static class CharacterStateJson
         saved.LastSeenAt,
         [.. saved.Sections.Select(section => new ModuleSaveSection(section.Name, section.Version, section.Data))],
         [.. saved.Goods.CustomWorn.Select(slot => new CustomEquipmentSlotState(slot.SlotKey, slot.Copy, new(slot.Item)))],
-        [.. saved.Goods.Owed.Select(owed => new OwedItemState(new(owed.Item), owed.Amount, owed.MaxStack))]);
+        [.. saved.Goods.Owed.Select(owed => new OwedItemState(new(owed.Item), owed.Amount, owed.MaxStack))],
+        saved.Floor);
 
     internal static T Parse<T>(string json, System.Text.Json.Serialization.Metadata.JsonTypeInfo<T> type)
         where T : class =>

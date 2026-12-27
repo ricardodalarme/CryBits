@@ -471,7 +471,9 @@ public sealed partial class EventSystem : IDescribedSystem
         var area = Area(placement);
         long dx = Math.Max(0, Math.Max(area.X - (long)from.X, from.X - (area.Right - 1)));
         long dy = Math.Max(0, Math.Max(area.Y - (long)from.Y, from.Y - (area.Bottom - 1)));
-        if ((dx * dx) + (dy * dy) > (long)InteractionRange * InteractionRange
+        // Events stand on the ground, out of reach of whoever is on a bridge.
+        if (position.Floor != Floors.Ground
+            || (dx * dx) + (dy * dy) > (long)InteractionRange * InteractionRange
             || !TalkFacing.Faces(from, position.Facing, area))
         {
             Reject(context, actor, command.Sequence, CommandRejectionReason.OutOfRangeTarget);
@@ -691,7 +693,7 @@ public sealed partial class EventSystem : IDescribedSystem
                 Start(context, actor, key, placement, welcome, seen, session, out _);
             }
 
-            var inside = Area(placement).Contains(position.World);
+            var inside = position.Floor == Floors.Ground && Area(placement).Contains(position.World);
             var was = session.Standing.Contains(placement.Key);
             if (inside == was)
             {

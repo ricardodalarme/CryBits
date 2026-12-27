@@ -188,6 +188,26 @@ public sealed class SpatialValidationTests
             FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}/chunk/0,0"));
     }
 
+    /// <summary>Stairs that touch no bridge, and a bridge no stairs touch, are warned about.</summary>
+    [Fact]
+    public void Stairs_to_nowhere_and_a_bridge_without_stairs_are_warned_about()
+    {
+        var attributes = ImmutableDictionary<int, TileAttribute>.Empty
+            .Add(TileGeometry.LocalIndex(3, 3), new TileAttribute { Stairs = true })
+            .Add(TileGeometry.LocalIndex(8, 3), new TileAttribute { Bridge = true });
+        var chunks = new[]
+        {
+            ValidationTestData.CreateChunk(new ChunkCoord(0, 0), [ValidationTestData.FirstMapBlockedTile], attributes),
+        };
+
+        var report = ContentValidator.Validate(
+            ValidationTestData.CreateSnapshotWithFirstMap(ValidationTestData.CreateFirstDefinition(), chunks));
+
+        var source = FormattableString.Invariant($"map/{ValidationTestData.FirstMapId.Value:D}");
+        ValidationAssertions.AssertContains(report, ValidationCodes.StairsToNowhere, DiagnosticSeverity.Warning, source);
+        ValidationAssertions.AssertContains(report, ValidationCodes.BridgeWithoutStairs, DiagnosticSeverity.Warning, source);
+    }
+
     /// <summary>A blocked attribute marker turns a spawn into a blocked-tile diagnostic.</summary>
     [Fact]
     public void Attribute_blocked_marker_blocks_a_spawn()

@@ -1,3 +1,4 @@
+using CryBits.Content.Maps;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Cutscenes;
 using CryBits.Gameplay.Shared.Characters;
@@ -104,7 +105,7 @@ public sealed class AggroSystem : ISystem
                 continue;
             }
 
-            var feared = MostFeared(world, handle, position, definition, aggro.Target);
+            var feared = MostFeared(context.Content.Maps, world, handle, position, definition, aggro.Target);
             if (!feared.IsNone)
             {
                 Target(world, handle, aggro, feared, tick);
@@ -141,6 +142,7 @@ public sealed class AggroSystem : ISystem
                     var at = world.Read<Position>(candidate);
                     var apart = ChebyshevDistance(position.Tile, at.Tile);
                     if (at.Map == position.Map
+                        && Floors.Meet(context.Content.Maps, position, at)
                         && apart <= definition.AggroRangeTiles
                         && (apart < bestDistance || (apart == bestDistance && candidate.Index < best.Index)))
                     {
@@ -164,7 +166,7 @@ public sealed class AggroSystem : ISystem
                 }
 
                 var targetPosition = world.Read<Position>(candidate);
-                if (targetPosition.Map != position.Map)
+                if (targetPosition.Map != position.Map || !Floors.Meet(context.Content.Maps, position, targetPosition))
                 {
                     continue;
                 }
@@ -300,6 +302,7 @@ public sealed class AggroSystem : ISystem
     /// another is clearly more feared, so it does not turn back and forth.
     /// </summary>
     private static EntityHandle MostFeared(
+        MapCatalog maps,
         World world,
         EntityHandle handle,
         in Position position,
@@ -333,6 +336,7 @@ public sealed class AggroSystem : ISystem
                 || IsWatching(world, foe)
                 || NpcSight.Apart(world, handle, foe)
                 || world.Read<Position>(foe).Map != position.Map
+                || !Floors.Meet(maps, position, world.Read<Position>(foe))
                 || ChebyshevDistance(position.Tile, world.Read<Position>(foe).Tile) > reach)
             {
                 next = next.Forgetting(foe);

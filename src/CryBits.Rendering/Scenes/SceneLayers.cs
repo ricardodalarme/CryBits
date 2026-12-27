@@ -25,6 +25,9 @@ public static class SceneLayers
     /// <summary>The map fringe tiles, drawn above every character.</summary>
     public const int Fringe = 300;
 
+    /// <summary>Those on a bridge, whose art is painted on the fringe.</summary>
+    public const int RaisedCharacters = 310;
+
     /// <summary>Rain, snow and fog, drawn above the map and dimmed by the dark.</summary>
     public const int Weather = 360;
 

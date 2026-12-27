@@ -1,0 +1,45 @@
+{
+  "tilesets": [
+    {
+      "id": "b21d9e00-0000-4000-8000-000000000002",
+      "name": "tileset.bridge.name",
+      "texture": "b21d9e00-0000-4000-8000-000000000001",
+      "tileWidth": 16,
+      "tileHeight": 16,
+      "tiles": [
+        {
+          "index": 0,
+          "sourceX": 0,
+          "sourceY": 0,
+          "width": 16,
+          "height": 16,
+          "blocked": false
+        },
+        {
+          "index": 1,
+          "sourceX": 16,
+          "sourceY": 0,
+          "width": 16,
+          "height": 16,
+          "blocked": false
+        },
+        {
+          "index": 2,
+          "sourceX": 32,
+          "sourceY": 0,
+          "width": 16,
+          "height": 16,
+          "blocked": false
+        },
+        {
+          "index": 3,
+          "sourceX": 48,
+          "sourceY": 0,
+          "width": 16,
+          "height": 16,
+          "blocked": false
+        }
+      ]
+    }
+  ]
+}

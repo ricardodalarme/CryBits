@@ -15,7 +15,8 @@ internal sealed record SavedCharacter(
     long PlayedTicks,
     DateTimeOffset LastSeenAt,
     SavedGoods Goods,
-    SavedSection[] Sections);
+    SavedSection[] Sections,
+    int Floor = 0);
 
 internal sealed record SavedGoods(SavedStack[] Bag, SavedWorn[] Worn, SavedCustomWorn[] CustomWorn, SavedOwed[] Owed);
 

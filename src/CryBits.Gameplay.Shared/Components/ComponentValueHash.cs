@@ -233,7 +233,8 @@ internal static class ComponentValueHash
             BinaryPrimitives.WriteInt32LittleEndian(dst[(GuidSize + 16)..], shot.VelocityX);
             BinaryPrimitives.WriteInt32LittleEndian(dst[(GuidSize + 20)..], shot.VelocityY);
             BinaryPrimitives.WriteInt32LittleEndian(dst[(GuidSize + 24)..], shot.Remaining);
-            BinaryPrimitives.WriteInt32LittleEndian(dst[(GuidSize + 28)..], shot.Hits);
+            BinaryPrimitives.WriteInt16LittleEndian(dst[(GuidSize + 28)..], shot.Hits);
+            BinaryPrimitives.WriteInt16LittleEndian(dst[(GuidSize + 30)..], shot.Floor);
             WriteHandle(dst[(GuidSize + 32)..], shot.LastHit);
         }
 

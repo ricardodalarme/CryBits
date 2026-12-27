@@ -367,11 +367,13 @@ public sealed class ShopSystem : ISystem
         }
 
         var position = world.Read<Position>(actor);
-        return _stage.AtCounter(actor, shop, position.Map, position.World, LeaveRange);
+        // Events stand on the ground.
+        return position.Floor == Floors.Ground
+            && _stage.AtCounter(actor, shop, position.Map, position.World, LeaveRange);
     }
 
     private static bool Within(in Position from, in Position to, long range) =>
-        from.Map == to.Map && from.World.DistanceSquared(to.World) <= range * range;
+        from.Map == to.Map && from.Floor == to.Floor && from.World.DistanceSquared(to.World) <= range * range;
 
     /// <summary>Closes the sessions that death, distance, a zone transfer, or stale content invalidated.</summary>
     private void CloseInvalidSessions(in SystemContext context, World world)

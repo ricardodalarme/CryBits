@@ -120,7 +120,7 @@ public sealed class WhatClientsSeeTests
             using var casting = zone.World.Write<Casting>(seen.OtherHandle);
             casting.Value = casting.Value
                 .Begin(new ContentId<SpellDefinition>(Sword.Value), seen.SelfHandle, 1, 30, 5, 6)
-                .WithProjectile(0, new Projectile(Sword.Value, seen.SelfHandle, 1, 2, 3, 4, 100, 1, seen.NpcHandle, default));
+                .WithProjectile(0, new Projectile(Sword.Value, seen.SelfHandle, 1, 2, 3, 4, 100, 1, 0, seen.NpcHandle, default));
         });
 
         Casting shown = seen.Other.Get<Casting>();

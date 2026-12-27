@@ -601,7 +601,7 @@ public sealed class EffectSystem : IDescribedSystem
             return false;
         }
 
-        EffectResolution.Recipients(world, _parties, request, _recipients);
+        EffectResolution.Recipients(world, context.Content.Maps, _parties, request, _recipients);
         var missed = false;
         foreach (var recipient in _recipients)
         {

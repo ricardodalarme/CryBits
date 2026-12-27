@@ -38,6 +38,9 @@ public sealed class CharacterEntity
     /// <summary>The name of the facing direction.</summary>
     public string Facing { get; set; } = string.Empty;
 
+    /// <summary>The floor the character stood on.</summary>
+    public int Floor { get; set; }
+
     /// <summary>The level, for lists and search.</summary>
     public int Level { get; set; }
 

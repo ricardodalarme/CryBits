@@ -96,6 +96,7 @@ internal static class CryBitsModel
         entity.Property(character => character.WorldX);
         entity.Property(character => character.WorldY);
         entity.Property(character => character.Facing).HasMaxLength(16).IsRequired();
+        entity.Property(character => character.Floor);
         entity.Property(character => character.Level);
         entity.Property(character => character.PlayedTicks);
         entity.Property(character => character.GoodsJson).HasColumnType(types.Json).IsRequired();

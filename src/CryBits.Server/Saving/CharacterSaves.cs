@@ -61,7 +61,8 @@ public static class CharacterSaves
                 updatedAt,
                 Sections(stored.Sections, save.Sections),
                 CharacterGoods.CustomWorn(stored.CustomEquipment, save.CustomEquipment),
-                stored.Owed);
+                stored.Owed,
+                save.Position.Floor);
             record = baseline.WithState(state, save.ContentRevision, updatedAt, updatedAt);
             return true;
         }
@@ -85,6 +86,7 @@ public static class CharacterSaves
                 Map = save.Position.Map,
                 World = save.Position.World,
                 Facing = save.Position.Facing,
+                Floor = save.Position.Floor,
                 PlayedTicks = playedTicks,
             },
             save.ContentRevision,

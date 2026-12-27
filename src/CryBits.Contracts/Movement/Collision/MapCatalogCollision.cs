@@ -23,11 +23,14 @@ namespace CryBits.Contracts.Movement.Collision;
 public sealed class MapCatalogCollision : IMapCollision
 {
     private readonly MapCatalog _maps;
+    private readonly bool _groundOnly;
 
     /// <summary>Creates a collision view over a published map catalog.</summary>
     /// <param name="maps">The immutable map catalog.</param>
-    public MapCatalogCollision(MapCatalog maps)
+    /// <param name="groundOnly">Whether stairs block too, for those who never leave the ground.</param>
+    public MapCatalogCollision(MapCatalog maps, bool groundOnly = false)
     {
+        _groundOnly = groundOnly;
         ArgumentNullException.ThrowIfNull(maps);
         _maps = maps;
     }
@@ -74,7 +77,7 @@ public sealed class MapCatalogCollision : IMapCollision
 
         if (chunk.Attributes.Count != 0
             && chunk.TryGetAttribute(localIndex, out var attribute)
-            && attribute.Blocked)
+            && (attribute.Blocked || (_groundOnly && attribute.Stairs)))
         {
             return true;
         }
@@ -87,6 +90,9 @@ public sealed class MapCatalogCollision : IMapCollision
 
         return false;
     }
+
+    /// <summary>Whether a tile carries a bridge or stairs.</summary>
+    public FloorTiles FloorsAt(MapId map, TilePosition tile) => Floors.At(_maps, map, tile);
 
     /// <inheritdoc />
     public WarpTarget? GetWarp(MapId map, TilePosition tile)

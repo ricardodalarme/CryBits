@@ -90,7 +90,7 @@ public sealed class MapInspector : ViewModelBase
     /// <summary>A readable attribute summary.</summary>
     public string AttributeSummary => _selection?.Attribute is { } attribute
         ? FormattableString.Invariant(
-            $"blocked {attribute.Blocked} · light {attribute.Light} · trigger {attribute.Trigger ?? "—"}")
+            $"blocked {attribute.Blocked} · bridge {attribute.Bridge} · stairs {attribute.Stairs} · light {attribute.Light} · trigger {attribute.Trigger ?? "—"}")
         : "no attribute";
 
     /// <summary>A readable spawn summary.</summary>

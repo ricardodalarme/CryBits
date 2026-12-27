@@ -60,6 +60,9 @@ public sealed record SceneBuildRequest
     /// <summary>Resolves a render position for an entity, or <see langword="null"/> for the replicated one.</summary>
     public Func<ReplicaEntity, WorldPosition>? Placement { get; init; }
 
+    /// <summary>The floor an entity is drawn on, when it differs from its last replicated one.</summary>
+    public Func<ReplicaEntity, int>? Floor { get; init; }
+
     /// <summary>
     /// How strongly a character flashes white now, from zero to 255, or <see langword="null"/> for none.
     /// </summary>

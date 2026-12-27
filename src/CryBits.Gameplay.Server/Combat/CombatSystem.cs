@@ -1,3 +1,4 @@
+using CryBits.Content.Maps;
 using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
@@ -231,8 +232,7 @@ public sealed class CombatSystem : ISystem
                 return false;
             }
 
-            if (!AttackGeometry.HasLineOfSight(
-                _collision!, attackerPosition.Map, attackerPosition.World, targetPosition.World))
+            if (!AttackGeometry.HasLineOfSight(_collision!, attackerPosition, targetPosition))
             {
                 reason = CommandRejectionReason.NotVisible;
                 return false;
@@ -282,7 +282,7 @@ public sealed class CombatSystem : ISystem
         {
             // A shot travels under the identity of the item, or of the NPC that has no item.
             var source = weapon?.Id.Value ?? world.Read<NpcState>(attacker).Definition.Value;
-            Shoot(world, attacker, aimed, source, profile, position, rules);
+            Shoot(world, attacker, aimed, source, profile, position, rules, context.Content.Maps);
             context.Events?.Emit(new SwungEvent(attacker, context.Tick.Tick));
         }
         else
@@ -349,7 +349,7 @@ public sealed class CombatSystem : ISystem
                 || other.Map != position.Map
                 || !InShape(profile?.Shape ?? WeaponShape.Arc, position, other.World, reach)
                 || StatusRules.HasRestriction(context.Content, world, target, StatusRestriction.Untargetable)
-                || !AttackGeometry.HasLineOfSight(_collision!, position.Map, position.World, other.World))
+                || !AttackGeometry.HasLineOfSight(_collision!, position, other))
             {
                 continue;
             }
@@ -379,7 +379,8 @@ public sealed class CombatSystem : ISystem
         Guid source,
         WeaponProfile profile,
         in Position position,
-        in CryBits.Content.Rules.CombatRules rules)
+        in CryBits.Content.Rules.CombatRules rules,
+        MapCatalog maps)
     {
         if (!world.Has<Casting>(attacker))
         {
@@ -419,6 +420,7 @@ public sealed class CombatSystem : ISystem
             velocityY,
             Reach(rules, profile) + (2 * AttackGeometry.BodyRadius),
             1,
+            (short)Floors.OfShot(maps, position, aimed.IsNone ? null : world.Read<Position>(aimed), velocityX, velocityY),
             EntityHandle.None,
             position.Map));
     }
@@ -486,14 +488,17 @@ public sealed class CombatSystem : ISystem
             var next = new WorldPosition(
                 shot.X + (shot.VelocityX * length / profile.ProjectileSpeed),
                 shot.Y + (shot.VelocityY * length / profile.ProjectileSpeed));
-            if (_collision!.IsBlocked(shot.Map, next.ToTile()))
+            // A shot from a bridge flies over the walls of the ground.
+            if (shot.Floor == Floors.Ground
+                ? _collision!.IsBlocked(shot.Map, next.ToTile())
+                : !_collision!.IsInBounds(shot.Map, next.ToTile()))
             {
                 ImpactCues.At(context, profile.ImpactVisual, shot.Map, new WorldPosition(shot.X, shot.Y), shooter);
                 return default;
             }
 
             shot = shot with { X = next.X, Y = next.Y, Remaining = shot.Remaining - length };
-            var struck = FirstInTheWay(context, world, shooter, shot.Map, next);
+            var struck = FirstInTheWay(context, world, shooter, new Position(shot.Map, next, Direction.None, shot.Floor));
             if (!struck.IsNone)
             {
                 Hit(context, world, shooter, struck, weapon, profile, rules, ref random);
@@ -522,9 +527,9 @@ public sealed class CombatSystem : ISystem
         in SystemContext context,
         World world,
         CryBits.Core.Ids.EntityHandle shooter,
-        MapId map,
-        WorldPosition at)
+        Position shot)
     {
+        var at = shot.World;
         var shooterIsNpc = world.Has<NpcState>(shooter);
         var found = EntityHandle.None;
         var closest = long.MaxValue;
@@ -544,7 +549,8 @@ public sealed class CombatSystem : ISystem
             long y = position.World.Y - at.Y;
             var distance = (x * x) + (y * y);
             const long Radius = ShotRadius;
-            if (position.Map != map
+            if (position.Map != shot.Map
+                || !Floors.Meet(context.Content.Maps, shot, position)
                 || distance > Radius * Radius
                 || distance >= closest
                 || StatusRules.HasRestriction(context.Content, world, target, StatusRestriction.Untargetable)

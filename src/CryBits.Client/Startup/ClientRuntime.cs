@@ -139,7 +139,8 @@ public sealed class ClientRuntime : IReplicaChangeSink
             Position authoritative = new(
                 map,
                 local.Position.World,
-                local.Position.Facing);
+                local.Position.Facing,
+                local.Position.Floor);
 
             EnsurePrediction(authoritative);
             if (Synchronizer.World.TryGet(Synchronizer.LocalPlayerKey, out ReplicaEntity? self))

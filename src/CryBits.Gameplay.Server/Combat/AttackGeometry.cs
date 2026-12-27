@@ -1,3 +1,4 @@
+using CryBits.Contracts.Movement;
 using CryBits.Core.Math;
 using CryBits.Contracts.Movement.Collision;
 using CryBits.Core.Ids;
@@ -72,22 +73,33 @@ public static class AttackGeometry
         return forward > 0 && forward <= (long)reach + (2 * BodyRadius) && Math.Abs(side) <= BodyRadius * 3 / 2;
     }
 
-    /// <summary>Determines whether no wall stands on the line between two points.</summary>
+    /// <summary>
+    /// Determines whether two places see each other: close enough in height (<see cref="Floors.Meet"/>), and no
+    /// wall of the ground between them. Nothing of the ground stands in the way of a bridge.
+    /// </summary>
     /// <param name="collision">The walls.</param>
-    /// <param name="map">The map.</param>
     /// <param name="from">One end.</param>
     /// <param name="to">The other end.</param>
     /// <returns><see langword="true"/> when the line is open.</returns>
-    public static bool HasLineOfSight(MapCatalogCollision collision, MapId map, WorldPosition from, WorldPosition to)
+    public static bool HasLineOfSight(MapCatalogCollision collision, in Position from, in Position to)
     {
         ArgumentNullException.ThrowIfNull(collision);
+        if (!Floors.Meet(collision.Maps, from, to))
+        {
+            return false;
+        }
+
+        if (from.Floor != Floors.Ground || to.Floor != Floors.Ground)
+        {
+            return true;
+        }
 
         const int Spacing = WorldUnits.PerTile / 8;
-        var span = Math.Max(Math.Abs((long)to.X - from.X), Math.Abs((long)to.Y - from.Y));
+        var span = Math.Max(Math.Abs((long)to.World.X - from.World.X), Math.Abs((long)to.World.Y - from.World.Y));
         var samples = (int)Math.Min(256, (span / Spacing) + 1);
         for (var sample = 1; sample < samples; sample++)
         {
-            if (collision.IsBlocked(map, WorldPosition.Lerp(from, to, sample, samples).ToTile()))
+            if (collision.IsBlocked(from.Map, WorldPosition.Lerp(from.World, to.World, sample, samples).ToTile()))
             {
                 return false;
             }

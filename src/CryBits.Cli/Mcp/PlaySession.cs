@@ -1,3 +1,4 @@
+using CryBits.Contracts.Movement;
 using CryBits.Gameplay.Shared.Bank;
 using CryBits.Client.Dialogues;
 using CryBits.Client.Quests;
@@ -317,6 +318,11 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
 
         var text = new StringBuilder();
         text.Append(CultureInfo.InvariantCulture, $"{player.Name} at {Where(self.Position)} facing {self.Position.Facing}");
+        if (self.Position.Floor != Floors.Ground)
+        {
+            text.Append(", up on a bridge");
+        }
+
         text.Append(CultureInfo.InvariantCulture, $", hp {self.Vitals.Hp}/{self.Vitals.MaxHp} mp {self.Vitals.Mp}/{self.Vitals.MaxMp}");
         if (self.Progression is { } progress)
         {

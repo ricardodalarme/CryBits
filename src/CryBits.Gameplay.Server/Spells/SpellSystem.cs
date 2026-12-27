@@ -1,3 +1,4 @@
+using CryBits.Content.Maps;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
@@ -433,7 +434,7 @@ public sealed class SpellSystem : ISystem
         }
 
         reason = CommandRejectionReason.NotVisible;
-        return AttackGeometry.HasLineOfSight(_collision!, from.Map, from.World, to.World);
+        return AttackGeometry.HasLineOfSight(_collision!, from, to);
     }
 
     private static bool Revives(SpellDefinition spell)
@@ -453,8 +454,9 @@ public sealed class SpellSystem : ISystem
     internal static bool CanReach(MapCatalogCollision collision, in Position from, in Position to, SpellDefinition spell) =>
         from.Map == to.Map
         && (spell.Target == SpellTarget.Direction
-            || (Within(from.World, to.World, spell.RangeTiles > 0 ? spell.RangeTiles : Math.Max(spell.RadiusTiles, 1))
-                && AttackGeometry.HasLineOfSight(collision, from.Map, from.World, to.World)));
+            ? Floors.Meet(collision.Maps, from, to)
+            : Within(from.World, to.World, spell.RangeTiles > 0 ? spell.RangeTiles : Math.Max(spell.RadiusTiles, 1))
+                && AttackGeometry.HasLineOfSight(collision, from, to));
 
     private static bool Within(WorldPosition from, WorldPosition to, int tiles)
     {
@@ -571,7 +573,7 @@ public sealed class SpellSystem : ISystem
 
         if (spell.ProjectileSpeed > 0)
         {
-            Launch(world, caster, spell, target, position);
+            Launch(world, caster, spell, target, position, context.Content.Maps);
             return;
         }
 
@@ -693,12 +695,12 @@ public sealed class SpellSystem : ISystem
                     var point = new WorldPosition(
                         position.World.X + (stepX * tiles * WorldUnits.PerTile),
                         position.World.Y + (stepY * tiles * WorldUnits.PerTile));
-                    if (_collision!.IsBlocked(position.Map, point.ToTile()))
+                    if (position.Floor == Floors.Ground && _collision!.IsBlocked(position.Map, point.ToTile()))
                     {
                         break;
                     }
 
-                    Gather(context, world, caster, position.Map, point, HitRadius, hostile: true);
+                    Gather(context, world, caster, new Position(position.Map, point, Direction.None, position.Floor), HitRadius, hostile: true);
                 }
 
                 break;
@@ -720,12 +722,11 @@ public sealed class SpellSystem : ISystem
                 break;
 
             default:
-                var center = target.IsNone ? position.World : world.Read<Position>(target).World;
+                var center = target.IsNone ? position : world.Read<Position>(target);
                 Gather(
                     context,
                     world,
                     caster,
-                    position.Map,
                     center,
                     (spell.RadiusTiles * WorldUnits.PerTile) + HitRadius,
                     hostile: spell.Target == SpellTarget.Enemy);
@@ -743,11 +744,12 @@ public sealed class SpellSystem : ISystem
         in SystemContext context,
         World world,
         EntityHandle caster,
-        MapId map,
-        WorldPosition center,
+        Position at,
         int radius,
         bool hostile)
     {
+        var map = at.Map;
+        var center = at.World;
         var first = _found.Count;
         var distances = new List<(long Distance, EntityHandle Handle)>();
         foreach (var other in world.Query<Position, VitalPools>())
@@ -765,7 +767,8 @@ public sealed class SpellSystem : ISystem
                 || !(hostile
                     ? IsOpponent(context, world, caster, other)
                     : IsAlly(world, caster, other, wholeParty: true))
-                || !AttackGeometry.HasLineOfSight(_collision!, map, center, position.World))
+                || !AttackGeometry.HasLineOfSight(
+                    _collision!, at, position))
             {
                 continue;
             }
@@ -846,7 +849,8 @@ public sealed class SpellSystem : ISystem
         EntityHandle caster,
         SpellDefinition spell,
         EntityHandle target,
-        in Position position)
+        in Position position,
+        MapCatalog maps)
     {
         var casting = world.Read<Casting>(caster);
         var free = casting.FreeProjectile();
@@ -868,7 +872,8 @@ public sealed class SpellSystem : ISystem
             velocityX,
             velocityY,
             spell.RangeTiles * WorldUnits.PerTile,
-            1 + spell.ProjectilePierce,
+            (short)Math.Min(1 + spell.ProjectilePierce, short.MaxValue),
+            (short)Floors.OfShot(maps, position, target.IsNone ? null : world.Read<Position>(target), velocityX, velocityY),
             EntityHandle.None,
             position.Map));
     }
@@ -941,15 +946,17 @@ public sealed class SpellSystem : ISystem
             var next = new WorldPosition(
                 shot.X + (shot.VelocityX * length / speed),
                 shot.Y + (shot.VelocityY * length / speed));
-            if (_collision!.IsBlocked(map, next.ToTile()))
+            if (shot.Floor == Floors.Ground
+                ? _collision!.IsBlocked(map, next.ToTile())
+                : !_collision!.IsInBounds(map, next.ToTile()))
             {
-                Burst(context, world, caster, spell, map, new WorldPosition(shot.X, shot.Y));
+                Burst(context, world, caster, spell, new Position(map, new WorldPosition(shot.X, shot.Y), Direction.None, shot.Floor));
                 return default;
             }
 
             shot = shot with { X = next.X, Y = next.Y, Remaining = shot.Remaining - length };
             _found.Clear();
-            Gather(context, world, caster, map, next, HitRadius, hostile: true);
+            Gather(context, world, caster, new Position(map, next, Direction.None, shot.Floor), HitRadius, hostile: true);
             _found.Remove(shot.LastHit);
             if (_found.Count == 0)
             {
@@ -959,13 +966,13 @@ public sealed class SpellSystem : ISystem
             var struck = _found[0];
             if (spell.RadiusTiles > 0)
             {
-                Burst(context, world, caster, spell, map, next);
+                Burst(context, world, caster, spell, new Position(map, next, Direction.None, shot.Floor));
                 return default;
             }
 
             Enqueue(context, caster, struck, spell.Effects);
             ImpactCues.On(context, world, spell.ImpactVisual, struck, caster);
-            shot = shot with { Hits = shot.Hits - 1, LastHit = struck };
+            shot = shot with { Hits = (short)(shot.Hits - 1), LastHit = struck };
             if (shot.Hits <= 0)
             {
                 return default;
@@ -977,7 +984,7 @@ public sealed class SpellSystem : ISystem
             return shot;
         }
 
-        Burst(context, world, caster, spell, map, new WorldPosition(shot.X, shot.Y));
+        Burst(context, world, caster, spell, new Position(map, new WorldPosition(shot.X, shot.Y), Direction.None, shot.Floor));
         return default;
     }
 
@@ -987,17 +994,16 @@ public sealed class SpellSystem : ISystem
         World world,
         EntityHandle caster,
         SpellDefinition spell,
-        MapId map,
-        WorldPosition center)
+        in Position at)
     {
-        ImpactCues.At(context, spell.ImpactVisual, map, center, caster);
+        ImpactCues.At(context, spell.ImpactVisual, at.Map, at.World, caster);
         if (spell.RadiusTiles <= 0)
         {
             return;
         }
 
         _found.Clear();
-        Gather(context, world, caster, map, center, (spell.RadiusTiles * WorldUnits.PerTile) + HitRadius, hostile: true);
+        Gather(context, world, caster, at, (spell.RadiusTiles * WorldUnits.PerTile) + HitRadius, hostile: true);
         var count = spell.MaxTargets > 0 ? Math.Min(spell.MaxTargets, _found.Count) : _found.Count;
         for (var index = 0; index < count; index++)
         {
@@ -1083,7 +1089,7 @@ public sealed class SpellSystem : ISystem
     private static bool IsHurt(World world, EntityHandle entity) =>
         world.Has<VitalPools>(entity) && world.Read<VitalPools>(entity) is var vitals && vitals.Hp * 2 <= vitals.MaxHp;
 
-    private static bool Reaches(World world, EntityHandle caster, EntityHandle target, SpellDefinition spell)
+    private bool Reaches(World world, EntityHandle caster, EntityHandle target, SpellDefinition spell)
     {
         if (!world.Entities.IsAlive(target) || !world.Has<Position>(target))
         {
@@ -1092,7 +1098,7 @@ public sealed class SpellSystem : ISystem
 
         var from = world.Read<Position>(caster);
         var to = world.Read<Position>(target);
-        if (from.Map != to.Map)
+        if (from.Map != to.Map || !Floors.Meet(_collision!.Maps, from, to))
         {
             return false;
         }

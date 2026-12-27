@@ -1,3 +1,4 @@
+using CryBits.Content.Maps;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Server.Party;
@@ -16,6 +17,7 @@ internal static class EffectResolution
     /// <summary>Appends the entities one request reaches, in a stable order.</summary>
     internal static void Recipients(
         World world,
+        MapCatalog maps,
         IPartyQuery? parties,
         in EffectRequest request,
         List<EntityHandle> recipients)
@@ -34,7 +36,7 @@ internal static class EffectResolution
                 AddParty(world, parties, user, recipients);
                 break;
             default:
-                AddArea(world, user, request.Effect, recipients);
+                AddArea(world, maps, user, request.Effect, recipients);
                 break;
         }
     }
@@ -90,7 +92,7 @@ internal static class EffectResolution
         }
     }
 
-    private static void AddArea(World world, EntityHandle user, Effect effect, List<EntityHandle> recipients)
+    private static void AddArea(World world, MapCatalog maps, EntityHandle user, Effect effect, List<EntityHandle> recipients)
     {
         if (user.IsNone || !world.Entities.IsAlive(user) || !world.Has<Position>(user))
         {
@@ -103,6 +105,7 @@ internal static class EffectResolution
         {
             var position = world.Read<Position>(entity);
             if (position.Map != center.Map
+                || !Floors.Meet(maps, center, position)
                 || Math.Abs(position.Tile.X - center.Tile.X) > effect.AreaRadiusTiles
                 || Math.Abs(position.Tile.Y - center.Tile.Y) > effect.AreaRadiusTiles)
             {

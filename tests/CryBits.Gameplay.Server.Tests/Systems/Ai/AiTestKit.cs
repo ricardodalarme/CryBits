@@ -88,6 +88,7 @@ internal static class AiTestKit
     /// </param>
     /// <param name="clock">Day and night; none by default.</param>
     /// <param name="aggressiveAppears">When the aggressive NPC is about.</param>
+    /// <param name="attributes">The authored tile attributes, or <see langword="null"/>.</param>
     /// <returns>The pinned content snapshot.</returns>
     internal static ContentSnapshot NewContent(
         Func<TilePosition, bool>? blocked = null,
@@ -100,7 +101,8 @@ internal static class AiTestKit
         int aggroRangeTiles = 4,
         ZoneId? secondMapZone = null,
         ClockRules clock = default,
-        NpcPresence aggressiveAppears = NpcPresence.Always)
+        NpcPresence aggressiveAppears = NpcPresence.Always,
+        Func<TilePosition, TileAttribute?>? attributes = null)
     {
         var classes = new DefinitionCatalog<ClassDefinition>(
         [
@@ -146,7 +148,7 @@ internal static class AiTestKit
                 npcs,
                 DefinitionCatalog<ShopDefinition>.Empty,
                 DefinitionCatalog<TilesetDefinition>.Empty),
-            NewMapCatalog(blocked, placements, includeSecondMap, secondPlacements, bounds, secondMapZone),
+            NewMapCatalog(blocked, placements, includeSecondMap, secondPlacements, bounds, secondMapZone, attributes: attributes),
             AssetCatalog.Empty,
             rules,
             LocalizationSet.Empty);
@@ -180,6 +182,7 @@ internal static class AiTestKit
     /// <param name="secondMapZone">
     /// The zone that owns <see cref="SecondMap"/>, or <see langword="null"/> for <see cref="OtherZone"/>.
     /// </param>
+    /// <param name="attributes">The authored tile attributes, or <see langword="null"/>.</param>
     /// <returns>The map catalog.</returns>
     internal static MapCatalog NewMapCatalog(
         Func<TilePosition, bool>? blocked = null,
@@ -187,9 +190,10 @@ internal static class AiTestKit
         bool includeSecondMap = false,
         ImmutableArray<NpcPlacement>? secondPlacements = null,
         TileRect? bounds = null,
-        ZoneId? secondMapZone = null)
+        ZoneId? secondMapZone = null,
+        Func<TilePosition, TileAttribute?>? attributes = null)
     {
-        var maps = new List<MapContent> { CreateMap(Map, Zone, "ai-kit-chunk", blocked, placements, bounds) };
+        var maps = new List<MapContent> { CreateMap(Map, Zone, "ai-kit-chunk", blocked, placements, bounds, attributes) };
 
         if (includeSecondMap)
         {
@@ -207,13 +211,32 @@ internal static class AiTestKit
     }
 
     /// <summary>Creates one published eight-by-eight map with a single chunk.</summary>
+    private static ImmutableDictionary<int, TileAttribute> Attributes(
+        ChunkCoord coordinate, Func<TilePosition, TileAttribute?>? attributes)
+    {
+        var authored = ImmutableDictionary.CreateBuilder<int, TileAttribute>();
+        for (var y = 0; attributes is not null && y < TileGeometry.ChunkSizeInTiles; y++)
+        {
+            for (var x = 0; x < TileGeometry.ChunkSizeInTiles; x++)
+            {
+                if (attributes(TileGeometry.GlobalTile(coordinate, x, y)) is { } attribute)
+                {
+                    authored.Add(TileGeometry.LocalIndex(x, y), attribute);
+                }
+            }
+        }
+
+        return authored.ToImmutable();
+    }
+
     private static MapContent CreateMap(
         MapId id,
         ZoneId zone,
         string hashSeed,
         Func<TilePosition, bool>? blocked,
         ImmutableArray<NpcPlacement>? placements,
-        TileRect? mapBounds)
+        TileRect? mapBounds,
+        Func<TilePosition, TileAttribute?>? attributes = null)
     {
         var bounds = mapBounds ?? new TileRect(0, 0, 8, 8);
         var coordinate = new ChunkCoord(0, 0);
@@ -238,7 +261,7 @@ internal static class AiTestKit
             TileLayer.Empty,
             TileLayer.Empty,
             collision,
-            ImmutableDictionary<int, TileAttribute>.Empty);
+            Attributes(coordinate, attributes));
 
         var definition = new MapDefinition
         {

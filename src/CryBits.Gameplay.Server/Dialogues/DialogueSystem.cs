@@ -199,6 +199,7 @@ public sealed class DialogueSystem : ISystem
         var refusal = CommandRejectionReason.InvalidState;
         var opened = speaker.Shop is not null && OpenShop(context, actor, npc, out refusal);
         if (speaker.Bank is { } bank && !NpcSight.Apart(context.World, actor, npc)
+            && context.World.Read<Position>(actor).Floor == context.World.Read<Position>(npc).Floor
             && context.World.Read<Position>(actor).World.DistanceSquared(context.World.Read<Position>(npc).World)
                 <= (long)InteractionRange * InteractionRange)
         {
@@ -501,7 +502,7 @@ public sealed class DialogueSystem : ISystem
     }
 
     private static bool Within(in Position from, in Position to, long range) =>
-        from.Map == to.Map && from.World.DistanceSquared(to.World) <= range * range;
+        from.Map == to.Map && from.Floor == to.Floor && from.World.DistanceSquared(to.World) <= range * range;
 
     private static bool IsDead(World world, EntityHandle entity) =>
         world.Has<VitalPools>(entity) && world.Read<VitalPools>(entity).IsDead;

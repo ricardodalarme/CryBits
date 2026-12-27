@@ -89,6 +89,7 @@ internal static class RecordMapping
             WorldX = saved.X,
             WorldY = saved.Y,
             Facing = saved.Facing,
+            Floor = saved.Floor,
             Level = saved.Level,
             PlayedTicks = saved.PlayedTicks,
             GoodsJson = JsonSerializer.Serialize(saved.Goods, CharacterStateJsonContext.Default.SavedGoods),
@@ -122,7 +123,8 @@ internal static class RecordMapping
                 entity.PlayedTicks,
                 entity.LastSeenAt ?? entity.UpdatedAt,
                 CharacterStateJson.Parse(entity.GoodsJson, CharacterStateJsonContext.Default.SavedGoods),
-                CharacterStateJson.Parse(entity.SectionsJson, CharacterStateJsonContext.Default.SavedSectionArray)));
+                CharacterStateJson.Parse(entity.SectionsJson, CharacterStateJsonContext.Default.SavedSectionArray),
+                entity.Floor));
             return new CharacterRecord(
                 entity.Id,
                 entity.AccountId,

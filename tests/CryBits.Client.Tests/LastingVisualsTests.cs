@@ -119,7 +119,7 @@ public sealed class LastingVisualsTests
         for (var index = 0; index < shots.Length; index++)
         {
             var (x, y, vx, vy) = shots[index];
-            casting = casting.WithProjectile(index, new Projectile(Bolt.Value, default, x, y, vx, vy, 0, 0, default, default));
+            casting = casting.WithProjectile(index, new Projectile(Bolt.Value, default, x, y, vx, vy, 0, 0, 0, default, default));
         }
 
         return ComponentBytes.Of(in casting).ToArray();

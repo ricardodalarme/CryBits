@@ -504,7 +504,7 @@ public sealed class ReplicaEntity
             _shown.Remove(component.Type);
             if (value is Position position)
             {
-                Sample(new PositionView(position.World.ToTile(), position.World, position.Facing), serverTick, sequence);
+                Sample(new PositionView(position.World.ToTile(), position.World, position.Facing, position.Floor), serverTick, sequence);
             }
         }
     }

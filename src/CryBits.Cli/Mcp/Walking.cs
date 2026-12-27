@@ -1,3 +1,5 @@
+using CryBits.Content.Maps;
+using CryBits.Contracts.Movement;
 using CryBits.Contracts.Common;
 using System.Diagnostics;
 using System.Globalization;
@@ -41,6 +43,7 @@ public static class Walking
     /// consider only the static walls of the map.
     /// </param>
     /// <param name="shut">Tiles that map events block for this player, or <see langword="null"/>.</param>
+    /// <param name="floor">The floor the walker is on. The goal counts on either floor.</param>
     /// <remarks>
     /// A route stays a tile away from warps it is not going to when it can: steering answers late on a
     /// busy machine, and a body that runs past a corner there leaves the map.
@@ -55,7 +58,8 @@ public static class Walking
         TilePosition from,
         TilePosition goal,
         IReadOnlySet<TilePosition>? occupied = null,
-        IReadOnlySet<TilePosition>? shut = null)
+        IReadOnlySet<TilePosition>? shut = null,
+        int floor = Floors.Ground)
     {
         ArgumentNullException.ThrowIfNull(content);
         if (from == goal)
@@ -65,7 +69,8 @@ public static class Walking
 
         var berth = WarpBerth(content, map, goal);
         berth.UnionWith(occupied ?? (IEnumerable<TilePosition>)[]);
-        return Search(content, map, from, goal, berth, shut) ?? Search(content, map, from, goal, occupied, shut);
+        return Search(content, map, from, floor, goal, berth, shut)
+            ?? Search(content, map, from, floor, goal, occupied, shut);
     }
 
     // The warps that do not lead where the walker is going, each with the tiles around it.
@@ -100,26 +105,34 @@ public static class Walking
         ContentSnapshot content,
         MapId map,
         TilePosition from,
+        int floor,
         TilePosition goal,
         IReadOnlySet<TilePosition>? avoided,
         IReadOnlySet<TilePosition>? shut)
     {
-        var collision = new MapCatalogCollision(content.Maps);
-        var seen = new HashSet<TilePosition> { from };
-        var queue = new Queue<(TilePosition Tile, TilePosition? First)>();
-        queue.Enqueue((from, null));
+        var walls = new MapWalls(new MapCatalogCollision(content.Maps), map);
+        var seen = new HashSet<(TilePosition, int)> { (from, floor) };
+        var queue = new Queue<(TilePosition Tile, int Floor, TilePosition? First)>();
+        queue.Enqueue((from, floor, null));
         while (queue.Count > 0 && seen.Count < 20_000)
         {
-            (TilePosition tile, TilePosition? first) = queue.Dequeue();
+            (TilePosition tile, int level, TilePosition? first) = queue.Dequeue();
+            var standing = walls.FloorsAt(tile);
+            var around = new FloorWalls<MapWalls>(walls, level, standing);
             foreach ((int x, int y) in Steps)
             {
                 var next = new TilePosition(tile.X + x, tile.Y + y);
-                bool open = next == goal
-                    || (collision.IsInBounds(map, next)
-                        && !collision.IsBlocked(map, next)
+                // The goal may be solid, as with someone to walk up to, but stairs stay closed from under a bridge.
+                bool isGoal = next == goal && (level == Floors.Ground
+                    ? standing != FloorTiles.Bridge || (walls.FloorsAt(next) & FloorTiles.Stairs) == 0
+                    : walls.FloorsAt(next) != FloorTiles.None);
+                bool open = isGoal
+                    || (walls.Collision.IsInBounds(map, next)
+                        && !around.IsSolid(next)
                         && (shut is null || !shut.Contains(next))
                         && (avoided is null || !avoided.Contains(next)));
-                if (!open || !seen.Add(next))
+                var onto = Floors.After(level, standing, walls.FloorsAt(next));
+                if (!open || !seen.Add((next, onto)))
                 {
                     continue;
                 }
@@ -129,7 +142,7 @@ public static class Walking
                     return first ?? next;
                 }
 
-                queue.Enqueue((next, first ?? next));
+                queue.Enqueue((next, onto, first ?? next));
             }
         }
 
@@ -287,10 +300,11 @@ public static class Walking
                 if (tile != goalTile)
                 {
                     var shut = game.With(() => Shut(game, player));
-                    TilePosition? next = NextStep(game.Snapshot, map, tile, goalTile, occupied, shut);
+                    var floor = game.With(() => player.Self!.Position.Floor);
+                    TilePosition? next = NextStep(game.Snapshot, map, tile, goalTile, occupied, shut, floor);
                     if (next is null)
                     {
-                        next = NextStep(game.Snapshot, map, tile, goalTile, shut: shut);
+                        next = NextStep(game.Snapshot, map, tile, goalTile, shut: shut, floor: floor);
                         if (next is null)
                         {
                             return $"no path from {where}";

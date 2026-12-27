@@ -318,6 +318,12 @@ public sealed class MovementSystem : ISystem
             walls = _eventWalls.Set(new MapWalls(_collision!, position.Map), context.Content, world.Read<EventViews>(handle));
         }
 
+        // NPCs stay on the ground: their paths are planned there.
+        if (world.Has<NpcState>(handle))
+        {
+            walls = new GroundOnlyWalls<IWallGrid>(walls);
+        }
+
         var next = WalkStep.Move(
             walls, position, heading, speed, StatusRules.WalkModifiers(context.Content, world, handle));
         if (next == position)

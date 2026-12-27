@@ -159,6 +159,7 @@ public sealed class EfCharacterRepository : ICharacterRepository
                         .SetProperty(stored => stored.WorldX, entity.WorldX)
                         .SetProperty(stored => stored.WorldY, entity.WorldY)
                         .SetProperty(stored => stored.Facing, entity.Facing)
+                        .SetProperty(stored => stored.Floor, entity.Floor)
                         .SetProperty(stored => stored.Level, entity.Level)
                         .SetProperty(stored => stored.PlayedTicks, entity.PlayedTicks)
                         .SetProperty(stored => stored.GoodsJson, entity.GoodsJson)

@@ -467,6 +467,53 @@ public sealed partial class ContentProject
             : ApplyEdits(edits);
     }
 
+    /// <summary>Marks the tiles of a rectangle as bridge, stairs or neither.</summary>
+    /// <param name="mapId">The map identity.</param>
+    /// <param name="x">The left tile X coordinate.</param>
+    /// <param name="y">The top tile Y coordinate.</param>
+    /// <param name="width">The rectangle width in tiles.</param>
+    /// <param name="height">The rectangle height in tiles.</param>
+    /// <param name="bridge">Whether a bridge crosses the tiles.</param>
+    /// <param name="stairs">Whether the tiles are stairs.</param>
+    /// <returns>The save and validation outcome.</returns>
+    /// <exception cref="ContentToolException">The area or map is invalid, or both marks are asked for.</exception>
+    public ContentEditResult PaintFloor(MapId mapId, int x, int y, int width, int height, bool bridge, bool stairs)
+    {
+        var map = RequireMap(mapId);
+        var bounds = map.Definition.Bounds;
+        if (width <= 0 || height <= 0 || x < bounds.X || y < bounds.Y
+            || (long)x + width > bounds.Right || (long)y + height > bounds.Bottom)
+        {
+            throw new ContentToolException(
+                "content.map.area-outside",
+                FormattableString.Invariant($"The area {width}x{height} at {x},{y} is empty or leaves the map bounds."));
+        }
+
+        if (bridge && stairs)
+        {
+            throw new ContentToolException("content.map.paint-choice", "A tile is a bridge or stairs, not both.");
+        }
+
+        var edits = new List<WorkspaceEdit>();
+        for (var row = y; row < y + height; row++)
+        {
+            for (var column = x; column < x + width; column++)
+            {
+                var tile = new TilePosition(column, row);
+                var current = MapToolEdits.ReadAttribute(map, tile) ?? TileAttribute.Empty;
+                var next = current with { Bridge = bridge, Stairs = stairs };
+                if (next != current)
+                {
+                    edits.Add(MapToolEdits.SetAttribute(mapId, tile, next.IsEmpty ? null : next));
+                }
+            }
+        }
+
+        return edits.Count == 0
+            ? new ContentEditResult(false, [], ValidateContent())
+            : ApplyEdits(edits);
+    }
+
     /// <summary>Puts a copy of an event on a map.</summary>
     /// <param name="mapId">The map identity.</param>
     /// <param name="eventId">The event definition identity.</param>

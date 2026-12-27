@@ -95,7 +95,7 @@ M5 to M10 are the milestones in the roadmap.
 | Areas | Safe square, lava, inn, "reach this place" | None | M6 |
 | Dungeons | Own copy per party, difficulty, resets, reconnect | Parts | M7 |
 | Minimap and world map | Marks, fog, fast travel | Parts | M7 |
-| Bridges and floors | Walk over and under | None | M8 |
+| Bridges and floors | Walk over and under | Parts | M8 |
 | Joined maps, houses | No loading at borders; own home | None | Later |
 | Effects and particles | Fire, sparks, magic, with an editor | Parts | M6 |
 | Light | Torches, dark caves, walls that stop light | Parts | M7 |

@@ -62,7 +62,8 @@ public sealed class MapAreaSystem : ISystem
 
             var position = world.Read<Position>(handle);
             var previous = world.Read<MapAreaContact>(handle).AreaId;
-            var area = FindArea(map.Definition, position.World);
+            // Areas lie on the ground; a bridge passes over them.
+            var area = position.Floor == Floors.Ground ? FindArea(map.Definition, position.World) : null;
             if (area is null)
             {
                 if (previous != 0)

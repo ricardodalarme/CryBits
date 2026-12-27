@@ -34,7 +34,8 @@ internal static class WarpTiles
         in Position from,
         IGameDay? day = null)
     {
-        if (!content.Maps.TryGet(from.Map, out var source))
+        // Warps lie on the ground: walking over one on a bridge does nothing.
+        if (from.Floor != Floors.Ground || !content.Maps.TryGet(from.Map, out var source))
         {
             return false;
         }

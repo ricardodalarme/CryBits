@@ -1,3 +1,5 @@
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Movement;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
@@ -704,19 +706,21 @@ internal sealed class DashEffectHandler : IEffectHandler<DashEffect>
         IWallGrid walls = world.Has<EventViews>(context.Target)
             ? new EventWalls().Set(map, context.Content, views)
             : map;
+        if (world.Has<NpcState>(context.Target))
+        {
+            walls = new GroundOnlyWalls<IWallGrid>(walls);
+        }
 
         var moved = false;
         for (var tiles = 0; tiles < effect.Tiles; tiles++)
         {
             var at = world.Read<Position>(context.Target);
-            var reached = FreeMovementKernel.Move(
-                walls, at.World, CharacterBody.Box, heading, WorldUnits.PerTile, cornerNudge: 0).Position;
-            if (reached == at.World)
+            var to = WalkStep.Carry(walls, at, heading, WorldUnits.PerTile, cornerNudge: 0);
+            if (to.World == at.World)
             {
                 break;
             }
 
-            var to = at with { World = reached };
             using (var write = world.Write<Position>(context.Target))
             {
                 write.Value = to;

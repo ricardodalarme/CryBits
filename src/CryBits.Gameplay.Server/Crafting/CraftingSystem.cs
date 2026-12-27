@@ -158,6 +158,7 @@ public sealed class CraftingSystem(
             || !context.Content.Definitions.CraftingStations.Contains(session.Station.Value)
             || world.Read<Position>(actor) is var position
                 && (position.Map != session.Map
+                    || position.Floor != Floors.Ground
                     || position.World.DistanceSquared(session.At) > (long)LeaveRange * LeaveRange);
 
         if (gone)

@@ -109,7 +109,84 @@ internal static class SpatialRules
         ValidateRespawn(context, map);
         ValidateAreas(context, map);
         ValidateAttributes(context, map);
+        ValidateFloors(context, map);
         ValidateMirrors(context, map);
+    }
+
+    // Warnings, not errors: a map is painted tile by tile, and half a bridge still plays.
+    private static void ValidateFloors(ValidationContext context, MapContent map)
+    {
+        var bridges = new HashSet<TilePosition>();
+        var stairs = new HashSet<TilePosition>();
+        foreach (var chunk in map.Chunks.Values)
+        {
+            var origin = chunk.Coord.ToTileRect();
+            foreach (var (index, attribute) in chunk.SortedAttributes)
+            {
+                var tile = new TilePosition(
+                    origin.X + (index % ChunkCoord.SizeInTiles), origin.Y + (index / ChunkCoord.SizeInTiles));
+                if (attribute.Stairs)
+                {
+                    stairs.Add(tile);
+                }
+                else if (attribute.Bridge)
+                {
+                    bridges.Add(tile);
+                }
+            }
+        }
+
+        if (bridges.Count == 0 && stairs.Count == 0)
+        {
+            return;
+        }
+
+        var source = ValidationSources.Map(map.Definition.Id);
+        foreach (var tile in stairs.OrderBy(static tile => tile.Y).ThenBy(static tile => tile.X))
+        {
+            if (!Around(tile).Any(bridges.Contains))
+            {
+                context.Warning(
+                    ValidationCodes.StairsToNowhere,
+                    FormattableString.Invariant($"The stairs at {tile.X},{tile.Y} touch no bridge tile, so they lead nowhere."),
+                    source);
+            }
+        }
+
+        // One warning for each bridge, at its first tile.
+        var reached = new HashSet<TilePosition>();
+        foreach (var start in bridges.OrderBy(static tile => tile.Y).ThenBy(static tile => tile.X))
+        {
+            if (!reached.Add(start))
+            {
+                continue;
+            }
+
+            var open = new Stack<TilePosition>([start]);
+            var climbable = false;
+            while (open.TryPop(out var tile))
+            {
+                foreach (var next in Around(tile))
+                {
+                    climbable |= stairs.Contains(next);
+                    if (bridges.Contains(next) && reached.Add(next))
+                    {
+                        open.Push(next);
+                    }
+                }
+            }
+
+            if (!climbable)
+            {
+                context.Warning(
+                    ValidationCodes.BridgeWithoutStairs,
+                    FormattableString.Invariant($"No stairs touch the bridge at {start.X},{start.Y}, so nobody can walk onto it."),
+                    source);
+            }
+        }
+
+        static TilePosition[] Around(TilePosition tile) =>
+            [new(tile.X - 1, tile.Y), new(tile.X + 1, tile.Y), new(tile.X, tile.Y - 1), new(tile.X, tile.Y + 1)];
     }
 
     private static void ValidateRanges(ValidationContext context, MapDefinition map, string source)

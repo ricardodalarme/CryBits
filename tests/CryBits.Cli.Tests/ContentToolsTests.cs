@@ -560,7 +560,7 @@ public sealed class ContentToolsTests
                 ["map"] = Village,
             }, ct))!.AsObject();
             var palette = map["assetPalette"]!.AsArray();
-            Assert.Equal(4, palette.Count);
+            Assert.Equal(6, palette.Count);
             Assert.Equal(Guid.Empty.ToString("D"), palette[0]!.GetValue<string>());
         }
         finally

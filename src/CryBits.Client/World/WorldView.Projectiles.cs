@@ -30,6 +30,7 @@ internal sealed partial class WorldView
             }
 
             var (x, y) = (flying.At.X, flying.At.Y);
+            var layer = shot.Floor != 0 ? SceneLayers.RaisedCharacters : SceneLayers.Characters;
             var area = new RectF(x - (ProjectileSize / 2), y - (ProjectileSize / 2), ProjectileSize, ProjectileSize);
             if (sprite.IsEmpty && weapon is not null)
             {
@@ -37,15 +38,15 @@ internal sealed partial class WorldView
                 var across = Math.Abs(shot.VelocityX) >= Math.Abs(shot.VelocityY);
                 var (width, height) = across ? (ProjectileSize, ShaftWidth) : (ShaftWidth, ProjectileSize);
                 var shaft = new RectF(x - (width / 2), y - (height / 2), width, height);
-                overlays.Add(new DrawQuad(shaft, new Rgba(235, 220, 180, 255), SceneLayers.Characters, y));
+                overlays.Add(new DrawQuad(shaft, new Rgba(235, 220, 180, 255), layer, y));
             }
             else if (sprite.IsEmpty)
             {
-                overlays.Add(new DrawQuad(area, new Rgba(255, 200, 80, 255), SceneLayers.Characters, y));
+                overlays.Add(new DrawQuad(area, new Rgba(255, 200, 80, 255), layer, y));
             }
             else
             {
-                overlays.Add(new DrawSprite(sprite, area, null, SceneLayers.Characters, y, Rgba.White, SpriteFlip.None));
+                overlays.Add(new DrawSprite(sprite, area, null, layer, y, Rgba.White, SpriteFlip.None));
             }
         }
     }

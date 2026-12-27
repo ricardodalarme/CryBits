@@ -736,7 +736,9 @@ public sealed class NpcSpawnSystem : ISystem
             _collisionContent = context.Content;
             _collisionSpatial = context.Spatial;
             _collision = new MapCatalogCollision(
-                context.Content.Maps);
+                context.Content.Maps,
+                // NPCs never leave the ground, and stairs are closed to them.
+                groundOnly: true);
         }
 
         return _collision;
