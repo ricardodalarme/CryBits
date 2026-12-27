@@ -41,6 +41,7 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
     private const int Labels = 32;
 
     private readonly List<TextRuntime> _labels = [];
+    private readonly List<(float X, float Y, float Width, float Height)> _taken = [];
     private GraphicalUiElement? _canvas;
     private SpriteRuntime? _surface;
     private TextBox? _search;
@@ -291,6 +292,7 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
             fit = MinimapSceneBuilder.Fit(map.Bounds, (int)canvas.AbsoluteWidth, (int)canvas.AbsoluteHeight);
         }
 
+        _taken.Clear();
         for (var index = 0; index < _labels.Count; index++)
         {
             TextRuntime label = _labels[index];
@@ -301,7 +303,8 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
                 label.Text = places[index].Name;
                 // Under the mark, and kept inside the picture.
                 label.X = Math.Clamp(at.X - (label.AbsoluteWidth / 2), 0, Math.Max(0, canvas.AbsoluteWidth - label.AbsoluteWidth));
-                label.Y = Math.Min(at.Y + 8, canvas.AbsoluteHeight - label.AbsoluteHeight);
+                label.Y = MapLabels.Place(
+                    _taken, label.X, at.Y + 8, label.AbsoluteWidth, label.AbsoluteHeight, canvas.AbsoluteHeight);
             }
         }
     }
