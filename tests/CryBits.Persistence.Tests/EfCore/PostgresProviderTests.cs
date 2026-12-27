@@ -330,7 +330,9 @@ public sealed class PostgresProviderTests
 
         // The system clock is authoritative for dequeue eligibility; a fixed 2026-01-01 timestamp
         // would already be due on any later run and make this assertion time-bombed.
-        var retryAt = DateTimeOffset.UtcNow.AddMinutes(1);
+        // timestamptz keeps microseconds, and the clock on Linux and Windows is finer than that.
+        var now = DateTimeOffset.UtcNow.AddMinutes(1);
+        var retryAt = now.AddTicks(-(now.Ticks % TimeSpan.TicksPerMicrosecond));
         Assert.True((await store.Outbox.MarkFailedAsync(
             message.Id,
             TestData.Updated,
