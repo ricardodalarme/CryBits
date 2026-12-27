@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Content.Catalogs;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Hashing;
@@ -443,7 +444,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             return await RefuseTokenAuthenticationAsync(serverHello, cancellationToken).ConfigureAwait(false);
         }
 
-        var summaries = BuildCharacterSummaries(listed.Value);
+        var summaries = BuildCharacterSummaries(listed.Value, _handshakeContent ?? _content.Snapshot);
         var result = new AuthResult(claims.AccountId, [.. summaries], 0);
         HandshakeStep submitted = _handshake.SubmitAuthResult(
             in result,
@@ -654,7 +655,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             return Reject(ProtocolErrorCode.Internal, "The character list could not be read.");
         }
 
-        var summaries = BuildCharacterSummaries(listed.Value);
+        var summaries = BuildCharacterSummaries(listed.Value, _handshakeContent ?? _content.Snapshot);
         long now = _clock.NowMilliseconds;
         _handshake.ReplaceCharacters(
             [.. summaries.Select(static summary => summary.CharacterId)],
@@ -789,7 +790,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     }
 
     private static CharacterSummary[] BuildCharacterSummaries(
-        System.Collections.Immutable.ImmutableArray<CharacterListEntry> entries)
+        System.Collections.Immutable.ImmutableArray<CharacterListEntry> entries,
+        ContentSnapshot? content)
     {
         var summaries = new CharacterSummary[CharacterSlotCount];
 
@@ -802,7 +804,9 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
                     entry.CharacterId,
                     entry.Name,
                     entry.ClassId.Value,
-                    (ushort)Math.Clamp(entry.Level, 0, ushort.MaxValue));
+                    (ushort)Math.Clamp(entry.Level, 0, ushort.MaxValue),
+                    ShownLook(entry, content),
+                    ShownEquipment(entry, content));
             }
             else
             {
@@ -811,6 +815,53 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         }
 
         return summaries;
+    }
+
+    // The same rule as entering the world: a look the class no longer offers becomes its first one.
+    private static Guid ShownLook(CharacterListEntry entry, ContentSnapshot? content) =>
+        entry.LookId != Guid.Empty
+        && content is not null
+        && content.Definitions.Classes.TryGet(entry.ClassId, out var definition)
+        && !definition.Looks.IsEmpty
+        && !definition.TryGetLook(entry.LookId, out _)
+            ? definition.Looks[0].Id.Value
+            : entry.LookId;
+
+    // Only items that change the look are listed, as other players are told in the world.
+    private static System.Collections.Immutable.ImmutableArray<Guid> ShownEquipment(
+        CharacterListEntry entry,
+        ContentSnapshot? content)
+    {
+        if (content is null)
+        {
+            return [];
+        }
+
+        var slots = new Guid[EquipmentSlotCatalog.MaxTotalSlots];
+        var used = 0;
+
+        void Wear(int index, ContentId<ItemDefinition> item)
+        {
+            if (index >= 0 && index < slots.Length
+                && content.Definitions.Items.TryGet(item, out var definition)
+                && definition.Appearance is not null)
+            {
+                slots[index] = item.Value;
+                used = Math.Max(used, index + 1);
+            }
+        }
+
+        foreach (var slot in entry.Equipment.IsDefault ? [] : entry.Equipment)
+        {
+            Wear((int)slot.Slot, slot.Item);
+        }
+
+        foreach (var slot in entry.CustomEquipment.IsDefault ? [] : entry.CustomEquipment)
+        {
+            Wear(EquipmentSlotCatalog.IndexOf(content.Definitions, slot.SlotKey, slot.Copy), slot.Item);
+        }
+
+        return [.. slots.AsSpan(0, used)];
     }
 
     private ServerHandshake BuildHandshake(ContentSnapshot? content, long deadline)

@@ -254,7 +254,9 @@ public sealed class ClientCharacters
                         character.CharacterId.ToString("D"),
                         character.Name,
                         character.Level,
-                        character.ClassId.ToString("D")));
+                        character.ClassId.ToString("D"),
+                        character.LookId,
+                        character.Equipment));
             }
         }
     }

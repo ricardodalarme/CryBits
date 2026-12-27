@@ -330,6 +330,33 @@ public sealed class ReplicaEntity
         return Math.Max(0, previousCumulative + Distance(previous, shown));
     }
 
+    // A player that is in no world, holding only what it takes to draw it standing.
+    internal static ReplicaEntity Standing(
+        ContentId<ClassDefinition> characterClass,
+        AssetId sprite,
+        ContentId<LookDefinition> look,
+        IReadOnlyList<Guid> equipment)
+    {
+        var worn = EquipmentState.Empty;
+        for (var index = 0; index < equipment.Count && index < EquipmentState.Capacity; index++)
+        {
+            if (equipment[index] != Guid.Empty)
+            {
+                worn = worn.With(index, new ItemStack(new ContentId<ItemDefinition>(equipment[index]), 1));
+            }
+        }
+
+        var entity = new ReplicaEntity(new WireEntityId(1), new EntityKey(Guid.Empty), EntityKind.Player);
+        entity.ApplySpawn(
+            ReplicaComponentSet.Of(
+                new PlayerProfile(default, characterClass, 0),
+                new Appearance(sprite, 0, 0, 0, 0, look),
+                worn),
+            serverTick: 0,
+            sequence: 0);
+        return entity;
+    }
+
     /// <summary>Re-identifies the entity under a new wire alias.</summary>
     /// <param name="wireId">The new session-scoped alias.</param>
     /// <exception cref="ArgumentException"><paramref name="wireId"/> is <see cref="WireEntityId.None"/>.</exception>

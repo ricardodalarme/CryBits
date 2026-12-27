@@ -84,7 +84,8 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
             _script,
             () => (GraphicsDevice.Viewport.Width, GraphicsDevice.Viewport.Height),
             _screens.Preferences.WindowPositionFor,
-            _screens.Preferences.RememberWindowPosition);
+            _screens.Preferences.RememberWindowPosition,
+            portrait => _world.Picture(portrait));
         _keys = new ScreenKeys(_interface, _inputState);
         _input = new GameInput(_graph, _screens, _keys);
         _world = new WorldView(

@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Core.Ids;
 using CryBits.Networking.Messages;
 
@@ -82,7 +83,15 @@ public sealed record ClientPasswordResetRequest(
 /// <param name="Name">The display name.</param>
 /// <param name="Level">The level.</param>
 /// <param name="ClassId">The class definition identity.</param>
-public sealed record AccountCharacter(string Id, string Name, int Level, string ClassId);
+/// <param name="LookId">The chosen look, or empty for the class sprite.</param>
+/// <param name="Equipment">The worn items that change the look, indexed by equipment slot.</param>
+public sealed record AccountCharacter(
+    string Id,
+    string Name,
+    int Level,
+    string ClassId,
+    Guid LookId = default,
+    ImmutableArray<Guid> Equipment = default);
 
 /// <summary>The characters of the account, or why they could not be listed.</summary>
 /// <param name="Characters">The characters.</param>

@@ -214,6 +214,26 @@ public sealed class CharacterLookResolverTests
         Assert.Equal(10, facingDown[1].Order);
     }
 
+    /// <summary>A character shown alone wears its look and its equipment, framed on the body.</summary>
+    [Fact]
+    public void PortraitBuilder_draws_the_look_and_equipment_centred_on_the_body()
+    {
+        PortraitFrame? bare = PortraitBuilder.Build(
+            Assets, Definitions, Class.Value, Look.Value, [], artSize: 24, WorldUnitsPerPixel);
+        PortraitFrame? armed = PortraitBuilder.Build(
+            Assets, Definitions, Class.Value, Look.Value, [Sword.Value], artSize: 24, WorldUnitsPerPixel);
+
+        DrawSprite[] plain = [.. bare!.Value.DrawList.Commands.OfType<DrawSprite>()];
+        DrawSprite[] worn = [.. armed!.Value.DrawList.Commands.OfType<DrawSprite>()];
+        Assert.Equal(3, plain.Length);
+        Assert.Equal(plain.Length + 1, worn.Length);
+        DrawSprite body = plain.Single(sprite => sprite.Asset == BodySheet);
+        CameraView camera = armed.Value.Camera;
+        Assert.Equal(body.Destination.X + (body.Destination.Width / 2), camera.OriginX + (12 * WorldUnitsPerPixel));
+        Assert.Null(PortraitBuilder.Build(
+            Assets, Definitions, Guid.NewGuid(), Look.Value, [], artSize: 24, WorldUnitsPerPixel));
+    }
+
     /// <summary>Equipped items add their layers and hide the roles they cover.</summary>
     [Fact]
     public void ResolveLayers_applies_equipment_adds_and_hides()

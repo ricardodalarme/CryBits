@@ -1,3 +1,4 @@
+using System.Collections.Immutable;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 
@@ -44,12 +45,25 @@ public enum ItemGridKind : byte
 /// <param name="Slot">When set, the row is shown as a square of an item grid.</param>
 /// <param name="Equip">What the equip key or button does, or <see langword="null"/> when the row cannot be equipped.</param>
 /// <param name="Bar">When set, the row is shown as a progress bar with the text over it.</param>
+/// <param name="Portrait">When set, the row shows this character at its left.</param>
 public sealed record ListEntry(
     string Text,
     Action Activate,
     ItemSlot? Slot = null,
     Action? Equip = null,
-    ListBar? Bar = null);
+    ListBar? Bar = null,
+    Portrait? Portrait = null);
+
+/// <summary>A character as the world would draw it, standing and facing the player.</summary>
+/// <param name="ClassId">The class definition.</param>
+/// <param name="LookId">The chosen look, or empty for the class sprite.</param>
+/// <param name="Equipment">The worn items, indexed by equipment slot.</param>
+/// <param name="Size">The width and height of the framing, in art pixels.</param>
+public sealed record Portrait(Guid ClassId, Guid LookId, ImmutableArray<Guid> Equipment, int Size)
+{
+    /// <summary>Equal for two portraits that look the same.</summary>
+    public string Key => $"{ClassId:N}{LookId:N}{Size}:{(Equipment.IsDefault ? string.Empty : string.Join(',', Equipment))}";
+}
 
 /// <summary>The fill and colour of a list row shown as a progress bar.</summary>
 /// <param name="Percent">How full the bar is, from 0 to 100.</param>

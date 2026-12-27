@@ -2,6 +2,9 @@ using CryBits.Client.Combat;
 using CryBits.Client.Interface;
 using CryBits.Client.Session;
 using CryBits.Networking.Errors;
+using Gum.DataTypes;
+using Gum.GueDeriving;
+using Gum.Managers;
 
 namespace CryBits.Client.Screens.Menus;
 
@@ -14,6 +17,13 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
     private Func<Task>? _pending;
 
     private Task _running = Task.CompletedTask;
+
+    // Art pixels around a character, so a held item is not cut off.
+    private const int RowPortraitSize = 20;
+    private const int PreviewSize = 24;
+
+    private SpriteRuntime? _preview;
+    private GumInterface? _ui;
 
     private IReadOnlyList<AccountCharacter> _characters = [];
 
@@ -162,6 +172,8 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
     public override void Shown(string screen, GumInterface ui)
     {
         ArgumentNullException.ThrowIfNull(ui);
+        _preview = null;
+        _ui = null;
         if (screen is nameof(ClientScreen.Login) or nameof(ClientScreen.Register))
         {
             Credentials = () =>
@@ -196,13 +208,53 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         else if (screen == nameof(ClientScreen.Characters))
         {
             NewCharacterName = () => ui.TextBox("CharacterName").Text ?? string.Empty;
+            ShowPreview(ui);
         }
+    }
+
+    // A game whose screen has no LookPreview element shows no preview.
+    private void ShowPreview(GumInterface ui)
+    {
+        if (ui.ElementOrNull("LookPreview") is not { } canvas)
+        {
+            return;
+        }
+
+        _preview = new SpriteRuntime
+        {
+            Name = "LookPreviewSurface",
+            Width = 0,
+            WidthUnits = DimensionUnitType.RelativeToParent,
+            Height = 0,
+            HeightUnits = DimensionUnitType.RelativeToParent,
+            TextureAddress = TextureAddress.EntireTexture,
+            Visible = false,
+        };
+        canvas.Children.Add(_preview);
+        _ui = ui;
+        UpdatePreview();
+    }
+
+    // A new character wears nothing yet: this is what the world shows on the first entry.
+    private void UpdatePreview()
+    {
+        if (_preview is null || _ui is null)
+        {
+            return;
+        }
+
+        var picture = _picker.Class is { } chosen
+            ? _ui.Picture(new Portrait(chosen.Id.Value, _picker.Look?.Id.Value ?? Guid.Empty, [], PreviewSize))
+            : null;
+        _preview.Texture = picture;
+        _preview.Visible = picture is not null;
     }
 
     /// <inheritdoc />
     public override void BeginFrame()
     {
         LeaveIfDisconnected();
+        UpdatePreview();
 
         if (_running.IsCompleted)
         {
@@ -269,7 +321,12 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
             {
                 _character = index;
                 _confirmDelete = null;
-            }))];
+            },
+            Portrait: new Portrait(
+                Guid.TryParse(c.ClassId, out var classId) ? classId : Guid.Empty,
+                c.LookId,
+                c.Equipment,
+                RowPortraitSize)))];
         b.Values["screen.login.title"] = () => Context.Texts.Local("ui.screen.login.title", "CryBits");
         b.Values["screen.login.username"] = () => Context.Texts.Local("ui.screen.login.username", "User name");
         b.Values["screen.login.password"] = () => Context.Texts.Local("ui.screen.login.password", "Password");

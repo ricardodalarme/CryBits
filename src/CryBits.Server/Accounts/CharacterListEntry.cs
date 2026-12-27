@@ -13,11 +13,17 @@ namespace CryBits.Server.Accounts;
 /// <param name="Name">The display name.</param>
 /// <param name="ClassId">The character class.</param>
 /// <param name="Level">The character level.</param>
+/// <param name="LookId">The saved look, or empty for the class sprite.</param>
+/// <param name="Equipment">The worn built-in slots.</param>
+/// <param name="CustomEquipment">The worn content-defined slots.</param>
 public sealed record CharacterListEntry(
     Guid CharacterId,
     string Name,
     ContentId<ClassDefinition> ClassId,
-    int Level);
+    int Level,
+    Guid LookId = default,
+    ImmutableArray<EquipmentSlotState> Equipment = default,
+    ImmutableArray<CustomEquipmentSlotState> CustomEquipment = default);
 
 /// <summary>
 /// A request to create a character.

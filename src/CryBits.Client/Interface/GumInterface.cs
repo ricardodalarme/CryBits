@@ -23,6 +23,8 @@ public sealed partial class GumInterface
 {
     private const string ButtonComponent = "Controls/ButtonStandard";
     private const float DragThreshold = 4f;
+    private const float PreferredRowHeight = 28f;
+    private const float PortraitRowHeight = 42f;
 
     private static readonly string[] MovableWindows =
     [
@@ -43,6 +45,7 @@ public sealed partial class GumInterface
     private readonly InterfaceBindings _bindings;
     private readonly GumProjectSave _project;
     private readonly Func<AssetId, Texture2D?> _icons;
+    private readonly Func<Portrait, Texture2D?>? _portraits;
     private readonly Func<(int Width, int Height)>? _windowSize;
     private readonly Func<string, int, int, WindowPosition?>? _savedWindowPosition;
     private readonly Action<string, int, int, float, float>? _windowMoved;
@@ -65,12 +68,14 @@ public sealed partial class GumInterface
     /// <param name="windowSize">The current window size in pixels, for remembered positions.</param>
     /// <param name="savedWindowPosition">Returns a remembered window position, or <see langword="null"/>.</param>
     /// <param name="windowMoved">Called after a window is dragged, with its new position.</param>
+    /// <param name="portraits">The picture of a character.</param>
     public GumInterface(Microsoft.Xna.Framework.Game game, InterfaceFiles files, InterfaceBindings bindings,
         Func<AssetId, Texture2D?> icons,
         ScriptPlayer? script = null,
         Func<(int Width, int Height)>? windowSize = null,
         Func<string, int, int, WindowPosition?>? savedWindowPosition = null,
-        Action<string, int, int, float, float>? windowMoved = null)
+        Action<string, int, int, float, float>? windowMoved = null,
+        Func<Portrait, Texture2D?>? portraits = null)
     {
         ArgumentNullException.ThrowIfNull(files);
 
@@ -79,6 +84,7 @@ public sealed partial class GumInterface
         _windowSize = windowSize;
         _savedWindowPosition = savedWindowPosition;
         _windowMoved = windowMoved;
+        _portraits = portraits;
         ProjectPath = files.ProjectPath;
         files.Mount();
         _project = GumService.Default.Initialize(game, files.ProjectPath)
@@ -100,6 +106,10 @@ public sealed partial class GumInterface
 
     /// <summary>The name of the screen on display.</summary>
     public string ScreenName { get; private set; } = string.Empty;
+
+    /// <summary>The picture of a character, or <see langword="null"/> when it cannot be drawn.</summary>
+    /// <param name="portrait">The character.</param>
+    public Texture2D? Picture(Portrait portrait) => _portraits?.Invoke(portrait);
 
     /// <summary>Replaces the current screen.</summary>
     /// <param name="name">The screen name in the project.</param>
@@ -841,7 +851,7 @@ public sealed partial class GumInterface
         ComponentSave buttonTemplate = _project.Components.FirstOrDefault(candidate => candidate.Name == ButtonComponent)
             ?? throw new InvalidDataException($"The interface needs the component '{ButtonComponent}' for lists.");
 
-        var buttons = new List<(Button Button, Action[] Click)>();
+        var buttons = new List<(Button Button, Action[] Click, SpriteRuntime[] Face)>();
         _bindings.GridDrops.TryGetValue(list, out Action<ItemGridDrop>? drop);
         _bindings.GridWaiting.TryGetValue(list, out Func<bool>? waiting);
         // The grid places its cells absolutely. A plain button list stacks its rows, downwards unless
@@ -877,7 +887,7 @@ public sealed partial class GumInterface
 
             if (entries.Any(entry => entry.Slot is not null))
             {
-                foreach (var (button, _) in buttons)
+                foreach (var (button, _, _) in buttons)
                 {
                     button.IsVisible = false;
                 }
@@ -893,7 +903,8 @@ public sealed partial class GumInterface
                 container.StackSpacing,
                 entries.Count,
                 listLayout,
-                listWraps);
+                listWraps,
+                entries.Any(entry => entry.Portrait is not null) ? PortraitRowHeight : PreferredRowHeight);
             if (container.ChildrenLayout != layout.Layout)
             {
                 container.ChildrenLayout = layout.Layout;
@@ -918,13 +929,13 @@ public sealed partial class GumInterface
                     _bindings.Changed();
                 };
                 container.Children.Add(visual);
-                buttons.Add((button, click));
+                buttons.Add((button, click, new SpriteRuntime[1]));
             }
 
             // Rows are reused: rebuilding them every frame would lose the click in progress.
             for (var index = 0; index < buttons.Count; index++)
             {
-                var (button, click) = buttons[index];
+                var (button, click, face) = buttons[index];
                 bool visible = index < layout.VisibleCount;
                 button.IsVisible = visible;
                 if (visible)
@@ -933,9 +944,40 @@ public sealed partial class GumInterface
                     button.Visual.Height = layout.RowHeight;
                     button.Text = entries[index].Text;
                     click[0] = entries[index].Activate;
+                    ShowFace(button, face, entries[index].Portrait, layout.RowHeight);
                 }
             }
         });
+    }
+
+    private void ShowFace(Button button, SpriteRuntime[] face, Portrait? portrait, float rowHeight)
+    {
+        Texture2D? picture = portrait is null ? null : Picture(portrait);
+        if (face[0] is not { } sprite)
+        {
+            if (picture is null)
+            {
+                return;
+            }
+
+            face[0] = sprite = new SpriteRuntime
+            {
+                Name = "Portrait",
+                WidthUnits = DimensionUnitType.Absolute,
+                HeightUnits = DimensionUnitType.Absolute,
+                TextureAddress = TextureAddress.EntireTexture,
+            };
+            sprite.XUnits = Gum.Converters.GeneralUnitType.PixelsFromSmall;
+            sprite.XOrigin = HorizontalAlignment.Left;
+            sprite.YUnits = Gum.Converters.GeneralUnitType.PixelsFromMiddle;
+            sprite.YOrigin = VerticalAlignment.Center;
+            sprite.X = 4;
+            button.Visual.Children.Add(sprite);
+        }
+
+        sprite.Visible = picture is not null;
+        sprite.Width = sprite.Height = rowHeight - 2;
+        sprite.Texture = picture;
     }
 
     /// <summary>Shows each row as the game's progress bar with its text over it.</summary>
@@ -1030,6 +1072,7 @@ public sealed partial class GumInterface
     /// <param name="count">The number of entries in the list.</param>
     /// <param name="defaultLayout">The container's configured layout.</param>
     /// <param name="defaultWraps">Whether the container wraps by default.</param>
+    /// <param name="preferredHeight">The row height when the list has room for it.</param>
     /// <returns>The bounded layout for the button rows.</returns>
     public static ButtonListLayout ComputeButtonListLayout(
         float containerWidth,
@@ -1037,22 +1080,22 @@ public sealed partial class GumInterface
         float spacing,
         int count,
         ChildrenLayout defaultLayout = ChildrenLayout.TopToBottomStack,
-        bool defaultWraps = false)
+        bool defaultWraps = false,
+        float preferredHeight = PreferredRowHeight)
     {
-        const float PreferredHeight = 28f;
         const float MinimumHeight = 20f;
         float gap = Math.Max(0f, spacing);
         float width = Math.Max(0f, containerWidth);
 
         if (count <= 0 || containerHeight <= 0f || defaultLayout != ChildrenLayout.TopToBottomStack)
         {
-            return new ButtonListLayout(width, PreferredHeight, 1, count, defaultLayout, defaultWraps);
+            return new ButtonListLayout(width, preferredHeight, 1, count, defaultLayout, defaultWraps);
         }
 
-        float totalAtPreferred = (count * PreferredHeight) + ((count - 1) * gap);
+        float totalAtPreferred = (count * preferredHeight) + ((count - 1) * gap);
         if (totalAtPreferred <= containerHeight)
         {
-            return new ButtonListLayout(width, PreferredHeight, 1, count, defaultLayout, defaultWraps);
+            return new ButtonListLayout(width, preferredHeight, 1, count, defaultLayout, defaultWraps);
         }
 
         float totalAtMinimum = (count * MinimumHeight) + ((count - 1) * gap);
@@ -1071,7 +1114,7 @@ public sealed partial class GumInterface
             float rowHeight = Math.Clamp(
                 MathF.Floor((containerHeight - ((rowsNeeded - 1) * gap)) / rowsNeeded),
                 MinimumHeight,
-                PreferredHeight);
+                preferredHeight);
             int visible = Math.Min(count, columns * rowsThatFit);
             return new ButtonListLayout(rowWidth, rowHeight, columns, visible, ChildrenLayout.LeftToRightStack, Wraps: true);
         }

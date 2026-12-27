@@ -120,6 +120,8 @@ public sealed class OnlineHandshakeTests
         var createdList = Assert.IsType<CharacterList>(createdMessage.Payload);
         Assert.Equal((ushort)AccountError.None, createdList.ErrorCode);
         CharacterSummary created = Assert.Single(createdList.Characters, summary => summary.Name == "Bob");
+        // The character screen draws the character from this, so the look travels with the list.
+        Assert.Equal(OnlineServerHarness.SecondLookId, created.LookId);
         CharacterRecord stored = harness.CharactersRepository.Characters[created.CharacterId];
         Assert.Equal(OnlineServerHarness.SecondLookId, stored.State.LookId);
 

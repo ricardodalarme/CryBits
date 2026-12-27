@@ -35,6 +35,7 @@ internal sealed partial class WorldView : IDisposable
     private readonly TextureCache _textures;
     private readonly MonoGameRenderer _renderer;
     private readonly MinimapRenderer _minimap;
+    private readonly PortraitRenderer _portraits;
     private readonly Dictionary<EntityKey, WorldPosition> _shown = [];
     private readonly WorldAnimationCues _animationCues = new();
     private readonly VisualStage _visuals;
@@ -81,6 +82,8 @@ internal sealed partial class WorldView : IDisposable
         _textures.Activate(content.Revision);
         _renderer = new MonoGameRenderer(_adapter, _textures, new GraphicsState(device), new FontAtlasCatalog([font]));
         _minimap = new MinimapRenderer(device, _scenes, _renderer, _batch);
+        _portraits = new PortraitRenderer(
+            device, _renderer, content, new MapSceneBuilder(content.Assets, content.Rules.TileSize).ToWorldUnits(1));
     }
 
     /// <summary>Interpolates the other characters, advances the prediction, and collects world feedback.</summary>
@@ -299,6 +302,8 @@ internal sealed partial class WorldView : IDisposable
     private CharacterAnimationCue? CueFor(ReplicaEntity entity) => _animationCues.CueFor(entity);
 
     /// <summary>Renders the corner minimap texture when visible, or returns <see langword="null"/>.</summary>
+    public Texture2D? Picture(CryBits.Client.Interface.Portrait portrait) => _portraits.Picture(portrait);
+
     public Texture2D? RenderMinimap(
         MapContent map,
         EntityKey player,
@@ -357,6 +362,7 @@ internal sealed partial class WorldView : IDisposable
     public void Dispose()
     {
         _minimap.Dispose();
+        _portraits.Dispose();
         _textures.Dispose();
         _adapter.Dispose();
         _batch.Dispose();

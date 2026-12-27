@@ -8,11 +8,23 @@ namespace CryBits.Networking.Messages;
 public readonly record struct ProtocolVersion(ushort Major, ushort Minor)
 {
     /// <summary>The version this build speaks. Raise the major number when the wire layout changes.</summary>
-    public static ProtocolVersion Current { get; } = new(3, 0);
+    public static ProtocolVersion Current { get; } = new(4, 0);
 }
 
-/// <summary>One character on the selection screen.</summary>
-public readonly record struct CharacterSummary(Guid CharacterId, string Name, Guid ClassId, ushort Level);
+/// <summary>One character on the selection screen, with what it looks like in the world.</summary>
+/// <param name="CharacterId">The character identity, or empty for a free slot.</param>
+/// <param name="Name">The display name.</param>
+/// <param name="ClassId">The class definition.</param>
+/// <param name="Level">The level.</param>
+/// <param name="LookId">The chosen look, or empty for the class sprite.</param>
+/// <param name="Equipment">The worn items that change the look, indexed by equipment slot; trailing empty slots are left out.</param>
+public readonly record struct CharacterSummary(
+    Guid CharacterId,
+    string Name,
+    Guid ClassId,
+    ushort Level,
+    Guid LookId = default,
+    ImmutableArray<Guid> Equipment = default);
 
 /// <summary>Optional features a peer advertises.</summary>
 [Flags]

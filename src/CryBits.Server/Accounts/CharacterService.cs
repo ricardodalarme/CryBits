@@ -1,4 +1,8 @@
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Modules;
+using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Characters;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
 using CryBits.Gameplay.Shared.Vitals;
@@ -7,6 +11,8 @@ using CryBits.Persistence.Models;
 using CryBits.Server.Admin;
 using CryBits.Server.Saving;
 using System.Collections.Immutable;
+using System.Reflection;
+using System.Text.Json;
 
 namespace CryBits.Server.Accounts;
 
@@ -74,7 +80,10 @@ public sealed class CharacterService : ICharacterService
                 record.Id,
                 record.NameDisplay,
                 record.ClassId,
-                record.State.Level));
+                record.State.Level,
+                SavedLook(record.State),
+                record.State.Equipment,
+                record.State.CustomEquipment));
         }
 
         return Result<ImmutableArray<CharacterListEntry>>.Ok(entries.MoveToImmutable());
@@ -263,6 +272,29 @@ public sealed class CharacterService : ICharacterService
         return stored.IsSuccess
             ? Result<CharacterRecord>.Ok(stored.Value)
             : Result<CharacterRecord>.Fail(MapPersistenceError(stored.Error));
+    }
+
+    // A section that cannot be read shows the class sprite here; entering the world reports it.
+    private static Guid SavedLook(CharacterState state)
+    {
+        var name = typeof(Appearance).GetCustomAttribute<ComponentAttribute>()!.Name;
+        foreach (var section in state.Sections)
+        {
+            if (section.Name == name)
+            {
+                try
+                {
+                    var scope = new SaveScope(ContentSnapshot.Empty, Tick.Zero);
+                    return Appearance.Load(section.Data, default, in scope).Look.Value;
+                }
+                catch (Exception exception) when (exception is JsonException or FormatException or InvalidOperationException)
+                {
+                    return Guid.Empty;
+                }
+            }
+        }
+
+        return Guid.Empty;
     }
 
     private static Error MapCreateError(Error error) =>

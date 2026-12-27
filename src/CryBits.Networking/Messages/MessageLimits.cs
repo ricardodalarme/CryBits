@@ -45,11 +45,34 @@ internal static class MessageLimits
     /// <summary>The largest accepted connect token size in bytes before semantic validation.</summary>
     public const int ConnectTokenMaximumBytes = 160;
 
+    /// <summary>The most equipment slots a listed character has.</summary>
+    public const int EquipmentSlots = 16;
+
     public static string? Text(string? value, int maximumBytes) =>
         Encoding.UTF8.GetByteCount(value ?? "") > maximumBytes ? $"A text is over {maximumBytes} bytes." : null;
 
-    public static string? Characters(ImmutableArray<CharacterSummary> value) =>
-        !value.IsDefault && value.Length > CharacterSlots ? $"More than {CharacterSlots} characters." : null;
+    public static string? Characters(ImmutableArray<CharacterSummary> value)
+    {
+        if (value.IsDefault)
+        {
+            return null;
+        }
+
+        if (value.Length > CharacterSlots)
+        {
+            return $"More than {CharacterSlots} characters.";
+        }
+
+        foreach (var character in value)
+        {
+            if (!character.Equipment.IsDefault && character.Equipment.Length > EquipmentSlots)
+            {
+                return $"More than {EquipmentSlots} equipment slots.";
+            }
+        }
+
+        return null;
+    }
 
     public static string? LoginResultViolation(LoginResult value)
     {

@@ -290,7 +290,7 @@
           "Name": "CharacterList.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 230.0
+          "ValueAsFloat": 350.0
         },
         {
           "Name": "CharacterList.HeightUnits",
@@ -308,7 +308,7 @@
           "Name": "CharacterList.StackSpacing",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 6.0
+          "ValueAsFloat": 2.0
         },
         {
           "Name": "CharacterList.ListName",
@@ -332,7 +332,7 @@
           "Name": "PlayButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 286.0
+          "ValueAsFloat": 402.0
         },
         {
           "Name": "PlayButton.XUnits",
@@ -410,7 +410,7 @@
           "Name": "DeleteButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 286.0
+          "ValueAsFloat": 402.0
         },
         {
           "Name": "DeleteButton.XUnits",
@@ -740,7 +740,7 @@
           "Name": "ClassInfo.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 296.0
+          "ValueAsFloat": 312.0
         },
         {
           "Name": "ClassInfo.XUnits",
@@ -794,7 +794,7 @@
           "Name": "ClassInfo.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 100.0
+          "ValueAsFloat": 84.0
         },
         {
           "Name": "ClassInfo.HeightUnits",
@@ -896,7 +896,7 @@
           "Name": "Status.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 438.0
+          "ValueAsFloat": 442.0
         },
         {
           "Name": "Status.XUnits",
@@ -950,7 +950,7 @@
           "Name": "Status.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 52.0
+          "ValueAsFloat": 48.0
         },
         {
           "Name": "Status.HeightUnits",
@@ -1190,7 +1190,7 @@
           "Name": "LookList.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 290.0
+          "ValueAsFloat": 180.0
         },
         {
           "Name": "LookList.WidthUnits",
@@ -1202,7 +1202,7 @@
           "Name": "LookList.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 62.0
+          "ValueAsFloat": 80.0
         },
         {
           "Name": "LookList.HeightUnits",
@@ -1311,6 +1311,72 @@
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "screen.characters.account"
+        },
+        {
+          "Name": "LookPreview.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Box"
+        },
+        {
+          "Name": "LookPreview.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 544.0
+        },
+        {
+          "Name": "LookPreview.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 206.0
+        },
+        {
+          "Name": "LookPreview.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "LookPreview.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "LookPreview.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "LookPreview.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "LookPreview.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 96.0
+        },
+        {
+          "Name": "LookPreview.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "LookPreview.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 96.0
+        },
+        {
+          "Name": "LookPreview.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
         }
       ]
     }
@@ -1383,6 +1449,10 @@
     {
       "Name": "AccountButton",
       "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "LookPreview",
+      "BaseType": "Container"
     }
   ]
 }
