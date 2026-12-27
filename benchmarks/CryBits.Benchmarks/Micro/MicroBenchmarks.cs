@@ -10,8 +10,10 @@ using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Server.Registration;
 using CryBits.Server.Replication;
 using CryBits.Simulation.Ecs;
+using CryBits.Simulation.Modules;
 
 namespace CryBits.Benchmarks.Micro;
 
@@ -72,7 +74,8 @@ public class ReplicationBenchmarks
     public void Setup()
     {
         _world = LoadWorld.CreateAsync(new LoadScenario(200, Clustered: true, 0, 0)).GetAwaiter().GetResult();
-        _builder = new SnapshotBuilder(_world.Zone);
+        _builder = new SnapshotBuilder(
+            _world.Zone, new SnapshotProjection(RpgServer.CreateDefaultGame().Server()));
     }
 
     /// <summary>Releases the world.</summary>

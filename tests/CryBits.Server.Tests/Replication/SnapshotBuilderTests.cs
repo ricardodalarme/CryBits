@@ -615,6 +615,7 @@ public sealed class SnapshotBuilderTests
 
         var builder = new SnapshotBuilder(
             harness.Zone,
+            ReplicationTestKit.Projection(),
             codecOptions: new SnapshotCodecOptions(
                 64,
                 SnapshotCodecOptions.MaxEntitiesPerSectionDefault,
@@ -714,7 +715,7 @@ public sealed class SnapshotBuilderTests
         public SnapshotBuilderScope()
         {
             Zone = ReplicationTestKit.NewZone(zoneId: new ZoneId(Guid.Parse("abababab-0000-0000-0000-000000000000")));
-            Builder = new SnapshotBuilder(Zone);
+            Builder = new SnapshotBuilder(Zone, ReplicationTestKit.Projection());
         }
 
         public CryBits.Simulation.Zones.ZoneState Zone { get; }

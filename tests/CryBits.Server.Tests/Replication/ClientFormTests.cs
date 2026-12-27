@@ -24,7 +24,7 @@ public sealed class ClientFormTests
 
         var changed = default(BitSet256);
         changed.Set(Number<NpcState>(zone));
-        var result = new SnapshotProjection().ProjectUpdate(zone, npc, EntityKind.Npc, changed, isOwner: false);
+        var result = ReplicationTestKit.Projection().ProjectUpdate(zone, npc, EntityKind.Npc, changed, isOwner: false);
 
         AssertSent(result.Components.Span, new NpcState(ReplicationTestKit.NpcId, EntityHandle.None, -1, 0));
     }
@@ -41,7 +41,7 @@ public sealed class ClientFormTests
 
         var changed = default(BitSet256);
         changed.Set(Number<GroundItem>(zone));
-        var result = new SnapshotProjection().ProjectUpdate(zone, ground, EntityKind.GroundItem, changed, isOwner: false);
+        var result = ReplicationTestKit.Projection().ProjectUpdate(zone, ground, EntityKind.GroundItem, changed, isOwner: false);
 
         AssertSent(result.Components.Span, new GroundItem(ReplicationTestKit.ItemId, 2, 0));
     }

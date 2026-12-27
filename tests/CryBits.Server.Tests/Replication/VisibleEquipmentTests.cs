@@ -46,7 +46,7 @@ public sealed class VisibleEquipmentTests
 
         var changed = default(BitSet256);
         changed.Set(SnapshotComponentId.Equipment);
-        ProjectionResult result = new SnapshotProjection().ProjectUpdate(zone, player, EntityKind.Player, changed, isOwner);
+        ProjectionResult result = ReplicationTestKit.Projection().ProjectUpdate(zone, player, EntityKind.Player, changed, isOwner);
 
         var writer = new SnapshotComponentSetWriter();
         if (isOwner)

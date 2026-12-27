@@ -79,7 +79,7 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
 
     /// <summary>Gives a new zone its snapshot builder.</summary>
     internal void AddZone(ZoneState zone) => _builders[zone.Id] =
-        new SnapshotBuilder(zone, new SnapshotProjection(game: _game), flowPolicy: _flowPolicy);
+        new SnapshotBuilder(zone, new SnapshotProjection(_game), flowPolicy: _flowPolicy);
 
     internal void RemoveZone(ZoneId zone) => _builders.Remove(zone);
 

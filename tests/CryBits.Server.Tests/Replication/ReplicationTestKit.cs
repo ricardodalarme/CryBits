@@ -41,6 +41,11 @@ namespace CryBits.Server.Tests.Replication;
 /// </remarks>
 internal static class ReplicationTestKit
 {
+    internal static readonly ServerModel BuiltIn = RpgServer.CreateDefaultGame().Server();
+
+    /// <summary>A projection of the built-in gameplay.</summary>
+    internal static SnapshotProjection Projection() => new(BuiltIn);
+
     /// <summary>The component numbers of an encoded component set, in wire order.</summary>
     internal static ushort[] EntryIds(ReadOnlySpan<byte> set)
     {
@@ -338,7 +343,7 @@ internal sealed class ReplicationHarness
             Zone.World.Read<Position>(LocalPlayer),
             aliasCapacity);
 
-        Builder = new SnapshotBuilder(Zone, new SnapshotProjection(game: game), flowPolicy: flowPolicy);
+        Builder = new SnapshotBuilder(Zone, new SnapshotProjection(game ?? ReplicationTestKit.BuiltIn), flowPolicy: flowPolicy);
     }
 
     /// <summary>The zone under test.</summary>

@@ -71,20 +71,20 @@ public readonly record struct ProjectionResult(
 /// </remarks>
 public sealed class SnapshotProjection
 {
-    private static readonly Lazy<ServerModel> BuiltIn = new(static () => RpgServer.CreateDefaultGame().Server());
-
     private readonly SnapshotComponentSetWriter _writer = new();
     private readonly List<SentValue> _sent = [];
     private readonly SentComponent[] _components;
     private readonly ClientViews _views;
 
     /// <summary>Creates a projection.</summary>
+    /// <param name="game">
+    /// The game whose components clients see. Required: a default would silently leave out a game's own modules.
+    /// </param>
     /// <param name="spawnPolicy">Required-component policy; <see cref="SnapshotSpawnPolicy.Default"/> when omitted.</param>
-    /// <param name="game">The game whose components clients see; the built-in gameplay when omitted.</param>
-    public SnapshotProjection(SnapshotSpawnPolicy? spawnPolicy = null, ServerModel? game = null)
+    public SnapshotProjection(ServerModel game, SnapshotSpawnPolicy? spawnPolicy = null)
     {
+        ArgumentNullException.ThrowIfNull(game);
         SpawnPolicy = spawnPolicy ?? SnapshotSpawnPolicy.Default;
-        game ??= BuiltIn.Value;
         _components = SentComponent.Of(game.Game);
         _views = game.Registry<ClientViews>();
     }

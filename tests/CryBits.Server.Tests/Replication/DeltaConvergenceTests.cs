@@ -224,7 +224,7 @@ public sealed class DeltaConvergenceTests
         harness.Interest.SetZone(harness.Session, nextZoneId, nextPosition);
         harness.Interest.SetLocalPlayer(harness.Session, nextLocal);
         _ = harness.Interest.Query(harness.Session, harness.Visible);
-        var nextBuilder = new SnapshotBuilder(nextZone, flowPolicy: harness.Builder.FlowPolicy);
+        var nextBuilder = new SnapshotBuilder(nextZone, ReplicationTestKit.Projection(), flowPolicy: harness.Builder.FlowPolicy);
         SnapshotBuildResult warp = nextBuilder.Build(harness.Observer);
         Assert.Equal(SnapshotBuildStatus.Keyframe, warp.Status);
 

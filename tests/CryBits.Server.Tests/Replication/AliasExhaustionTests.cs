@@ -68,7 +68,7 @@ public sealed class AliasExhaustionTests
         Assert.True(observer.LocalPlayer.IsNone);
         Assert.Equal(1, observer.UnaliasedCount);
 
-        var builder = new SnapshotBuilder(zone);
+        var builder = new SnapshotBuilder(zone, ReplicationTestKit.Projection());
         SnapshotBuildResult result = builder.Build(observer);
 
         Assert.True(result.Flow.AliasExhausted);

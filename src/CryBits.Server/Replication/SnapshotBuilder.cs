@@ -101,7 +101,7 @@ public sealed class SnapshotBuilder
 
     /// <summary>Creates a builder for one zone.</summary>
     /// <param name="zone">The zone whose observers are replicated.</param>
-    /// <param name="projection">The component projection; the default projection when omitted.</param>
+    /// <param name="projection">How entities are projected for this game.</param>
     /// <param name="codecOptions">The codec limits; <see cref="SnapshotCodecOptions.Default"/> when omitted.</param>
     /// <param name="flowPolicy">The client-flow policy; <see cref="SnapshotClientFlowPolicy.Default"/> when omitted.</param>
     /// <param name="maxKeyframeResponseBytes">
@@ -112,7 +112,7 @@ public sealed class SnapshotBuilder
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxKeyframeResponseBytes"/> is negative.</exception>
     public SnapshotBuilder(
         ZoneState zone,
-        SnapshotProjection? projection = null,
+        SnapshotProjection projection,
         SnapshotCodecOptions? codecOptions = null,
         SnapshotClientFlowPolicy? flowPolicy = null,
         int maxKeyframeResponseBytes = 0)
@@ -120,7 +120,7 @@ public sealed class SnapshotBuilder
         ArgumentOutOfRangeException.ThrowIfNegative(maxKeyframeResponseBytes);
 
         _zone = zone ?? throw new ArgumentNullException(nameof(zone));
-        _projection = projection ?? new SnapshotProjection();
+        _projection = projection ?? throw new ArgumentNullException(nameof(projection));
         _options = codecOptions ?? SnapshotCodecOptions.Default;
         _flowPolicy = flowPolicy ?? SnapshotClientFlowPolicy.Default;
         _flowPolicy.Validate();

@@ -25,7 +25,7 @@ public sealed class EffectiveStatsTests
 
         var changed = default(BitSet256);
         changed.Set(SnapshotComponentId.Equipment);
-        ProjectionResult result = new SnapshotProjection().ProjectUpdate(zone, player, EntityKind.Player, changed, isOwner: true);
+        ProjectionResult result = ReplicationTestKit.Projection().ProjectUpdate(zone, player, EntityKind.Player, changed, isOwner: true);
 
         // New equipment resends progression too: 2 strength spent on a base of 2.
         Assert.True(result.Written.Has(SnapshotComponentId.Progression));

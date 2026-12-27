@@ -97,7 +97,7 @@ public sealed class KeyframePacingTests
 
         var nextZone = ReplicationTestKit.NewZone(zoneId: new ZoneId(Guid.Parse("c0c0c0c0-0000-0000-0000-000000000001")));
         _ = harness.Interest.RegisterZone(nextZone);
-        var builder = new SnapshotBuilder(nextZone);
+        var builder = new SnapshotBuilder(nextZone, ReplicationTestKit.Projection());
 
         // The zone change resets the observer: aliases are released, the baseline is cleared, and the
         // keyframe requirement is set. The old cached payload binds aliases of the previous zone.

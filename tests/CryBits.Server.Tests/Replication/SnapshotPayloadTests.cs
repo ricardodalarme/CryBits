@@ -24,7 +24,7 @@ public sealed class SnapshotPayloadTests
         var harness = new ReplicationHarness(
             radiusChunks: 2,
             budget: new SnapshotBandwidthPolicy(ceiling, ceiling));
-        var builder = new SnapshotBuilder(harness.Zone, codecOptions: options);
+        var builder = new SnapshotBuilder(harness.Zone, ReplicationTestKit.Projection(), codecOptions: options);
 
         for (var index = 0; index < 200; index++)
         {

@@ -266,7 +266,7 @@ public sealed class KeyframeRecoveryTests
         _ = ReplicationTestKit.NewNpc(harness.Zone, 11, 10);
         harness.Sync();
 
-        var builder = new SnapshotBuilder(harness.Zone, maxKeyframeResponseBytes: 128);
+        var builder = new SnapshotBuilder(harness.Zone, ReplicationTestKit.Projection(), maxKeyframeResponseBytes: 128);
         byte[] request = EncodeKeyframeRequest(ReplicationTestKit.ZoneId, 0);
 
         KeyframeResponseResult response = builder.BuildKeyframeResponse(harness.Observer, request);
