@@ -70,6 +70,18 @@ public sealed record RecipeDefinition : Definition<RecipeDefinition>
     [Form("Making requires", "What the player needs to make it.", Group = "Making")]
     public ImmutableArray<Condition> Conditions { get; init => field = ContentArrays.Normalize(value); } = [];
 
+    /// <summary>The profession it trains, or <see langword="null"/> for none.</summary>
+    [Form("Profession", "The profession this trains and asks a level of; empty means none.", Group = "Making")]
+    public ContentId<ProfessionDefinition>? Profession { get; init; }
+
+    /// <summary>The level of the profession it needs.</summary>
+    [Form("Profession level needed", "The lowest level of the profession that can do it.", Group = "Making", Min = 1, Start = 1)]
+    public int ProfessionLevel { get; init; } = 1;
+
+    /// <summary>The experience of the profession it gives.</summary>
+    [Form("Profession experience", "What doing it once teaches; less the further the character is past the level needed.", Group = "Making", Min = 0)]
+    public int ProfessionExperience { get; init; }
+
     /// <summary>What it makes.</summary>
     [Form("Results", "What the player receives.", Group = "Results", Each = "Result")]
     public ImmutableArray<RecipeItem> Results

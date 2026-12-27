@@ -11,6 +11,7 @@ using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Professions;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
@@ -20,6 +21,7 @@ using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Gathering;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Maps;
+using CryBits.Gameplay.Shared.Professions;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
@@ -42,6 +44,7 @@ namespace CryBits.Gameplay.Server.Gathering;
         typeof(GatheringJob),
         typeof(GatheringNode),
         typeof(CraftingJob),
+        typeof(ProfessionBook),
         typeof(NpcState),
         typeof(AttackState),
         typeof(Casting),
@@ -51,7 +54,7 @@ namespace CryBits.Gameplay.Server.Gathering;
         typeof(ZoneTransfer),
         typeof(VitalPools),
     ],
-    Writes = [typeof(GatheringJob), typeof(GatheringNode), typeof(Appearance), typeof(InventoryState)],
+    Writes = [typeof(GatheringJob), typeof(GatheringNode), typeof(Appearance), typeof(InventoryState), typeof(ProfessionBook)],
     RunsAfter = ["rpg.shops", "rpg.dialogue", "rpg.events", "rpg.bank"],
     RunsBefore = ["rpg.effects"],
     Cadence = 1)]
@@ -154,6 +157,8 @@ public sealed class GatheringSystem(
             : Claimed(world, actor, job.Node) ? CommandRejectionReason.SpotInUse
             : world.Has<CraftingJob>(actor) && world.Read<CraftingJob>(actor).IsWorking ? CommandRejectionReason.Occupied
             : !HasTool(world, actor, spot) ? CommandRejectionReason.MissingTool
+            : !ProfessionPractice.Reaches(world, context.Content, actor, spot.Profession, spot.ProfessionLevel)
+                ? CommandRejectionReason.ProfessionTooLow
             : !Allowed(context, actor, spot) ? CommandRejectionReason.RequirementNotMet
             : null;
         if (refusal is { } reason)
@@ -291,6 +296,7 @@ public sealed class GatheringSystem(
 
         ItemHistoryFacts.RecordInventoryDelta(in context, history, actor, before, bag, ItemHistoryReason.Gathering);
         Wear(context, node, spot);
+        ProfessionPractice.Practise(context, actor, spot.Profession, spot.ProfessionLevel, spot.ProfessionExperience);
 
         if (_found.Count == 0)
         {

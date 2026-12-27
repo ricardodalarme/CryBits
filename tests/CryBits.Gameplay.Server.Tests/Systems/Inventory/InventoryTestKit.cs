@@ -42,6 +42,7 @@ using CryBits.Simulation.Zones;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Gathering;
+using CryBits.Gameplay.Shared.Professions;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Spawning;
 using CryBits.Gameplay.Shared.Vitals;
@@ -133,6 +134,18 @@ internal static class InventoryTestKit
     /// <summary>One plate of one rock from level two.</summary>
     internal static readonly ContentId<RecipeDefinition> ExpertPlate =
         new(Guid.Parse("51000000-0000-4000-8000-000000000007"));
+
+    /// <summary>A profession of three levels, ten experience for the second.</summary>
+    internal static readonly ContentId<ProfessionDefinition> Craft =
+        new(Guid.Parse("53000000-0000-4000-8000-000000000001"));
+
+    /// <summary>One plate of one rock that teaches ten.</summary>
+    internal static readonly ContentId<RecipeDefinition> PracticePlate =
+        new(Guid.Parse("51000000-0000-4000-8000-000000000008"));
+
+    /// <summary>One plate of one rock from level two of <see cref="Craft"/>.</summary>
+    internal static readonly ContentId<RecipeDefinition> MasterPlate =
+        new(Guid.Parse("51000000-0000-4000-8000-000000000009"));
 
     /// <summary>The NPC that names <see cref="Forge"/>.</summary>
     internal static readonly ContentId<NpcDefinition> Smith =
@@ -448,9 +461,19 @@ internal static class InventoryTestKit
                         Entries = [new LootTableEntry { Item = Gold, ChancePerMille = 1000 }],
                     },
                 ]),
+                Professions = new DefinitionCatalog<ProfessionDefinition>(
+                [
+                    new ProfessionDefinition
+                    {
+                        Id = Craft,
+                        Name = new LocalizationKey("profession.craft.name"),
+                        MaxLevel = 3,
+                        ExperienceStep = 10,
+                    },
+                ]),
                 GatheringSpots = new DefinitionCatalog<GatheringDefinition>(
                 [
-                    OneRockSpot(RockVein),
+                    OneRockSpot(RockVein) with { Profession = Craft, ProfessionExperience = 10 },
                     OneRockSpot(HardVein) with { Tool = Sword, Loot = VeinFinds },
                 ]),
                 CraftingStations = new DefinitionCatalog<CraftingStationDefinition>(
@@ -477,6 +500,8 @@ internal static class InventoryTestKit
                     OneRock(ToolPlate) with { Tools = [new RecipeItem { Item = Sword }] },
                     OneRock(LuckyPlate) with { Chance = 1 },
                     OneRock(SafePlate) with { Chance = 1, KeepOnFailure = true },
+                    OneRock(PracticePlate) with { Profession = Craft, ProfessionExperience = 10 },
+                    OneRock(MasterPlate) with { Profession = Craft, ProfessionLevel = 2 },
                     OneRock(ExpertPlate) with { Conditions = [new LevelCondition(2)] },
                 ]),
                 VisualEffects = new DefinitionCatalog<VisualEffectDefinition>(
@@ -715,6 +740,7 @@ internal sealed class InventoryZone
         World.Add(handle, default(BankSession));
         World.Add(handle, default(CraftingSession)); World.Add(handle, default(CraftingJob));
         World.Add(handle, default(GatheringJob));
+        World.Add(handle, default(ProfessionBook));
         World.Add(handle, default(QuestLog));
         World.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));

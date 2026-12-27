@@ -11,6 +11,7 @@ using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.History;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Professions;
 using CryBits.Gameplay.Server.Shops;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Combat;
@@ -19,6 +20,7 @@ using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Gathering;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Maps;
+using CryBits.Gameplay.Shared.Professions;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
@@ -41,6 +43,7 @@ namespace CryBits.Gameplay.Server.Crafting;
         typeof(CraftingSession),
         typeof(CraftingJob),
         typeof(GatheringJob),
+        typeof(ProfessionBook),
         typeof(AttackState),
         typeof(Casting),
         typeof(EquipmentState),
@@ -49,7 +52,7 @@ namespace CryBits.Gameplay.Server.Crafting;
         typeof(ZoneTransfer),
         typeof(VitalPools),
     ],
-    Writes = [typeof(InventoryState), typeof(CraftingSession), typeof(CraftingJob)],
+    Writes = [typeof(InventoryState), typeof(CraftingSession), typeof(CraftingJob), typeof(ProfessionBook)],
     RunsAfter = ["rpg.shops", "rpg.dialogue", "rpg.events", "rpg.bank", "rpg.gathering"],
     RunsBefore = ["rpg.effects"],
     Cadence = 1)]
@@ -333,6 +336,11 @@ public sealed class CraftingSystem(
         made = before;
         failed = before;
 
+        if (!ProfessionPractice.Reaches(world, context.Content, actor, recipe.Profession, recipe.ProfessionLevel))
+        {
+            return CommandRejectionReason.ProfessionTooLow;
+        }
+
         if (!recipe.Conditions.IsDefaultOrEmpty)
         {
             var allowed = Meets(context, actor, salt, recipe);
@@ -426,6 +434,7 @@ public sealed class CraftingSystem(
         if (succeeded)
         {
             context.Events?.Emit(new ItemCraftedEvent(actor, recipe.Id, context.Tick.Tick));
+            ProfessionPractice.Practise(context, actor, recipe.Profession, recipe.ProfessionLevel, recipe.ProfessionExperience);
         }
         else
         {

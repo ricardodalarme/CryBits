@@ -121,6 +121,34 @@ internal static class GameplayRules
             }
         }
 
+        var professions = context.Definitions.Professions;
+        foreach (var definition in professions.All)
+        {
+            var at = ValidationSources.Definition("profession", definition.Id.Value);
+            Check(context, definition.MaxLevel is >= 1 and <= ProfessionDefinition.HighestLevel, at,
+                FormattableString.Invariant($"the highest level must be 1 to {ProfessionDefinition.HighestLevel}"));
+            Check(context, definition.ExperienceStep is >= 1 and <= ProfessionDefinition.MaxStep, at,
+                FormattableString.Invariant($"the experience step must be 1 to {ProfessionDefinition.MaxStep}"));
+        }
+
+        if (professions.All.Length > ProfessionDefinition.MaxProfessions)
+        {
+            Check(context, false, ValidationSources.Definition("profession", professions.All[^1].Id.Value),
+                FormattableString.Invariant($"a game has at most {ProfessionDefinition.MaxProfessions} professions"));
+        }
+
+        foreach (var definition in context.Definitions.Recipes.All)
+        {
+            CheckPractice(context, ValidationSources.Definition("recipe", definition.Id.Value),
+                definition.Profession, definition.ProfessionLevel, definition.ProfessionExperience);
+        }
+
+        foreach (var definition in context.Definitions.GatheringSpots.All)
+        {
+            CheckPractice(context, ValidationSources.Definition("gathering spot", definition.Id.Value),
+                definition.Profession, definition.ProfessionLevel, definition.ProfessionExperience);
+        }
+
         foreach (var definition in context.Definitions.GatheringSpots.All)
         {
             var at = ValidationSources.Definition("gathering spot", definition.Id.Value);
@@ -328,6 +356,20 @@ internal static class GameplayRules
             weapon.Shape == WeaponShape.Projectile ? weapon.ProjectileSpeed > 0 : weapon.ProjectileSpeed == 0,
             source,
             "a projectile weapon needs a projectile speed, and other shapes must leave it at zero");
+    }
+
+    private static void CheckPractice(
+        ValidationContext context, string at, ContentId<ProfessionDefinition>? profession, int level, int experience)
+    {
+        var known = profession is { } id && context.Definitions.Professions.TryGet(id, out _);
+        Check(context, profession is null || known, at, "its profession does not exist");
+        Check(context, experience is >= 0 and <= ProfessionDefinition.MaxStep, at,
+            FormattableString.Invariant($"the profession experience must be 0 to {ProfessionDefinition.MaxStep}"));
+        var highest = profession is { } named && context.Definitions.Professions.TryGet(named, out var definition)
+            ? definition.MaxLevel
+            : 1;
+        Check(context, level >= 1 && level <= highest, at,
+            "the profession level needed must be 1 or more, and no higher than the profession goes");
     }
 
     private static void ValidateNpc(ValidationContext context, NpcDefinition definition)

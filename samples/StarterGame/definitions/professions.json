@@ -1,0 +1,25 @@
+{
+  "professions": [
+    {
+      "id": "c4a70000-0000-4000-8000-000000000401",
+      "name": "profession.alchemy.name",
+      "description": "profession.alchemy.description",
+      "maxLevel": 10,
+      "experienceStep": 50
+    },
+    {
+      "id": "c4a70000-0000-4000-8000-000000000402",
+      "name": "profession.smithing.name",
+      "description": "profession.smithing.description",
+      "maxLevel": 10,
+      "experienceStep": 50
+    },
+    {
+      "id": "c4a70000-0000-4000-8000-000000000403",
+      "name": "profession.foraging.name",
+      "description": "profession.foraging.description",
+      "maxLevel": 10,
+      "experienceStep": 50
+    }
+  ]
+}

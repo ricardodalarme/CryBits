@@ -50,6 +50,15 @@ empty or they move or are hit. One player gathers from a spot at a time: whoever
 Another is told it is in use. A full bag takes nothing and does not wear the spot. Whether a spot is
 empty is not saved: after a server restart every spot is full again.
 
+## Professions
+
+In the editor, open **Professions** and add one, such as smithing: its highest level and what each
+level costs. A recipe or a gathering spot may name a profession, the level it needs and the
+experience it gives. Characters start every profession at level 1 and get better by doing: only an
+attempt that succeeds teaches, and something five or more levels below them teaches nothing. The
+crafting window shows the level and how far the next one is. A game has at most eight professions,
+and levels are saved with the character.
+
 ## Scripts and modules
 
 The event command **Open crafting** opens a crafting place for the player, so a book or a campfire in

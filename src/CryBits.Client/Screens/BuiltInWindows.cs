@@ -48,6 +48,7 @@ public sealed class BuiltInWindows : IClientModule
         client.Game.AddClient(new Trade.TradeClient());
         client.Game.AddClient(new Inventory.CraftingClient());
         client.Game.AddClient(new Inventory.GatheringClient());
+        client.Game.AddClient(new Inventory.ProfessionClient());
         client.Game.AddClient(new Progression.SocialClient());
         client
         // Prediction reads a refusal before any handler; the screens show nothing for it.

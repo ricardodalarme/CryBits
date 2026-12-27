@@ -2,6 +2,9 @@
   "gatheringSpots": [
     {
       "id": "c4a70000-0000-4000-8000-000000000301",
+      "profession": "c4a70000-0000-4000-8000-000000000403",
+      "professionLevel": 1,
+      "professionExperience": 20,
       "name": "gathering.bone_pile.name",
       "description": "gathering.bone_pile.description",
       "ticks": 60,
@@ -18,6 +21,9 @@
     },
     {
       "id": "c4a70000-0000-4000-8000-000000000302",
+      "profession": "c4a70000-0000-4000-8000-000000000403",
+      "professionLevel": 2,
+      "professionExperience": 30,
       "name": "gathering.spider_nest.name",
       "description": "gathering.spider_nest.description",
       "tool": "f9100000-0000-4000-8000-000000000001",

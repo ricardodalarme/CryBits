@@ -5,6 +5,7 @@ using CryBits.Content.Pipeline;
 using CryBits.Content.Reading;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Crafting;
+using CryBits.Gameplay.Shared.Professions;
 using CryBits.Networking.Versioning;
 using CryBits.Server.Setup;
 
@@ -21,6 +22,7 @@ public sealed partial class OnlineTwoPlayerTests
         var gold = new ContentId<ItemDefinition>(Guid.Parse("eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3"));
         var antidote = new ContentId<ItemDefinition>(Guid.Parse("e2203100-0000-4000-8000-000000000003"));
         var recipe = new ContentId<RecipeDefinition>(Guid.Parse("c4a70000-0000-4000-8000-0000000001ff"));
+        var alchemy = new ContentId<ProfessionDefinition>(Guid.Parse("c4a70000-0000-4000-8000-000000000401"));
         try
         {
             BuildStarterGameWithRecipe(
@@ -28,6 +30,7 @@ public sealed partial class OnlineTwoPlayerTests
                 $$"""
                 { "recipes": [ {
                   "id": "{{recipe.Value}}", "name": "recipe.antidote.name", "craftTicks": 10,
+                  "profession": "{{alchemy.Value}}", "professionExperience": 1,
                   "ingredients": [ { "item": "{{gold.Value}}", "amount": 3 } ],
                   "results": [ { "item": "{{antidote.Value}}", "amount": 1 } ]
                 } ] }
@@ -64,6 +67,7 @@ public sealed partial class OnlineTwoPlayerTests
                 var made = Count(client, antidote);
                 Assert.InRange(made, 2, 9);
                 Assert.Equal(goldBefore - (3 * made), Count(client, gold));
+                Assert.Equal(made, Self(client).Get<ProfessionBook>().Experience(alchemy));
             }
         }
         finally

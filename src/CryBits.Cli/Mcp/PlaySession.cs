@@ -387,6 +387,15 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
             text.AppendLine(CultureInfo.InvariantCulture, $"making {Text(making.Name)}: {job.Remaining} left");
         }
 
+        foreach (var profession in Content.Definitions.Professions.All)
+        {
+            var (level, into, step) = player.Screens.Game.Crafting.Practice(profession);
+            if (level > 1 || into > 0)
+            {
+                text.AppendLine(CultureInfo.InvariantCulture, $"{Text(profession.Name)}: level {level}, {into}/{step}");
+            }
+        }
+
         if (player.Screens.Game.Gathering.Job is { IsWorking: true } gathering
             && Content.Definitions.GatheringSpots.TryGet(gathering.Spot, out var spot))
         {

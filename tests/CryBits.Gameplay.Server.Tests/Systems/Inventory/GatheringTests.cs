@@ -9,6 +9,7 @@ using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Gameplay.Shared.Events;
 using CryBits.Gameplay.Shared.Gathering;
 using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Professions;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
@@ -32,6 +33,7 @@ public sealed class GatheringTests
         Assert.Equal(0, Rocks(zone, player));
         Run(zone, 4, 7);
         Assert.Equal(2, Rocks(zone, player));
+        Assert.True(zone.World.Read<ProfessionBook>(player).Experience(InventoryTestKit.Craft) > 10);
         zone.RunPhase(SystemPhase.Simulation, 8);
         Assert.Equal(CommandRejectionReason.SpotEmpty, Refusal(zone));
         Assert.False(zone.World.Read<GatheringJob>(player).IsWorking);

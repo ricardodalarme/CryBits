@@ -53,6 +53,7 @@ public abstract class ContentType
         Engine<EmoteDefinition>(),
         Engine<ChatChannelDefinition>(),
         Engine<CraftingStationDefinition>(),
+        Engine<ProfessionDefinition>(),
         Engine<RecipeDefinition>(),
         Engine<GatheringDefinition>(),
     ];

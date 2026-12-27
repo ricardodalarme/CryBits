@@ -382,6 +382,7 @@ public sealed class RpgServer : IServerModule
         server.Game.AddServer<BankServer>();
         server.Game.AddServer<Crafting.CraftingServer>();
         server.Game.AddServer<Gathering.GatheringServer>();
+        server.Game.AddServer<Professions.ProfessionServer>();
         server.Game.AddServer<Social.SocialServer>();
         server.Game.AddServer<SpawningServer>();
         server.Game.AddServer<TradeServer>();

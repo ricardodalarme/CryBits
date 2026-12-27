@@ -54,6 +54,7 @@ public sealed class RpgShared : IGameModule
         game.AddComponent<Crafting.CraftingJob>();
         game.AddComponent<Gathering.GatheringJob>();
         game.AddComponent<Gathering.GatheringNode>();
+        game.AddComponent<Professions.ProfessionBook>();
         game.AddComponent<GroundItem>();
         game.AddComponent<DialogueSession>();
         game.AddComponent<QuestLog>();
@@ -79,6 +80,7 @@ public sealed class RpgShared : IGameModule
         game.Add<Combat.CombatModule>();
         game.Add<Crafting.CraftingModule>();
         game.Add<Gathering.GatheringModule>();
+        game.Add<Professions.ProfessionModule>();
         game.Add<CryBits.Contracts.Common.CommonModule>();
         game.Add<Cutscenes.CutscenesModule>();
         game.Add<Death.DeathModule>();

@@ -71,6 +71,14 @@ public sealed record DefinitionSet
         init => CatalogByType = Put(value);
     }
 
+
+    /// <summary>The professions.</summary>
+    public DefinitionCatalog<ProfessionDefinition> Professions
+    {
+        get => Get<ProfessionDefinition>();
+        init => CatalogByType = Put(value);
+    }
+
     /// <summary>The gestures players can make.</summary>
     public DefinitionCatalog<EmoteDefinition> Emotes
     {

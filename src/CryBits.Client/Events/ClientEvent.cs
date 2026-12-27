@@ -95,6 +95,13 @@ public abstract record ClientEvent
     public static ClientEvent CraftFailed(ulong serverTick, EntityKey entity, ContentId<RecipeDefinition> recipe) =>
         new CraftFailedRaised { ServerTick = serverTick, Subject = entity, RecipeId = recipe };
 
+    /// <summary>Gets the profession, for <see cref="ProfessionLevelRaised"/>.</summary>
+    public ContentId<ProfessionDefinition> ProfessionId { get; init; }
+
+    /// <summary>Creates a profession-level event.</summary>
+    public static ClientEvent ProfessionLevel(ulong serverTick, EntityKey entity, ContentId<ProfessionDefinition> profession, int level) =>
+        new ProfessionLevelRaised { ServerTick = serverTick, Subject = entity, ProfessionId = profession, Amount = level };
+
     /// <summary>Gets the item received, for <see cref="GatheredRaised"/>; empty when nothing was found.</summary>
     public ContentId<ItemDefinition> ItemId { get; init; }
 
@@ -588,6 +595,9 @@ public sealed record CraftedRaised : ClientEvent;
 
 /// <summary>The local player's attempt at a recipe did not succeed.</summary>
 public sealed record CraftFailedRaised : ClientEvent;
+
+/// <summary>The local player reached a new level of a profession.</summary>
+public sealed record ProfessionLevelRaised : ClientEvent;
 
 /// <summary>The local player gathered something.</summary>
 public sealed record GatheredRaised : ClientEvent;

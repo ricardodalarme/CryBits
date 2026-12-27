@@ -91,6 +91,7 @@ public sealed class DialogueQuestFolderTests : IDisposable
                 CraftingStations = snapshot.Definitions.CraftingStations,
                 Recipes = snapshot.Definitions.Recipes,
                 GatheringSpots = snapshot.Definitions.GatheringSpots,
+                Professions = snapshot.Definitions.Professions,
                 VisualEffects = snapshot.Definitions.VisualEffects,
             }.With(snapshot.Definitions.Get<CutsceneDefinition>()));
 
@@ -169,6 +170,7 @@ public sealed class DialogueQuestFolderTests : IDisposable
                 CraftingStations = savedFolder.Snapshot.Definitions.CraftingStations,
                 Recipes = savedFolder.Snapshot.Definitions.Recipes,
                 GatheringSpots = savedFolder.Snapshot.Definitions.GatheringSpots,
+                Professions = savedFolder.Snapshot.Definitions.Professions,
                 VisualEffects = savedFolder.Snapshot.Definitions.VisualEffects,
             }.With(savedFolder.Snapshot.Definitions.Get<CutsceneDefinition>()));
 

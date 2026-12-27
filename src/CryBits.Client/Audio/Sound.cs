@@ -106,6 +106,7 @@ public sealed class SoundBoard : IDisposable
         BankShownRaised when raised.Subject == self => "pickup",
         CraftedRaised when raised.Subject == self => "pickup",
         GatheredRaised when raised.Subject == self => "pickup",
+        ProfessionLevelRaised when raised.Subject == self => "levelup",
         _ => null,
     };
 

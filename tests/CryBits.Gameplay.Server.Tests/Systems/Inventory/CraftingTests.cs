@@ -1,4 +1,5 @@
 using CryBits.Content.Definitions;
+using CryBits.Content.Rules;
 using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Movement;
@@ -13,6 +14,7 @@ using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Gameplay.Shared.Events;
 using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Professions;
 using CryBits.Simulation.Ecs;
 using CryBits.Simulation.Scheduling;
 
@@ -354,6 +356,35 @@ public sealed class CraftingTests
         var told = Assert.Single(zone.Events<RecipeCheckedEvent>().ToArray());
         Assert.Equal((InventoryTestKit.ExpertPlate, false), (told.Recipe, told.Allowed));
     }
+
+    /// <summary>Making something teaches, a new level is told, and what needs it then opens.</summary>
+    [Fact]
+    public void Practice_raises_the_level_that_recipes_ask_for()
+    {
+        var (zone, player) = AtForge(InventoryTestKit.Inventory((InventoryTestKit.Rock, 3)));
+
+        Send(zone, player, 2, InventoryTestKit.MasterPlate);
+        zone.RunPhase(SystemPhase.Simulation, 2);
+        Assert.Equal(CommandRejectionReason.ProfessionTooLow, Refusal(zone));
+        Assert.Equal((3, 0), Held(zone, player));
+
+        Send(zone, player, 3, InventoryTestKit.PracticePlate);
+        zone.RunPhase(SystemPhase.Simulation, 3);
+        Assert.Equal(2, Assert.Single(zone.Events<ProfessionLevelEvent>().ToArray()).Level);
+
+        Send(zone, player, 4, InventoryTestKit.MasterPlate);
+        zone.RunPhase(SystemPhase.Simulation, 4);
+        Assert.Equal((1, 2), Held(zone, player));
+        Assert.Equal(10, zone.World.Read<ProfessionBook>(player).Experience(InventoryTestKit.Craft));
+    }
+
+    /// <summary>What is far below the character teaches nothing.</summary>
+    [Theory]
+    [InlineData(1, 1, 20)]
+    [InlineData(3, 1, 12)]
+    [InlineData(6, 1, 0)]
+    public void Easier_things_teach_less(int level, int needed, int gained) =>
+        Assert.Equal(gained, ProfessionRules.Gain(20, level, needed));
 
     private sealed class Journal : IItemHistoryJournal
     {

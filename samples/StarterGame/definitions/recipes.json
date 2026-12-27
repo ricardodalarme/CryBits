@@ -2,6 +2,9 @@
   "recipes": [
     {
       "id": "c4a70000-0000-4000-8000-000000000101",
+      "profession": "c4a70000-0000-4000-8000-000000000401",
+      "professionLevel": 1,
+      "professionExperience": 10,
       "name": "recipe.health_potion.name",
       "station": "c4a70000-0000-4000-8000-000000000002",
       "ingredients": [
@@ -24,6 +27,9 @@
     },
     {
       "id": "c4a70000-0000-4000-8000-000000000102",
+      "profession": "c4a70000-0000-4000-8000-000000000401",
+      "professionLevel": 1,
+      "professionExperience": 10,
       "name": "recipe.antidote.name",
       "station": "c4a70000-0000-4000-8000-000000000002",
       "ingredients": [
@@ -46,6 +52,9 @@
     },
     {
       "id": "c4a70000-0000-4000-8000-000000000103",
+      "profession": "c4a70000-0000-4000-8000-000000000401",
+      "professionLevel": 3,
+      "professionExperience": 30,
       "name": "recipe.greater_health_potion.name",
       "station": "c4a70000-0000-4000-8000-000000000002",
       "ingredients": [
@@ -69,6 +78,9 @@
     },
     {
       "id": "c4a70000-0000-4000-8000-000000000104",
+      "profession": "c4a70000-0000-4000-8000-000000000402",
+      "professionLevel": 1,
+      "professionExperience": 25,
       "name": "recipe.short_sword.name",
       "station": "c4a70000-0000-4000-8000-000000000001",
       "ingredients": [
@@ -91,6 +103,9 @@
     },
     {
       "id": "c4a70000-0000-4000-8000-000000000105",
+      "profession": "c4a70000-0000-4000-8000-000000000402",
+      "professionLevel": 2,
+      "professionExperience": 40,
       "name": "recipe.iron_shield.name",
       "station": "c4a70000-0000-4000-8000-000000000001",
       "ingredients": [
@@ -113,6 +128,9 @@
     },
     {
       "id": "c4a70000-0000-4000-8000-000000000106",
+      "profession": "c4a70000-0000-4000-8000-000000000401",
+      "professionLevel": 1,
+      "professionExperience": 10,
       "name": "recipe.venom_vial.name",
       "ingredients": [
         {

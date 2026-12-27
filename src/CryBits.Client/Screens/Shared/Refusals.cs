@@ -59,6 +59,7 @@ public static class Refusals
         CommandRejectionReason.MissingTool => "You do not have the tool for that.",
         CommandRejectionReason.Moved => "You moved, so you stopped.",
         CommandRejectionReason.Attacked => "You were hit, so you stopped.",
+        CommandRejectionReason.ProfessionTooLow => "Your profession level is too low for that.",
         CommandRejectionReason.Occupied => "You are doing something else now.",
         CommandRejectionReason.SpotEmpty => "There is nothing left here yet.",
         CommandRejectionReason.SpotInUse => "Someone else is using that.",

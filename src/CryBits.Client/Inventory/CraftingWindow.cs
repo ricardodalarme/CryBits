@@ -179,7 +179,13 @@ public sealed class CraftingWindow : ClientWindow
             >= tool.Amount;
 
     private bool CanMake(RecipeDefinition recipe) =>
-        !State.IsLocked(recipe.Id) && Affordable(recipe) > 0 && recipe.Tools.All(tool => HasTool(recipe, tool));
+        Skilled(recipe) && !State.IsLocked(recipe.Id) && Affordable(recipe) > 0 && recipe.Tools.All(tool => HasTool(recipe, tool));
+
+    private bool Skilled(RecipeDefinition recipe) =>
+        recipe.Profession is not { } trade
+        || recipe.ProfessionLevel <= 1
+        || (Context.Content.Definitions.Professions.TryGet(trade, out var profession)
+            && State.Practice(profession).Level >= recipe.ProfessionLevel);
 
     // The number asked for, never more than the bag is enough for now.
     private int Wanted() => Math.Clamp(_count, 1, Chosen() is { } recipe ? Math.Max(1, Affordable(recipe)) : 1);
@@ -259,6 +265,19 @@ public sealed class CraftingWindow : ClientWindow
             return rows;
         }
 
+        if (recipe.Profession is { } trade && Context.Content.Definitions.Professions.TryGet(trade, out var profession))
+        {
+            var (level, into, step) = State.Practice(profession);
+            var name = Context.Texts.Text(profession.Name);
+            rows.Add(Row(
+                Skilled(recipe)
+                    ? Context.Texts.Format("ui.profession.level", "{0} level {1}", name, level)
+                    : Context.Texts.Format(
+                        "ui.profession.needs", "{0} level {1}, needs {2} (missing)", name, level, recipe.ProfessionLevel),
+                step > 0 ? into * 100d / step : 100,
+                Skilled(recipe) ? Enough : Short));
+        }
+
         if (State.IsLocked(recipe.Id))
         {
             rows.Add(Row(Context.Texts.Local("ui.crafting.locked", "You do not meet the requirements (missing)"), 100, Short));
@@ -315,7 +334,9 @@ public sealed class CraftingWindow : ClientWindow
     {
         if (!CanMake(recipe))
         {
-            _grids.Say(ItemGridKind.Crafting, State.IsLocked(recipe.Id)
+            _grids.Say(ItemGridKind.Crafting, !Skilled(recipe)
+                ? Context.Texts.Local("ui.refusal.profession_too_low", "Your profession level is too low for that.")
+                : State.IsLocked(recipe.Id)
                 ? Context.Texts.Local("ui.crafting.locked", "You do not meet the requirements (missing)")
                 : Affordable(recipe) == 0
                 ? Context.Texts.Local("ui.refusal.missing_ingredients", "You do not have the materials for that.")

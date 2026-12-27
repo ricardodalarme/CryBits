@@ -138,4 +138,7 @@ public enum CommandRejectionReason
 
     /// <summary>The player is doing something else: making, gathering, fighting or casting.</summary>
     Occupied = 41,
+
+    /// <summary>The character's level in a profession is too low.</summary>
+    ProfessionTooLow = 42,
 }

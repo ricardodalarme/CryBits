@@ -25,6 +25,7 @@ using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Gathering;
+using CryBits.Gameplay.Shared.Professions;
 using CryBits.Gameplay.Shared.Events;
 
 namespace CryBits.Gameplay.Shared.Tests.Events;
@@ -321,6 +322,7 @@ public sealed class EventContractTests
         new CraftFailedEvent(Entity, default, Tick),
         new RecipeCheckedEvent(Entity, default, true, Tick),
         new GatheredEvent(Entity, default, default, 1, Tick),
+        new ProfessionLevelEvent(Entity, default, 2, Tick),
         new CraftingOpenedEvent(Entity, default, Tick),
         new CraftingClosedEvent(Entity, Tick),
         new ItemCraftedEvent(Entity, default, Tick),

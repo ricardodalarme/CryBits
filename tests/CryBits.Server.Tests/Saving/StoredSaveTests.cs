@@ -36,6 +36,7 @@ public sealed class StoredSaveTests
         [("rpg.custom_vitals", 1)] = """{"current":{"rage":5}}""",
         [("rpg.active_statuses", 1)] =
             $$"""{"statuses":[{"key":"blessing","caster":"{{Content}}","remaining":100,"shield":3,"stacks":2,"countsOffline":false}]}""",
+        [("rpg.professions", 1)] = $$"""{"entries":[{"profession":{"value":"{{Content}}"},"experience":120}]}""",
         [("rpg.hotbar", 1)] = $$"""{"slots":[{},{"item":{"value":"{{Content}}"},"type":"Spell"}]}""",
         [("rpg.quest_log", 1)] =
             $$"""{"entries":[{"quest":{"value":"{{Content}}"},"kills0":1,"kills1":2,"kills2":3,"kills3":4,"done":true}]}""",

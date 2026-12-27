@@ -491,6 +491,7 @@ public sealed class DefinitionEditorTests
                 ContentType.Of<EmoteDefinition>(),
                 ContentType.Of<ChatChannelDefinition>(),
                 ContentType.Of<CraftingStationDefinition>(),
+                ContentType.Of<ProfessionDefinition>(),
                 ContentType.Of<RecipeDefinition>(),
                 ContentType.Of<GatheringDefinition>(),
                 ContentType.Of<EventDefinition>(),

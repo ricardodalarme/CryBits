@@ -1,8 +1,10 @@
 using CryBits.Client.Events;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
+using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Crafting;
+using CryBits.Gameplay.Shared.Professions;
 
 namespace CryBits.Client.Inventory;
 
@@ -28,6 +30,16 @@ public sealed class CraftingState(ScreenContext context) : ScreenPart(context)
 
     /// <summary>What the server says is being made; empty when nothing is.</summary>
     public CraftingJob Job => Context.Self?.Get<CraftingJob>() ?? default;
+
+    /// <summary>The player's level in a profession, and the experience into it and to the next; zero at the highest.</summary>
+    public (int Level, long Into, long Step) Practice(ProfessionDefinition profession)
+    {
+        var experience = Context.Self?.Get<ProfessionBook>().Experience(profession.Id) ?? 0;
+        var level = ProfessionRules.Level(profession, experience);
+        var start = ProfessionRules.ExperienceFor(profession, level);
+        var step = level < profession.MaxLevel ? ProfessionRules.ExperienceFor(profession, level + 1) - start : 0;
+        return (level, experience - start, step);
+    }
 
     /// <summary>Whether the server said the player does not meet what a recipe requires.</summary>
     public bool IsLocked(ContentId<RecipeDefinition> recipe) => _locked.Contains(recipe);
@@ -61,6 +73,12 @@ public sealed class CraftingState(ScreenContext context) : ScreenPart(context)
 
         switch (raised)
         {
+            case ProfessionLevelRaised
+                when Context.Content.Definitions.Professions.TryGet(raised.ProfessionId, out var profession):
+                Context.Log.Add(Context.Texts.Format(
+                    "ui.profession.up", "{0} is now level {1}.", Context.Texts.Text(profession.Name), raised.Amount));
+                Context.Changed();
+                break;
             case RecipeCheckedRaised:
                 _ = raised.Allowed ? _locked.Remove(raised.RecipeId) : _locked.Add(raised.RecipeId);
                 Context.Changed();
