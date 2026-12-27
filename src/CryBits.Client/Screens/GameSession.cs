@@ -1,3 +1,5 @@
+using CryBits.Contracts.Common;
+using CryBits.Core.Ids;
 using CryBits.Client.Combat;
 using CryBits.Client.Dialogues;
 using CryBits.Client.Inventory;
@@ -36,6 +38,10 @@ public sealed class GameSession
 
     /// <summary>Who else is in the party.</summary>
     public PartyRoster Roster { get; }
+
+    /// <summary>The targeted character when it is a player, or <see cref="EntityKey.Empty"/>.</summary>
+    public EntityKey TargetedPlayer =>
+        Target.Entity is { Kind: EntityKind.Player } target ? target.Key : EntityKey.Empty;
 
     /// <summary>Who is targeted.</summary>
     public PlayerTarget Target { get; }

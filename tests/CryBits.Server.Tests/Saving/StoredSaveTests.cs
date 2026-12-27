@@ -40,6 +40,7 @@ public sealed class StoredSaveTests
         [("rpg.quest_log", 1)] =
             $$"""{"entries":[{"quest":{"value":"{{Content}}"},"kills0":1,"kills1":2,"kills2":3,"kills3":4,"done":true}]}""",
         [("rpg.spellbook", 1)] = $$"""{"slots":[{"spell":{"value":"{{Content}}"},"readyAtTick":45}]}""",
+        [("rpg.profile", 1)] = """{"about":"hi","hideLevel":true,"hideEquipment":false}""",
         [("rpg.level_reward", 1)] = """{"level":3,"told":true,"rewarded":2}""",
     };
 

@@ -488,6 +488,7 @@ public sealed class DefinitionEditorTests
                 ContentType.Of<VisualEffectDefinition>(),
                 ContentType.Of<BankDefinition>(),
                 ContentType.Of<CutsceneDefinition>(),
+                ContentType.Of<EmoteDefinition>(),
                 ContentType.Of<EventDefinition>(),
             ],
             module.Kinds);

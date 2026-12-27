@@ -63,6 +63,7 @@ internal static class ReferenceRules
             ValidateCutscene(context, definition);
         }
 
+        ValidateEmotes(context);
         ValidateQuestCycles(context);
         ValidateModuleDefinitions(context);
 
@@ -418,6 +419,27 @@ internal static class ReferenceRules
                             $"The field '{missing.Field}' refers to {missing.Target.Name} {missing.Id:D}, which does not exist."),
                         source);
                 }
+            }
+        }
+    }
+
+    private static void ValidateEmotes(ValidationContext context)
+    {
+        var commands = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var definition in context.Definitions.Emotes.All)
+        {
+            var source = Source("emote", definition.Id);
+            foreach (var problem in definition.Validate())
+            {
+                context.Error(ValidationCodes.InvalidEmote, problem, source);
+            }
+
+            if (!commands.Add(definition.Command))
+            {
+                context.Error(
+                    ValidationCodes.InvalidEmote,
+                    $"Two gestures use the command '/{definition.Command}'. Give each its own.",
+                    source);
             }
         }
     }

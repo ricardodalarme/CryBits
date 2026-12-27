@@ -17457,6 +17457,1728 @@
           "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
+        },
+        {
+          "Name": "EmoteWindow.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "EmoteWindow.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "EmoteWindow.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "EmoteWindow.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "EmoteWindow.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 7
+        },
+        {
+          "Name": "EmoteWindow.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "EmoteWindow.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 300.0
+        },
+        {
+          "Name": "EmoteWindow.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "EmoteWindow.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 320.0
+        },
+        {
+          "Name": "EmoteWindow.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "EmoteWindow.HasEvents",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "EmoteWindow.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "window.emotes"
+        },
+        {
+          "Name": "EmoteWindowBack.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "EmoteWindow"
+        },
+        {
+          "Name": "EmoteWindowBack.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "EmoteWindowBack.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "EmoteWindowBack.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "EmoteWindowBack.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "EmoteWindowBack.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "EmoteWindowBack.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "EmoteWindowBack.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "EmoteWindowBack.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "EmoteWindowBack.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "EmoteWindowBack.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "EmoteWindowBack.IsFilled",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "EmoteWindowBack.FillRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 18
+        },
+        {
+          "Name": "EmoteWindowBack.FillGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 20
+        },
+        {
+          "Name": "EmoteWindowBack.FillBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 30
+        },
+        {
+          "Name": "EmoteWindowBack.FillAlpha",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 235
+        },
+        {
+          "Name": "EmoteWindowBack.StrokeRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 90
+        },
+        {
+          "Name": "EmoteWindowBack.StrokeGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 100
+        },
+        {
+          "Name": "EmoteWindowBack.StrokeBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 140
+        },
+        {
+          "Name": "EmoteWindowBack.StrokeWidth",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 1.0
+        },
+        {
+          "Name": "EmoteWindowTitle.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "EmoteWindow"
+        },
+        {
+          "Name": "EmoteWindowTitle.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "EmoteWindowTitle.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "EmoteWindowTitle.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "EmoteWindowTitle.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "EmoteWindowTitle.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "EmoteWindowTitle.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "EmoteWindowTitle.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "EmoteWindowTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "emotes.title"
+        },
+        {
+          "Name": "EmoteWindowClose.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "EmoteWindow"
+        },
+        {
+          "Name": "EmoteWindowClose.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -10.0
+        },
+        {
+          "Name": "EmoteWindowClose.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "EmoteWindowClose.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "EmoteWindowClose.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "EmoteWindowClose.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "EmoteWindowClose.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "EmoteWindowClose.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "EmoteWindowClose.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "EmoteWindowClose.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "EmoteWindowClose.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "EmoteWindowClose.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "X"
+        },
+        {
+          "Name": "EmoteWindowClose.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.close_emotes"
+        },
+        {
+          "Name": "EmoteList.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "EmoteWindow"
+        },
+        {
+          "Name": "EmoteList.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "EmoteList.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 48.0
+        },
+        {
+          "Name": "EmoteList.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "EmoteList.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "EmoteList.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "EmoteList.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "EmoteList.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 272.0
+        },
+        {
+          "Name": "EmoteList.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "EmoteList.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 232.0
+        },
+        {
+          "Name": "EmoteList.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "EmoteList.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "emotes.list"
+        },
+        {
+          "Name": "EmoteList.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "EmoteList.StackSpacing",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 2.0
+        },
+        {
+          "Name": "EmoteHint.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "EmoteWindow"
+        },
+        {
+          "Name": "EmoteHint.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "EmoteHint.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 286.0
+        },
+        {
+          "Name": "EmoteHint.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "EmoteHint.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "EmoteHint.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "EmoteHint.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "EmoteHint.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 272.0
+        },
+        {
+          "Name": "EmoteHint.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "EmoteHint.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "EmoteHint.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "EmoteHint.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "EmoteHint.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "emotes.hint"
+        },
+        {
+          "Name": "ProfileWindow.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "ProfileWindow.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "ProfileWindow.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "ProfileWindow.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "ProfileWindow.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 7
+        },
+        {
+          "Name": "ProfileWindow.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "ProfileWindow.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 360.0
+        },
+        {
+          "Name": "ProfileWindow.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileWindow.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 470.0
+        },
+        {
+          "Name": "ProfileWindow.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileWindow.HasEvents",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "ProfileWindow.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "window.profile"
+        },
+        {
+          "Name": "ProfileWindowBack.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "ProfileWindow"
+        },
+        {
+          "Name": "ProfileWindowBack.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "ProfileWindowBack.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "ProfileWindowBack.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileWindowBack.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileWindowBack.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "ProfileWindowBack.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileWindowBack.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "ProfileWindowBack.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "ProfileWindowBack.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "ProfileWindowBack.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "ProfileWindowBack.IsFilled",
+          "Type": "bool",
+          "SetsValue": true,
+          "ValueAsBool": true
+        },
+        {
+          "Name": "ProfileWindowBack.FillRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 18
+        },
+        {
+          "Name": "ProfileWindowBack.FillGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 20
+        },
+        {
+          "Name": "ProfileWindowBack.FillBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 30
+        },
+        {
+          "Name": "ProfileWindowBack.FillAlpha",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 235
+        },
+        {
+          "Name": "ProfileWindowBack.StrokeRed",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 90
+        },
+        {
+          "Name": "ProfileWindowBack.StrokeGreen",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 100
+        },
+        {
+          "Name": "ProfileWindowBack.StrokeBlue",
+          "Type": "int",
+          "SetsValue": true,
+          "ValueAsInt": 140
+        },
+        {
+          "Name": "ProfileWindowBack.StrokeWidth",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 1.0
+        },
+        {
+          "Name": "ProfileWindowTitle.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "ProfileWindow"
+        },
+        {
+          "Name": "ProfileWindowTitle.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "ProfileWindowTitle.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "ProfileWindowTitle.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileWindowTitle.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileWindowTitle.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "ProfileWindowTitle.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileWindowTitle.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "ProfileWindowTitle.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "profile.title"
+        },
+        {
+          "Name": "ProfileWindowClose.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "ProfileWindow"
+        },
+        {
+          "Name": "ProfileWindowClose.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -10.0
+        },
+        {
+          "Name": "ProfileWindowClose.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "ProfileWindowClose.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "ProfileWindowClose.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "ProfileWindowClose.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "ProfileWindowClose.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileWindowClose.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 30.0
+        },
+        {
+          "Name": "ProfileWindowClose.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileWindowClose.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "ProfileWindowClose.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileWindowClose.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "X"
+        },
+        {
+          "Name": "ProfileWindowClose.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.close_profile"
+        },
+        {
+          "Name": "ProfileDetail.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "ProfileWindow"
+        },
+        {
+          "Name": "ProfileDetail.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "ProfileDetail.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 48.0
+        },
+        {
+          "Name": "ProfileDetail.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileDetail.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileDetail.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "ProfileDetail.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileDetail.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 332.0
+        },
+        {
+          "Name": "ProfileDetail.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileDetail.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 56.0
+        },
+        {
+          "Name": "ProfileDetail.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileDetail.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "ProfileDetail.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "profile.detail"
+        },
+        {
+          "Name": "ProfileGear.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "ProfileWindow"
+        },
+        {
+          "Name": "ProfileGear.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "ProfileGear.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 110.0
+        },
+        {
+          "Name": "ProfileGear.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileGear.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileGear.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileGear.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileGear.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 332.0
+        },
+        {
+          "Name": "ProfileGear.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileGear.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 190.0
+        },
+        {
+          "Name": "ProfileGear.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileGear.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "profile.gear"
+        },
+        {
+          "Name": "ProfileGear.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "ProfileGear.StackSpacing",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 2.0
+        },
+        {
+          "Name": "ProfileAboutText.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "ProfileWindow"
+        },
+        {
+          "Name": "ProfileAboutText.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "ProfileAboutText.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 308.0
+        },
+        {
+          "Name": "ProfileAboutText.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileAboutText.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileAboutText.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "ProfileAboutText.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileAboutText.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 332.0
+        },
+        {
+          "Name": "ProfileAboutText.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileAboutText.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 70.0
+        },
+        {
+          "Name": "ProfileAboutText.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileAboutText.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "ProfileAboutText.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "profile.about"
+        },
+        {
+          "Name": "ProfileAboutLabel.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "ProfileWindow"
+        },
+        {
+          "Name": "ProfileAboutLabel.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "ProfileAboutLabel.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 304.0
+        },
+        {
+          "Name": "ProfileAboutLabel.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileAboutLabel.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileAboutLabel.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "ProfileAboutLabel.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileAboutLabel.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 332.0
+        },
+        {
+          "Name": "ProfileAboutLabel.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileAboutLabel.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 18.0
+        },
+        {
+          "Name": "ProfileAboutLabel.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileAboutLabel.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "ProfileAboutLabel.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "profile.about_label"
+        },
+        {
+          "Name": "ProfileAboutLabel.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "profile.own"
+        },
+        {
+          "Name": "ProfileAboutBox.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "ProfileWindow"
+        },
+        {
+          "Name": "ProfileAboutBox.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "ProfileAboutBox.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 326.0
+        },
+        {
+          "Name": "ProfileAboutBox.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileAboutBox.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileAboutBox.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "ProfileAboutBox.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileAboutBox.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 332.0
+        },
+        {
+          "Name": "ProfileAboutBox.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileAboutBox.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "ProfileAboutBox.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileAboutBox.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "profile.own"
+        },
+        {
+          "Name": "ProfileSaveButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "ProfileWindow"
+        },
+        {
+          "Name": "ProfileSaveButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "ProfileSaveButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 360.0
+        },
+        {
+          "Name": "ProfileSaveButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileSaveButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileSaveButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "ProfileSaveButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileSaveButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 332.0
+        },
+        {
+          "Name": "ProfileSaveButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileSaveButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "ProfileSaveButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileSaveButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "ProfileSaveButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.profile_save"
+        },
+        {
+          "Name": "ProfileSaveButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "profile.save_button"
+        },
+        {
+          "Name": "ProfileSaveButton.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "profile.own"
+        },
+        {
+          "Name": "ProfileLevelButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "ProfileWindow"
+        },
+        {
+          "Name": "ProfileLevelButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "ProfileLevelButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 394.0
+        },
+        {
+          "Name": "ProfileLevelButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileLevelButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileLevelButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "ProfileLevelButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileLevelButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 332.0
+        },
+        {
+          "Name": "ProfileLevelButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileLevelButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "ProfileLevelButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileLevelButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "ProfileLevelButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.profile_level"
+        },
+        {
+          "Name": "ProfileLevelButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "profile.level_button"
+        },
+        {
+          "Name": "ProfileLevelButton.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "profile.own"
+        },
+        {
+          "Name": "ProfileGearButton.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "ProfileWindow"
+        },
+        {
+          "Name": "ProfileGearButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "ProfileGearButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 428.0
+        },
+        {
+          "Name": "ProfileGearButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileGearButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileGearButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "ProfileGearButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileGearButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 332.0
+        },
+        {
+          "Name": "ProfileGearButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileGearButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "ProfileGearButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileGearButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "ProfileGearButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.profile_equipment"
+        },
+        {
+          "Name": "ProfileGearButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "profile.equipment_button"
+        },
+        {
+          "Name": "ProfileGearButton.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "profile.own"
+        },
+        {
+          "Name": "GesturesButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -10.0
+        },
+        {
+          "Name": "GesturesButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -112.0
+        },
+        {
+          "Name": "GesturesButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "GesturesButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "GesturesButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "GesturesButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "GesturesButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 122.0
+        },
+        {
+          "Name": "GesturesButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "GesturesButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "GesturesButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "GesturesButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "GesturesButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.toggle_emotes"
+        },
+        {
+          "Name": "GesturesButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.emotes_button"
+        },
+        {
+          "Name": "GesturesButton.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "emotes.available"
+        },
+        {
+          "Name": "ProfileButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -138.0
+        },
+        {
+          "Name": "ProfileButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -112.0
+        },
+        {
+          "Name": "ProfileButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "ProfileButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "ProfileButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "ProfileButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "ProfileButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 122.0
+        },
+        {
+          "Name": "ProfileButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "ProfileButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ProfileButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "ProfileButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.toggle_profile"
+        },
+        {
+          "Name": "ProfileButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.profile_button"
+        },
+        {
+          "Name": "TargetLookButton.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 316.0
+        },
+        {
+          "Name": "TargetLookButton.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 80.0
+        },
+        {
+          "Name": "TargetLookButton.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetLookButton.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetLookButton.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "TargetLookButton.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetLookButton.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 120.0
+        },
+        {
+          "Name": "TargetLookButton.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetLookButton.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "TargetLookButton.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "TargetLookButton.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "TargetLookButton.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.toggle_profile"
+        },
+        {
+          "Name": "TargetLookButton.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "hud.inspect_button"
+        },
+        {
+          "Name": "TargetLookButton.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "target.is_player"
         }
       ]
     }
@@ -18349,6 +20071,90 @@
     {
       "Name": "BankWindowHint",
       "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "EmoteWindow",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "EmoteWindowBack",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "EmoteWindowTitle",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "EmoteWindowClose",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "EmoteList",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "EmoteHint",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "ProfileWindow",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "ProfileWindowBack",
+      "BaseType": "Rectangle"
+    },
+    {
+      "Name": "ProfileWindowTitle",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "ProfileWindowClose",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "ProfileDetail",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "ProfileGear",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "ProfileAboutText",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "ProfileAboutLabel",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "ProfileAboutBox",
+      "BaseType": "Controls/TextBox"
+    },
+    {
+      "Name": "ProfileSaveButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "ProfileLevelButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "ProfileGearButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "GesturesButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "ProfileButton",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "TargetLookButton",
+      "BaseType": "Controls/ButtonStandard"
     }
   ]
 }

@@ -61,6 +61,7 @@ public sealed class RpgShared : IGameModule
         game.AddComponent<EventViews>();
         game.AddComponent<NpcMind>();
         game.AddComponent<Emote>();
+        game.AddComponent<Social.ProfileCard>();
         game.AddComponent<HiddenNpcs>();
         game.AddComponent<NameStyle>();
         game.AddComponent<TextValues>();
@@ -85,6 +86,7 @@ public sealed class RpgShared : IGameModule
         game.Add<Party.PartyModule>();
         game.Add<Progression.ProgressionModule>();
         game.Add<Shops.ShopsModule>();
+        game.Add<Social.SocialModule>();
         game.Add<Spawning.SpawningModule>();
         game.Add<Statuses.StatusesModule>();
         game.Add<Trade.TradeModule>();

@@ -118,6 +118,12 @@ public enum InputAction : byte
 
     /// <summary>Press to open or close the map.</summary>
     Map = 37,
+
+    /// <summary>Press to open or close the list of gestures.</summary>
+    Emotes = 38,
+
+    /// <summary>Press to look at the targeted player, or at one's own card.</summary>
+    Profile = 39,
 }
 
 /// <summary>Stable groupings of <see cref="InputAction"/> values.</summary>
@@ -161,6 +167,8 @@ public static class InputActions
         InputAction.TargetAlly,
         InputAction.TargetClear,
         InputAction.Map,
+        InputAction.Emotes,
+        InputAction.Profile,
     ];
 
     /// <summary>The hotbar bindings in slot order; index zero is <see cref="InputAction.Hotbar1"/>.</summary>

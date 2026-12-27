@@ -4189,6 +4189,31 @@
       "id": "2d9fd163-9dfa-5ada-b52d-c40bfcffe457",
       "kind": "sound",
       "path": "audio/bow-shot.wav"
+    },
+    {
+      "id": "e50e0000-0000-4000-8000-0000000000a1",
+      "kind": "texture",
+      "path": "textures/emote-wave.png"
+    },
+    {
+      "id": "e50e0000-0000-4000-8000-0000000000a2",
+      "kind": "texture",
+      "path": "textures/emote-heart.png"
+    },
+    {
+      "id": "e50e0000-0000-4000-8000-0000000000a3",
+      "kind": "texture",
+      "path": "textures/emote-laugh.png"
+    },
+    {
+      "id": "e50e0000-0000-4000-8000-0000000000a4",
+      "kind": "texture",
+      "path": "textures/emote-ask.png"
+    },
+    {
+      "id": "e50e0000-0000-4000-8000-0000000000a5",
+      "kind": "texture",
+      "path": "textures/emote-rest.png"
     }
   ]
 }

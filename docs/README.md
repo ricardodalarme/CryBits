@@ -12,6 +12,7 @@
 | Give each party its own dungeon | [Private copies of maps](guides/map-copies.md) |
 | Make a boss fight | [Bosses](guides/bosses.md) |
 | Make a cutscene | [Cutscenes](guides/cutscenes.md) |
+| Add gestures, and let players look at each other | [Gestures and profiles](guides/gestures-and-profiles.md) |
 | Use and set up the minimap | [The minimap and the map](guides/minimap.md) |
 | Keep items and money in a bank | [Banks](guides/bank.md) |
 

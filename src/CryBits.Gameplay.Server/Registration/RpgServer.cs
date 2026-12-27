@@ -317,7 +317,9 @@ public sealed class RpgServer : IServerModule
                 services => new ChatSystem(
                     Optional<IChatModerationQuery>(services),
                     Optional<IChatRoutingQuery>(services))),
-            static s => s.AddSystem<CryBits.Gameplay.Server.Chat.EmoteSystem>(),
+            static s => s.AddSystem(
+                services => new CryBits.Gameplay.Server.Chat.EmoteSystem(
+                    Optional<VariableStore>(services), Require<PartyRegistry>(services), Optional<IGameDay>(services))),
             static s => s.AddSystem(
                 services => new GroundItemSystem(
                     Require<TradeRegistry>(services),
@@ -361,6 +363,7 @@ public sealed class RpgServer : IServerModule
         server.Game.AddServer<ProgressionServer>();
         server.Game.AddServer<ShopsServer>();
         server.Game.AddServer<BankServer>();
+        server.Game.AddServer<Social.SocialServer>();
         server.Game.AddServer<SpawningServer>();
         server.Game.AddServer<TradeServer>();
 

@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Shared.Social;
 using CryBits.Gameplay.Shared.Cutscenes;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Gameplay.Shared.Combat;
@@ -365,6 +366,18 @@ public sealed class ClientCommands : ICommandSink
     /// <summary>Reads on from, or answers, what a map event shows.</summary>
     public Task<ClientCommandResult> AnswerEventAsync(int step, int choice, CancellationToken cancellationToken = default) =>
         SendModuleCommandAsync(new AnswerEvent(step, choice), cancellationToken);
+
+    /// <summary>Makes one of the game's gestures.</summary>
+    public Task<ClientCommandResult> UseEmoteAsync(ContentId<EmoteDefinition> emote, CancellationToken cancellationToken = default) =>
+        SendModuleCommandAsync(new UseEmote(emote), cancellationToken);
+
+    /// <summary>Looks at what another player, or oneself, leaves open. Answered with <see cref="PlayerInspectedRaised"/>.</summary>
+    public Task<ClientCommandResult> InspectAsync(EntityKey target, CancellationToken cancellationToken = default) =>
+        SendTargetAsync(target, static handle => new InspectPlayer(handle), cancellationToken);
+
+    /// <summary>Changes what others may see about the player.</summary>
+    public Task<ClientCommandResult> SetProfileAsync(string about, bool hideLevel, bool hideEquipment, CancellationToken cancellationToken = default) =>
+        SendModuleCommandAsync(new SetProfile(about, hideLevel, hideEquipment), cancellationToken);
 
     /// <summary>Stops watching the cutscene.</summary>
     public Task<ClientCommandResult> SkipCutsceneAsync(CancellationToken cancellationToken = default) =>

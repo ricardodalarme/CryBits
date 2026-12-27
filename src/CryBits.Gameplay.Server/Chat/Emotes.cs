@@ -9,10 +9,10 @@ using CryBits.Simulation.Ecs;
 
 namespace CryBits.Gameplay.Server.Chat;
 
-/// <summary>Turns "/sit" into the player's own animation of that name.</summary>
+/// <summary>Turns "/sit" into the gesture of that command, or the player's own animation of that name.</summary>
 internal static class Emotes
 {
-    /// <summary>The animation a chat line names, when the character's pictures have it.</summary>
+    /// <summary>The animation a chat line names: empty for a gesture that only shows a balloon.</summary>
     /// <returns><see langword="null"/> when the line is ordinary chat.</returns>
     public static FixedString32? Named(ContentSnapshot content, World world, EntityHandle actor, string message)
     {
@@ -22,10 +22,29 @@ internal static class Emotes
         }
 
         var name = message[1..].Trim().ToLowerInvariant();
+        if (Defined(content, name) is { } gesture)
+        {
+            return FixedString32.From(gesture.Animation);
+        }
+
         var stored = FixedString32.From(name);
         return !SpriteSheetDefinition.IsPlayedByGame(name) && stored.ToString() == name && Has(content, world, actor, name)
             ? stored
             : null;
+    }
+
+    /// <summary>The game's gesture with a command, or <see langword="null"/>.</summary>
+    public static EmoteDefinition? Defined(ContentSnapshot content, string command)
+    {
+        foreach (var definition in content.Definitions.Emotes.All)
+        {
+            if (definition.Command == command)
+            {
+                return definition;
+            }
+        }
+
+        return null;
     }
 
     // Any picture of the character's look may draw it.

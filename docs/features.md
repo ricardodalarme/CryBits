@@ -114,7 +114,7 @@ M5 to M10 are the milestones in the roadmap.
 | Party | Loot votes, roles, ready check, raid groups | Parts | M7 |
 | Friends and ignore | Notes, privacy, works everywhere | None | M8 |
 | Guilds | Ranks, bank, levels, wars, calendar | None | M8 |
-| Emotes, profile, group finder | Gestures, inspect, find a dungeon group | None | M8 |
+| Emotes, profile, group finder | Gestures, inspect, find a dungeon group | Parts | M8 |
 | Bank | Character, account and guild | None | M8 |
 | Trade | Several currencies, warning on changes | Parts | M8 |
 | Auction house | Offers, bids, wanted list; collected at the auction house | None | M8 |

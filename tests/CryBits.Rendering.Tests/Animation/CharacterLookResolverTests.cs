@@ -1,3 +1,5 @@
+using CryBits.Gameplay.Shared.Chat;
+using CryBits.Core.Collections;
 using CryBits.Contracts.Common;
 using System.Collections.Immutable;
 using CryBits.Content.Assets;
@@ -436,6 +438,20 @@ public sealed class CharacterLookResolverTests
             held.Destination);
     }
 
+    /// <summary>A sheet without a "sit" animation shows a seated character lower, cut at the ground.</summary>
+    [Fact]
+    public void Sitting_on_a_sheet_without_the_pose_draws_the_character_lower()
+    {
+        var standing = Resolve(Player(Direction.Down, Look));
+        var seated = Resolve(Spawn(
+            EntityKind.Player, Direction.Down, new AppearanceView(FallbackSheet, 0, 0, 0, 0, Look), new ProfileView("Aria", Class),
+            emote: new Emote(FixedString32.From("sit"), 1)));
+
+        var (stood, sat) = (standing[0].Destination, seated[0].Destination);
+        Assert.True(sat.Y > stood.Y);
+        Assert.Equal(stood.Y + stood.Height, sat.Y + sat.Height);
+    }
+
     private static ResolvedLookLayer[] Resolve(ReplicaEntity entity) =>
         CharacterLookResolver.ResolveLayers(
             entity,
@@ -462,7 +478,8 @@ public sealed class CharacterLookResolverTests
         Direction facing,
         AppearanceView appearance,
         ProfileView? profile,
-        InventoryView? equipment = null)
+        InventoryView? equipment = null,
+        Emote? emote = null)
     {
         var replica = new ReplicaWorld();
         var result = replica.Apply(new ReplicaSnapshot(
@@ -484,7 +501,8 @@ public sealed class CharacterLookResolverTests
                             profile is { } named
                                 ? new CryBits.Gameplay.Shared.Characters.PlayerProfile(CryBits.Core.Collections.FixedString64.From(named.Name), named.Class, 0)
                                 : null,
-                            ReplicaSets.Worn(equipment))),
+                            ReplicaSets.Worn(equipment),
+                            emote)),
             ],
             updates: [],
             despawns: []));

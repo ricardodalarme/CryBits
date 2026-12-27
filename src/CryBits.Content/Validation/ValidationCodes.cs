@@ -72,6 +72,9 @@ public static class ValidationCodes
     /// <summary>An item effect has a field value outside its meaningful range.</summary>
     public const string InvalidEffect = "content.gameplay.invalid-effect";
 
+    /// <summary>A gesture has a bad command or animation name, shows nothing, or repeats a command.</summary>
+    public const string InvalidEmote = "content.gameplay.invalid-emote";
+
     /// <summary>A dialogue has no nodes, repeats a key, has too many choices or jumps nowhere.</summary>
     public const string InvalidDialogue = "content.gameplay.invalid-dialogue";
 

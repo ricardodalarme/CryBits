@@ -46,6 +46,7 @@ public sealed class BuiltInWindows : IClientModule
         client.Game.AddClient(new Shops.ShopsClient());
         client.Game.AddClient(new Inventory.BankClient());
         client.Game.AddClient(new Trade.TradeClient());
+        client.Game.AddClient(new Progression.SocialClient());
         client
         // Prediction reads a refusal before any handler; the screens show nothing for it.
         .HandleEvent<CommandRejectedEvent>(static (_, _) => { })
@@ -72,6 +73,9 @@ public sealed class BuiltInWindows : IClientModule
         .AddWindow("rpg.settings", context => new SettingsWindow(context))
         .AddWindow("rpg.dialogue", context => new DialogueWindow(context))
         .AddWindow("rpg.key_bindings", context => new KeyBindingsWindow(context))
+        // Before the heads-up display, so Enter in the profile's box does not open the chat.
+        .AddWindow("rpg.profile", context => new ProfileWindow(context))
+        .AddWindow("rpg.emotes", context => new EmoteWindow(context))
         // Before the heads-up display, so Enter in the map's boxes does not open the chat.
         .AddWindow("rpg.map", context => new MapWindow(context))
         // Before the HUD, which opens the chat on Enter: a bank's search box keeps that key.

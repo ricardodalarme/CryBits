@@ -46,6 +46,11 @@ internal static class EffectRules
             ValidateDialogue(context, definition);
         }
 
+        foreach (var emote in context.Definitions.Emotes.All)
+        {
+            ConditionRules.Validate(context, emote.Conditions, ValidationSources.Definition("emote", emote.Id.Value), "conditions");
+        }
+
         foreach (var shop in context.Definitions.Shops.All)
         {
             var source = ValidationSources.Definition("shop", shop.Id.Value);

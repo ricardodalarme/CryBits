@@ -114,4 +114,7 @@ public enum CommandRejectionReason
 
     /// <summary>The item stays with its character.</summary>
     BankBound = 33,
+
+    /// <summary>The player has not found or earned that gesture.</summary>
+    GestureLocked = 34,
 }

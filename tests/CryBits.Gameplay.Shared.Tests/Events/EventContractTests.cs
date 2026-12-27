@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Shared.Social;
 using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Gameplay.Shared.Effects;
@@ -315,6 +316,7 @@ public sealed class EventContractTests
         new ShopClosedEvent(Entity, Tick),
         new BankShownEvent(Entity, default, BankPlace.Personal, true, 1, 0, 0, 1, default, 0, Tick),
         new BankClosedEvent(Entity, Tick),
+        new PlayerInspectedEvent(Entity, FixedString64.From("Hero"), default, default, 1, true, default, default, Tick),
         new DialogueShownEvent(Entity, default, default, 0, 0, Tick),
         new DialogueClosedEvent(Entity, Tick),
         new EventCueEvent(Entity, default, 0, 0, Tick),

@@ -8,6 +8,7 @@ using CryBits.Gameplay.Server.Combat;
 using CryBits.Gameplay.Server.Equipment;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Movement;
+using CryBits.Gameplay.Server.Social;
 using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Content.Assets;
@@ -282,10 +283,13 @@ internal sealed class ChatZone
     /// <summary>Creates the fixture.</summary>
     /// <param name="moderation">The moderation seam, or <see langword="null"/>.</param>
     /// <param name="routing">The routing seam, or <see langword="null"/>.</param>
-    /// <param name="emotes">Whether the player's picture can sit and the emote system runs.</param>
-    internal ChatZone(IChatModerationQuery? moderation, IChatRoutingQuery? routing, bool emotes = false)
+    /// <param name="emotes">Whether the picture can sit and gestures and profiles run.</param>
+    /// <param name="definitions">The definitions, or <see langword="null"/> for the usual ones.</param>
+    internal ChatZone(IChatModerationQuery? moderation, IChatRoutingQuery? routing, bool emotes = false, DefinitionSet? definitions = null)
     {
-        Content = emotes ? WithSitting(AiTestKit.NewContent()) : AiTestKit.NewContent();
+        var content = emotes ? WithSitting(AiTestKit.NewContent()) : AiTestKit.NewContent();
+        Content = definitions is null ? content : new ContentSnapshot(
+            content.Revision, content.SchemaVersion, definitions, content.Maps, content.Assets, content.Rules, content.Localization);
         World = AiTestKit.NewWorld();
         Spatial = new ZoneSpatialIndex();
         Boundary = new BuffersPhaseBoundary(World);
@@ -300,7 +304,9 @@ internal sealed class ChatZone
             SystemDescriptor.FromInstance(new InventorySystem()),
             SystemDescriptor.FromInstance(new EquipmentSystem()),
             descriptor,
-            .. emotes ? [SystemDescriptor.FromInstance(new EmoteSystem())] : Array.Empty<SystemDescriptor>(),
+            .. emotes
+                ? [SystemDescriptor.FromInstance(new EmoteSystem()), SystemDescriptor.FromInstance(new ProfileSystem(moderation))]
+                : Array.Empty<SystemDescriptor>(),
         ];
 
         Graph = SystemGraph.Build(World.Components, descriptors, Boundary);
@@ -372,13 +378,14 @@ internal sealed class ChatZone
     }
 
     /// <summary>Runs the simulation phase at tick one.</summary>
-    internal void Run()
+    internal void Run(long tick = 1)
     {
+        Boundary.Events.Clear();
         var context = new SystemContext(
             World,
             Content,
             new TickContext(
-                new Tick(1),
+                new Tick(tick),
                 new TickRate(30),
                 CoreSystemTestKit.Revision,
                 CoreSystemTestKit.WorldSeed),

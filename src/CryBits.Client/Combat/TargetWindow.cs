@@ -2,6 +2,7 @@ using CryBits.Client.Screens;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens.Shared;
 using CryBits.Content.Definitions;
+using CryBits.Contracts.Common;
 using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Combat;
@@ -17,7 +18,7 @@ public sealed class TargetWindow(ScreenContext context) : ClientWindow(context)
         ScreenTexts texts = Context.Texts;
         bindings.Values["hud.target_title"] = () => texts.Local("ui.hud.target_title", "Target");
         bindings.Values["target.name"] = () => Target.Entity is { } target ? Name(target) : string.Empty;
-        bindings.Values["target.level"] = () => Target.Entity is { } target
+        bindings.Values["target.level"] = () => Target.Entity is { } target && Level(target) > 0
             ? texts.Format("ui.hud.target_level", "Level {0}", Level(target))
             : string.Empty;
         bindings.Values["target.health"] = () => Target.Entity is { } target
@@ -44,6 +45,9 @@ public sealed class TargetWindow(ScreenContext context) : ClientWindow(context)
         return Context.Names.Of(target.Key);
     }
 
+    // Zero is unknown: a player is never told another player's level.
     private static int Level(ReplicaEntity target) =>
-        target.Progression is { Level: > 0 } progression ? progression.Level : 1;
+        target.Progression is { Level: > 0 } progression ? progression.Level
+        : target.Kind == EntityKind.Player ? 0
+        : 1;
 }

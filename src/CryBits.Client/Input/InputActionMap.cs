@@ -117,6 +117,8 @@ public sealed class InputActionMap
         CombatLog = L
         Spells = B
         Map = N
+        Emotes = G, GamepadStickLeft
+        Profile = V, GamepadBack
         """;
 
     /// <summary>Gets the controls bound to one action.</summary>
@@ -153,7 +155,7 @@ public sealed class InputActionMap
     public InputActionMap WithNewDefaults()
     {
         var map = this;
-        foreach (var action in (ReadOnlySpan<InputAction>)[InputAction.TargetAlly, InputAction.TargetClear])
+        foreach (var action in (ReadOnlySpan<InputAction>)[InputAction.TargetAlly, InputAction.TargetClear, InputAction.Emotes, InputAction.Profile])
         {
             if (!map.IsBound(action))
             {

@@ -54,6 +54,7 @@ public static class Refusals
         CommandRejectionReason.Trading => "Not while you are trading.",
         CommandRejectionReason.BankFull => "The bank has no room for that.",
         CommandRejectionReason.BankBound => "That item stays with this character.",
+        CommandRejectionReason.GestureLocked => "You have not earned that gesture yet.",
         _ => null,
     };
 }

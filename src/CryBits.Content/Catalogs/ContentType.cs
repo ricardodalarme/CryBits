@@ -50,6 +50,7 @@ public abstract class ContentType
         Engine<VisualEffectDefinition>(),
         Engine<BankDefinition>(),
         Engine<CutsceneDefinition>(),
+        Engine<EmoteDefinition>(),
     ];
 
     /// <summary>The record one definition of the type is.</summary>

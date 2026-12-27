@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Shared.Social;
 using CryBits.Gameplay.Shared.Bank;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Contracts.Common;
@@ -58,6 +59,13 @@ public abstract record ClientEvent
 
     /// <summary>Gets the bank and what it holds, for <see cref="BankShownRaised"/>.</summary>
     public BankShownEvent? Bank { get; init; }
+
+    /// <summary>Gets what was seen, for <see cref="PlayerInspectedRaised"/>.</summary>
+    public InspectionNotice? Seen { get; init; }
+
+    /// <summary>Creates an event for what another player leaves open.</summary>
+    public static ClientEvent PlayerInspected(EntityKey viewer, InspectionNotice seen) =>
+        new PlayerInspectedRaised { ServerTick = (ulong)seen.Tick.Value, Subject = viewer, Seen = seen };
 
     /// <summary>Creates a bank-shown event.</summary>
     public static ClientEvent BankShown(EntityKey entity, BankShownEvent bank) =>
@@ -511,6 +519,9 @@ public sealed record ShopOpenedRaised : ClientEvent;
 
 /// <summary>The server closed the local player's shop.</summary>
 public sealed record ShopClosedRaised : ClientEvent;
+
+/// <summary>What another player leaves open, after the local player looked.</summary>
+public sealed record PlayerInspectedRaised : ClientEvent;
 
 /// <summary>The local player's open bank, sent on opening and after every change.</summary>
 public sealed record BankShownRaised : ClientEvent;
