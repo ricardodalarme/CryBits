@@ -73,16 +73,21 @@ public sealed class GameRulesTests
     public void Default_progression_curve_fits_in_long()
     {
         var rules = GameRules.Default.Progression;
-        var expected = (long)rules.BaseExperience;
-
-        for (var level = 1; level < rules.MaxLevel; level++)
-        {
-            expected = expected * (1000L + rules.ExperienceGrowthPerMille) / 1000;
-        }
-
-        Assert.Equal(expected, rules.ExperienceToReachMaxLevel);
+        Assert.Equal(
+            ExperienceCurve.ExperienceForLevel(in rules, rules.MaxLevel), rules.ExperienceToReachMaxLevel);
         Assert.True(rules.ExperienceToReachMaxLevel > rules.BaseExperience);
         Assert.True(rules.ExperienceToReachMaxLevel < long.MaxValue);
+    }
+
+    /// <summary>Thresholds keep growing when the growth of one level is less than a point.</summary>
+    [Fact]
+    public void A_small_curve_is_not_rounded_flat()
+    {
+        var rules = new ProgressionRules(5, 100, 99, 0, 0);
+
+        Assert.Equal(5, ExperienceCurve.ExperienceForLevel(in rules, 2));
+        Assert.Equal(6, ExperienceCurve.ExperienceForLevel(in rules, 3));
+        Assert.True(rules.ExperienceToReachMaxLevel > 40_000);
     }
 
     /// <summary>ProgressionState rejects a curve that overflows or an unsupported maximum level.</summary>

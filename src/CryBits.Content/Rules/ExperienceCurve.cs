@@ -72,30 +72,26 @@ public static class ExperienceCurve
     /// <c>threshold(n + 1) = threshold(n) * (1000 + growthPerMille) / 1000</c>.
     /// </summary>
     /// <remarks>
-    /// Note that in the legacy recurrence, level 2's threshold is <c>BaseExperience * (1000 + growth) / 1000</c>,
-    /// matching <see cref="ProgressionRules.ExperienceToReachMaxLevel"/> and existing determinism tests.
+    /// Level 2 therefore needs the base raised once. Fractions of a point carry from level to level, so a
+    /// small base with a small growth still grows instead of rounding to the same threshold forever.
     /// </remarks>
+    /// <returns>The threshold, or <see cref="long.MaxValue"/> when it does not fit.</returns>
     public static long Recurrence(int baseExperience, int growthPerMille, int level)
     {
-        if (level <= 1)
-        {
-            return baseExperience;
-        }
-
-        var required = (long)baseExperience;
+        const long Scale = 1_000_000;
+        var required = (Int128)baseExperience * Scale;
         var factor = 1000L + growthPerMille;
 
         for (var current = 1; current < level; current++)
         {
-            if (required > long.MaxValue / factor)
+            required = required * factor / 1000;
+            if (required / Scale >= long.MaxValue)
             {
                 return long.MaxValue;
             }
-
-            required = required * factor / 1000;
         }
 
-        return required;
+        return (long)(required / Scale);
     }
 
     /// <summary>

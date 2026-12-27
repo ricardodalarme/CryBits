@@ -130,24 +130,12 @@ public readonly record struct ProgressionRules
         int maxLevel,
         string paramName)
     {
-        var growthFactor = 1000L + growthPerMille;
-        var required = (long)baseExperience;
-
-        for (var level = 1; level < maxLevel; level++)
-        {
-            try
-            {
-                required = checked(required * growthFactor / 1000);
-            }
-            catch (OverflowException)
-            {
-                throw new ArgumentOutOfRangeException(
-                    paramName,
-                    growthPerMille,
-                    "The experience curve overflows a 64-bit integer before the maximum level.");
-            }
-        }
-
-        return required;
+        var required = ExperienceCurve.Recurrence(baseExperience, growthPerMille, maxLevel);
+        return required < long.MaxValue
+            ? required
+            : throw new ArgumentOutOfRangeException(
+                paramName,
+                growthPerMille,
+                "The experience curve overflows a 64-bit integer before the maximum level.");
     }
 }

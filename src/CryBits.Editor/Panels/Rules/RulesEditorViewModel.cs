@@ -66,7 +66,7 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
             Vitals("Ticks between regeneration", r => r.RegenIntervalTicks, (r, v) => new(v, r.HpPerRegen, r.MpPerRegen)),
             Vitals("HP regenerated", r => r.HpPerRegen, (r, v) => new(r.RegenIntervalTicks, v, r.MpPerRegen)),
             Vitals("MP regenerated", r => r.MpPerRegen, (r, v) => new(r.RegenIntervalTicks, r.HpPerRegen, v)),
-            Levels("Experience for level 2", p => p.BaseExperience, (p, v) => Progression(p, baseExperience: v)),
+            Levels("Base experience (level 2 needs it plus one growth)", p => p.BaseExperience, (p, v) => Progression(p, baseExperience: v)),
             Levels("Experience growth (per mille)", p => p.ExperienceGrowthPerMille, (p, v) => Progression(p, growth: v)),
             Levels("Highest level", p => p.MaxLevel, (p, v) => Progression(p, maxLevel: v)),
             Levels("Stat points per level", p => p.StatPointsPerLevel, (p, v) => Progression(p, statPoints: v)),
