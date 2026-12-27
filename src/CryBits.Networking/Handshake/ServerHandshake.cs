@@ -12,8 +12,8 @@ namespace CryBits.Networking.Handshake;
 /// <remarks>
 /// <para>
 /// The machine is transport-free and clock-free: every wait has a deadline the
-/// caller supplies and every inbound message is already decoded. Authentication
-/// runs off-tick between <see cref="AcceptAuthenticate"/> and
+/// caller supplies and every inbound message is already decoded. The transport's connect
+/// token names the account; the caller checks it off-tick and calls
 /// <see cref="SubmitAuthResult"/>.
 /// </para>
 /// <para>
@@ -36,10 +36,8 @@ public sealed class ServerHandshake
     private static readonly Guid[] NoCharacters = Array.Empty<Guid>();
 
     private readonly ServerHandshakeOptions _options;
-    private readonly bool _tokenAuthenticated;
     private Guid[] _characters = NoCharacters;
     private ProtocolRejection? _error;
-    private bool _authPending;
     private CloseReason _closeReason;
 
     /// <summary>Initializes a server handshake in <see cref="ServerHandshakeState.AwaitingClientHello"/>.</summary>
@@ -71,7 +69,6 @@ public sealed class ServerHandshake
         }
 
         _options = options;
-        _tokenAuthenticated = options.TokenAuthenticated;
         State = ServerHandshakeState.AwaitingClientHello;
         Deadline = options.Deadline;
     }
@@ -172,49 +169,9 @@ public sealed class ServerHandshake
         ClientVersion = hello.ClientVersion;
         ClientCapabilities = hello.Capabilities;
         ClientContentRevision = hello.ContentRevision;
-        State = ServerHandshakeState.AwaitingAuthenticate;
+        State = ServerHandshakeState.AwaitingAuthResult;
         Deadline = nextDeadline;
         return new HandshakeStep(HandshakeAction.SendServerHello, null);
-    }
-
-    /// <summary>Accepts credentials and asks the caller to authenticate off-tick.</summary>
-    /// <param name="authenticate">Decoded <c>Authenticate</c> payload. It is never retained or logged.</param>
-    /// <param name="now">Caller clock value used to check the current deadline.</param>
-    /// <param name="nextDeadline">Caller clock value at which the authentication wait expires.</param>
-    /// <returns>
-    /// <see cref="HandshakeAction.ProcessAuthentication"/> when the request is
-    /// plausible; a rejection otherwise. The state stays
-    /// <see cref="ServerHandshakeState.AwaitingAuthenticate"/> until
-    /// <see cref="SubmitAuthResult"/> is called, so a second credential message is
-    /// rejected.
-    /// </returns>
-    public HandshakeStep AcceptAuthenticate(in Authenticate authenticate, long now, long nextDeadline)
-    {
-        if (!TryAccept(now, ServerHandshakeState.AwaitingAuthenticate, "Authenticate", out HandshakeStep step))
-        {
-            return step;
-        }
-
-        if (_authPending)
-        {
-            return Fail(
-                ProtocolErrorCode.InvalidState,
-                "An authentication is already in progress for this session.");
-        }
-
-        if (string.IsNullOrEmpty(authenticate.Username) || string.IsNullOrEmpty(authenticate.Password))
-        {
-            return Fail(ProtocolErrorCode.AuthFailed, "A username and password are required.");
-        }
-
-        if (authenticate.ClientNonce == Guid.Empty)
-        {
-            return Fail(ProtocolErrorCode.AuthFailed, "A client nonce is required.");
-        }
-
-        _authPending = true;
-        Deadline = nextDeadline;
-        return new HandshakeStep(HandshakeAction.ProcessAuthentication, null);
     }
 
     /// <summary>Submits the authentication outcome computed off-tick.</summary>
@@ -236,16 +193,9 @@ public sealed class ServerHandshake
     /// </remarks>
     public HandshakeStep SubmitAuthResult(in AuthResult result, long now, long nextDeadline)
     {
-        if (!TryAccept(now, ServerHandshakeState.AwaitingAuthenticate, "AuthResult", out HandshakeStep step))
+        if (!TryAccept(now, ServerHandshakeState.AwaitingAuthResult, "AuthResult", out HandshakeStep step))
         {
             return step;
-        }
-
-        if (!_authPending && !_tokenAuthenticated)
-        {
-            return Fail(
-                ProtocolErrorCode.InvalidState,
-                "No Authenticate message was accepted for this session.");
         }
 
         if (result.ErrorCode != 0)
@@ -253,7 +203,6 @@ public sealed class ServerHandshake
             // The payload still goes out so the client sees the refusal, but the
             // machine records why it closed: a silent close would make the server
             // log useless.
-            _authPending = false;
             _error = new ProtocolRejection(
                 ProtocolErrorCode.AuthFailed,
                 "Authentication was refused with server error code "
@@ -277,7 +226,6 @@ public sealed class ServerHandshake
 
         _characters = characters;
         AccountId = result.AccountId;
-        _authPending = false;
         State = ServerHandshakeState.AwaitingSelectCharacter;
         Deadline = nextDeadline;
         return new HandshakeStep(HandshakeAction.SendAuthResult, null);
@@ -425,7 +373,6 @@ public sealed class ServerHandshake
     public HandshakeStep AcceptProtocolError(in Messages.ProtocolError message)
     {
         _error ??= ProtocolRejection.FromMessage(message);
-        _authPending = false;
         _closeReason = CloseReason.Peer;
 
         if (State != ServerHandshakeState.Closed)

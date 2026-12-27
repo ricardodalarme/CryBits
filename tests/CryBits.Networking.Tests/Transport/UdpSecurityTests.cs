@@ -106,18 +106,12 @@ public sealed class UdpSecurityTests
     public async Task Peers_without_a_token_do_not_take_player_slots()
     {
         await using var rig = new Rig(handshakeTimeout: TimeSpan.FromSeconds(20), maxSessions: 4);
-        await using var silent = new UdpTransportClient(new UdpTransportOptions { AllowLoopbackTrusted = true });
-        var waiting = new List<ISessionChannel>();
-        for (var index = 0; index < 4; index++)
-        {
-            waiting.Add(await silent.ConnectAsync(rig.Listener.LocalAddress, Ct));
-        }
+        using var silent = new RawPeers(rig.Listener.LocalAddress, rig.ClientOptions.ProtocolKey, count: 4);
 
         // One address may hold at most two pending handshakes, so the other two are turned away
         // while player slots stay untouched.
-        Assert.True(SpinWait.SpinUntil(() => waiting.Count(static peer => peer.CloseReason is null) <= 2, TestSessions.Timeout));
+        Assert.True(SpinWait.SpinUntil(() => silent.Disconnected == 2, TestSessions.Timeout));
         Assert.Equal(2, rig.Listener.PendingHandshakes);
-        Assert.Equal(2, waiting.Count(static peer => peer.CloseReason is null));
     }
 
     [Fact]
@@ -158,12 +152,12 @@ public sealed class UdpSecurityTests
     public async Task A_peer_without_a_token_that_sends_a_large_message_is_closed()
     {
         await using var rig = new Rig(handshakeTimeout: TimeSpan.FromSeconds(20));
-        await using var loud = new UdpTransportClient(new UdpTransportOptions { AllowLoopbackTrusted = true });
-        await using ISessionChannel peer = await loud.ConnectAsync(rig.Listener.LocalAddress, Ct);
+        using var loud = new RawPeers(rig.Listener.LocalAddress, rig.ClientOptions.ProtocolKey, count: 1);
+        Assert.True(SpinWait.SpinUntil(() => loud.Connected == 1, TestSessions.Timeout));
 
-        await peer.SendAsync(new byte[4096], new SendOptions(ChannelKind.Bulk, DeliveryMode.ReliableOrdered), Ct);
+        loud.Send(new byte[4096]);
 
-        Assert.True(SpinWait.SpinUntil(() => peer.CloseReason is not null, TestSessions.Timeout));
+        Assert.True(SpinWait.SpinUntil(() => loud.Disconnected == 1, TestSessions.Timeout));
     }
 
     [Fact]
@@ -260,21 +254,12 @@ public sealed class UdpSecurityTests
     }
 
     [Fact]
-    public async Task An_untrusted_plaintext_connect_is_refused_by_default()
+    public async Task A_connect_without_a_token_is_refused()
     {
         await using var rig = new Rig();
 
         var error = await Assert.ThrowsAsync<TransportException>(
             async () => await rig.Client.ConnectAsync(rig.Listener.LocalAddress, Ct));
         Assert.Equal(TransportErrorCode.Unsupported, error.TransportErrorValue.Code);
-    }
-
-    [Fact]
-    public void A_non_loopback_listener_rejects_the_loopback_trusted_option()
-    {
-        var options = new UdpTransportOptions { AllowLoopbackTrusted = true };
-        Assert.Throws<ArgumentException>(() => new UdpTransportListener(
-            new TransportAddress("0.0.0.0", 0),
-            options));
     }
 }

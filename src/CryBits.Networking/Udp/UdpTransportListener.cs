@@ -11,9 +11,7 @@ namespace CryBits.Networking.Udp;
 /// </summary>
 /// <remarks>
 /// <para>
-/// A listener bound to a loopback address with <see cref="UdpTransportOptions.AllowLoopbackTrusted"/>
-/// enabled admits local loopback peers without a token; that is the only unauthenticated path. Every
-/// other session must present a valid single-use connect token and complete the encrypted token
+/// Every session must present a valid single-use connect token and complete the encrypted token
 /// handshake before <see cref="AcceptAsync"/> returns it.
 /// </para>
 /// <para>
@@ -24,7 +22,7 @@ namespace CryBits.Networking.Udp;
 public sealed class UdpTransportListener : ITransportListener
 {
     private readonly UdpTransportOptions _settings;
-    private readonly ConnectTokenAuthority? _authority;
+    private readonly ConnectTokenAuthority _authority;
     private readonly ISecureRandomSource _random;
     private readonly TimeProvider _timeProvider;
     private readonly Func<long> _monotonic;
@@ -39,41 +37,21 @@ public sealed class UdpTransportListener : ITransportListener
     /// <summary>Starts listening. Port 0 picks a free port, reported by <see cref="LocalAddress"/>.</summary>
     /// <param name="address">The IP address or host name to bind, and the port.</param>
     /// <param name="options">The transport settings.</param>
-    /// <param name="authority">
-    /// The shared connect-token authority, or <see langword="null"/> only when the loopback trusted path
-    /// is enabled on a loopback listener.
-    /// </param>
-    /// <exception cref="ArgumentException">
-    /// The loopback trusted path is enabled for a non-loopback listener, or a non-trusted listener has no
-    /// token authority.
-    /// </exception>
+    /// <param name="authority">The shared connect-token authority.</param>
+    /// <exception cref="ArgumentNullException"><paramref name="authority"/> is <see langword="null"/>.</exception>
     /// <exception cref="TransportException">The address cannot be bound.</exception>
     public UdpTransportListener(
         TransportAddress address,
-        UdpTransportOptions? options = null,
-        ConnectTokenAuthority? authority = null)
+        UdpTransportOptions? options,
+        ConnectTokenAuthority authority)
     {
+        ArgumentNullException.ThrowIfNull(authority);
         _settings = options ?? new UdpTransportOptions();
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(_settings.MaxPendingSecureHandshakes);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(_settings.MaxPendingSecureHandshakesPerAddress);
         if (_settings.SecureHandshakeTimeout <= TimeSpan.Zero)
         {
             throw new ArgumentOutOfRangeException(nameof(options), "The secure handshake timeout must be positive.");
-        }
-
-        bool loopbackHost = IsLoopbackHost(address.Host);
-        if (_settings.AllowLoopbackTrusted && !loopbackHost)
-        {
-            throw new ArgumentException(
-                "The loopback trusted path cannot be enabled when the listener binds a non-loopback address.",
-                nameof(options));
-        }
-
-        if (!_settings.AllowLoopbackTrusted && authority is null)
-        {
-            throw new ArgumentException(
-                "A non-trusted listener requires a connect-token authority.",
-                nameof(authority));
         }
 
         _authority = authority;
@@ -184,15 +162,7 @@ public sealed class UdpTransportListener : ITransportListener
             return;
         }
 
-        if (_settings.AllowLoopbackTrusted && IsLoopbackAddress(session.PeerAddress))
-        {
-            session.MarkTrustedLoopback();
-            EnqueueAccepted(session);
-            return;
-        }
-
-        if (_authority is null
-            || !CanonicalClientAddress.TryParse(session.RemoteAddress, out var sourceAddress)
+        if (!CanonicalClientAddress.TryParse(session.RemoteAddress, out var sourceAddress)
             || !TryEnterPending(sourceAddress.ToKey()))
         {
             _ = session.CloseAsync(TransportCloseReason.TokenRejected).AsTask();
@@ -219,7 +189,7 @@ public sealed class UdpTransportListener : ITransportListener
     {
         try
         {
-            using var handshake = new ServerTokenHandshake(_authority!, _random);
+            using var handshake = new ServerTokenHandshake(_authority, _random);
             using var deadline = CancellationTokenSource.CreateLinkedTokenSource(_lifetime.Token);
             deadline.CancelAfter(_settings.SecureHandshakeTimeout);
 

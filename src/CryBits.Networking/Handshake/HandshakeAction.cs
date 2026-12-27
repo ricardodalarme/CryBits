@@ -4,7 +4,7 @@ namespace CryBits.Networking.Handshake;
 /// <remarks>
 /// The state machines never touch the network, the clock, or the database. They
 /// accept already-decoded messages and tell the caller which message to send
-/// next, so authentication and content loading stay off the simulation tick.
+/// next, so account checks and content loading stay off the simulation tick.
 /// </remarks>
 public enum HandshakeAction : byte
 {
@@ -16,12 +16,6 @@ public enum HandshakeAction : byte
 
     /// <summary>Send <c>ServerHello</c> on the control channel.</summary>
     SendServerHello = 2,
-
-    /// <summary>Run authentication off-tick, then submit an <c>AuthResult</c>.</summary>
-    ProcessAuthentication = 3,
-
-    /// <summary>Send <c>Authenticate</c> on the control channel.</summary>
-    SendAuthenticate = 4,
 
     /// <summary>Send <c>AuthResult</c> on the control channel.</summary>
     SendAuthResult = 5,

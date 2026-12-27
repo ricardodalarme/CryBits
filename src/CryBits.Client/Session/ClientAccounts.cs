@@ -104,8 +104,7 @@ public sealed class ClientAccounts
                     Guid.Empty,
                     Capabilities: (ulong)ProtocolCapabilities.Snapshots,
                     RequiredCapabilities: (ulong)ProtocolCapabilities.Snapshots,
-                    Contract: NetworkContract.DevelopmentSummaryFor(_modules?.Model ?? RpgShared.Model),
-                    AuthenticatedByToken: true));
+                    Contract: NetworkContract.DevelopmentSummaryFor(_modules?.Model ?? RpgShared.Model)));
 
             HandshakeStep begin = _link.Handshake.Begin();
             ClientLink.EnsureAccepted(begin, "the handshake could not start");

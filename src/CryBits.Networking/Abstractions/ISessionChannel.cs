@@ -89,8 +89,8 @@ public interface ISessionChannel : IAsyncDisposable
     SecureSessionClaims? SecureClaims => null;
 
     /// <summary>
-    /// Whether this channel is the local loopback trusted path, which may use local claims without TLS
-    /// or a connect token. A non-loopback listener must never set this.
+    /// Whether this channel is the in-process loopback, which needs no TLS or connect token.
+    /// A channel over a network must never set this.
     /// </summary>
     bool IsTrustedLoopback => false;
 

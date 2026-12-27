@@ -11,7 +11,6 @@ public sealed class ClientHandshakeTests
     {
         ClientHandshakeState.Connecting,
         ClientHandshakeState.AwaitingServerHello,
-        ClientHandshakeState.Authenticating,
         ClientHandshakeState.AwaitingAuthResult,
         ClientHandshakeState.SelectingCharacter,
         ClientHandshakeState.AwaitingContentManifest,
@@ -25,7 +24,6 @@ public sealed class ClientHandshakeTests
         var entries = new (string Name, Func<ClientHandshake, HandshakeStep> Invoke)[]
         {
             ("AcceptServerHello", h => h.AcceptServerHello(HandshakeTestData.ServerHello(), 0, 100)),
-            ("SubmitAuthenticate", h => h.SubmitAuthenticate(HandshakeTestData.Credentials(), 0, 100)),
             ("AcceptAuthResult", h => h.AcceptAuthResult(HandshakeTestData.AuthSuccess(), 0, 100)),
             ("SubmitSelectCharacter", h => h.SubmitSelectCharacter(HandshakeTestData.Selection(), 0, 100)),
             ("AcceptContentManifest", h => h.AcceptContentManifest(new ContentManifest(HandshakeTestData.ContentRevision, 1, HandshakeTestData.ManifestHash, HandshakeTestData.ZoneReady().ZoneId), 0, 100)),
@@ -109,7 +107,7 @@ public sealed class ClientHandshakeTests
         HandshakeStep step = client.AcceptServerHello(HandshakeTestData.ServerHello(capabilities: 4), 0, 100);
 
         Assert.Equal(HandshakeAction.None, step.Action);
-        Assert.Equal(ClientHandshakeState.Authenticating, client.State);
+        Assert.Equal(ClientHandshakeState.AwaitingAuthResult, client.State);
         Assert.Equal(4ul, client.ServerCapabilities);
     }
 
@@ -124,32 +122,6 @@ public sealed class ClientHandshakeTests
         Assert.True(step.IsRejected);
         Assert.Equal(ProtocolErrorCode.Timeout, step.Error!.Value.Code);
         Assert.Equal(ClientHandshakeState.Closed, client.State);
-    }
-
-    [Fact]
-    public void SubmitAuthenticate_EmptyPassword_RejectsWithAuthFailed()
-    {
-        ClientHandshake client = HandshakeTestData.NewClientAt(ClientHandshakeState.Authenticating);
-
-        HandshakeStep step = client.SubmitAuthenticate(HandshakeTestData.Credentials(password: string.Empty), 0, 100);
-
-        Assert.True(step.IsRejected);
-        Assert.Equal(ProtocolErrorCode.AuthFailed, step.Error!.Value.Code);
-        Assert.Equal(ClientHandshakeState.Closed, client.State);
-    }
-
-    [Fact]
-    public void SubmitAuthenticate_EmptyNonce_RejectsWithAuthFailed()
-    {
-        ClientHandshake client = HandshakeTestData.NewClientAt(ClientHandshakeState.Authenticating);
-
-        HandshakeStep step = client.SubmitAuthenticate(
-            new Authenticate("player-one", "secret", Guid.Empty),
-            0,
-            100);
-
-        Assert.True(step.IsRejected);
-        Assert.Equal(ProtocolErrorCode.AuthFailed, step.Error!.Value.Code);
     }
 
     [Fact]

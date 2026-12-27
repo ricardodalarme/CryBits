@@ -13,8 +13,8 @@ public enum ServerHandshakeState : byte
     /// <summary>Waiting for <c>ClientHello</c>.</summary>
     AwaitingClientHello = 0,
 
-    /// <summary><c>ServerHello</c> was sent; waiting for <c>Authenticate</c>.</summary>
-    AwaitingAuthenticate = 1,
+    /// <summary><c>ServerHello</c> was sent; the connect token's account is being checked.</summary>
+    AwaitingAuthResult = 1,
 
     /// <summary><c>AuthResult</c> was sent; waiting for <c>SelectCharacter</c>.</summary>
     AwaitingSelectCharacter = 2,

@@ -1,6 +1,8 @@
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Channels;
+using CryBits.Networking.Security;
 using CryBits.Networking.Udp;
+using System.Net;
 
 namespace CryBits.Networking.Tests;
 
@@ -20,6 +22,12 @@ public sealed class UdpTransportTests
 
         foreach (var channel in Enum.GetValues<ChannelKind>())
         {
+            // The token handshake has already bound the control channel to reliable ordered delivery.
+            if (channel == ChannelKind.Control && delivery != DeliveryMode.ReliableOrdered)
+            {
+                continue;
+            }
+
             var payload = TestSessions.Payload((int)channel, 64);
 
             foreach (var (from, to) in new[] { (pair.Client, pair.Server), (pair.Server, pair.Client) })
@@ -219,22 +227,43 @@ public sealed class UdpTransportTests
     [Fact]
     public async Task Connect_WithAnotherProtocolKey_IsRefused()
     {
-        var trusted = new UdpTransportOptions { AllowLoopbackTrusted = true };
-        await using var listener = new UdpTransportListener(new TransportAddress("127.0.0.1", 0), trusted);
-        await using var client = new UdpTransportClient(trusted with { ProtocolKey = "other game" });
+        using var authority = NewAuthority();
+        await using var listener = new UdpTransportListener(new TransportAddress("127.0.0.1", 0), null, authority);
+        await using var client = new UdpTransportClient(new UdpTransportOptions { ProtocolKey = "other game" });
+        using IssuedConnectToken issued = Issue(authority);
 
         var error = await Assert.ThrowsAsync<TransportException>(
-            async () => await client.ConnectAsync(listener.LocalAddress, Ct));
+            async () => await client.ConnectSecureAsync(listener.LocalAddress, Credential(issued), Ct));
 
         Assert.Equal(TransportErrorCode.Unsupported, error.TransportErrorValue.Code);
     }
 
+    private static ConnectTokenAuthority NewAuthority() =>
+        new(serverStartUtcMs: TimeProvider.System.GetUtcNow().ToUnixTimeMilliseconds() - 10_000);
+
+    private static IssuedConnectToken Issue(ConnectTokenAuthority authority) =>
+        authority.Issue(
+            Guid.CreateVersion7(),
+            credentialVersion: 1,
+            CanonicalClientAddress.From(IPAddress.Loopback),
+            TimeProvider.System.GetUtcNow().ToUnixTimeMilliseconds());
+
+    private static ConnectTokenCredential Credential(IssuedConnectToken issued) =>
+        new(issued.Token, issued.ClientToServerRootKey, issued.ServerToClientRootKey);
+
     private sealed class Pair : IAsyncDisposable
     {
         private readonly UdpTransportClient _client;
+        private readonly ConnectTokenAuthority _authority;
 
-        private Pair(UdpTransportListener listener, UdpTransportClient client, ISessionChannel clientSession, ISessionChannel server)
+        private Pair(
+            ConnectTokenAuthority authority,
+            UdpTransportListener listener,
+            UdpTransportClient client,
+            ISessionChannel clientSession,
+            ISessionChannel server)
         {
+            _authority = authority;
             Listener = listener;
             _client = client;
             Client = clientSession;
@@ -249,19 +278,23 @@ public sealed class UdpTransportTests
 
         public static async Task<Pair> CreateAsync(UdpTransportOptions? options = null)
         {
-            UdpTransportOptions trusted = (options ?? new UdpTransportOptions()) with { AllowLoopbackTrusted = true };
-            var listener = new UdpTransportListener(new TransportAddress("127.0.0.1", 0), trusted);
-            var client = new UdpTransportClient(trusted);
-            var session = await client.ConnectAsync(listener.LocalAddress, Ct).AsTask().WaitAsync(TestSessions.Timeout, Ct);
-            var server = await listener.AcceptAsync(Ct).AsTask().WaitAsync(TestSessions.Timeout, Ct);
+            ConnectTokenAuthority authority = NewAuthority();
+            var listener = new UdpTransportListener(new TransportAddress("127.0.0.1", 0), options, authority);
+            var client = new UdpTransportClient(options);
+            using IssuedConnectToken issued = Issue(authority);
+            var accepting = listener.AcceptAsync(Ct).AsTask();
+            var session = await client.ConnectSecureAsync(listener.LocalAddress, Credential(issued), Ct)
+                .AsTask().WaitAsync(TestSessions.Timeout, Ct);
+            var server = await accepting.WaitAsync(TestSessions.Timeout, Ct);
 
-            return new Pair(listener, client, session, server);
+            return new Pair(authority, listener, client, session, server);
         }
 
         public async ValueTask DisposeAsync()
         {
             await _client.DisposeAsync();
             await Listener.DisposeAsync();
+            _authority.Dispose();
         }
     }
 }

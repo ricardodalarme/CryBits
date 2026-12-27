@@ -24,27 +24,27 @@ public sealed class UdpServerTransportFactory : IServerTransportFactory
 {
     private readonly ServerNetworkOptions _network;
     private readonly int _maxSessions;
-    private readonly ConnectTokenAuthority? _authority;
+    private readonly ConnectTokenAuthority _authority;
     private readonly TimeProvider _timeProvider;
     private readonly Func<long>? _monotonicMilliseconds;
 
     /// <summary>Creates the factory.</summary>
     /// <param name="network">The listener address and token limits.</param>
     /// <param name="maxSessions">How many sessions the listener accepts at once.</param>
-    /// <param name="authority">The shared connect-token authority, or <see langword="null"/> only for an explicitly loopback-trusted listener.</param>
+    /// <param name="authority">The shared connect-token authority.</param>
     /// <param name="timeProvider">The wall clock used for token expiry checks.</param>
     /// <param name="monotonicMilliseconds">The monotonic clock used for handshake timeouts and key retention.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="network"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentNullException"><paramref name="network"/> or <paramref name="authority"/> is <see langword="null"/>.</exception>
     public UdpServerTransportFactory(
         ServerNetworkOptions network,
         int maxSessions,
-        ConnectTokenAuthority? authority = null,
+        ConnectTokenAuthority authority,
         TimeProvider? timeProvider = null,
         Func<long>? monotonicMilliseconds = null)
     {
         _network = network ?? throw new ArgumentNullException(nameof(network));
         _maxSessions = maxSessions;
-        _authority = authority;
+        _authority = authority ?? throw new ArgumentNullException(nameof(authority));
         _timeProvider = timeProvider ?? TimeProvider.System;
         _monotonicMilliseconds = monotonicMilliseconds;
     }

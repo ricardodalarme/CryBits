@@ -40,12 +40,6 @@ public sealed record UdpTransportOptions
     /// <summary>How long a silent peer stays connected.</summary>
     public TimeSpan DisconnectTimeout { get; init; } = TimeSpan.FromSeconds(5);
 
-    /// <summary>
-    /// Enables the local loopback trusted path: loopback-only sessions may connect without TLS or a
-    /// connect token. A listener bound to a non-loopback address refuses this option.
-    /// </summary>
-    public bool AllowLoopbackTrusted { get; init; }
-
     /// <summary>How long an inbound token handshake may take before the session is refused.</summary>
     public TimeSpan SecureHandshakeTimeout { get; init; } = TimeSpan.FromSeconds(5);
 

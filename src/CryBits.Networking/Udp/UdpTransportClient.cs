@@ -15,26 +15,16 @@ public sealed class UdpTransportClient : ITransportClient
     /// <param name="options">The transport settings.</param>
     public UdpTransportClient(UdpTransportOptions? options = null) => _options = options ?? new UdpTransportOptions();
 
-    /// <summary>
-    /// Opens an unauthenticated loopback session. This is only the local trusted path: the client must
-    /// enable <see cref="UdpTransportOptions.AllowLoopbackTrusted"/> and the address must be loopback.
-    /// </summary>
+    /// <summary>Refused: a game connection over UDP needs a connect token.</summary>
     /// <inheritdoc />
-    public async ValueTask<ISessionChannel> ConnectAsync(TransportAddress address, CancellationToken ct)
+    public ValueTask<ISessionChannel> ConnectAsync(TransportAddress address, CancellationToken ct)
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         ct.ThrowIfCancellationRequested();
 
-        if (!_options.AllowLoopbackTrusted || !UdpTransportListener.IsLoopbackHost(address.Host))
-        {
-            throw new TransportException(new TransportError(
-                TransportErrorCode.Unsupported,
-                "An unauthenticated session is only available on the explicit local loopback trusted path."));
-        }
-
-        UdpSession session = await ConnectRawAsync(address, ct).ConfigureAwait(false);
-        session.MarkTrustedLoopback();
-        return session;
+        throw new TransportException(new TransportError(
+            TransportErrorCode.Unsupported,
+            "A UDP session needs a connect token."));
     }
 
     /// <inheritdoc />

@@ -48,7 +48,7 @@ internal sealed class UdpHost : INetEventListener
     public void OnConnectionRequest(ConnectionRequest request)
     {
         // A peer that has not shown its token yet gets a place beside the player slots, not one of them.
-        var peers = _options.MaxSessions + (_options.AllowLoopbackTrusted ? 0 : _options.PendingLimit);
+        var peers = _options.MaxSessions + _options.PendingLimit;
         if (_accepted is null || Manager.ConnectedPeersCount >= peers)
         {
             request.Reject();

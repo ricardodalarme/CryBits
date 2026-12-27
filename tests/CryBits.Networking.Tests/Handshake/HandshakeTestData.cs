@@ -94,11 +94,6 @@ internal static class HandshakeTestData
         return new ServerHello(SessionToken, 30, 10, ManifestHash, 9000, capabilities);
     }
 
-    internal static Authenticate Credentials(string password = "correct-horse-battery-staple")
-    {
-        return new Authenticate("player-one", password, new Guid("99999999-8888-7777-6666-555555555555"));
-    }
-
     internal static AuthResult AuthSuccess(Guid? characterId = null)
     {
         return new AuthResult(AccountId, [.. Characters(characterId ?? CharacterId)], 0);
@@ -135,12 +130,6 @@ internal static class HandshakeTestData
         }
 
         Assert.Equal(HandshakeAction.None, client.AcceptServerHello(ServerHello(), 0, 100).Action);
-        if (target == ClientHandshakeState.Authenticating)
-        {
-            return client;
-        }
-
-        Assert.Equal(HandshakeAction.SendAuthenticate, client.SubmitAuthenticate(Credentials(), 0, 100).Action);
         if (target == ClientHandshakeState.AwaitingAuthResult)
         {
             return client;
@@ -191,12 +180,11 @@ internal static class HandshakeTestData
         }
 
         Assert.Equal(HandshakeAction.SendServerHello, server.AcceptClientHello(Hello(), 0, 100).Action);
-        if (target == ServerHandshakeState.AwaitingAuthenticate)
+        if (target == ServerHandshakeState.AwaitingAuthResult)
         {
             return server;
         }
 
-        Assert.Equal(HandshakeAction.ProcessAuthentication, server.AcceptAuthenticate(Credentials(), 0, 100).Action);
         Assert.Equal(HandshakeAction.SendAuthResult, server.SubmitAuthResult(AuthSuccess(), 0, 100).Action);
         if (target == ServerHandshakeState.AwaitingSelectCharacter)
         {

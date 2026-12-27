@@ -14,7 +14,7 @@ namespace CryBits.Networking.Handshake;
 /// The machine is transport-free and clock-free: every wait has a deadline the
 /// caller supplies, every inbound message is already decoded, and every outbound
 /// message is built by the caller from a <see cref="HandshakeStep"/>. That keeps
-/// authentication, character loading, and content loading off the simulation
+/// character loading and content loading off the simulation
 /// tick.
 /// </para>
 /// <para>
@@ -157,7 +157,7 @@ public sealed class ClientHandshake
     /// <param name="nextDeadline">Caller clock value at which the next wait expires.</param>
     /// <returns>
     /// <see cref="HandshakeAction.None"/> when the server offers the required
-    /// capabilities and the client may start authenticating; a rejection on
+    /// capabilities and the client may wait for <c>AuthResult</c>; a rejection on
     /// capability mismatch, invalid transition, or deadline expiry.
     /// </returns>
     /// <remarks>
@@ -198,41 +198,9 @@ public sealed class ClientHandshake
 
         SessionToken = hello.SessionToken;
         ServerCapabilities = hello.Capabilities;
-        State = _options.AuthenticatedByToken
-            ? ClientHandshakeState.AwaitingAuthResult
-            : ClientHandshakeState.Authenticating;
-        Deadline = nextDeadline;
-        return HandshakeStep.Continue;
-    }
-
-    /// <summary>Submits credentials produced off-tick.</summary>
-    /// <param name="authenticate">Decoded <c>Authenticate</c> payload. It is never retained or logged.</param>
-    /// <param name="now">Caller clock value used to check the current deadline.</param>
-    /// <param name="nextDeadline">Caller clock value at which the next wait expires.</param>
-    /// <returns>
-    /// <see cref="HandshakeAction.SendAuthenticate"/> when credentials are
-    /// present; a rejection otherwise.
-    /// </returns>
-    public HandshakeStep SubmitAuthenticate(in Authenticate authenticate, long now, long nextDeadline)
-    {
-        if (!TryAccept(now, ClientHandshakeState.Authenticating, "Authenticate", out HandshakeStep step))
-        {
-            return step;
-        }
-
-        if (string.IsNullOrEmpty(authenticate.Username) || string.IsNullOrEmpty(authenticate.Password))
-        {
-            return Fail(ProtocolErrorCode.AuthFailed, "A username and password are required.");
-        }
-
-        if (authenticate.ClientNonce == Guid.Empty)
-        {
-            return Fail(ProtocolErrorCode.AuthFailed, "A client nonce is required.");
-        }
-
         State = ClientHandshakeState.AwaitingAuthResult;
         Deadline = nextDeadline;
-        return new HandshakeStep(HandshakeAction.SendAuthenticate, null);
+        return HandshakeStep.Continue;
     }
 
     /// <summary>Accepts the authentication outcome.</summary>

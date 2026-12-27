@@ -385,7 +385,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         HandshakeStep step = _handshake.AcceptClientHello(
             in hello,
             now,
-            NextDeadline(now, ServerHandshakeState.AwaitingAuthenticate));
+            NextDeadline(now, ServerHandshakeState.AwaitingAuthResult));
         if (step.Action == HandshakeAction.Reject)
         {
             return new SessionHandshakeOutcome.Reject(step.Error!.Value);
@@ -840,7 +840,6 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
             RequiredCapabilities: (ulong)ProtocolCapabilities.Snapshots,
             Deadline: deadline,
             Contract: _contractSummary,
-            TokenAuthenticated: _secureClaims is not null,
             ClockOffset: _options.ClockOffset));
     }
 
@@ -849,7 +848,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         int timeout = next switch
         {
             ServerHandshakeState.AwaitingClientHello => _timeouts.ConnectingMilliseconds,
-            ServerHandshakeState.AwaitingAuthenticate => _timeouts.AuthenticatingMilliseconds,
+            ServerHandshakeState.AwaitingAuthResult => _timeouts.AuthenticatingMilliseconds,
             ServerHandshakeState.AwaitingSelectCharacter => _timeouts.SelectingCharacterMilliseconds,
             ServerHandshakeState.AwaitingContentAck => _timeouts.LoadingContentMilliseconds,
             ServerHandshakeState.AwaitingZoneReady => _timeouts.EnteringZoneMilliseconds,

@@ -4,7 +4,7 @@ namespace CryBits.Networking.Handshake;
 /// States of the client side of the handshake.
 /// </summary>
 /// <remarks>
-/// The <c>Authenticating</c>, <c>SelectingCharacter</c>, and
+/// The <c>SelectingCharacter</c> and
 /// <c>LoadingContent</c> states are local: the application does that work
 /// off-tick and then submits the corresponding message. The <c>Awaiting*</c>
 /// states are network waits with a caller-supplied deadline.
@@ -17,10 +17,7 @@ public enum ClientHandshakeState : byte
     /// <summary><c>ClientHello</c> was sent; waiting for <c>ServerHello</c>.</summary>
     AwaitingServerHello = 1,
 
-    /// <summary>The server was accepted; credentials are being produced off-tick.</summary>
-    Authenticating = 2,
-
-    /// <summary><c>Authenticate</c> was sent; waiting for <c>AuthResult</c>.</summary>
+    /// <summary>The server was accepted; waiting for <c>AuthResult</c>.</summary>
     AwaitingAuthResult = 3,
 
     /// <summary>Authentication succeeded; the player is choosing a character off-tick.</summary>

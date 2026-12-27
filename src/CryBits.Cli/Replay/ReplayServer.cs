@@ -27,7 +27,7 @@ internal sealed class ReplayPorts : IServerTransportFactory, ISessionCommandSink
         ITransportListener listener = await new UdpServerTransportFactory(
             new ServerNetworkOptions { ListenPort = 0 },
             maxSessions: 64,
-            authority: Authority).CreateAsync(cancellationToken).ConfigureAwait(false);
+            authority: Authority ?? throw new InvalidOperationException("The login authority is not set yet.")).CreateAsync(cancellationToken).ConfigureAwait(false);
         Address = listener.LocalAddress;
         return new Listener(listener, NextSessions);
     }

@@ -23,7 +23,7 @@ public sealed class HandshakeRoundTripTests
         ClientHello hello = RoundTrip(client.CreateHello());
         HandshakeStep serverStep = server.AcceptClientHello(hello, 0, 100);
         Assert.Equal(HandshakeAction.SendServerHello, serverStep.Action);
-        Assert.Equal(ServerHandshakeState.AwaitingAuthenticate, server.State);
+        Assert.Equal(ServerHandshakeState.AwaitingAuthResult, server.State);
         Assert.Equal(HandshakeTestData.ClientVersion, server.ClientVersion);
         Assert.Equal(1ul, server.ClientCapabilities);
         Assert.False(server.CanSendSnapshot);
@@ -31,19 +31,9 @@ public sealed class HandshakeRoundTripTests
 
         HandshakeStep clientStep = client.AcceptServerHello(RoundTrip(server.CreateServerHello()), 0, 100);
         Assert.Equal(HandshakeAction.None, clientStep.Action);
-        Assert.Equal(ClientHandshakeState.Authenticating, client.State);
+        Assert.Equal(ClientHandshakeState.AwaitingAuthResult, client.State);
         Assert.Equal(HandshakeTestData.SessionToken, client.SessionToken);
         Assert.False(client.CanSendCommand);
-
-        Authenticate credentials = HandshakeTestData.Credentials();
-        Assert.Equal(HandshakeAction.SendAuthenticate, client.SubmitAuthenticate(credentials, 0, 100).Action);
-        Assert.Equal(ClientHandshakeState.AwaitingAuthResult, client.State);
-        Assert.False(client.CanSendCommand);
-
-        HandshakeStep authStep = server.AcceptAuthenticate(RoundTrip(credentials), 0, 100);
-        Assert.Equal(HandshakeAction.ProcessAuthentication, authStep.Action);
-        Assert.Equal(ServerHandshakeState.AwaitingAuthenticate, server.State);
-        Assert.False(server.CanSendSnapshot);
 
         AuthResult authResult = RoundTrip(HandshakeTestData.AuthSuccess());
         Assert.Equal(HandshakeAction.SendAuthResult, server.SubmitAuthResult(authResult, 0, 100).Action);
@@ -109,7 +99,7 @@ public sealed class HandshakeRoundTripTests
         Assert.Equal(HandshakeAction.SendClientHello, client.Begin().Action);
         Assert.Equal(HandshakeAction.SendServerHello, server.AcceptClientHello(client.CreateHello(), 0, 100).Action);
         Assert.Equal(new Guid("ffffffff-ffff-ffff-ffff-ffffffffffff"), server.ClientContentRevision);
-        Assert.Equal(ServerHandshakeState.AwaitingAuthenticate, server.State);
+        Assert.Equal(ServerHandshakeState.AwaitingAuthResult, server.State);
     }
 
     [Fact]
@@ -151,13 +141,6 @@ public sealed class HandshakeRoundTripTests
         var writer = new System.Buffers.ArrayBufferWriter<byte>();
         value.WriteTo(writer);
         return ServerHello.ReadFrom(writer.WrittenSpan);
-    }
-
-    private static Authenticate RoundTrip(Authenticate value)
-    {
-        var writer = new System.Buffers.ArrayBufferWriter<byte>();
-        value.WriteTo(writer);
-        return Authenticate.ReadFrom(writer.WrittenSpan);
     }
 
     private static AuthResult RoundTrip(AuthResult value)

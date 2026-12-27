@@ -22,7 +22,6 @@ namespace CryBits.Networking.Handshake;
 /// </param>
 /// <param name="Contract">This build's contract summary, to name a mismatch.</param>
 /// <param name="ClockOffset">World ticks that had passed when this server's ticks started.</param>
-/// <param name="TokenAuthenticated">Whether the verified connect token already established the account.</param>
 public readonly record struct ServerHandshakeOptions(
     ProtocolVersion Version,
     ContentHash ContractHash,
@@ -37,5 +36,4 @@ public readonly record struct ServerHandshakeOptions(
     ulong RequiredCapabilities = 0,
     long Deadline = long.MaxValue,
     ImmutableArray<string> Contract = default,
-    bool TokenAuthenticated = false,
     ulong ClockOffset = 0);

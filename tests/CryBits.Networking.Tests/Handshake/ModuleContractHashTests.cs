@@ -79,6 +79,6 @@ public sealed class ModuleContractHashTests
             100);
 
         Assert.Equal(HandshakeAction.SendServerHello, step.Action);
-        Assert.Equal(ServerHandshakeState.AwaitingAuthenticate, server.State);
+        Assert.Equal(ServerHandshakeState.AwaitingAuthResult, server.State);
     }
 }

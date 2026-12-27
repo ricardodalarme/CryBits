@@ -10,7 +10,7 @@ public sealed class ServerHandshakeTests
     public static TheoryData<ServerHandshakeState> PreActiveStates => new()
     {
         ServerHandshakeState.AwaitingClientHello,
-        ServerHandshakeState.AwaitingAuthenticate,
+        ServerHandshakeState.AwaitingAuthResult,
         ServerHandshakeState.AwaitingSelectCharacter,
         ServerHandshakeState.AwaitingContentAck,
         ServerHandshakeState.AwaitingZoneReady,
@@ -21,7 +21,6 @@ public sealed class ServerHandshakeTests
     {
         var entries = new (string Name, Func<ServerHandshake, HandshakeStep> Invoke)[]
         {
-            ("AcceptAuthenticate", h => h.AcceptAuthenticate(HandshakeTestData.Credentials(), 0, 100)),
             ("SubmitAuthResult", h => h.SubmitAuthResult(HandshakeTestData.AuthSuccess(), 0, 100)),
             ("AcceptSelectCharacter", h => h.AcceptSelectCharacter(HandshakeTestData.Selection(), 0, 100)),
             ("AcknowledgeContent", h => h.AcknowledgeContent(0, 100)),
@@ -82,7 +81,7 @@ public sealed class ServerHandshakeTests
             100);
 
         Assert.Equal(HandshakeAction.SendServerHello, step.Action);
-        Assert.Equal(ServerHandshakeState.AwaitingAuthenticate, server.State);
+        Assert.Equal(ServerHandshakeState.AwaitingAuthResult, server.State);
     }
 
     [Fact]
@@ -126,7 +125,7 @@ public sealed class ServerHandshakeTests
     [Fact]
     public void ClientHello_Twice_IsInvalid()
     {
-        ServerHandshake server = HandshakeTestData.NewServerAt(ServerHandshakeState.AwaitingAuthenticate);
+        ServerHandshake server = HandshakeTestData.NewServerAt(ServerHandshakeState.AwaitingAuthResult);
 
         HandshakeStep step = server.AcceptClientHello(HandshakeTestData.Hello(), 0, 100);
 
@@ -135,36 +134,9 @@ public sealed class ServerHandshakeTests
     }
 
     [Fact]
-    public void AcceptAuthenticate_Twice_IsInvalid()
-    {
-        ServerHandshake server = HandshakeTestData.NewServerAt(ServerHandshakeState.AwaitingAuthenticate);
-        Assert.Equal(
-            HandshakeAction.ProcessAuthentication,
-            server.AcceptAuthenticate(HandshakeTestData.Credentials(), 0, 100).Action);
-
-        HandshakeStep step = server.AcceptAuthenticate(HandshakeTestData.Credentials(), 0, 100);
-
-        Assert.True(step.IsRejected);
-        Assert.Equal(ProtocolErrorCode.InvalidState, step.Error!.Value.Code);
-        Assert.Equal(ServerHandshakeState.Closed, server.State);
-    }
-
-    [Fact]
-    public void SubmitAuthResult_WithoutAuthenticate_IsInvalid()
-    {
-        ServerHandshake server = HandshakeTestData.NewServerAt(ServerHandshakeState.AwaitingAuthenticate);
-
-        HandshakeStep step = server.SubmitAuthResult(HandshakeTestData.AuthSuccess(), 0, 100);
-
-        Assert.True(step.IsRejected);
-        Assert.Equal(ProtocolErrorCode.InvalidState, step.Error!.Value.Code);
-    }
-
-    [Fact]
     public void SubmitAuthResult_ServerRefusal_SendsResultAndCloses()
     {
-        ServerHandshake server = HandshakeTestData.NewServerAt(ServerHandshakeState.AwaitingAuthenticate);
-        server.AcceptAuthenticate(HandshakeTestData.Credentials(), 0, 100);
+        ServerHandshake server = HandshakeTestData.NewServerAt(ServerHandshakeState.AwaitingAuthResult);
 
         HandshakeStep step = server.SubmitAuthResult(HandshakeTestData.AuthFailure(5), 0, 100);
 
@@ -417,8 +389,7 @@ public sealed class ServerHandshakeTests
     [Fact]
     public void SubmitAuthResult_ServerRefusal_ClosesAfterSend()
     {
-        ServerHandshake server = HandshakeTestData.NewServerAt(ServerHandshakeState.AwaitingAuthenticate);
-        server.AcceptAuthenticate(HandshakeTestData.Credentials(), 0, 100);
+        ServerHandshake server = HandshakeTestData.NewServerAt(ServerHandshakeState.AwaitingAuthResult);
 
         HandshakeStep step = server.SubmitAuthResult(HandshakeTestData.AuthFailure(5), 0, 100);
 
@@ -436,8 +407,7 @@ public sealed class ServerHandshakeTests
     [Fact]
     public void FailedLoginEcho_TerminatesWithoutASecondProtocolError()
     {
-        ServerHandshake server = HandshakeTestData.NewServerAt(ServerHandshakeState.AwaitingAuthenticate);
-        server.AcceptAuthenticate(HandshakeTestData.Credentials(), 0, 100);
+        ServerHandshake server = HandshakeTestData.NewServerAt(ServerHandshakeState.AwaitingAuthResult);
         HandshakeStep refusal = server.SubmitAuthResult(HandshakeTestData.AuthFailure(5), 0, 100);
         Assert.True(refusal.CloseAfterSend);
         ProtocolRejection local = server.Error!.Value;
