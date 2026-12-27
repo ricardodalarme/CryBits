@@ -1,3 +1,4 @@
+using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Chat;
 using CryBits.Gameplay.Server.Party;
@@ -31,13 +32,16 @@ public sealed class ServerChatRoutingQuery : IChatRoutingQuery
 {
     private readonly IPartyQuery _parties;
     private readonly TradeRegistry _trades;
+    private readonly OnlinePlayers? _online;
 
     /// <summary>Creates the query over the party and trade aggregates of one zone.</summary>
     /// <param name="parties">The world-scoped party query.</param>
     /// <param name="trades">The trade registry of the zone whose chat is validated.</param>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.</exception>
-    public ServerChatRoutingQuery(IPartyQuery parties, TradeRegistry trades)
+    /// <param name="online">Who is in the world, or <see langword="null"/> when only zones are known.</param>
+    public ServerChatRoutingQuery(IPartyQuery parties, TradeRegistry trades, OnlinePlayers? online = null)
     {
+        _online = online;
         _parties = parties ?? throw new ArgumentNullException(nameof(parties));
         _trades = trades ?? throw new ArgumentNullException(nameof(trades));
     }
@@ -61,5 +65,37 @@ public sealed class ServerChatRoutingQuery : IChatRoutingQuery
             ChatChannel.Trade => _trades.IsTrading(sender),
             _ => true,
         };
+    }
+
+    /// <inheritdoc />
+    public int Audience(EntityKey sender, ChatChannel channel, Span<EntityKey> members)
+    {
+        if (channel == ChatChannel.Party && _parties.TryGetParty(sender, out var party))
+        {
+            var count = Math.Min(party.MemberCount, members.Length);
+            for (var index = 0; index < count; index++)
+            {
+                members[index] = party.MemberAt(index);
+            }
+
+            return count;
+        }
+
+        if (channel == ChatChannel.Trade && members.Length >= 2 && _trades.TryGetSession(sender, out var trade))
+        {
+            members[0] = trade.ParticipantA;
+            members[1] = trade.ParticipantB;
+            return 2;
+        }
+
+        return 0;
+    }
+
+    /// <inheritdoc />
+    public bool TryFindPlayer(string name, out EntityKey player, out FixedString64 exactName)
+    {
+        player = EntityKey.Empty;
+        exactName = default;
+        return _online?.TryFind(name, out player, out exactName) == true;
     }
 }

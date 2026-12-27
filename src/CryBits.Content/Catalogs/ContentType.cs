@@ -51,6 +51,7 @@ public abstract class ContentType
         Engine<BankDefinition>(),
         Engine<CutsceneDefinition>(),
         Engine<EmoteDefinition>(),
+        Engine<ChatChannelDefinition>(),
     ];
 
     /// <summary>The record one definition of the type is.</summary>

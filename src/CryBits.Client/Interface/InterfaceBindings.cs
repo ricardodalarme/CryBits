@@ -49,13 +49,15 @@ public enum ItemGridKind : byte
 /// <param name="Equip">What the equip key or button does, or <see langword="null"/> when the row cannot be equipped.</param>
 /// <param name="Bar">When set, the row is shown as a progress bar with the text over it.</param>
 /// <param name="Portrait">When set, the row shows this character at its left.</param>
+/// <param name="Hint">When set, what hovering or focusing a row without a square shows.</param>
 public sealed record ListEntry(
     string Text,
     Action Activate,
     ItemSlot? Slot = null,
     Action? Equip = null,
     ListBar? Bar = null,
-    Portrait? Portrait = null);
+    Portrait? Portrait = null,
+    string? Hint = null);
 
 /// <summary>A character as the world would draw it, standing and facing the player.</summary>
 /// <param name="ClassId">The class definition.</param>

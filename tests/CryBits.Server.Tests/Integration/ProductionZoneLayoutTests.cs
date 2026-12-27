@@ -477,10 +477,10 @@ public sealed class ProductionZoneLayoutTests
         Assert.True(layout.Parties.TryAccept(tick, leaderKey, memberKey, out var acceptFailure), acceptFailure.ToString());
         Assert.True(layout.Trades[0].TryInvite(tick, leaderKey, leader, memberKey, member, out var tradeFailure), tradeFailure.ToString());
 
-        // A party member may address the party channel; the trader may address the trade channel.
-        Assert.Single(ExecuteChat(zone, content, chat, new PlayerCommand<SendChat>(leader, 1, new SendChat(CryBits.Gameplay.Shared.Chat.ChatChannel.Party, CryBits.Core.Collections.FixedString256.From("party up").ToString(), string.Empty))));
+        // A party line is one fact for each member; a trade line one for each of the two.
+        Assert.Equal(2, ExecuteChat(zone, content, chat, new PlayerCommand<SendChat>(leader, 1, new SendChat(CryBits.Gameplay.Shared.Chat.ChatChannel.Party, CryBits.Core.Collections.FixedString256.From("party up").ToString(), string.Empty))).Length);
 
-        Assert.Single(ExecuteChat(zone, content, chat, new PlayerCommand<SendChat>(leader, 2, new SendChat(CryBits.Gameplay.Shared.Chat.ChatChannel.Trade, CryBits.Core.Collections.FixedString256.From("deal?").ToString(), string.Empty))));
+        Assert.Equal(2, ExecuteChat(zone, content, chat, new PlayerCommand<SendChat>(leader, 2, new SendChat(CryBits.Gameplay.Shared.Chat.ChatChannel.Trade, CryBits.Core.Collections.FixedString256.From("deal?").ToString(), string.Empty))).Length);
 
         // An outsider addresses neither audience: the command is rejected, not emitted.
         Assert.Empty(ExecuteChat(zone, content, chat, new PlayerCommand<SendChat>(outsider, 3, new SendChat(CryBits.Gameplay.Shared.Chat.ChatChannel.Party, CryBits.Core.Collections.FixedString256.From("let me in").ToString(), string.Empty))));

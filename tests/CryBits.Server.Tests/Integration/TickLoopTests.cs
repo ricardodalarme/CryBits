@@ -340,7 +340,7 @@ public sealed class TickLoopTests
         Assert.True(harness.Host.Observers.TryGetEmitter(session.Id, out GameplayEventEmitter emitter));
 
         var line = ModuleFrames.Event(new CryBits.Gameplay.Shared.Chat.ChatLine(
-            player, CryBits.Gameplay.Shared.Chat.ChatChannel.Local, "hello", harness.CurrentTick));
+            player, CryBits.Gameplay.Shared.Chat.ChatChannel.Local, "hello", harness.CurrentTick, string.Empty, default, string.Empty, string.Empty));
 
         Assert.True(await emitter.EmitModuleAsync(line, TestContext.Current.CancellationToken));
         Assert.True(await emitter.EmitModuleAsync(line, TestContext.Current.CancellationToken));

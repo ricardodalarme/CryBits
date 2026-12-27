@@ -115,6 +115,7 @@ public sealed class InputActionMap
         Pickup = F
         DropItem = Q
         CombatLog = L
+        LinkItem = K
         Spells = B
         Map = N
         Emotes = G, GamepadStickLeft
@@ -155,7 +156,7 @@ public sealed class InputActionMap
     public InputActionMap WithNewDefaults()
     {
         var map = this;
-        foreach (var action in (ReadOnlySpan<InputAction>)[InputAction.TargetAlly, InputAction.TargetClear, InputAction.Emotes, InputAction.Profile])
+        foreach (var action in (ReadOnlySpan<InputAction>)[InputAction.TargetAlly, InputAction.TargetClear, InputAction.Emotes, InputAction.Profile, InputAction.LinkItem])
         {
             if (!map.IsBound(action))
             {

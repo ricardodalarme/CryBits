@@ -316,7 +316,10 @@ public sealed class RpgServer : IServerModule
             static s => s.AddSystem(
                 services => new ChatSystem(
                     Optional<IChatModerationQuery>(services),
-                    Optional<IChatRoutingQuery>(services))),
+                    Optional<IChatRoutingQuery>(services),
+                    Optional<VariableStore>(services),
+                    Optional<PartyRegistry>(services),
+                    Optional<IGameDay>(services))),
             static s => s.AddSystem(
                 services => new CryBits.Gameplay.Server.Chat.EmoteSystem(
                     Optional<VariableStore>(services), Require<PartyRegistry>(services), Optional<IGameDay>(services))),

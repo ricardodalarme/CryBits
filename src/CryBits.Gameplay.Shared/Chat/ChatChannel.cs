@@ -26,4 +26,7 @@ public enum ChatChannel
 
     /// <summary>A server-authored notice. Clients are not allowed to send this channel.</summary>
     System = 5,
+
+    /// <summary>Every player on the sender's map.</summary>
+    Map = 6,
 }

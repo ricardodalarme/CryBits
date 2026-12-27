@@ -489,6 +489,7 @@ public sealed class DefinitionEditorTests
                 ContentType.Of<BankDefinition>(),
                 ContentType.Of<CutsceneDefinition>(),
                 ContentType.Of<EmoteDefinition>(),
+                ContentType.Of<ChatChannelDefinition>(),
                 ContentType.Of<EventDefinition>(),
             ],
             module.Kinds);

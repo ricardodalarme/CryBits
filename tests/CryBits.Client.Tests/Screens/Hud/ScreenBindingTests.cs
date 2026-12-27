@@ -4,7 +4,9 @@ using CryBits.Client.Screens.Hud;
 using CryBits.Client.Session;
 using CryBits.Client.Startup;
 using CryBits.Client.Tests.Replication;
+using CryBits.Client.Chat;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;
@@ -48,6 +50,27 @@ public sealed class ScreenBindingTests
     }
 
     [Fact]
+    public void Chat_lines_are_coloured_tabbed_and_filtered()
+    {
+        ContentSnapshot content = ClientContentFixture.Snapshot();
+        var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
+        var player = new ClientUiLocalPlayer { Key = PlayerKey };
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: PlayerKey);
+        var screens = new ScreenList(
+            HostTestKit.Session(HostTestKit.OnlineOptions()), new ClientRuntime(sync), world, player, () => content);
+        ChatLog log = screens.Context.Log;
+        log.Tab = ChatTab.Game;
+
+        log.Add(ChatTab.Talk, "Bruna: hello", new LookTint(1, 2, 3, 255), []);
+
+        Assert.True(log.IsUnread(ChatTab.Talk));
+        Assert.Empty(log.Text());
+        log.Tab = ChatTab.Talk;
+        Assert.False(log.IsUnread(ChatTab.Talk));
+        Assert.Equal("[Red=1][Green=2][Blue=3]Bruna: hello[/Blue][/Green][/Red]", log.Text());
+    }
+
+    [Fact]
     public void Long_chat_log_shows_only_the_newest_lines_that_fit()
     {
         ContentSnapshot content = ClientContentFixture.Snapshot();
@@ -65,7 +88,7 @@ public sealed class ScreenBindingTests
 
         string shown = screens.Bindings.Values["chat.log"]();
 
-        Assert.Equal("line 5\nline 6\nline 7\nline 8\nline 9\nline 10", shown);
+        Assert.Equal("line 3\nline 4\nline 5\nline 6\nline 7\nline 8\nline 9\nline 10", shown);
     }
 
     [Fact]

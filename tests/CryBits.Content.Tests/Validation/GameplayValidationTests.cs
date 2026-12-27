@@ -1,3 +1,6 @@
+using CryBits.Content.Catalogs;
+using CryBits.Content.Localization;
+using CryBits.Core.Ids;
 using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
 using CryBits.Content.Validation;
@@ -9,6 +12,30 @@ namespace CryBits.Content.Tests.Validation;
 public sealed class GameplayValidationTests
 {
     /// <summary>A starting item with a non-positive amount is reported.</summary>
+    [Fact]
+    public void A_chat_channel_needs_a_command_of_its_own()
+    {
+        var snapshot = ValidationTestData.CreateSnapshot();
+        ChatChannelDefinition Channel(string command) => new()
+        {
+            Id = new ContentId<ChatChannelDefinition>(Guid.NewGuid()),
+            Name = new LocalizationKey("channel." + command),
+            Command = command,
+        };
+        var content = new ContentSnapshot(
+            snapshot.Revision,
+            snapshot.SchemaVersion,
+            snapshot.Definitions.With(new DefinitionCatalog<ChatChannelDefinition>([Channel("g"), Channel("g"), Channel("w")])),
+            snapshot.Maps,
+            snapshot.Assets,
+            snapshot.Rules,
+            snapshot.Localization);
+
+        var report = ContentValidator.Validate(content);
+
+        Assert.Equal(2, report.Diagnostics.Count(d => d.Message.Contains("is already used", StringComparison.Ordinal)));
+    }
+
     [Fact]
     public void Invalid_starting_item_amount_is_reported()
     {

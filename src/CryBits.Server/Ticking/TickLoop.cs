@@ -1,4 +1,5 @@
 using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Server.Maps;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Variables;
@@ -66,11 +67,8 @@ namespace CryBits.Server.Ticking;
 /// with a foreign alias, and one observer's failure never aborts the tick or starves the others.
 /// </para>
 /// <para>
-/// <b>Chat audiences.</b> The fan-out is per zone, so a <c>Global</c> line reaches only the observers of the
-/// zone that emitted it; cross-zone global chat is a W7-I gap. Private, party, and trade lines are addressed:
-/// the emitter delivers a private line to its addressee and the sender's echo, and a party or trade line to
-/// the sender's echo only, because their audience is not carried in the fact yet (W7-I/W7-K own supplying
-/// the party membership and trade participants). A cancelled send is a closing session, not a fan-out fault.
+/// <b>Chat audiences.</b> Lines about a place reach only the observers of the zone that emitted them; the
+/// others are also offered to every other zone (see <see cref="EventRouter"/>).
 /// </para>
 /// </remarks>
 public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickControl, IAsyncDisposable
@@ -87,6 +85,8 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     private readonly SavedStates _states;
     private readonly DeletedCharacters? _deletedCharacters;
     private readonly PartyRegistry? _parties;
+    private readonly OnlinePlayers? _online;
+    private readonly IWorldRuntime _world;
     private readonly UtcGameDay? _gameDay;
     private readonly ServerTickPipeline _pipeline;
     private readonly ServerTickDriver _driver;
@@ -133,6 +133,7 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     /// <param name="game">The game whose components clients are sent.</param>
     /// <param name="tuning">Bounds and policies, or <see langword="null"/> for the defaults.</param>
     /// <param name="deletedCharacters">The characters deleted since the last tick, or <see langword="null"/>.</param>
+    /// <param name="online">Where zones look up players of other zones, or <see langword="null"/>.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>
     /// <exception cref="ArgumentException">The declared zone layout is not usable.</exception>
@@ -164,8 +165,11 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         SavedStates states,
         ServerModel game,
         TickTuning? tuning = null,
-        DeletedCharacters? deletedCharacters = null)
+        DeletedCharacters? deletedCharacters = null,
+        OnlinePlayers? online = null)
     {
+        _online = online;
+        _world = world;
         _deletedCharacters = deletedCharacters;
         _parties = parties;
         _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
@@ -463,6 +467,8 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         _tickSessions.Capture();
         ForgetDeletedCharacters(tick);
 
+        NameOnlinePlayers();
+
         var result = _pipeline.Execute(tick);
         _partyReplication.EmitChanges();
         _partyReplication.UpdateRosters(tick);
@@ -491,6 +497,26 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         _recorder?.EndTick(Directory.Zones, _states);
 
         return result;
+    }
+
+    // Zones look up a whisper's recipient here, as they cannot look into each other.
+    private void NameOnlinePlayers()
+    {
+        if (_online is null)
+        {
+            return;
+        }
+
+        _online.Clear();
+        foreach (var entry in Observers.Values)
+        {
+            if (_world.FindZone(entry.Zone) is { } zone
+                && zone.World.Entities.IsAlive(entry.LocalPlayer)
+                && zone.World.Has<PlayerProfile>(entry.LocalPlayer))
+            {
+                _online.Add(entry.CharacterKey, zone.World.Read<PlayerProfile>(entry.LocalPlayer).Name);
+            }
+        }
     }
 
     private void ForgetDeletedCharacters(Tick tick)

@@ -366,6 +366,8 @@ public static class InterfaceBindingNames
         "bank.items",
         "bank.tab_icon",
         "character.stats",
+        "chat.links",
+        "chat.tabs",
         "client.characters",
         "client.classes",
         "client.looks",

@@ -124,6 +124,9 @@ public enum InputAction : byte
 
     /// <summary>Press to look at the targeted player, or at one's own card.</summary>
     Profile = 39,
+
+    /// <summary>Press to put a link to the item under the pointer in the chat box.</summary>
+    LinkItem = 40,
 }
 
 /// <summary>Stable groupings of <see cref="InputAction"/> values.</summary>
@@ -169,6 +172,7 @@ public static class InputActions
         InputAction.Map,
         InputAction.Emotes,
         InputAction.Profile,
+        InputAction.LinkItem,
     ];
 
     /// <summary>The hotbar bindings in slot order; index zero is <see cref="InputAction.Hotbar1"/>.</summary>

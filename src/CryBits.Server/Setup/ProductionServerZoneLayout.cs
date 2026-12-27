@@ -556,7 +556,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
             custody,
             history,
             moderation,
-            new ServerChatRoutingQuery(parties, trades),
+            new ServerChatRoutingQuery(
+                parties, trades, services?.GetService(typeof(OnlinePlayers)) as OnlinePlayers),
             new GroundItemOptions(groundItemDespawnTicks),
             saveOptions,
             fallback: services,

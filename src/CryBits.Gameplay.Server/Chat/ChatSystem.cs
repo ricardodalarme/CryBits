@@ -1,4 +1,12 @@
 using CryBits.Contracts.Modules;
+using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Server.Formulas;
+using CryBits.Gameplay.Server.Party;
+using CryBits.Gameplay.Server.Variables;
+using CryBits.Gameplay.Shared.Inventory;
+using System.Globalization;
+using System.Text;
+using System.Text.RegularExpressions;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Contracts.Common;
@@ -68,14 +76,38 @@ namespace CryBits.Gameplay.Server.Chat;
 [System(
     Name = "rpg.chat",
     Phase = SystemPhase.Simulation,
-    Reads = [typeof(PlayerProfile), typeof(Position), typeof(VitalPools), typeof(Appearance)],
+    Reads = [typeof(PlayerProfile), typeof(Position), typeof(VitalPools), typeof(Appearance), typeof(InventoryState)],
     RunsAfter = ["rpg.movement", "rpg.combat", "rpg.vitals_regen", "rpg.inventory", "rpg.equipment"],
     Cadence = 1)]
-public sealed class ChatSystem : ISystem
+public sealed partial class ChatSystem : ISystem
 {
     /// <summary>The maximum number of accepted messages one sender may post in one tick.</summary>
     public const int MaxMessagesPerTick = 3;
 
+    /// <summary>How often the same words can be written in a row.</summary>
+    public const int MaxRepeats = 2;
+
+    /// <summary>For how long the same words to the same readers count as a repeat.</summary>
+    public const int RepeatSeconds = 10;
+
+    /// <summary>The most item links one line holds.</summary>
+    public const int MaxLinks = 3;
+
+    private const string OfflineText = "ui.chat.refused.offline";
+    private const string ReadOnlyText = "ui.chat.refused.read_only";
+    private const string ConditionText = "ui.chat.refused.condition";
+    private const string NoPartyText = "ui.chat.refused.no_party";
+    private const string NoTradeText = "ui.chat.refused.no_trade";
+    private const string WebAddressText = "ui.chat.refused.web_address";
+    private const string RepeatText = "ui.chat.refused.repeat";
+    private const string UnknownCommandText = "ui.chat.refused.unknown_command";
+    private const string EmptyWhisperText = "ui.chat.refused.empty_whisper";
+    private const string TooLongText = "ui.chat.refused.too_long";
+
+    private readonly Dictionary<(EntityKey Sender, string Channel, EntityKey To), (string Line, int Times, long Tick)> _last = [];
+    private readonly VariableStore? _variables;
+    private readonly IPartyQuery? _parties;
+    private readonly IGameDay? _day;
     private readonly IChatModerationQuery? _moderation;
     private readonly IChatRoutingQuery? _routing;
     private readonly List<EntityHandle> _acceptedSenders = [];
@@ -83,8 +115,19 @@ public sealed class ChatSystem : ISystem
     /// <summary>Initializes the chat system.</summary>
     /// <param name="moderation">The mute and ban seam, or <see langword="null"/> when none is attached.</param>
     /// <param name="routing">The party and trade audience seam, or <see langword="null"/> until W4-J.</param>
-    public ChatSystem(IChatModerationQuery? moderation = null, IChatRoutingQuery? routing = null)
+    /// <param name="variables">Where waits between lines are kept.</param>
+    /// <param name="parties">The parties, for channel conditions.</param>
+    /// <param name="day">The calendar, for channel conditions.</param>
+    public ChatSystem(
+        IChatModerationQuery? moderation = null,
+        IChatRoutingQuery? routing = null,
+        VariableStore? variables = null,
+        IPartyQuery? parties = null,
+        IGameDay? day = null)
     {
+        _variables = variables;
+        _parties = parties;
+        _day = day;
         _moderation = moderation;
         _routing = routing;
     }
@@ -139,32 +182,302 @@ public sealed class ChatSystem : ISystem
                 continue;
             }
 
-            if (!TrySanitize(FixedString256.From(command.Command.Message), out var message))
+            if (!TrySanitize(FixedString256.From(command.Command.Message), out var typed))
             {
                 Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidMessage);
                 continue;
             }
 
-            if (!TryValidateAudience(world, sender, command, out var resolvedTarget, out reason))
-            {
-                Reject(context, command.Actor, command.Sequence, reason);
-                continue;
-            }
+            var line = typed.ToString() ?? string.Empty;
 
             // "/sit" starts the sender's own animation instead of saying it; the emote system plays it.
-            if (Emotes.Named(context.Content, world, command.Actor, message.ToString()) is not null)
+            if (Emotes.Named(context.Content, world, command.Actor, line) is not null)
             {
                 continue;
             }
 
-            var target = command.Command.Channel == ChatChannel.Private
-                ? world.Entities.Key(resolvedTarget)
-                : EntityKey.Empty;
-
-            context.Events?.Emit(
-                new ChatMessageEvent(command.Actor, command.Command.Channel, message, context.Tick.Tick, target));
-            _acceptedSenders.Add(command.Actor);
+            if (Say(context, command, sender, line))
+            {
+                _acceptedSenders.Add(command.Actor);
+            }
         }
+    }
+
+    // Finds the channel, checks its rules and tells whoever hears it. Refusals are told to the writer.
+    private bool Say(in SystemContext context, in PlayerCommand<SendChat> command, EntityKey sender, string line)
+    {
+        var world = context.World;
+        var actor = command.Actor;
+        ChatChannelDefinition? channel = null;
+        var kind = command.Command.Channel;
+        var recipient = EntityKey.Empty;
+        var recipientName = default(FixedString64);
+
+        // A mistyped command is told to its writer, so that no secret is said aloud.
+        if (kind == ChatChannel.Local && line.StartsWith('/'))
+        {
+            SlashLine.TryRead(line, out var word, out var rest);
+            if (word is "w" or "whisper")
+            {
+                if (!TryTakeName(world, rest, out recipient, out recipientName, out line))
+                {
+                    var noWords = rest.Length == 0 || TryFind(world, rest, out _, out _);
+                    return Refuse(context, command, noWords ? EmptyWhisperText : OfflineText);
+                }
+
+                kind = ChatChannel.Private;
+            }
+            else if (ChatChannelDefinition.Of(context.Content).FirstOrDefault(c => c.Command == word) is { } named)
+            {
+                channel = named;
+                line = rest;
+            }
+            else
+            {
+                return Refuse(context, command, UnknownCommandText);
+            }
+        }
+        else if (kind == ChatChannel.Private)
+        {
+            if (!TryFind(world, command.Command.TargetName ?? string.Empty, out recipient, out recipientName))
+            {
+                return Refuse(context, command, OfflineText);
+            }
+        }
+
+        if (kind != ChatChannel.Private)
+        {
+            // A command names the channel; otherwise the audience asked for picks the first such channel.
+            channel ??= kind == ChatChannel.Local
+                ? ChatChannelDefinition.Default(context.Content)
+                : ChatChannelDefinition.Of(context.Content).FirstOrDefault(c => KindOf(c.Range) == kind);
+            if (channel is null || channel.ReadOnly)
+            {
+                return Refuse(context, command, ReadOnlyText);
+            }
+
+            kind = KindOf(channel.Range);
+        }
+
+        line = line.Trim();
+        if (line.Length == 0)
+        {
+            Reject(context, actor, command.Sequence, CommandRejectionReason.InvalidMessage);
+            return false;
+        }
+
+        if (channel is not null && !channel.Conditions.IsEmpty)
+        {
+            var conditions = new ConditionContext(
+                world, context.Content, actor, variables: _variables, parties: _parties, tick: context.Tick, day: _day);
+            if (!ConditionEvaluator.EvaluateAll(in conditions, channel.Conditions).Passed)
+            {
+                return Refuse(context, command, ConditionText);
+            }
+        }
+
+        if (kind is ChatChannel.Party or ChatChannel.Trade && _routing is not null && !_routing.CanRoute(sender, kind))
+        {
+            return Refuse(context, command, kind == ChatChannel.Party ? NoPartyText : NoTradeText);
+        }
+
+        if (channel?.AllowWebAddresses != true && HasWebAddress(line))
+        {
+            return Refuse(context, command, WebAddressText);
+        }
+
+        var now = (long)context.Tick.Tick.Value;
+        var waitKey = channel is { WaitSeconds: > 0 } ? "rpg.chat.wait." + channel.Command : null;
+        var wait = (long)(channel?.WaitSeconds ?? 0) * context.Tick.Rate.Hertz;
+        if (waitKey is not null && _variables is not null)
+        {
+            // Ticks start again with the server, so a time further off than the wait is from before.
+            var ready = _variables.GetCharacterNumber(sender, waitKey);
+            if (ready > now && ready - now <= wait)
+            {
+                Reject(context, actor, command.Sequence, CommandRejectionReason.OnCooldown);
+                return false;
+            }
+        }
+
+        var linked = WithLinks(world, actor, Calmed(line));
+        if (Encoding.UTF8.GetByteCount(linked) > FixedString256.Capacity)
+        {
+            // Cutting it would leave half a link on every screen.
+            return Refuse(context, command, TooLongText);
+        }
+
+        if (IsRepeat((sender, channel?.Command ?? string.Empty, recipient), line, now, context.Tick.Rate.Hertz))
+        {
+            return Refuse(context, command, RepeatText);
+        }
+
+        line = linked;
+        var message = FixedString256.From(line);
+        if (waitKey is not null)
+        {
+            _variables?.SetNumber(VariableScope.Character, sender.Value, waitKey, now + wait);
+        }
+
+        var name = world.Read<PlayerProfile>(actor).Name;
+        var fact = new ChatMessageEvent(
+            actor,
+            kind,
+            message,
+            context.Tick.Tick,
+            recipient,
+            FixedString64.From(channel?.Command ?? string.Empty),
+            sender,
+            name,
+            recipientName);
+
+        if (kind is ChatChannel.Party or ChatChannel.Trade && _routing is not null)
+        {
+            Span<EntityKey> members = stackalloc EntityKey[PartyRegistry.MaxMembers];
+            var count = _routing.Audience(sender, kind, members);
+            if (count > 0)
+            {
+                for (var index = 0; index < count; index++)
+                {
+                    context.Events?.Emit(fact with { Target = members[index] });
+                }
+
+                return true;
+            }
+        }
+
+        context.Events?.Emit(fact);
+        return true;
+    }
+
+    private static ChatChannel KindOf(ChatRange range) => range switch
+    {
+        ChatRange.Map => ChatChannel.Map,
+        ChatRange.Server => ChatChannel.Global,
+        ChatRange.Party => ChatChannel.Party,
+        ChatRange.Trade => ChatChannel.Trade,
+        _ => ChatChannel.Local,
+    };
+
+    // A name can have spaces, so the longest start of the line that names a player wins.
+    private bool TryTakeName(
+        World world, string rest, out EntityKey player, out FixedString64 name, out string message)
+    {
+        for (var end = rest.LastIndexOf(' '); end > 0; end = rest.LastIndexOf(' ', end - 1))
+        {
+            if (TryFind(world, rest[..end], out player, out name))
+            {
+                message = rest[(end + 1)..];
+                return true;
+            }
+        }
+
+        player = EntityKey.Empty;
+        name = default;
+        message = string.Empty;
+        return false;
+    }
+
+    private bool TryFind(World world, string typed, out EntityKey player, out FixedString64 name)
+    {
+        if (typed.Length > 0)
+        {
+            foreach (var candidate in world.Query<PlayerProfile>())
+            {
+                var profile = world.Read<PlayerProfile>(candidate);
+                if (string.Equals(profile.Name.ToString(), typed, StringComparison.OrdinalIgnoreCase))
+                {
+                    player = world.Entities.Key(candidate);
+                    name = profile.Name;
+                    return true;
+                }
+            }
+
+            if (_routing is not null && _routing.TryFindPlayer(typed, out player, out name))
+            {
+                return true;
+            }
+        }
+
+        player = EntityKey.Empty;
+        name = default;
+        return false;
+    }
+
+    // Turns "{bag:3}" into a link to what the writer really holds there; a link cannot be typed by hand.
+    private static string WithLinks(World world, EntityHandle actor, string line)
+    {
+        line = line.Replace(ChatText.ItemPrefix, "{item ", StringComparison.Ordinal);
+        var links = 0;
+        for (var at = line.IndexOf(ChatText.BagPrefix, StringComparison.Ordinal);
+            at >= 0 && links < MaxLinks;
+            at = line.IndexOf(ChatText.BagPrefix, at + 1, StringComparison.Ordinal))
+        {
+            var start = at + ChatText.BagPrefix.Length;
+            var end = line.IndexOf('}', start);
+            if (end < 0
+                || !int.TryParse(line.AsSpan(start, end - start), NumberStyles.None, CultureInfo.InvariantCulture, out var slot)
+                || slot >= InventoryState.Capacity
+                || !world.Has<InventoryState>(actor))
+            {
+                continue;
+            }
+
+            var stack = world.Read<InventoryState>(actor).GetSlot(slot);
+            if (!stack.IsEmpty)
+            {
+                line = string.Concat(line.AsSpan(0, at), ChatText.ItemLink(stack.Item.Value), line.AsSpan(end + 1));
+                links++;
+            }
+        }
+
+        return line;
+    }
+
+    private static bool HasWebAddress(string line) =>
+        line.Contains("://", StringComparison.Ordinal) || WebAddress().IsMatch(line);
+
+    // "www." or a name with a common ending, such as "spam.example/buy".
+    [GeneratedRegex(
+        @"www\.|[a-z0-9-]\.(com|net|org|io|gg|br|co|tv|xyz|info|biz|ru|cn|uk|app|dev|site|online|shop|top|link|ly|club|store|example|invalid|test)(?![a-z0-9-])",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex WebAddress();
+
+    // A shout in capital letters is said in small ones.
+    private static string Calmed(string line)
+    {
+        var upper = line.Count(char.IsUpper);
+        var lower = line.Count(char.IsLower);
+        return upper >= 8 && upper > 3 * lower ? line.ToLowerInvariant() : line;
+    }
+
+    // The same words to the same readers more than twice in a row, shortly after each other, are refused.
+    // Kept by the zone only, so it is never saved.
+    private bool IsRepeat((EntityKey, string, EntityKey) to, string line, long now, int hertz)
+    {
+        var times = _last.TryGetValue(to, out var last)
+            && now - last.Tick < (long)RepeatSeconds * hertz
+            && string.Equals(last.Line, line, StringComparison.OrdinalIgnoreCase)
+                ? last.Times + 1
+                : 1;
+        if (times > MaxRepeats)
+        {
+            return true;
+        }
+
+        _last[to] = (line, times, now);
+        return false;
+    }
+
+    private static bool Refuse(in SystemContext context, in PlayerCommand<SendChat> command, string textKey)
+    {
+        context.Events?.Emit(new CommandRejectedEvent(
+            command.Actor,
+            command.Sequence,
+            CommandRejectionReason.Custom,
+            context.Tick.Tick,
+            RefusalText.From(textKey)));
+        return false;
     }
 
     private static bool IsGameCommand(in SystemContext context, in FixedString256 message) =>
@@ -210,69 +523,6 @@ public sealed class ChatSystem : ISystem
         }
 
         return true;
-    }
-
-    /// <summary>Validates the channel-specific audience rules and resolves a private recipient.</summary>
-    /// <param name="world">The zone world.</param>
-    /// <param name="sender">The durable identity of the sender.</param>
-    /// <param name="command">The request being validated.</param>
-    /// <param name="recipient">
-    /// The zone-local handle of the private recipient, or <see cref="EntityHandle.None"/> for every other
-    /// channel.
-    /// </param>
-    /// <param name="reason">The rejection reason when the audience is invalid.</param>
-    /// <returns><see langword="true"/> when the channel-specific audience is acceptable.</returns>
-    private bool TryValidateAudience(
-        World world,
-        EntityKey sender,
-        in PlayerCommand<SendChat> command,
-        out EntityHandle recipient,
-        out CommandRejectionReason reason)
-    {
-        recipient = EntityHandle.None;
-        reason = CommandRejectionReason.InvalidState;
-
-        switch (command.Command.Channel)
-        {
-            case ChatChannel.Private:
-                if (FixedString64.From(command.Command.TargetName).IsEmpty
-                    || !TryResolvePlayer(world, FixedString64.From(command.Command.TargetName), out recipient))
-                {
-                    reason = CommandRejectionReason.UnknownTarget;
-                    return false;
-                }
-
-                return true;
-
-            case ChatChannel.Party:
-            case ChatChannel.Trade:
-                if (_routing is not null && !_routing.CanRoute(sender, command.Command.Channel))
-                {
-                    reason = CommandRejectionReason.Unauthorized;
-                    return false;
-                }
-
-                return true;
-
-            default:
-                return true;
-        }
-    }
-
-    /// <summary>Finds the live player whose durable name matches the command target.</summary>
-    private static bool TryResolvePlayer(World world, FixedString64 name, out EntityHandle handle)
-    {
-        foreach (var candidate in world.Query<PlayerProfile>())
-        {
-            if (world.Read<PlayerProfile>(candidate).Name.Equals(name))
-            {
-                handle = candidate;
-                return true;
-            }
-        }
-
-        handle = EntityHandle.None;
-        return false;
     }
 
     /// <summary>

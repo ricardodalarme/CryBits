@@ -1,4 +1,7 @@
+using CryBits.Client.Chat;
+using CryBits.Client.Screens.Shared;
 using CryBits.Client.Combat;
+using CryBits.Client.Inventory;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Core.Ids;
@@ -22,34 +25,42 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
 {
     private CombatState Combat => Context.Game.Combat;
     private bool _inDanger;
+    private GameSession? _typing;
     private int? _minute;
 
+    private ChatInput Input => Context.Shared(static context => new ChatInput(context));
+
     /// <summary>Sends a chat line.</summary>
-    public void Say(string text) => Context.Requests.Send(() => Context.Session.Commands.SendChatAsync(text));
+    public void Say(string text) => Input.Say(text);
 
     /// <inheritdoc />
     public override bool ReadCapturedKeys(ScreenKeys keys)
     {
         TextBox chat = keys.Ui.TextBox("ChatBox");
+        // The box outlives the character: what was left unsent in it is not the next one's.
+        if (_typing != Context.Game)
+        {
+            _typing = Context.Game;
+            chat.Text = string.Empty;
+            chat.IsFocused = false;
+        }
+
         if (chat.IsFocused)
         {
-            if (keys.Pressed(Keys.Enter) || keys.Pressed(Keys.Escape))
-            {
-                if (keys.Pressed(Keys.Enter) && !string.IsNullOrWhiteSpace(chat.Text))
-                {
-                    Say(chat.Text);
-                }
-
-                chat.Text = string.Empty;
-                chat.IsFocused = false;
-            }
-
+            Input.Read(keys, chat);
             return true;
         }
 
         if (keys.WasPressed(InputAction.Chat) || keys.Pressed(Keys.Enter))
         {
-            chat.IsFocused = true;
+            Input.Open(chat);
+            return true;
+        }
+
+        // A link asked for from the bag: the box opens with it.
+        if (Input.Pending)
+        {
+            Input.Open(chat);
             return true;
         }
 
@@ -62,29 +73,8 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
         var self = Context.Player.Key;
         switch (raised)
         {
-            case ChatRaised when raised.Channel == ChatChannel.System:
-                Context.Log.Add(raised.Message ?? string.Empty);
-                // A boss refusing its loot would be missed among the hits.
-                if (IsBoss(raised.Subject))
-                {
-                    Context.Log.Announce(raised.Message ?? string.Empty);
-                }
-
-                break;
             case ChatRaised:
-                Context.Log.Add(raised.Subject == self
-                    ? Context.Texts.Format("ui.chat.you", "You: {0}", raised.Message ?? string.Empty)
-                    : Context.Texts.Format(
-                        "ui.chat.other",
-                        "{0}: {1}",
-                        Context.Names.Of(raised.Subject),
-                        raised.Message ?? string.Empty));
-                // What a boss shouts is a warning, so it is not left to scroll away with the hits.
-                if (IsBoss(raised.Subject))
-                {
-                    Context.Log.Announce(raised.Message ?? string.Empty);
-                }
-
+                Heard(raised);
                 break;
             case DamageRaised when (HitOutcome)raised.Detail != HitOutcome.Heal:
                 var plain = (HitOutcome)raised.Detail is HitOutcome.Normal or HitOutcome.Critical;
@@ -109,6 +99,54 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
                 Context.Log.Add(Context.Texts.Local("ui.chat.defeated", "You were defeated."));
                 Context.Log.Announce(DeathNotice(), 6);
                 break;
+        }
+    }
+
+    private void Heard(in ClientEvent raised)
+    {
+        var message = ChatFormat.Words(
+            Context, raised.Message ?? string.Empty, filtered: raised.Channel != ChatChannel.System);
+        if (raised.Channel == ChatChannel.System)
+        {
+            Context.Log.Add(message);
+        }
+        else
+        {
+            var mine = raised.Subject == Context.Player.Key;
+            var channel = ChatFormat.Channel(Context, raised);
+            var line = ChatFormat.Line(Context, raised, channel, message, mine);
+            var tab = raised.Channel == ChatChannel.Private ? ChatTab.Private : ChatTab.Talk;
+            Context.Log.Add(
+                tab,
+                line,
+                raised.Channel == ChatChannel.Private ? ChatFormat.PrivateColor : channel?.Color ?? LookTint.White,
+                [.. ChatText.Parts(raised.Message ?? string.Empty).Select(static part => part.Item).Where(static item => item != Guid.Empty)]);
+            if (raised.Channel == ChatChannel.Private)
+            {
+                var chat = Context.Game.Chat;
+                if (mine)
+                {
+                    chat.Partner = raised.ToName;
+                }
+                else
+                {
+                    chat.LastWhisperer = raised.FromName;
+                    // Another player writing does not take the conversation over.
+                    chat.Partner = chat.Partner.Length > 0 ? chat.Partner : raised.FromName;
+                }
+            }
+
+            if (!mine && Context.Player.Name.Length > 0
+                && message.Contains(Context.Player.Name, StringComparison.OrdinalIgnoreCase))
+            {
+                Context.Log.Announce(Context.Texts.Format("ui.chat.named", "{0} mentioned you", raised.FromName));
+            }
+        }
+
+        // What a boss shouts or refuses is a warning, so it is not left to scroll away with the hits.
+        if (IsBoss(raised.Subject))
+        {
+            Context.Log.Announce(message);
         }
     }
 
@@ -225,6 +263,8 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
         b.Percents["player.health_percent"] = () => Context.Self is { } p ? Percent(p.Vitals.Hp, p.Vitals.MaxHp) : 0;
         b.Percents["player.mana_percent"] = () => Context.Self is { } p ? Percent(p.Vitals.Mp, p.Vitals.MaxMp) : 0;
         b.Values["chat.log"] = Context.Log.Text;
+        b.Lists["chat.tabs"] = TabRows;
+        b.Lists["chat.links"] = LinkRows;
 
         b.Values["map.name"] = MapName;
         b.Values["game.hint"] = () => string.Empty;
@@ -239,6 +279,32 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
         b.Values["player.combat_seconds"] = () => Combat.SecondsLeft is > 0 and var left
             ? Context.Texts.Format("ui.fight.in_combat", "In combat ({0}s)", left)
             : _inDanger ? Context.Texts.Local("ui.fight.danger_zone", "Danger zone") : string.Empty;
+    }
+
+    private IReadOnlyList<ListEntry> TabRows() =>
+    [
+        .. Enum.GetValues<ChatTab>().Select(tab => new ListEntry(
+            // The mark is a sign, not a colour.
+            (Context.Log.Tab == tab ? ">" : Context.Log.IsUnread(tab) ? "*" : string.Empty)
+                + Context.Texts.Local("ui.chat.tab." + tab.ToString().ToLowerInvariant(), tab.ToString()),
+            () => Context.Log.Tab = tab)),
+    ];
+
+    private IReadOnlyList<ListEntry> LinkRows()
+    {
+        var rows = new List<ListEntry>();
+        foreach (var id in Context.Log.Linked().Take(3))
+        {
+            if (Context.Content.Definitions.Items.TryGet(new ContentId<ItemDefinition>(id), out var item))
+            {
+                rows.Add(new ListEntry(
+                    Context.Texts.Text(item.Name),
+                    static () => { },
+                    Hint: ItemText.Describe(Context, item, string.Empty).TrimEnd()));
+            }
+        }
+
+        return rows;
     }
 
     private static double Percent(long value, long maximum) =>

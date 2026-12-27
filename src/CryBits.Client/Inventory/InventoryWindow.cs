@@ -1,3 +1,5 @@
+using CryBits.Client.Chat;
+using CryBits.Client.Screens.Shared;
 using CryBits.Client.Events;
 using CryBits.Client.Screens;
 using CryBits.Client.Shops;
@@ -78,6 +80,11 @@ public sealed class InventoryWindow : ClientWindow
             && keys.Ui.SelectedCell >= 0)
         {
             DropItem(keys.Ui.SelectedCell);
+        }
+
+        if (keys.WasPressed(InputAction.LinkItem) && keys.Ui.ChosenCell(InventoryGrid) is >= 0 and var linked)
+        {
+            Context.Shared(static context => new ChatInput(context)).Link(linked);
         }
     }
 

@@ -2,6 +2,7 @@ using CryBits.Content.Definitions;
 using CryBits.Contracts.Movement;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
+using CryBits.Gameplay.Shared.Chat;
 using CryBits.Gameplay.Shared.Effects;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Errors;
@@ -140,12 +141,41 @@ public sealed class EventRouter : IEventFanOutStep, ICommandRejectionSink, IProt
             }
         }
 
+        TellOtherZones(plan.Zone.Id, batch, tick);
+
         // A synchronous failure of any observer — a throwing send or a faulted ValueTask — is picked up here,
         // so it marks the tick that produced the fact. A failure that surfaced while that tick was running is
         // reported by this drain; one that completes later is reported by the next one.
         faulted |= _sends.TakeFault();
 
         return new EventFanOutResult(consumed, dropped, faulted);
+    }
+
+    // Chat that is not about a place reaches players of other zones too. A handle means nothing there.
+    private void TellOtherZones(ZoneId zone, TickEventAccumulator batch, Tick tick)
+    {
+        var lines = batch.Read<ChatMessageEvent>();
+        if (lines.IsEmpty)
+        {
+            return;
+        }
+
+        foreach (var entry in _observers.Values)
+        {
+            if (entry.Zone == zone)
+            {
+                continue;
+            }
+
+            foreach (ref readonly var line in lines)
+            {
+                if (line.CrossesZones)
+                {
+                    var away = line with { Sender = EntityHandle.None };
+                    Offer(entry, in away, tick);
+                }
+            }
+        }
     }
 
     // A door to another zone raises no event of the simulation, so the host shows who came through it.

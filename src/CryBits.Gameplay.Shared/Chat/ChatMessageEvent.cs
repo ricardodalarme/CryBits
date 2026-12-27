@@ -20,14 +20,33 @@ namespace CryBits.Gameplay.Shared.Chat;
 /// <param name="Channel">The channel the message was sent on.</param>
 /// <param name="Message">The accepted message text.</param>
 /// <param name="Tick">The tick at which the message was sent.</param>
-/// <param name="Target">The durable identity of a private message's recipient, otherwise empty.</param>
+/// <param name="Target">
+/// The one player this fact is for: a private message's recipient, a party or trade member, or who a notice is
+/// about. Otherwise empty.
+/// </param>
+/// <param name="Command">The command word of the channel written to, or empty.</param>
+/// <param name="From">The durable identity of the writer, or empty for the server and characters.</param>
+/// <param name="FromName">The writer's name, for readers who do not see them.</param>
+/// <param name="ToName">The recipient's name of a private message.</param>
 public readonly record struct ChatMessageEvent(
     EntityHandle Sender,
     ChatChannel Channel,
     FixedString256 Message,
     Tick Tick,
-    EntityKey Target = default)
+    EntityKey Target = default,
+    FixedString64 Command = default,
+    EntityKey From = default,
+    FixedString64 FromName = default,
+    FixedString64 ToName = default)
 {
     /// <summary>Returns <see langword="true"/> when the fact addresses one specific recipient.</summary>
     public bool HasTarget => !Target.IsEmpty;
+
+    /// <summary>
+    /// Whether the line also reaches players in other zones: every channel that is not about a place. A host
+    /// offers such a fact to them with no <see cref="Sender"/>.
+    /// </summary>
+    public bool CrossesZones =>
+        Channel is ChatChannel.Global or ChatChannel.Party or ChatChannel.Trade or ChatChannel.Private
+        || (Channel == ChatChannel.System && HasTarget);
 }

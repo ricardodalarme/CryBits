@@ -45,6 +45,15 @@ public abstract record ClientEvent
     /// <summary>The chat channel, for chat events.</summary>
     public ChatChannel Channel { get; init; }
 
+    /// <summary>The command word of a chat line's channel, or empty.</summary>
+    public string Command { get; init; } = string.Empty;
+
+    /// <summary>The name of a chat line's writer as the server has it.</summary>
+    public string FromName { get; init; } = string.Empty;
+
+    /// <summary>The name of a private line's recipient.</summary>
+    public string ToName { get; init; } = string.Empty;
+
     /// <summary>The item involved, for shop events.</summary>
     public ContentId<ItemDefinition> Item { get; init; }
 

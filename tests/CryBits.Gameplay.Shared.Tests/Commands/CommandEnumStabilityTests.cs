@@ -9,7 +9,7 @@ namespace CryBits.Gameplay.Shared.Tests.Commands;
 /// </summary>
 public sealed class CommandEnumStabilityTests
 {
-    /// <summary><see cref="ChatChannel"/> keeps its six audiences with the local audience at zero.</summary>
+    /// <summary><see cref="ChatChannel"/> keeps its audiences with the local audience at zero.</summary>
     [Fact]
     public void Chat_channel_values_are_stable()
     {
@@ -19,7 +19,8 @@ public sealed class CommandEnumStabilityTests
         Assert.Equal(3, (int)ChatChannel.Trade);
         Assert.Equal(4, (int)ChatChannel.Private);
         Assert.Equal(5, (int)ChatChannel.System);
-        Assert.Equal(6, Enum.GetValues<ChatChannel>().Length);
+        Assert.Equal(6, (int)ChatChannel.Map);
+        Assert.Equal(7, Enum.GetValues<ChatChannel>().Length);
     }
 
     /// <summary><see cref="CommandRejectionReason"/> is append-only: existing values never move.</summary>

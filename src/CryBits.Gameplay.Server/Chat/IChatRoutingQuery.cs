@@ -1,5 +1,6 @@
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Contracts.Common;
+using CryBits.Core.Collections;
 using CryBits.Core.Ids;
 
 namespace CryBits.Gameplay.Server.Chat;
@@ -36,4 +37,22 @@ public interface IChatRoutingQuery
     /// </param>
     /// <returns><see langword="true"/> when the sender belongs to the addressed audience.</returns>
     bool CanRoute(EntityKey sender, ChatChannel channel);
+
+    /// <summary>Fills in everyone who hears a line of a group channel, the sender included.</summary>
+    /// <param name="sender">The durable identity of the sender.</param>
+    /// <param name="channel">A group channel, such as <see cref="ChatChannel.Party"/>.</param>
+    /// <param name="members">Room for the members.</param>
+    /// <returns>How many were filled in; zero when the group is not known.</returns>
+    int Audience(EntityKey sender, ChatChannel channel, Span<EntityKey> members) => 0;
+
+    /// <summary>Finds a player of the whole server by name, however it is capitalised.</summary>
+    /// <param name="name">What was typed.</param>
+    /// <param name="player">The player.</param>
+    /// <param name="exactName">The name as the player has it.</param>
+    bool TryFindPlayer(string name, out EntityKey player, out FixedString64 exactName)
+    {
+        player = EntityKey.Empty;
+        exactName = default;
+        return false;
+    }
 }

@@ -159,9 +159,9 @@ public sealed class EventFanOutTests
         Assert.Empty(ChatEvents(carolSession));
     }
 
-    /// <summary>A global line is fanned out only inside the zone that emitted it.</summary>
+    /// <summary>A global line also reaches the players of other zones.</summary>
     [Fact]
-    public async Task A_global_line_stays_inside_the_emitting_zone()
+    public async Task A_global_line_reaches_every_zone()
     {
         using var harness = new RuntimeHarness(systems: [new ChatFactProbeSystem()], withSecondZone: true);
 
@@ -182,11 +182,11 @@ public sealed class EventFanOutTests
         Assert.Equal(1, result.EventsConsumed);
         Assert.False(result.FanOutFaulted);
 
-        // Cross-zone global chat is a W7-I gap: the contract wording is broader than the fan-out, which is
-        // per zone. The observer in the other zone must not receive the line.
         var delivered = Assert.Single(ChatEvents(aliceSession));
         Assert.Equal("hello server", delivered.Message);
-        Assert.Empty(ChatEvents(bobSession));
+        var away = Assert.Single(ChatEvents(bobSession));
+        Assert.Equal("hello server", away.Message);
+        Assert.True(away.Sender.IsNone);
     }
 
     /// <summary>Dialogue facts reach only the player they name, never another observer.</summary>

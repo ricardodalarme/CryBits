@@ -1808,7 +1808,7 @@
           "Name": "ChatLog.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -44.0
+          "ValueAsFloat": -66.0
         },
         {
           "Name": "ChatLog.XUnits",
@@ -1844,7 +1844,7 @@
           "Name": "ChatLog.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 96.0
+          "ValueAsFloat": 132.0
         },
         {
           "Name": "ChatLog.HeightUnits",
@@ -1856,7 +1856,7 @@
           "Name": "ChatLog.MaxNumberOfLines",
           "Type": "int",
           "SetsValue": true,
-          "ValueAsInt": 6
+          "ValueAsInt": 8
         },
         {
           "Name": "Chat.ClipsChildren",
@@ -3356,25 +3356,25 @@
           "Name": "Chat.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 260.0
+          "ValueAsFloat": 270.0
         },
         {
           "Name": "Chat.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 150.0
+          "ValueAsFloat": 230.0
         },
         {
           "Name": "ChatLog.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 240.0
+          "ValueAsFloat": 250.0
         },
         {
           "Name": "ChatBox.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 240.0
+          "ValueAsFloat": 250.0
         },
         {
           "Name": "Help.Text",
@@ -17459,6 +17459,174 @@
           "ValueAsInt": 0
         },
         {
+          "Name": "ChatLinks.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Chat"
+        },
+        {
+          "Name": "ChatLinks.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "ChatLinks.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -40.0
+        },
+        {
+          "Name": "ChatLinks.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ChatLinks.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ChatLinks.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "ChatLinks.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "ChatLinks.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 250.0
+        },
+        {
+          "Name": "ChatLinks.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ChatLinks.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 22.0
+        },
+        {
+          "Name": "ChatLinks.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ChatLinks.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "ChatLinks.StackSpacing",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 4.0
+        },
+        {
+          "Name": "ChatLinks.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "chat.links"
+        },
+        {
+          "Name": "ChatTabs.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "Chat"
+        },
+        {
+          "Name": "ChatTabs.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 2.0
+        },
+        {
+          "Name": "ChatTabs.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -202.0
+        },
+        {
+          "Name": "ChatTabs.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ChatTabs.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ChatTabs.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "ChatTabs.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "ChatTabs.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 266.0
+        },
+        {
+          "Name": "ChatTabs.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ChatTabs.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 22.0
+        },
+        {
+          "Name": "ChatTabs.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "ChatTabs.ChildrenLayout",
+          "Type": "ChildrenLayout",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "ChatTabs.StackSpacing",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 4.0
+        },
+        {
+          "Name": "ChatTabs.ListName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "chat.tabs"
+        },
+        {
           "Name": "EmoteWindow.X",
           "Type": "float",
           "SetsValue": true,
@@ -19259,6 +19427,14 @@
     {
       "Name": "ChatBox",
       "BaseType": "Controls/TextBox"
+    },
+    {
+      "Name": "ChatTabs",
+      "BaseType": "Container"
+    },
+    {
+      "Name": "ChatLinks",
+      "BaseType": "Container"
     },
     {
       "Name": "HotbarWindow",

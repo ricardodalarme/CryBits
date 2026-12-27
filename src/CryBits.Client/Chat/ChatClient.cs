@@ -9,6 +9,14 @@ public sealed class ChatClient : IClientModule
 {
     /// <inheritdoc />
     public void Configure(ClientBuilder client) => client
-        .HandleEvent<ChatLine>(static (line, events) => events.Publish(ClientEvent.Chat(
-            (ulong)line.Tick.Value, events.KeyOf(line.Sender), line.Channel, line.Message)));
+        .HandleEvent<ChatLine>(static (line, events) => events.Publish(new ChatRaised
+        {
+            ServerTick = (ulong)line.Tick.Value,
+            Subject = line.From.IsEmpty ? events.KeyOf(line.Sender) : line.From,
+            Channel = line.Channel,
+            Message = line.Message,
+            Command = line.Command,
+            FromName = line.FromName,
+            ToName = line.ToName,
+        }));
 }

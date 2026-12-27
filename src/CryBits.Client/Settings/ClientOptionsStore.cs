@@ -98,6 +98,7 @@ public sealed class ClientOptionsStore
         text.Append("ambient = ").AppendLine(normalized.AmbientVolume.ToString("R", CultureInfo.InvariantCulture));
         text.Append("reduce_flashing = ").AppendLine(normalized.ReduceFlashing ? "true" : "false");
         text.Append("less_weather = ").AppendLine(normalized.LessWeather ? "true" : "false");
+        text.Append("unfiltered_chat = ").AppendLine(normalized.UnfilteredChat ? "true" : "false");
         text.Append("less_effects = ").AppendLine(normalized.LessEffects ? "true" : "false");
         text.Append("no_screen_shake = ").AppendLine(normalized.NoScreenShake ? "true" : "false");
         text.Append("hide_small_numbers = ").AppendLine(normalized.HideSmallNumbers ? "true" : "false");
@@ -134,6 +135,7 @@ public sealed class ClientOptionsStore
         bool reduceFlashing = false;
         bool lessWeather = false;
         bool lessEffects = false;
+        bool unfiltered = false;
         bool noScreenShake = false;
         bool hideSmallNumbers = false;
         int interfaceScale = Display.MinimumInterfaceScale;
@@ -208,6 +210,9 @@ public sealed class ClientOptionsStore
                 case "less_weather":
                     lessWeather = bool.TryParse(value, out bool parsedLess) ? parsedLess : lessWeather;
                     break;
+                case "unfiltered_chat":
+                    unfiltered = bool.TryParse(value, out bool parsedUnfiltered) ? parsedUnfiltered : unfiltered;
+                    break;
                 case "less_effects":
                     lessEffects = bool.TryParse(value, out bool parsedEffects) ? parsedEffects : lessEffects;
                     break;
@@ -257,6 +262,7 @@ public sealed class ClientOptionsStore
             ReduceFlashing = reduceFlashing,
             LessWeather = lessWeather,
             LessEffects = lessEffects,
+            UnfilteredChat = unfiltered,
             NoScreenShake = noScreenShake,
             HideSmallNumbers = hideSmallNumbers,
             InterfaceScale = interfaceScale,

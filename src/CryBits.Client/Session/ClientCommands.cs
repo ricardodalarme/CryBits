@@ -122,10 +122,20 @@ public sealed class ClientCommands : ICommandSink
         }
     }
 
-    /// <summary>Sends a chat line to nearby players.</summary>
-    public async Task<ClientCommandResult> SendChatAsync(
+    /// <summary>Sends a chat line to nearby players, or one that starts with a command.</summary>
+    public Task<ClientCommandResult> SendChatAsync(string message, CancellationToken cancellationToken = default) =>
+        SendLineAsync(CryBits.Gameplay.Shared.Chat.ChatChannel.Local, string.Empty, message, cancellationToken);
+
+    /// <summary>Sends a private line to one player.</summary>
+    public Task<ClientCommandResult> SendWhisperAsync(
+        string to, string message, CancellationToken cancellationToken = default) =>
+        SendLineAsync(CryBits.Gameplay.Shared.Chat.ChatChannel.Private, to, message, cancellationToken);
+
+    private async Task<ClientCommandResult> SendLineAsync(
+        CryBits.Gameplay.Shared.Chat.ChatChannel channel,
+        string to,
         string message,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken)
     {
         if (!_session.CanSendCommands || _link.Connection is null)
         {
@@ -144,7 +154,7 @@ public sealed class ClientCommands : ICommandSink
         }
 
         return await SendModuleCommandAsync(
-            new SendChat(CryBits.Gameplay.Shared.Chat.ChatChannel.Local, message, string.Empty),
+            new SendChat(channel, message, to),
             cancellationToken).ConfigureAwait(false);
     }
 

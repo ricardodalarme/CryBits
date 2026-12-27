@@ -68,6 +68,7 @@ public static class ServerCompositionExtensions
             new ServerTelemetry(provider.GetRequiredService<IOptions<ServerOptions>>().Value.Telemetry));
         services.TryAddSingleton<AccountSessionGate>();
         services.TryAddSingleton<ModerationCache>();
+        services.TryAddSingleton<OnlinePlayers>();
         services.TryAddSingleton<AdminTeleportQueue>();
         services.TryAddSingleton<IBanService>(provider =>
             new BanService(
@@ -417,7 +418,8 @@ public static class ServerCompositionExtensions
                 variables: provider.GetRequiredService<VariableStore>(),
                 states: provider.GetRequiredService<SavedStates>(),
                 game: provider.GetRequiredService<GameModel>().Server(),
-                deletedCharacters: provider.GetRequiredService<DeletedCharacters>());
+                deletedCharacters: provider.GetRequiredService<DeletedCharacters>(),
+                online: provider.GetRequiredService<OnlinePlayers>());
         });
         services.TryAddSingleton<IServerTickHost>(provider => provider.GetRequiredService<TickLoop>());
         services.TryAddSingleton<ITickControl>(provider => provider.GetRequiredService<TickLoop>());

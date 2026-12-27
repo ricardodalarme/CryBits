@@ -1,3 +1,4 @@
+using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Simulation.Modules;
 
@@ -14,13 +15,28 @@ public sealed class ChatServer : IServerModule
             .SendEvent<ChatMessageEvent, ChatLine>(ShowChat);
     }
 
-    // A private, party or trade line never turns into a broadcast. Until the fact names the members of a
-    // party or a trade, only its sender hears it.
+    // A line for one player never turns into a broadcast. A party or trade line is one fact for each member.
     private static bool ShowChat(in ChatMessageEvent fact, IEventViewer viewer, out ChatLine line)
     {
-        var addressed = fact.HasTarget
-            || fact.Channel is ChatChannel.Private or ChatChannel.Party or ChatChannel.Trade;
-        line = new ChatLine(fact.Sender, fact.Channel, fact.Message.ToString(), fact.Tick);
-        return (!addressed || fact.Sender == viewer.Player || viewer.Is(fact.Target)) && viewer.Sees(fact.Sender);
+        var seen = viewer.Sees(fact.Sender);
+        line = new ChatLine(
+            seen ? fact.Sender : EntityHandle.None,
+            fact.Channel,
+            fact.Message.ToString(),
+            fact.Tick,
+            fact.Command.ToString(),
+            fact.From,
+            fact.FromName.ToString(),
+            fact.ToName.ToString());
+        var own = !fact.Sender.IsNone && fact.Sender == viewer.Player;
+        return fact.Channel switch
+        {
+            ChatChannel.Private => viewer.Is(fact.Target) || viewer.Is(fact.From) || own,
+            // Without a party or a trade known to the server only the writer hears the line.
+            ChatChannel.Party or ChatChannel.Trade => fact.HasTarget ? viewer.Is(fact.Target) : own,
+            ChatChannel.System => fact.HasTarget ? viewer.Is(fact.Target) || own : seen,
+            ChatChannel.Local => seen,
+            _ => true,
+        };
     }
 }

@@ -13,6 +13,8 @@ using CryBits.Gameplay.Server.Vitals;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Content.Assets;
 using CryBits.Content.Catalogs;
+using CryBits.Content.Definitions;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Core.Collections;
 using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
@@ -110,7 +112,7 @@ public sealed class ChatSystemTests
         var message = Assert.Single(zone.Events<ChatMessageEvent>().ToArray());
         Assert.True(message.HasTarget);
         Assert.Equal(zone.World.Entities.Key(mage), message.Target);
-        AssertRejected(zone, CommandRejectionReason.UnknownTarget);
+        AssertRejected(zone, CommandRejectionReason.Custom);
     }
 
     /// <summary>The party and trade channels consult the routing seam when one is supplied.</summary>
@@ -128,7 +130,7 @@ public sealed class ChatSystemTests
         Assert.Equal(2, zone.Events<CommandRejectedEvent>().Length);
         Assert.All(
             zone.Events<CommandRejectedEvent>().ToArray(),
-            rejection => Assert.Equal(CommandRejectionReason.Unauthorized, rejection.Reason));
+            rejection => Assert.Equal(CommandRejectionReason.Custom, rejection.Reason));
     }
 
     /// <summary>Without a routing seam the party and trade channels are accepted as the W4-J seam.</summary>
@@ -239,15 +241,158 @@ public sealed class ChatSystemTests
         zone.Run();
 
         Assert.Equal("sit", zone.World.Read<Emote>(player).Name.ToString());
-        Assert.Equal(
-            ["/walk", "/dance"],
-            zone.Events<ChatMessageEvent>().ToArray().Select(said => said.Message.ToString()));
+        // Neither walking nor an animation the character lacks is a command, and neither is said aloud.
+        Assert.Empty(zone.Events<ChatMessageEvent>().ToArray());
+        Assert.Equal(2, zone.Events<CommandRejectedEvent>().Length);
 
         // The commands are gone; a swing at the same tick ends it.
         zone.World.Add(player, new CryBits.Gameplay.Shared.Combat.AttackState(default, 0, 0, LastSwingTick: 1));
         zone.Run();
 
         Assert.True(zone.World.Read<Emote>(player).Name.IsEmpty);
+    }
+
+    /// <summary>A whisper finds its recipient however the name is capitalised.</summary>
+    [Fact]
+    public void Slash_w_whispers_to_a_player()
+    {
+        var zone = new ChatZone(null, null);
+        var player = zone.AddPlayer(1, "Hero");
+        var mage = zone.AddPlayer(2, "Mage");
+
+        zone.Send(player, 1, ChatChannel.Local, "/w mage over here");
+        zone.Run();
+
+        var message = Assert.Single(zone.Events<ChatMessageEvent>().ToArray());
+        Assert.Equal(ChatChannel.Private, message.Channel);
+        Assert.Equal(zone.World.Entities.Key(mage), message.Target);
+        Assert.Equal("over here", message.Message.ToString());
+        Assert.Equal("Mage", message.ToName.ToString());
+    }
+
+    /// <summary>A command word writes to its channel.</summary>
+    [Fact]
+    public void A_command_word_picks_its_channel()
+    {
+        var zone = new ChatZone(null, null);
+        var player = zone.AddPlayer(1, "Hero");
+
+        zone.Send(player, 1, ChatChannel.Local, "/g to everyone");
+        zone.Run();
+
+        var message = Assert.Single(zone.Events<ChatMessageEvent>().ToArray());
+        Assert.Equal(ChatChannel.Global, message.Channel);
+        Assert.Equal("g", message.Command.ToString());
+        Assert.Equal("to everyone", message.Message.ToString());
+    }
+
+    /// <summary>The same words a third time, and web addresses, are refused; shouting is calmed.</summary>
+    [Fact]
+    public void Repeats_and_web_addresses_are_refused_and_capitals_calmed()
+    {
+        var zone = new ChatZone(null, null);
+        var player = zone.AddPlayer(1, "Hero");
+
+        zone.Send(player, 1, ChatChannel.Local, "BUY MY THINGS NOW");
+        zone.Send(player, 2, ChatChannel.Local, "see www.example.com");
+        zone.Run();
+
+        Assert.Equal("buy my things now", Assert.Single(zone.Events<ChatMessageEvent>().ToArray()).Message.ToString());
+        AssertRejected(zone, CommandRejectionReason.Custom);
+
+        for (uint sequence = 3; sequence < 6; sequence++)
+        {
+            zone.Send(player, sequence, ChatChannel.Local, "hello");
+        }
+
+        zone.Run();
+
+        Assert.Equal(2, zone.Events<ChatMessageEvent>().Length);
+        AssertRejected(zone, CommandRejectionReason.Custom);
+    }
+
+    /// <summary>A mistyped command, and a whisper with no words, never reach the others.</summary>
+    [Theory]
+    [InlineData("/zzz hi", "ui.chat.refused.unknown_command")]
+    [InlineData("/ww mage secret", "ui.chat.refused.unknown_command")]
+    [InlineData("/r", "ui.chat.refused.unknown_command")]
+    [InlineData("/ hi", "ui.chat.refused.unknown_command")]
+    [InlineData("/w", "ui.chat.refused.empty_whisper")]
+    [InlineData("/w mage", "ui.chat.refused.empty_whisper")]
+    [InlineData("/w nobody secret", "ui.chat.refused.offline")]
+    [InlineData("see spam.example", "ui.chat.refused.web_address")]
+    [InlineData("go to Cheap-Gold.com/now", "ui.chat.refused.web_address")]
+    public void A_line_that_must_not_be_said_is_refused(string line, string text)
+    {
+        var zone = new ChatZone(null, null);
+        var player = zone.AddPlayer(1, "Hero");
+        zone.AddPlayer(2, "Mage");
+
+        zone.Send(player, 1, ChatChannel.Local, line);
+        zone.Run();
+
+        Assert.Empty(zone.Events<ChatMessageEvent>().ToArray());
+        var rejection = Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());
+        Assert.Equal(RefusalText.From(text), rejection.Text);
+    }
+
+    /// <summary>A repeat is counted per reader, whatever the capitals, and is forgotten after a while.</summary>
+    [Fact]
+    public void A_repeat_is_per_reader_and_expires()
+    {
+        var zone = new ChatZone(null, null);
+        var player = zone.AddPlayer(1, "Hero");
+        zone.AddPlayer(2, "Mage");
+
+        zone.Send(player, 1, ChatChannel.Local, "gg");
+        zone.Send(player, 2, ChatChannel.Local, "GG");
+        zone.Send(player, 3, ChatChannel.Local, "/w mage gg");
+        zone.Run();
+
+        Assert.Equal(3, zone.Events<ChatMessageEvent>().Length);
+
+        zone.Send(player, 4, ChatChannel.Local, "Gg");
+        zone.Run();
+
+        AssertRejected(zone, CommandRejectionReason.Custom);
+
+        zone.Send(player, 5, ChatChannel.Local, "gg");
+        zone.Run(1 + (30 * ChatSystem.RepeatSeconds));
+
+        Assert.Single(zone.Events<ChatMessageEvent>().ToArray());
+    }
+
+    /// <summary>A line that a link would push over the limit is refused whole.</summary>
+    [Fact]
+    public void A_line_too_long_with_its_link_is_refused_whole()
+    {
+        var zone = new ChatZone(null, null);
+        var player = zone.AddPlayer(1, "Hero");
+        zone.World.Add(player, InventoryState.Empty.WithSlot(3, new ItemStack(new ContentId<ItemDefinition>(Guid.NewGuid()), 1)));
+
+        zone.Send(player, 1, ChatChannel.Local, new string('a', 230) + " {bag:3}");
+        zone.Run();
+
+        Assert.Empty(zone.Events<ChatMessageEvent>().ToArray());
+        var rejection = Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());
+        Assert.Equal(RefusalText.From("ui.chat.refused.too_long"), rejection.Text);
+    }
+
+    /// <summary>A link is made only to what the writer holds, and cannot be typed.</summary>
+    [Fact]
+    public void Item_links_come_from_the_writers_bag()
+    {
+        var zone = new ChatZone(null, null);
+        var player = zone.AddPlayer(1, "Hero");
+        var item = Guid.Parse("11111111-2222-4333-8444-555555555555");
+        zone.World.Add(player, InventoryState.Empty.WithSlot(3, new ItemStack(new ContentId<ItemDefinition>(item), 1)));
+
+        zone.Send(player, 1, ChatChannel.Local, "{bag:3} {bag:4} " + ChatText.ItemLink(item));
+        zone.Run();
+
+        Assert.Equal(
+            ChatText.ItemLink(item) + " {bag:4} {item " + item.ToString("N") + "}",
+            Assert.Single(zone.Events<ChatMessageEvent>().ToArray()).Message.ToString());
     }
 
     private static void AssertRejected(ChatZone zone, CommandRejectionReason reason)

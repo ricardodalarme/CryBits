@@ -59,6 +59,9 @@ public sealed record ClientOptions
     /// <summary>Whether weather draws fewer particles. It changes nothing a player can see by playing.</summary>
     public bool LessWeather { get; init; }
 
+    /// <summary>Whether chat shows the words the game's language files block, set with <c>/filter</c>.</summary>
+    public bool UnfilteredChat { get; init; }
+
     /// <summary>Whether effects on other characters draw fewer particles.</summary>
     public bool LessEffects { get; init; }
 

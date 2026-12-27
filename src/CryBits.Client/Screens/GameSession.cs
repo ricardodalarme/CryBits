@@ -33,6 +33,9 @@ public sealed class GameSession
         Parts = [Roster, Target, Combat, Marks, Shop, Bank, Party, Trade, Dialogue];
     }
 
+    /// <summary>What the chat box remembers.</summary>
+    public ChatMemory Chat { get; } = new();
+
     /// <summary>The names of the players met.</summary>
     public PlayerNames Names { get; }
 

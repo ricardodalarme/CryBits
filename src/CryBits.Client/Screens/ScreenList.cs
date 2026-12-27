@@ -256,7 +256,7 @@ public sealed class ScreenList
 
         if (waiting || why is not null)
         {
-            _context.Log.Add(told);
+            _context.Log.Tell(told);
         }
     }
 

@@ -251,6 +251,20 @@ public sealed partial class GumInterface
             && under!.Equip(hit);
     }
 
+    /// <summary>The square of a list under the pointer, or else the one chosen by keys, or -1.</summary>
+    /// <param name="list">The list name of the grid.</param>
+    public int ChosenCell(string list)
+    {
+        Cursor cursor = GumService.Default.Cursor;
+        if (GridAt(cursor.XRespectingGumZoomAndBounds(), cursor.YRespectingGumZoomAndBounds(), out ItemGrid? under, out int hit)
+            && under!.Name == list)
+        {
+            return hit;
+        }
+
+        return ActiveGridName == list ? SelectedCell : -1;
+    }
+
     /// <summary>Equips the selection, or splits a picked-up stack with the gamepad button.</summary>
     /// <returns><see langword="true"/> when the input was handled.</returns>
     internal bool EquipOrSplitGrid() =>
@@ -639,6 +653,14 @@ public sealed partial class GumInterface
                 (int)cursor.XRespectingGumZoomAndBounds(),
                 (int)cursor.YRespectingGumZoomAndBounds());
         }
+        else if (HintAt(over) is { } hint)
+        {
+            _tooltip.Show(
+                hint,
+                null,
+                (int)cursor.XRespectingGumZoomAndBounds(),
+                (int)cursor.YRespectingGumZoomAndBounds());
+        }
         else
         {
             _tooltip.Show(
@@ -647,6 +669,22 @@ public sealed partial class GumInterface
                 (int)cursor.XRespectingGumZoomAndBounds(),
                 (int)cursor.YRespectingGumZoomAndBounds());
         }
+    }
+
+    private readonly Dictionary<GraphicalUiElement, string> _hints = [];
+
+    // The hint of the list row under the pointer; a row's text is a child of its button.
+    private string? HintAt(IRenderableIpso? over)
+    {
+        for (var at = over as GraphicalUiElement; at is not null; at = at.Parent as GraphicalUiElement)
+        {
+            if (_hints.TryGetValue(at, out var hint))
+            {
+                return hint;
+            }
+        }
+
+        return null;
     }
 
     private bool GridAt(float x, float y, out ItemGrid? grid, out int index)
@@ -951,6 +989,15 @@ public sealed partial class GumInterface
                     button.Visual.Height = layout.RowHeight;
                     button.Text = entries[index].Text;
                     click[0] = entries[index].Activate;
+                    if (entries[index].Hint is { } hint)
+                    {
+                        _hints[button.Visual] = hint;
+                    }
+                    else
+                    {
+                        _hints.Remove(button.Visual);
+                    }
+
                     ShowFace(button, face, entries[index].Portrait, layout.RowHeight);
                 }
             }
@@ -1113,6 +1160,18 @@ public sealed partial class GumInterface
         }
 
         int rowsThatFit = Math.Max(1, (int)MathF.Floor((containerHeight + gap) / (MinimumHeight + gap)));
+        // A strip one row high, such as tabs, shares its width among all its rows.
+        if (rowsThatFit == 1 && count > 1 && (width - ((count - 1) * gap)) / count >= 56f)
+        {
+            return new ButtonListLayout(
+                MathF.Floor((width - ((count - 1) * gap)) / count),
+                Math.Clamp(containerHeight, MinimumHeight, preferredHeight),
+                count,
+                count,
+                ChildrenLayout.LeftToRightStack,
+                Wraps: false);
+        }
+
         if (width >= 200f)
         {
             int columns = 2;
