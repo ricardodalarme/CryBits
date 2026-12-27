@@ -343,7 +343,7 @@ public sealed class ServerHostTests
         var path = Path.Combine(Path.GetTempPath(), "crybits-w7a-" + Guid.CreateVersion7().ToString("N") + ".db");
         var options = new ServerOptions
         {
-            ConnectionString = "Data Source=" + path,
+            ConnectionString = "Data Source=" + path + ";Pooling=False",
             Persistence = new ServerPersistenceOptions { Provider = ServerPersistenceProvider.Sqlite },
         };
 

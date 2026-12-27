@@ -31,7 +31,7 @@ public sealed class SavedStateServiceTests : IDisposable
     public async Task World_variables_survive_server_restart()
     {
         var ct = TestContext.Current.CancellationToken;
-        var connectionString = $"Data Source={_dbPath}";
+        var connectionString = $"Data Source={_dbPath};Pooling=False";
 
         await using (var setup = new SqliteCryBitsDbContext(connectionString))
         {
@@ -75,7 +75,7 @@ public sealed class SavedStateServiceTests : IDisposable
     public async Task Parties_survive_a_server_restart()
     {
         var ct = TestContext.Current.CancellationToken;
-        var connectionString = $"Data Source={_dbPath}";
+        var connectionString = $"Data Source={_dbPath};Pooling=False";
 
         await using (var setup = new SqliteCryBitsDbContext(connectionString))
         {
@@ -134,7 +134,7 @@ public sealed class SavedStateServiceTests : IDisposable
     public async Task Corrupt_world_variables_row_is_preserved_on_shutdown()
     {
         var ct = TestContext.Current.CancellationToken;
-        var connectionString = $"Data Source={_dbPath}";
+        var connectionString = $"Data Source={_dbPath};Pooling=False";
 
         await using (var setup = new SqliteCryBitsDbContext(connectionString))
         {
