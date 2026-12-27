@@ -130,10 +130,10 @@ and `CryBits.Architecture.Tests`. A new folder is preferred over a new project (
 - Do not edit shared files (`CryBits.slnx`, `Directory.*.props`, `global.json`,
   `.github/**`, `docs/**`, `.agents/**`, `AGENTS.md`) beyond the few lines your feature
   needs. Put such a change in its own small commit.
-- The integration branch is read from `$work/eng/integration-branch` (currently
-  `architecture`). `$work/eng/lane-new.sh` defaults to it, `$work/eng/lane-finish.sh` refuses a
-  lane that was not based on it and fast-forwards it after gates, and
-  `$work/eng/lane-status.sh` compares against it. The lane scripts never touch `main`.
+- The integration branch is `main`, read from `$work/eng/integration-branch`. `$work/eng/lane-new.sh`
+  defaults to it, `$work/eng/lane-finish.sh` refuses a lane that was not based on it and
+  fast-forwards it after gates, and `$work/eng/lane-status.sh` compares against it. Nothing is
+  pushed.
 
 ## Workflow
 
