@@ -54,6 +54,18 @@ public abstract class ClientWindow(ScreenContext context) : ScreenPart(context)
     /// <summary>Closes the window, as Escape does.</summary>
     public virtual void Close() => IsOpen = false;
 
+    /// <summary>
+    /// Forgets what the window keeps of the last world. Called on entering and leaving the world; a window
+    /// that holds more than its open flag overrides it.
+    /// </summary>
+    public virtual void Reset()
+    {
+        if (Kind != WindowKind.Fixed && IsOpen)
+        {
+            Close();
+        }
+    }
+
     /// <summary>Takes the whole keyboard, as a text box or a question does.</summary>
     /// <param name="keys">This frame's keys.</param>
     /// <returns><see langword="true"/> when no one else may read this frame.</returns>

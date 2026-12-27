@@ -137,6 +137,28 @@ public sealed class PartyTradeScreenTests
     }
 
     [Fact]
+    public async Task An_invitation_is_announced_and_nothing_is_kept_for_the_next_character()
+    {
+        await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();
+        ScreenList screens = fixture.Screens;
+
+        fixture.Runtime.Publish(
+            ClientEvent.Party(101, SocialScreenFixture.Local, PartyChangeKind.Invited, SocialScreenFixture.Other));
+        screens.Update();
+
+        Assert.Contains("invited you to a party", screens.Context.Log.Notice, StringComparison.Ordinal);
+        Assert.Contains("invited you to a party", screens.Context.Log.Text().Replace('\n', ' '), StringComparison.Ordinal);
+        screens.Get<PartyWindow>().IsOpen = true;
+
+        screens.Bindings.Actions["client.logout"]();
+
+        // Logging out from the world starts the screens over.
+        await fixture.PumpUntilAsync(() => !screens.Get<PartyWindow>().IsOpen, "the window stayed open");
+        Assert.Empty(screens.Context.Log.Text());
+        Assert.Empty(screens.Context.Log.Notice);
+    }
+
+    [Fact]
     public async Task Party_leave_sends_the_command_and_clears_the_roster()
     {
         await using SocialScreenFixture fixture = await SocialScreenFixture.StartAsync();

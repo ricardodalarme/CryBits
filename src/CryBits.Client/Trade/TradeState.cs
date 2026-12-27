@@ -446,6 +446,12 @@ public sealed class TradeState(ScreenContext context, PlayerNames names) : Scree
                     : invitedByMe
                         ? Context.Texts.Format("ui.trade.invite_sent", "Invite sent to {0}. Waiting for an answer.", _names.Name(_tradePartner))
                         : Context.Texts.Format("ui.trade.invited", "{0} wants to trade. Offer items or confirm.", _names.Name(_tradePartner));
+                if (!invitedByMe)
+                {
+                    Context.Log.Add(_tradeMessage);
+                    Context.Log.Announce(_tradeMessage, seconds: 6);
+                }
+
                 break;
 
             case TradeChangeKind.OfferChanged:

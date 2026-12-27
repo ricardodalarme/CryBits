@@ -30,6 +30,19 @@ public sealed class ChatLog(Action changed)
         changed();
     }
 
+    /// <summary>Drops every line and the notice, so nothing of one character is read by the next.</summary>
+    public void Clear()
+    {
+        lock (_lines)
+        {
+            _lines.Clear();
+        }
+
+        _notice = string.Empty;
+        _noticeUntil = 0;
+        changed();
+    }
+
     /// <summary>The newest lines that fit inside the chat window, oldest first, joined by newlines.</summary>
     public string Text()
     {

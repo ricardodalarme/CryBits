@@ -191,6 +191,7 @@ public static class InterfaceBindingNames
     [
         "boss.visible",
         "casting.visible",
+        "dialogue.can_leave",
         "dialogue.visible",
         "dialogue.waiting",
         "equipment.waiting",

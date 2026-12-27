@@ -51,7 +51,7 @@ public sealed class ScreenList
         _session = session;
         _events = runtime.Events.Subscribe();
         _context = new ScreenContext(session, world, player, content, options, _bindings, Add);
-        _context.GameChanged += Gather;
+        _context.GameChanged += StartOver;
         _hud = new HudWatch(_context);
         foreach (ModuleWindow window in (modules ?? BuiltInWindows.Alone()).Windows)
         {
@@ -93,6 +93,16 @@ public sealed class ScreenList
     }
 
     private void Gather() => _parts = [.. _context.Game.Parts, .. _windowParts];
+
+    // The windows outlive the game they showed, so another character must not find what they kept.
+    private void StartOver()
+    {
+        Gather();
+        foreach (ClientWindow window in _windowParts.OfType<ClientWindow>())
+        {
+            window.Reset();
+        }
+    }
 
     /// <summary>Tells every window that a screen file was put on display.</summary>
     /// <param name="screen">The screen's name.</param>

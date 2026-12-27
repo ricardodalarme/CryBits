@@ -82,6 +82,9 @@ public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context
     {
         b.Values["hud.dialogue_leave"] = () => Context.Texts.Local("ui.hud.dialogue_leave", "Close");
         b.Flags["dialogue.visible"] = () => IsOpen;
+
+        // A question of an event has to be answered, so no button pretends to leave it.
+        b.Flags["dialogue.can_leave"] = () => !Dialogue.ShowsEvent || Dialogue.Choices.Count == 0;
         b.Flags["dialogue.waiting"] = () => Dialogue.Waiting;
         b.Values["dialogue.speaker"] = () => Dialogue.Speaker;
         b.Values["dialogue.text"] = () => Dialogue.Text;

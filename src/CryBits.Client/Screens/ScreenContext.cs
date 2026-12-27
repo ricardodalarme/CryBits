@@ -54,6 +54,7 @@ public sealed class ScreenContext
     internal void NewGame()
     {
         Game = new GameSession(this, Game.Marks.FogVersion + 1);
+        Log.Clear();
         GameChanged?.Invoke();
         Changed();
     }

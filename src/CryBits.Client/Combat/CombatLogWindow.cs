@@ -63,6 +63,14 @@ public sealed class CombatLogWindow(ScreenContext context) : ClientWindow(contex
     }
 
     /// <inheritdoc />
+    public override void Reset()
+    {
+        base.Reset();
+        _lines.Clear();
+        _filter = CombatLogFilter.All;
+    }
+
+    /// <inheritdoc />
     public override void OnEvent(in ClientEvent raised)
     {
         if (raised is not DamageRaised)

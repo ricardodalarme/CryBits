@@ -310,6 +310,15 @@ public sealed class PartyState(ScreenContext context, PlayerNames names) : Scree
                         "ui.party.invited_by",
                         "{0} invited you to a party. Press Accept or Leave to decline.",
                         _names.Name(_partyInviteLeader)));
+
+                // The window may be closed, and an invitation runs out.
+                Context.Log.Add(_partyMessage);
+                Context.Log.Announce(_partyInviteLeader.IsEmpty
+                    ? Context.Texts.Local("ui.party.notice_unknown", "Party invitation. Open Party to answer.")
+                    : Context.Texts.Format(
+                        "ui.party.notice",
+                        "{0} invited you to a party. Open Party to answer.",
+                        _names.Name(_partyInviteLeader)), seconds: 6);
                 break;
 
             case PartyChangeKind.Joined when self:

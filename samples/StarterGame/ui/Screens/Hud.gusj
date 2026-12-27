@@ -986,7 +986,7 @@
           "Name": "strengthSpend.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 336.0
+          "ValueAsFloat": 346.0
         },
         {
           "Name": "strengthSpend.Y",
@@ -1124,7 +1124,7 @@
           "Name": "enduranceSpend.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 336.0
+          "ValueAsFloat": 346.0
         },
         {
           "Name": "enduranceSpend.Y",
@@ -1262,7 +1262,7 @@
           "Name": "intelligenceSpend.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 336.0
+          "ValueAsFloat": 346.0
         },
         {
           "Name": "intelligenceSpend.Y",
@@ -1400,7 +1400,7 @@
           "Name": "agilitySpend.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 336.0
+          "ValueAsFloat": 346.0
         },
         {
           "Name": "agilitySpend.Y",
@@ -1538,7 +1538,7 @@
           "Name": "willSpend.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 336.0
+          "ValueAsFloat": 346.0
         },
         {
           "Name": "willSpend.Y",
@@ -3134,7 +3134,7 @@
           "Name": "ShopWindow.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 300.0
+          "ValueAsFloat": 346.0
         },
         {
           "Name": "ShopWindow.WidthUnits",
@@ -3452,7 +3452,7 @@
           "Name": "ShopStock.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 276.0
+          "ValueAsFloat": 322.0
         },
         {
           "Name": "ShopStock.WidthUnits",
@@ -3590,7 +3590,7 @@
           "Name": "MapName.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 0.0
+          "ValueAsFloat": 320.0
         },
         {
           "Name": "MapName.Y",
@@ -3602,13 +3602,13 @@
           "Name": "MapName.XUnits",
           "Type": "PositionUnitType",
           "SetsValue": true,
-          "ValueAsInt": 6
+          "ValueAsInt": 0
         },
         {
           "Name": "MapName.XOrigin",
           "Type": "HorizontalAlignment",
           "SetsValue": true,
-          "ValueAsInt": 1
+          "ValueAsInt": 0
         },
         {
           "Name": "MapName.YUnits",
@@ -3830,13 +3830,13 @@
           "Name": "ShopWindow.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 232.0
+          "ValueAsFloat": 280.0
         },
         {
           "Name": "ShopStock.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 136.0
+          "ValueAsFloat": 184.0
         },
         {
           "Name": "InventoryWindowHint.Text",
@@ -3974,7 +3974,7 @@
           "Name": "ShopWindowHint.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 276.0
+          "ValueAsFloat": 322.0
         },
         {
           "Name": "ShopWindowHint.WidthUnits",
@@ -4944,7 +4944,7 @@
           "Name": "QuestTracker.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 150.0
+          "ValueAsFloat": 188.0
         },
         {
           "Name": "QuestTracker.XUnits",
@@ -15988,6 +15988,156 @@
           "Type": "string",
           "SetsValue": true,
           "ValueAsString": "map.more.visible"
+        },
+        {
+          "Name": "DialogueLeave.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "dialogue.can_leave"
+        },
+        {
+          "Name": "SettingsLogout.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "SettingsWindow"
+        },
+        {
+          "Name": "SettingsLogout.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -48.0
+        },
+        {
+          "Name": "SettingsLogout.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 10.0
+        },
+        {
+          "Name": "SettingsLogout.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "SettingsLogout.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "SettingsLogout.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "SettingsLogout.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsLogout.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 110.0
+        },
+        {
+          "Name": "SettingsLogout.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsLogout.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "SettingsLogout.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "SettingsLogout.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "SettingsLogout.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "client.logout"
+        },
+        {
+          "Name": "SettingsLogout.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "screen.characters.logout"
+        },
+        {
+          "Name": "strengthValue.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 330.0
+        },
+        {
+          "Name": "strengthValue.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "enduranceValue.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 330.0
+        },
+        {
+          "Name": "enduranceValue.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "intelligenceValue.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 330.0
+        },
+        {
+          "Name": "intelligenceValue.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "agilityValue.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 330.0
+        },
+        {
+          "Name": "agilityValue.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "willValue.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 330.0
+        },
+        {
+          "Name": "willValue.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
         }
       ]
     }
@@ -16419,6 +16569,10 @@
     },
     {
       "Name": "SettingsWindowClose",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "SettingsLogout",
       "BaseType": "Controls/ButtonStandard"
     },
     {

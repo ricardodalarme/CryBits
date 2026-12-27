@@ -122,13 +122,27 @@ public static class ItemText
 
         foreach (var effect in item.Effects)
         {
-            text.Append('\n').Append(DescribeEffect(context, effect));
+            if (DescribeEffect(context, effect) is { } line)
+            {
+                text.Append('\n').Append(line);
+            }
         }
 
         return text.Append('\n').Append(hint).ToString();
     }
 
-    private static string DescribeEffect(ScreenContext context, Effect effect) => effect switch
+    private static string StatusName(ScreenContext context, string key) =>
+        context.Content.Definitions.Get<StatusDefinition>().Items.FirstOrDefault(s => s.Key == key) is { } status
+            ? context.Texts.Text(status.Name)
+            : key;
+
+    private static string SpellName(ScreenContext context, string key) =>
+        context.Content.Definitions.Get<SpellDefinition>().Items.FirstOrDefault(s => s.Key == key) is { } spell
+            ? context.Texts.Text(spell.Name)
+            : key;
+
+    // Null for an effect the player sees or does not need told, such as a visual or a game variable.
+    private static string? DescribeEffect(ScreenContext context, Effect effect) => effect switch
     {
         DamageEffect damage => context.Texts.Format("ui.item.effect.damage", "-{0} hp", damage.Amount),
         HealEffect heal => context.Texts.Format("ui.item.effect.heal", "+{0} hp", heal.Amount),
@@ -154,14 +168,24 @@ public static class ItemText
             respawn.Position.X,
             respawn.Position.Y),
         ApplyStatusEffect apply => context.Texts.Format(
-            "ui.item.effect.apply_status",
-            "{0} for {1} ticks",
-            apply.Status,
-            apply.DurationTicks),
-        RemoveStatusEffect remove => context.Texts.Format(
+            "ui.item.effect.apply_status_seconds",
+            "{0} for {1} seconds",
+            StatusName(context, apply.Status),
+            (apply.DurationTicks / (double)context.Session.Link.TickRate).ToString("0.#", CultureInfo.CurrentCulture)),
+        RemoveStatusEffect { Status.Length: > 0 } remove => context.Texts.Format(
             "ui.item.effect.remove_status",
             "remove {0}",
-            remove.Status),
-        _ => effect.Type,
+            StatusName(context, remove.Status)),
+        LearnSpellEffect learn => context.Texts.Format("ui.item.effect.learn_spell", "teaches {0}", SpellName(context, learn.Spell)),
+        FullRestoreEffect => context.Texts.Local("ui.class.reward_restore", "full recovery"),
+        GiveStatPointsEffect points => context.Texts.Format("ui.class.stat_points", "+{0} stat points", points.Amount),
+        DrainEffect drain => context.Texts.Format("ui.item.effect.drain", "drains {0} hp", drain.Amount),
+        ReviveEffect => context.Texts.Local("ui.item.effect.revive", "revives"),
+        DashEffect dash => context.Texts.Format("ui.item.effect.dash", "dash {0} tiles", dash.Tiles),
+        ResetStatsEffect => context.Texts.Local("ui.item.effect.reset_stats", "gives stat points back"),
+        ChangeClassEffect change => context.Content.Definitions.Classes.TryGet(change.ClassId, out var next)
+            ? context.Texts.Format("ui.item.effect.change_class", "makes you a {0}", context.Texts.Text(next.Name))
+            : null,
+        _ => null,
     };
 }
