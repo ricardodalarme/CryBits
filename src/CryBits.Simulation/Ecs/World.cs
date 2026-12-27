@@ -1,3 +1,4 @@
+using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 
@@ -166,6 +167,25 @@ public sealed class World
             // a structural change entry, or a bumped revision for an entity that no longer exists.
             target.RollbackSpawn(copy, structuralStart, revisionStart);
             throw;
+        }
+    }
+
+    /// <summary>
+    /// Drops from every <see cref="IPlaceBound{TSelf}"/> component of an entity what belonged to the place it
+    /// was carried away from.
+    /// </summary>
+    /// <param name="handle">The entity that arrived somewhere else.</param>
+    /// <exception cref="InvalidOperationException"><paramref name="handle"/> is not alive.</exception>
+    public void MoveToNewPlace(EntityHandle handle)
+    {
+        if (!Entities.IsAlive(handle))
+        {
+            throw new InvalidOperationException($"The entity {handle} is not alive.");
+        }
+
+        foreach (var column in Components.All)
+        {
+            ((IComponentColumnMutator)column).MoveToNewPlace(this, handle);
         }
     }
 

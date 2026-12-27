@@ -33,8 +33,12 @@ public readonly record struct AttackState(
     long LastHitTick = 0,
     long FightUntilTick = 0,
     long AggressionTick = 0,
-    long ProtectedUntilTick = 0)
+    long ProtectedUntilTick = 0) : IPlaceBound<AttackState>
 {
+    /// <summary>Forgets who was attacked. A fight itself does not end at a door.</summary>
+    public static AttackState AtNewPlace(AttackState value) =>
+        value with { Target = EntityHandle.None, LastAttackTick = 0, LastHitTick = 0 };
+
     /// <summary>Gets a value indicating whether this entity currently has an attack target.</summary>
     /// <remarks>
     /// This is the only correct "has a target" test: <c>default(EntityHandle)</c> is a valid handle, so a

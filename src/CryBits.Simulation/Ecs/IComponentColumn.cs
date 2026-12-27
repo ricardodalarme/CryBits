@@ -65,4 +65,7 @@ internal interface IComponentColumnMutator
     void ClearOwners();
 
     void CopyTo(EntityHandle from, World target, EntityHandle to);
+
+    /// <summary>Rewrites the component of an entity that was carried elsewhere, when it is bound to a place.</summary>
+    void MoveToNewPlace(World world, EntityHandle handle);
 }

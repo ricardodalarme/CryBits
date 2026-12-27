@@ -39,7 +39,7 @@ public readonly record struct Projectile(
 
 /// <summary>The spell a character is preparing and the projectiles it has in flight.</summary>
 [Component("rpg.casting", SeenBy = Audience.Everyone, EveryPlayer = true)]
-public readonly struct Casting : IEquatable<Casting>, IClientForm<Casting>
+public readonly struct Casting : IEquatable<Casting>, IClientForm<Casting>, IPlaceBound<Casting>
 {
     /// <summary>The most projectiles one character has in flight.</summary>
     public const int ProjectileCapacity = 4;
@@ -104,6 +104,9 @@ public readonly struct Casting : IEquatable<Casting>, IClientForm<Casting>
         return new Casting(
             value.Spell, default, value.StartTick, value.FinishTick, value.StartX, value.StartY, projectiles);
     }
+
+    /// <summary>A spell being prepared and projectiles in flight stay behind.</summary>
+    public static Casting AtNewPlace(Casting value) => Empty;
 
     /// <summary>Returns a copy preparing a spell.</summary>
     public Casting Begin(

@@ -100,27 +100,16 @@ public sealed class ZoneTravelRules(TickRate rate) : IZoneTravel
     {
         ArgumentNullException.ThrowIfNull(target);
         ArgumentNullException.ThrowIfNull(content);
-        using (var write = target.World.Write<MovementState>(handle))
-        {
-            write.Value = new MovementState(0, write.Value.Mode, 0, Moving: false);
-        }
+        target.World.MoveToNewPlace(handle);
 
-        using (var write = target.World.Write<AttackState>(handle))
-        {
-            // A door does not end a fight, and the new place gives a moment of protection.
-            var left = write.Value;
-            write.Value = new AttackState(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks)
-            {
-                FightUntilTick = left.FightUntilTick,
-                AggressionTick = left.AggressionTick,
-                ProtectedUntilTick = tick.Value + ((long)content.Rules.FairPlay.ProtectionSeconds * rate.Hertz),
-            };
-        }
+        using var write = target.World.Write<AttackState>(handle);
 
-        using (var write = target.World.Write<ShopSession>(handle))
+        // A door does not end a fight, and the new place gives a moment of protection.
+        write.Value = write.Value with
         {
-            write.Value = default;
-        }
+            CooldownTicks = content.Rules.Combat.AttackCooldownTicks,
+            ProtectedUntilTick = tick.Value + ((long)content.Rules.FairPlay.ProtectionSeconds * rate.Hertz),
+        };
     }
 
     // The warp at the source tile that the request names, so a client cannot ask for any destination.

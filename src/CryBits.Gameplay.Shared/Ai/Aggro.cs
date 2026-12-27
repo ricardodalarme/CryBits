@@ -22,8 +22,11 @@ namespace CryBits.Gameplay.Shared.Ai;
 /// <param name="Threat">The accumulated threat against <paramref name="Target"/>.</param>
 /// <param name="LastUpdatedTick">The tick at which the threat was last recalculated.</param>
 [Component("rpg.aggro")]
-public readonly record struct Aggro(EntityHandle Target, int Threat, long LastUpdatedTick)
+public readonly record struct Aggro(EntityHandle Target, int Threat, long LastUpdatedTick) : IPlaceBound<Aggro>
 {
+    /// <inheritdoc />
+    public static Aggro AtNewPlace(Aggro value) => new(EntityHandle.None, 0, 0);
+
     /// <summary>Gets a value indicating whether this entity currently has a threat target.</summary>
     /// <remarks>
     /// This is the only correct "has a target" test: <c>default(EntityHandle)</c> is a valid handle, so a

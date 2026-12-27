@@ -223,7 +223,7 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         var transfers = new ZoneTransfers(
             sessions, world, content, locations, Copies, Replicator, router, travel, transit, logger);
         var teleporter = new AdminTeleporter(
-            sessions, world, content, adminTeleports, locations, logger);
+            sessions, world, content, adminTeleports, locations, travel, logger);
         Placement = new PlayerPlacement(
             sessions, world, content, spawnRequests, spawner,
             claims, persistence, presence, recorder, Directory, Copies, locations, transfers, teleporter, Observers,

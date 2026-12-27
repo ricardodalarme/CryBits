@@ -76,3 +76,14 @@ public interface IClientForm<TSelf>
     /// <summary>Returns the value without what clients must not learn.</summary>
     static abstract TSelf ForClients(TSelf value);
 }
+
+/// <summary>
+/// A component that names entities or places around it. An entity that is carried somewhere else keeps what
+/// <see cref="AtNewPlace"/> returns, because the handles and positions of where it was mean nothing there.
+/// </summary>
+public interface IPlaceBound<TSelf>
+    where TSelf : unmanaged, IPlaceBound<TSelf>
+{
+    /// <summary>Returns the value without what belonged to the place that was left.</summary>
+    static abstract TSelf AtNewPlace(TSelf value);
+}

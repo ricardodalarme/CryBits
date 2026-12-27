@@ -1,4 +1,5 @@
 using System.Buffers;
+using System.Reflection;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 
@@ -24,6 +25,9 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
     where T : unmanaged
 {
     private const int MinimumCapacity = 4;
+
+    // Bound once per component type; null for a component that means the same everywhere.
+    private static readonly Func<T, T>? AtNewPlace = BindAtNewPlace();
 
     private readonly ushort _id;
     private int[] _sparse;
@@ -114,6 +118,17 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
         {
             throw new InvalidOperationException(
                 $"The component {typeof(T).Name} could not be copied to entity {to}.");
+        }
+    }
+
+    /// <inheritdoc />
+    void IComponentColumnMutator.MoveToNewPlace(World world, EntityHandle handle)
+    {
+        if (AtNewPlace is { } reset && Has(handle))
+        {
+            var moved = reset(Read(handle));
+            using var write = world.Write<T>(handle);
+            write.Value = moved;
         }
     }
 
@@ -266,6 +281,18 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
     /// <inheritdoc />
     bool IComponentColumnMutator.RemoveOwner(EntityHandle handle) => Remove(handle);
 
+    // Bound through the interface, so an explicitly implemented reset is found too.
+    private static Func<T, T>? BindAtNewPlace()
+    {
+        if (!typeof(T).GetInterfaces().Any(i => i.IsGenericType && i.GetGenericTypeDefinition() == typeof(IPlaceBound<>)))
+        {
+            return null;
+        }
+
+        var bind = typeof(PlaceBound).GetMethod(nameof(PlaceBound.Of), BindingFlags.Static | BindingFlags.NonPublic)!;
+        return (Func<T, T>)bind.MakeGenericMethod(typeof(T)).Invoke(null, null)!;
+    }
+
     /// <summary>Resolves a handle to its dense index, validating bounds, presence, and generation.</summary>
     private bool TryGetDense(EntityHandle handle, out int dense)
     {
@@ -338,4 +365,10 @@ public sealed class ComponentColumn<T> : IComponentColumn, IComponentColumnMutat
         Array.Resize(ref _revisions, capacity);
         _structuralVersion++;
     }
+}
+
+internal static class PlaceBound
+{
+    internal static Func<TBound, TBound> Of<TBound>()
+        where TBound : unmanaged, IPlaceBound<TBound> => TBound.AtNewPlace;
 }

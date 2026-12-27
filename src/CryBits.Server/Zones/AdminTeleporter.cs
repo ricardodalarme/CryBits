@@ -8,6 +8,7 @@ using CryBits.Gameplay.Shared.Maps;
 using CryBits.Networking.Abstractions;
 using CryBits.Server.Admin;
 using CryBits.Server.Sessions;
+using CryBits.Simulation.Game;
 using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Zones;
@@ -22,6 +23,7 @@ internal sealed class AdminTeleporter
     private readonly IContentReadiness _content;
     private readonly AdminTeleportQueue _adminTeleports;
     private readonly CharacterLocations _locations;
+    private readonly IZoneTravel _rules;
     private readonly ILogger _logger;
 
     internal AdminTeleporter(
@@ -30,8 +32,10 @@ internal sealed class AdminTeleporter
         IContentReadiness content,
         AdminTeleportQueue adminTeleports,
         CharacterLocations locations,
+        IZoneTravel rules,
         ILogger logger)
     {
+        _rules = rules;
         _sessions = sessions;
         _world = world;
         _content = content;
@@ -154,10 +158,7 @@ internal sealed class AdminTeleporter
                     continue;
                 }
 
-                var originalMovement = source.World.Read<MovementState>(spawned.Handle);
-                var originalCombat = source.World.Read<AttackState>(spawned.Handle);
                 var spatialRemoved = false;
-                var spatialAdded = false;
                 try
                 {
                     source.Spatial.Remove(spawned.Handle);
@@ -168,37 +169,17 @@ internal sealed class AdminTeleporter
                         position.Value = destination;
                     }
 
-                    using (var movement = source.World.Write<MovementState>(spawned.Handle))
-                    {
-                        movement.Value = new MovementState(0, movement.Value.Mode, 0, Moving: false);
-                    }
-
-                    using (var combat = source.World.Write<AttackState>(spawned.Handle))
-                    {
-                        combat.Value = new AttackState(
-                            EntityHandle.None,
-                            0,
-                            content.Rules.Combat.AttackCooldownTicks);
-                    }
-
                     source.Spatial.Add(spawned.Handle, destination, collidable: false);
-                    spatialAdded = true;
                 }
                 catch (Exception exception) when (exception is not OutOfMemoryException)
                 {
                     RollbackSameZoneTeleport(
-                        source,
-                        spawned.Handle,
-                        current,
-                        originalMovement,
-                        originalCombat,
-                        spatialRemoved,
-                        spatialAdded,
-                        exception,
-                        request.CharacterId,
-                        tick.Value);
+                        source, spawned.Handle, current, spatialRemoved, exception, request.CharacterId, tick.Value);
+                    continue;
                 }
 
+                // The same reset as arriving from another zone: nothing of the place that was left comes along.
+                _rules.Arrive(source, spawned.Handle, content, tick);
                 continue;
             }
 
@@ -217,79 +198,40 @@ internal sealed class AdminTeleporter
         }
     }
 
-    /// <summary>Restores a same-zone admin teleport that failed after mutating components or the spatial index.</summary>
+    /// <summary>Restores the position of a same-zone admin teleport that failed half way.</summary>
     private void RollbackSameZoneTeleport(
         CryBits.Simulation.Zones.ZoneState zone,
         EntityHandle handle,
         Position originalPosition,
-        MovementState originalMovement,
-        AttackState originalCombat,
         bool spatialRemoved,
-        bool spatialAdded,
         Exception source,
         Guid characterId,
         long tick)
     {
         try
         {
-            if (zone.World.Entities.IsAlive(handle))
+            if (spatialRemoved)
             {
                 using (var position = zone.World.Write<Position>(handle))
                 {
                     position.Value = originalPosition;
                 }
 
-                using (var movement = zone.World.Write<MovementState>(handle))
-                {
-                    movement.Value = originalMovement;
-                }
-
-                using (var combat = zone.World.Write<AttackState>(handle))
-                {
-                    combat.Value = originalCombat;
-                }
+                zone.Spatial.Add(handle, originalPosition, collidable: false);
             }
         }
         catch (Exception rollback) when (rollback is not OutOfMemoryException)
         {
             _logger.LogError(
                 rollback,
-                "Rolling back the admin teleport components of character {CharacterId} at tick {Tick} failed.",
-                characterId,
-                tick);
-        }
-
-        if (!spatialRemoved)
-        {
-            _logger.LogWarning(
-                source,
-                "Admin teleport of character {CharacterId} at tick {Tick} failed; the character stays in its source position.",
-                characterId,
-                tick);
-            return;
-        }
-
-        try
-        {
-            if (spatialAdded)
-            {
-                zone.Spatial.Remove(handle);
-            }
-
-            zone.Spatial.Add(handle, originalPosition, collidable: false);
-        }
-        catch (Exception rollback) when (rollback is not OutOfMemoryException)
-        {
-            _logger.LogError(
-                rollback,
-                "Restoring the spatial entry of character {CharacterId} after a failed admin teleport at tick {Tick} failed.",
+                "Restoring the position of character {CharacterId} after a failed admin teleport at tick {Tick} failed.",
                 characterId,
                 tick);
         }
 
         _logger.LogWarning(
             source,
-            "Admin teleport of character {CharacterId} at tick {Tick} failed; the character was restored to its source position.",
+            "Admin teleport of character {CharacterId} at tick {Tick} failed; the character stays in its source position.",
             characterId,
             tick);
     }

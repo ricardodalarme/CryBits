@@ -1,3 +1,6 @@
+using CryBits.Gameplay.Shared.Spells;
+using CryBits.Gameplay.Shared.Dialogues;
+using CryBits.Gameplay.Shared.Combat;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Maps;
 using CryBits.Contracts.Movement;
@@ -79,6 +82,34 @@ public sealed class ZoneTravelTests
                 target.World.Read<Position>(result.Handle).Tile,
                 target.World.Read<Position>(result.Handle).Facing));
         Assert.False(target.World.Read<ZoneTransfer>(result.Handle).HasTarget);
+    }
+
+    [Fact]
+    public void What_belonged_to_the_old_place_does_not_travel()
+    {
+        var setup = Create();
+        Ask(setup, Arrival);
+        var source = setup.Source.World;
+        var casting = Casting.Empty
+            .Begin(new(Guid.NewGuid()), setup.Player, 1, 90, 0, 0)
+            .WithProjectile(0, new Projectile(Guid.NewGuid(), setup.Player, 1, 1, 1, 0, 10, 1, setup.Player, CoreSystemTestKit.Map));
+        source.Add(setup.Player, casting);
+        source.Add(setup.Player, new DialogueSession(setup.Player, new(Guid.NewGuid()), 2));
+        source.Add(setup.Player, new MapAreaContact(7));
+        using (var write = source.Write<AttackState>(setup.Player))
+        {
+            write.Value = new AttackState(setup.Player, 3, 10, FightUntilTick: 400);
+        }
+
+        var result = Travel(setup);
+
+        var world = result.Target!.World;
+        Assert.Equal(Casting.Empty, world.Read<Casting>(result.Handle));
+        Assert.Equal(EntityHandle.None, world.Read<DialogueSession>(result.Handle).Speaker);
+        Assert.Equal(2, world.Read<DialogueSession>(result.Handle).Node);
+        Assert.Equal(0, world.Read<MapAreaContact>(result.Handle).AreaId);
+        Assert.False(world.Read<AttackState>(result.Handle).HasTarget);
+        Assert.Equal(400, world.Read<AttackState>(result.Handle).FightUntilTick);
     }
 
     [Fact]

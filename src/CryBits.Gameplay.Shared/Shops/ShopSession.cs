@@ -22,8 +22,11 @@ namespace CryBits.Gameplay.Shared.Shops;
 /// <param name="Shop">The open shop definition, or <see cref="ContentId{T}.Empty"/> when none is open.</param>
 /// <param name="Open">Whether the shop session is open.</param>
 [Component("rpg.shop_session")]
-public readonly record struct ShopSession(ContentId<ShopDefinition> Shop, bool Open)
+public readonly record struct ShopSession(ContentId<ShopDefinition> Shop, bool Open) : IPlaceBound<ShopSession>
 {
+    /// <inheritdoc />
+    public static ShopSession AtNewPlace(ShopSession value) => default;
+
     /// <summary>Gets a value indicating whether a shop is open for this entity.</summary>
     public bool IsOpen => Open && !Shop.IsEmpty;
 }

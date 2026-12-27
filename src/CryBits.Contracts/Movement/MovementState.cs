@@ -30,8 +30,11 @@ public readonly record struct MovementState(
     byte NextHeading = 0,
     MovementMode NextMode = MovementMode.Walk,
     uint NextSequence = 0,
-    byte CoastTicks = 0) : IClientCodec<MovementState>
+    byte CoastTicks = 0) : IClientCodec<MovementState>, IPlaceBound<MovementState>
 {
+    /// <summary>Stands still, at the same pace.</summary>
+    public static MovementState AtNewPlace(MovementState value) => new(0, value.Mode, 0, Moving: false);
+
     // What a client animates from: heading, pace and whether it moved.
     private const int WireSize = 3;
 
