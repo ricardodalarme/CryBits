@@ -15,8 +15,6 @@ public sealed class CharacterWindow(ScreenContext context) : ClientWindow(contex
     /// <summary>The list name of the content-defined stats.</summary>
     public const string CharacterStatsList = "character.stats";
 
-    private readonly Dictionary<string, int> _pendingCustomStats = new(StringComparer.Ordinal);
-
     // Class, level and experience are shown here and on the HUD, so they are a part of their own.
     private readonly CharacterGrowth _growth = context.Shared(static c => new CharacterGrowth(c));
 
@@ -31,11 +29,7 @@ public sealed class CharacterWindow(ScreenContext context) : ClientWindow(contex
     {
         b.Flags["window.character"] = () => IsOpen;
         b.Actions["rpg.toggle_character"] = () => IsOpen = !IsOpen;
-        b.Actions["rpg.confirm_custom_stats"] = ConfirmCustomStats;
-        b.Actions["rpg.undo_custom_stats"] = UndoCustomStats;
         b.Values["hud.character_button"] = () => Context.Texts.Local("ui.hud.character_button", "Character (C)");
-        b.Values["ui.character.confirm_stats"] = () => Context.Texts.Local("ui.character.confirm_stats", "Confirm");
-        b.Values["ui.character.undo_stats"] = () => Context.Texts.Local("ui.character.undo_stats", "Undo");
         b.Values["player.stat_points"] = () => Context.Texts.Format(
             "ui.hud.stat_points",
             "Stat points: {0}",
@@ -106,8 +100,6 @@ public sealed class CharacterWindow(ScreenContext context) : ClientWindow(contex
                 value = values.TryGetValue(definition.Key, out var effective)
                     ? effective
                     : definition.StartingValue;
-                var pending = _pendingCustomStats.GetValueOrDefault(definition.Key);
-                value += pending;
                 var totals = ModifierTotals(definition.Key, progression.Level);
                 var withoutSpend = ApplyPercent(
                     ClampStat(definition.StartingValue + totals.Flat, definition.Minimum, definition.Maximum),
@@ -130,14 +122,15 @@ public sealed class CharacterWindow(ScreenContext context) : ClientWindow(contex
                     && !definition.IsDerived
                     && value < definition.Maximum
                     && AvailableStatPoints() > 0;
+                var row = Context.Texts.Format(
+                    "ui.character.stat_row_with_sources",
+                    "{0}: {1} ({2})",
+                    Context.Texts.Text(definition.Name),
+                    value,
+                    sources);
                 rows.Add(new ListEntry(
-                    Context.Texts.Format(
-                        "ui.character.stat_row_with_sources",
-                        "{0}: {1} ({2})",
-                        Context.Texts.Text(definition.Name),
-                        value,
-                        sources),
-                    canSpend ? () => StageCustomStat(key) : () => { }));
+                    canSpend ? "+ " + row : row,
+                    canSpend ? () => Spend(key) : () => { }));
                 continue;
             }
 
@@ -154,52 +147,11 @@ public sealed class CharacterWindow(ScreenContext context) : ClientWindow(contex
         return rows;
     }
 
-    private int PendingCustomSpend()
-    {
-        var total = 0;
-        foreach (var amount in _pendingCustomStats.Values)
-        {
-            total += amount;
-        }
+    private int AvailableStatPoints() => Math.Max(0, Context.Self?.Progression?.StatPoints ?? 0);
 
-        return total;
-    }
-
-    private int AvailableStatPoints() => Math.Max(0, (Context.Self?.Progression?.StatPoints ?? 0) - PendingCustomSpend());
-
-    private void StageCustomStat(string key)
-    {
-        if (AvailableStatPoints() <= 0)
-        {
-            return;
-        }
-
-        _pendingCustomStats.TryGetValue(key, out var current);
-        _pendingCustomStats[key] = current + 1;
-    }
-
-    private void UndoCustomStats() => _pendingCustomStats.Clear();
-
-    private void ConfirmCustomStats()
-    {
-        if (_pendingCustomStats.Count == 0)
-        {
-            return;
-        }
-
-        var pending = _pendingCustomStats
-            .Where(static pair => pair.Value > 0)
-            .ToArray();
-        _pendingCustomStats.Clear();
-        foreach (var (key, count) in pending)
-        {
-            for (var index = 0; index < count; index++)
-            {
-                var statKey = key;
-                Context.Requests.Send(() => Context.Session.Commands.AllocateNamedStatAsync(statKey));
-            }
-        }
-    }
+    // The server spends one point per request and refuses once none is left, so a fast second press is safe.
+    private void Spend(string statKey) =>
+        Context.Requests.Send(() => Context.Session.Commands.AllocateNamedStatAsync(statKey));
 
     private (int Flat, int Percent, int GearFlat, int ClassFlat, int LevelFlat) ModifierTotals(
         string key,

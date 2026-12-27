@@ -304,6 +304,30 @@ public sealed class CustomEquipmentTests
         Assert.Equal(1, progression.CustomStats.Get(0));
     }
 
+    [Theory]
+    [InlineData("")]
+    [InlineData("luck")]
+    public void Presses_that_arrive_together_never_spend_more_points_than_the_player_has(string stat)
+    {
+        var zone = InventoryTestKit.NewZone(Content());
+        var player = zone.AddPlayer(1, new TilePosition(1, 1));
+        using (var write = zone.World.Write<ProgressionState>(player))
+        {
+            write.Value = write.Value with { StatPoints = 2 };
+        }
+
+        for (var press = 1u; press <= 5; press++)
+        {
+            zone.AddCommand(new PlayerCommand<AllocateStat>(player, press, new AllocateStat(AttributeKind.Strength, stat)));
+        }
+
+        zone.RunPhase(SystemPhase.PostSimulation, 1);
+
+        var progression = zone.World.Read<ProgressionState>(player);
+        Assert.Equal(0, progression.StatPoints);
+        Assert.Equal(2, stat.Length == 0 ? progression.Strength : progression.CustomStats.Get(0));
+    }
+
     [Fact]
     public void Unequipping_a_custom_slot_returns_the_ring()
     {

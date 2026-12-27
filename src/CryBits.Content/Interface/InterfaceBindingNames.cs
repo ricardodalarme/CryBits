@@ -186,8 +186,6 @@ public static class InterfaceBindingNames
         "trade.their_title",
         "trade.title",
         "trade.your_title",
-        "ui.character.confirm_stats",
-        "ui.character.undo_stats",
     ];
 
     /// <summary>The built-in ValueName progress-bar names, from 0 to 100.</summary>
@@ -289,7 +287,6 @@ public static class InterfaceBindingNames
         "rpg.close_trade",
         "rpg.combat_log_filter",
         "rpg.combat_small_numbers",
-        "rpg.confirm_custom_stats",
         "rpg.cutscene_skip",
         "rpg.dialogue_leave",
         "rpg.key_bindings_cancel",
@@ -340,7 +337,6 @@ public static class InterfaceBindingNames
         "rpg.trade_cancel",
         "rpg.trade_confirm",
         "rpg.trade_invite",
-        "rpg.undo_custom_stats",
     ];
 
     /// <summary>The built-in ListName names.</summary>

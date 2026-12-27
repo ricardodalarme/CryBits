@@ -633,8 +633,6 @@
     "ui.character.stat_sources": "base {0}, spent {1}, flat {2}, percent {3}%, gear {4}, class {5}, level {6}",
     "ui.character.stat_formula": "formula {0}",
     "ui.character.stat_row_with_sources": "{0}: {1} ({2})",
-    "ui.character.confirm_stats": "Confirm",
-    "ui.character.undo_stats": "Undo",
     "ui.hud.vital": "{0} {1}/{2}",
     "ui.inventory.filter_all": "All",
     "ui.inventory.filter": "Filter: {0}",
