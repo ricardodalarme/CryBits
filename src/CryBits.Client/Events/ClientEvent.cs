@@ -251,6 +251,13 @@ public abstract record ClientEvent
     public static ClientEvent PickUp(ulong serverTick, EntityKey entity) =>
         new PickUpRaised { ServerTick = serverTick, Subject = entity };
 
+    /// <summary>Creates an attack that hit nobody.</summary>
+    /// <param name="serverTick">The authoritative tick.</param>
+    /// <param name="attacker">Who swung.</param>
+    /// <returns>The event.</returns>
+    public static ClientEvent Swung(ulong serverTick, EntityKey attacker) =>
+        new SwungRaised { ServerTick = serverTick, Subject = attacker };
+
     /// <summary>Creates a visual cue.</summary>
     /// <param name="serverTick">The authoritative tick.</param>
     /// <param name="entity">The character it is on, or empty for a place.</param>
@@ -522,6 +529,9 @@ public sealed record PartyRosterRaised : ClientEvent;
 
 /// <summary>The visible state of an open trade changed.</summary>
 public sealed record TradeUpdatedRaised : ClientEvent;
+
+/// <summary>A weapon was swung or shot with nobody under it.</summary>
+public sealed record SwungRaised : ClientEvent;
 
 /// <summary>A spell was started, cast, interrupted or learned.</summary>
 public sealed record SpellRaised : ClientEvent;

@@ -77,6 +77,7 @@ internal static class CoreSystemTestKit
     /// <param name="areas">The rectangular areas of the primary map.</param>
     /// <param name="fightRule">Whether players fight on the primary map.</param>
     /// <param name="death">What the primary map changes about dying.</param>
+    /// <param name="unattackableNpc">Whether nobody can hurt the dummy.</param>
     /// <returns>The pinned content snapshot.</returns>
     internal static ContentSnapshot NewContent(
         GameRules? rules = null,
@@ -90,7 +91,8 @@ internal static class CoreSystemTestKit
         ZoneId? warpMapZone = null,
         ImmutableArray<MapArea> areas = default,
         MapFightRule fightRule = MapFightRule.Game,
-        MapDeathRule death = default)
+        MapDeathRule death = default,
+        bool unattackableNpc = false)
     {
         var start = classStart ?? ClassStart;
         var classes = new DefinitionCatalog<ClassDefinition>(
@@ -123,6 +125,7 @@ internal static class CoreSystemTestKit
                 MovementSpeed = 64,
                 ExperienceReward = 40,
                 RespawnSeconds = 2,
+                Unattackable = unattackableNpc,
             },
         ]);
 

@@ -3,8 +3,10 @@ using CryBits.Client.Screens;
 using CryBits.Contracts.Common;
 using CryBits.Client.Events;
 using CryBits.Content.Definitions;
+using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Gameplay.Shared.Combat;
 using CryBits.Rendering.Views;
 using System.Diagnostics.CodeAnalysis;
 
@@ -155,7 +157,8 @@ public sealed class PlayerTarget(ScreenContext context, PartyRoster party) : Scr
 
     /// <summary>
     /// Who to attack: the target when it is within <paramref name="reachUnits"/>, otherwise the nearest
-    /// living NPC or player within reach. Party members are never attacked.
+    /// living NPC or player within reach. Party members are never attacked, and no player is picked unasked in a
+    /// safe place.
     /// </summary>
     /// <param name="reachUnits">The reach in world units.</param>
     /// <param name="monstersOnly">Whether only monsters are picked unasked, as for a shot with a long reach.</param>
@@ -178,6 +181,7 @@ public sealed class PlayerTarget(ScreenContext context, PartyRoster party) : Scr
         {
             if (!IsTargetable(entity.Key, out ReplicaEntity? candidate) || Spares(entity.Key)
                 || IsUnattackable(candidate)
+                || (candidate.Kind == EntityKind.Player && Sheltered(self, candidate))
                 || (monstersOnly && !IsMonster(candidate)))
             {
                 continue;
@@ -251,6 +255,20 @@ public sealed class PlayerTarget(ScreenContext context, PartyRoster party) : Scr
 
     // A friend: in the party, or picked with the ally key, which must never turn into a swing at a stranger.
     private bool Spares(EntityKey key) => _party.Contains(key) || (_asAlly && key == _key);
+
+    private bool Sheltered(ReplicaEntity self, ReplicaEntity other)
+    {
+        if (!Context.Content.Maps.TryGet(Context.World.CurrentMap, out MapContent? found))
+        {
+            return false;
+        }
+
+        var map = found.Definition;
+
+        return !SafePlaces.AllowsFighting(map, Context.Content.Rules.FairPlay)
+            || SafePlaces.Contains(map, self.Position.World)
+            || SafePlaces.Contains(map, other.Position.World);
+    }
 
     private bool IsUnattackable(ReplicaEntity entity) =>
         entity.Npc is { } npc && Context.Content.Definitions.Npcs.TryGet(npc, out var definition) && definition.Unattackable;

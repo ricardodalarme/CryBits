@@ -88,6 +88,8 @@ public sealed class SoundBoard : IDisposable
     /// <param name="self">The player's character.</param>
     public static string? Cue(in ClientEvent raised, EntityKey self) => raised switch
     {
+        // Its own player heard the swing on the key press.
+        SwungRaised when raised.Subject != self => "swing",
         DamageRaised when raised.Target != self && raised.Subject != self => null,
         DamageRaised => (HitOutcome)raised.Detail switch
         {

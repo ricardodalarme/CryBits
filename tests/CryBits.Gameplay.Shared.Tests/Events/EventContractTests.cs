@@ -299,6 +299,7 @@ public sealed class EventContractTests
         new EntityMovedEvent(Entity, TilePosition.Zero, new TilePosition(0, 1), WorldPosition.Zero, Direction.Down, Tick),
         new EntityWarpedEvent(Entity, Map, Map, new TilePosition(1, 1), Tick),
         new DamageDealtEvent(Entity, Other, 1, Critical: false, Tick),
+        new SwungEvent(Entity, Tick),
         new EntityDiedEvent(Entity, Other, Tick),
         new EntityRespawnedEvent(Entity, TilePosition.Zero, Tick),
         new ExperienceAwardedEvent(Entity, 1, Tick),

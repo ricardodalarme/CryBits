@@ -8,6 +8,7 @@ using CryBits.Client.Interface;
 using CryBits.Content.Rules;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
+using CryBits.Gameplay.Shared.Combat;
 using Gum.Forms.Controls;
 using Keys = Microsoft.Xna.Framework.Input.Keys;
 
@@ -191,15 +192,8 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
         }
 
         var definition = map.Definition;
-        var danger = definition.FightRule == MapFightRule.Free
-            || (definition.FightRule == MapFightRule.Game && Context.Content.Rules.FairPlay.PlayersCanFight);
-        foreach (MapArea area in definition.Areas)
-        {
-            if (danger && area.Kind == MapAreaKind.Safe && area.Rect.Contains(self.Position.World))
-            {
-                danger = false;
-            }
-        }
+        var danger = SafePlaces.AllowsFighting(definition, Context.Content.Rules.FairPlay)
+            && !SafePlaces.Contains(definition, self.Position.World);
 
         if (danger == _inDanger)
         {

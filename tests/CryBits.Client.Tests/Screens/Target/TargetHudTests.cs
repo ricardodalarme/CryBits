@@ -1,3 +1,4 @@
+using CryBits.Content.Rules;
 using CryBits.Client.Combat;
 using CryBits.Client.Party;
 using CryBits.Client.Events;
@@ -21,6 +22,11 @@ namespace CryBits.Client.Tests.Screens.Target;
 /// <summary>The HUD target display follows the selected or fought NPC, its live health, and hides when gone.</summary>
 public sealed class TargetHudTests
 {
+    private static readonly GameRules Fighting = GameRules.Default with
+    {
+        FairPlay = GameRules.Default.FairPlay with { PlayersCanFight = true },
+    };
+
     private static readonly EntityKey Local = new(Guid.Parse("22222222-2222-2222-2222-222222222222"));
     private static readonly EntityKey FirstNpc = new(Guid.Parse("44444444-4444-4444-8444-444444444444"));
     private static readonly EntityKey SecondNpc = new(Guid.Parse("55555555-5555-4555-8555-555555555555"));
@@ -286,7 +292,7 @@ public sealed class TargetHudTests
     [Fact]
     public void Ally_keys_walk_the_party_and_attacks_leave_friends_alone()
     {
-        ContentSnapshot content = ClientContentFixture.StorySnapshot();
+        ContentSnapshot content = ClientContentFixture.StorySnapshot(Fighting);
         var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
         var player = new ClientUiLocalPlayer { Key = Local, Name = "Hero" };
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
@@ -367,7 +373,7 @@ public sealed class TargetHudTests
     [Fact]
     public void A_stranger_chosen_as_an_ally_is_not_swung_at()
     {
-        ContentSnapshot content = ClientContentFixture.StorySnapshot();
+        ContentSnapshot content = ClientContentFixture.StorySnapshot(Fighting);
         var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
         var player = new ClientUiLocalPlayer { Key = Local, Name = "Hero" };
         var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
@@ -389,6 +395,26 @@ public sealed class TargetHudTests
         // Choosing the same player as anyone else means they can be attacked.
         Assert.True(target.Select(Stranger));
         Assert.Equal(Stranger, target.ResolveAttack(2 * WorldUnits.PerTile)?.Key);
+    }
+
+    [Fact]
+    public void No_player_is_picked_unasked_where_players_cannot_fight()
+    {
+        ContentSnapshot content = ClientContentFixture.StorySnapshot();
+        var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
+        var player = new ClientUiLocalPlayer { Key = Local, Name = "Hero" };
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
+        var runtime = new ClientRuntime(sync);
+        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+        var screens = new ScreenList(session, runtime, world, player, () => content);
+        Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
+            1,
+            keyframe: true,
+            spawns: [LocalSpawn(4, 6), PlayerSpawn(13, Stranger, 4, 7)],
+            map: ClientContentFixture.Map))).Applied);
+        screens.Update();
+
+        Assert.Null(screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile));
     }
 
     private static EntitySpawnSnapshot PlayerSpawn(uint alias, EntityKey key, int tileX, int tileY) =>

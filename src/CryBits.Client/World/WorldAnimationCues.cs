@@ -38,6 +38,9 @@ public sealed class WorldAnimationCues
                 Swing(raised, tick);
                 Flinch(raised, tick);
                 break;
+            case SwungRaised:
+                _cues[raised.Subject] = new CharacterAnimationCue(CharacterAnimation.Attack, tick);
+                break;
             case EntityDiedRaised:
                 _cues[raised.Subject] = new CharacterAnimationCue(CharacterAnimation.Death, tick);
                 break;

@@ -153,6 +153,22 @@ public sealed class CustomVitalsSystemTests
     }
 
     [Fact]
+    public void A_swing_at_nobody_is_not_combat()
+    {
+        var zone = InventoryTestKit.NewZone(Content(
+            resting: new VitalRegenRules(1, 0, 1),
+            combat: VitalRegenRules.None));
+        var attacker = AddPlayer(zone, 1, current: 10);
+        zone.AddCommand(new CryBits.Contracts.Modules.PlayerCommand<Attack>(attacker, 1, new Attack(EntityHandle.None)));
+
+        zone.RunPhase(SystemPhase.Simulation, 100);
+        zone.RunPhase(SystemPhase.Simulation, 101);
+
+        Assert.Equal(100, zone.World.Read<AttackState>(attacker).LastSwingTick);
+        Assert.Equal(12, zone.World.Read<CustomVitals>(attacker).Current(0));
+    }
+
+    [Fact]
     public void Decay_lowers_the_pool_and_zero_can_kill()
     {
         var zone = InventoryTestKit.NewZone(Content(decayAmount: 10, decayIntervalTicks: 5, atZero: VitalZeroBehaviour.Die));

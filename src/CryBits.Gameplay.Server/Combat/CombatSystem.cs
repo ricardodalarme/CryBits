@@ -126,13 +126,21 @@ public sealed class CombatSystem : ISystem
             for (var i = 0; i < pending.Length; i++)
             {
                 var command = pending[i];
+                var aimed = command.Command.Target;
                 if (!TryValidate(context, world, command, rules, out var reason))
                 {
-                    EmitRejection(context, command.Actor, command.Sequence, reason);
-                    continue;
+                    // Beside a player the place shelters, attacking is a swing at nobody.
+                    var atNobody = new PlayerCommand<Attack>(command.Actor, command.Sequence, new Attack(EntityHandle.None));
+                    aimed = EntityHandle.None;
+                    if (reason != CommandRejectionReason.SafeArea
+                        || !TryValidate(context, world, atNobody, rules, out reason))
+                    {
+                        EmitRejection(context, command.Actor, command.Sequence, reason);
+                        continue;
+                    }
                 }
 
-                Swing(context, world, command.Actor, command.Command.Target, rules, ref random);
+                Swing(context, world, command.Actor, aimed, rules, ref random);
             }
         }
 
@@ -235,7 +243,7 @@ public sealed class CombatSystem : ISystem
         var cooldown = EffectiveCooldown(combat, rules);
         var tick = context.Tick.Tick.Value;
 
-        if (combat.LastAttackTick != 0 && tick - combat.LastAttackTick < cooldown)
+        if (combat.LastSwingTick != 0 && tick - combat.LastSwingTick < cooldown)
         {
             reason = CommandRejectionReason.OnCooldown;
             return false;
@@ -269,19 +277,27 @@ public sealed class CombatSystem : ISystem
         var weapon = WeaponOf(context, world, attacker);
         var profile = AttackOf(context, world, attacker);
         ImpactCues.On(context, world, profile?.SwingVisual, attacker, attacker, swing: true);
+        var atSomeone = !aimed.IsNone;
         if (profile is { Shape: WeaponShape.Projectile })
         {
             // A shot travels under the identity of the item, or of the NPC that has no item.
             var source = weapon?.Id.Value ?? world.Read<NpcState>(attacker).Definition.Value;
             Shoot(world, attacker, aimed, source, profile, position, rules);
+            context.Events?.Emit(new SwungEvent(attacker, context.Tick.Tick));
         }
         else
         {
             Gather(context, world, attacker, aimed, position, profile, Reach(rules, profile));
             var count = profile is { MaxTargets: > 0 } ? Math.Min(profile.MaxTargets, _struck.Count) : _struck.Count;
+            atSomeone |= count > 0;
             for (var index = 0; index < count; index++)
             {
                 Hit(context, world, attacker, _struck[index].Target, weapon, profile, rules, ref random);
+            }
+
+            if (count == 0)
+            {
+                context.Events?.Emit(new SwungEvent(attacker, context.Tick.Tick));
             }
         }
 
@@ -291,7 +307,8 @@ public sealed class CombatSystem : ISystem
         cooldown.Value = combat with
         {
             Target = aimed,
-            LastAttackTick = context.Tick.Tick.Value,
+            LastAttackTick = atSomeone ? context.Tick.Tick.Value : combat.LastAttackTick,
+            LastSwingTick = context.Tick.Tick.Value,
             CooldownTicks = profile is { AttackTicks: > 0 } ? profile.AttackTicks : rules.AttackCooldownTicks,
         };
     }
@@ -327,6 +344,7 @@ public sealed class CombatSystem : ISystem
                 : world.Has<NpcState>(target);
             var other = world.Read<Position>(target);
             if (!opponent
+                || FightRules.IsUntouchable(context.Content, world, target)
                 || NpcSight.Apart(world, attacker, target)
                 || other.Map != position.Map
                 || !InShape(profile?.Shape ?? WeaponShape.Arc, position, other.World, reach)
@@ -479,6 +497,14 @@ public sealed class CombatSystem : ISystem
             if (!struck.IsNone)
             {
                 Hit(context, world, shooter, struck, weapon, profile, rules, ref random);
+
+                // A shot loosed at nobody becomes an attack when it lands.
+                if (world.Has<AttackState>(shooter))
+                {
+                    var state = world.Read<AttackState>(shooter);
+                    using var write = world.Write<AttackState>(shooter);
+                    write.Value = state with { LastAttackTick = context.Tick.Tick.Value };
+                }
                 return default;
             }
         }

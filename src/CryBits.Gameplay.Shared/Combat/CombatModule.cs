@@ -11,6 +11,7 @@ public sealed class CombatModule : IGameModule
         ArgumentNullException.ThrowIfNull(game);
         game
             .AddCommand<Attack>()
-            .AddEvent<DamageDealtEvent>();
+            .AddEvent<DamageDealtEvent>()
+            .AddEvent<SwungEvent>();
     }
 }

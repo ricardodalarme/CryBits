@@ -42,6 +42,15 @@ public sealed class FightRulesTests
         zone.RunPhase(SystemPhase.Simulation, 1000);
 
         var refused = zone.Events<CommandRejectedEvent>().ToArray();
+        if (zone.Events<SwungEvent>().Length > 0)
+        {
+            // A sheltered player is swung past, not refused.
+            Assert.Empty(refused);
+            Assert.Empty(zone.Events<DamageDealtEvent>().ToArray());
+            Assert.Equal(0L, zone.World.Read<AttackState>(alice).FightUntilTick);
+            return CommandRejectionReason.SafeArea;
+        }
+
         Assert.Equal(refused.Length == 0 ? 1 : 0, zone.Events<DamageDealtEvent>().Length);
         return refused.Length == 0 ? null : refused[0].Reason;
     }

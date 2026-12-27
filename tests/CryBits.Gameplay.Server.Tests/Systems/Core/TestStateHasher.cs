@@ -78,6 +78,7 @@ internal static class TestStateHasher
                 Int64(bytes, combat.FightUntilTick);
                 Int64(bytes, combat.AggressionTick);
                 Int64(bytes, combat.ProtectedUntilTick);
+                Int64(bytes, combat.LastSwingTick);
             }
 
             if (world.Has<Aggro>(handle))

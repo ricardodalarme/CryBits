@@ -610,6 +610,41 @@ public sealed class CombatSystemTests
         Assert.Equal(10, absorbedHeal);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_swing_with_nobody_to_hit_is_shown_and_waits_like_any_other(bool bystanderIsUnattackable)
+    {
+        var rules = CoreSystemTestKit.Rules(
+            movement: new MovementRules(1024, 1024, 3, 2),
+            combat: new CombatRules(10, 1, 0, 1500, 23, 1),
+            vitals: new VitalsRules(0, 0, 0));
+        var zone = CoreSystemTestKit.NewZone(
+            CoreSystemTestKit.NewContent(rules, unattackableNpc: bystanderIsUnattackable));
+        var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
+        if (bystanderIsUnattackable)
+        {
+            // Right beside the attacker, on every side a swing could reach.
+            CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(1, 2));
+        }
+
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(EntityHandle.None)));
+        zone.RunPhase(SystemPhase.Simulation, 5);
+
+        Assert.Equal(attacker, zone.Events<SwungEvent>().ToArray().Single().Attacker);
+        Assert.Equal(0, zone.Events<DamageDealtEvent>().Length);
+        var combat = zone.World.Read<AttackState>(attacker);
+        Assert.Equal(5, combat.LastSwingTick);
+        Assert.Equal(0, combat.LastAttackTick);
+        Assert.Equal(0, combat.FightUntilTick);
+
+        zone.Boundary.Commands.Clear();
+        zone.AddCommand(new PlayerCommand<Attack>(attacker, 2, new Attack(EntityHandle.None)));
+        zone.RunPhase(SystemPhase.Simulation, 6);
+
+        Assert.Equal(5, zone.World.Read<AttackState>(attacker).LastSwingTick);
+    }
+
     private static CoreZone Zone(CombatRules combat)
     {
         var rules = CoreSystemTestKit.Rules(

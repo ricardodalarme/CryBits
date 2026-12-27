@@ -243,7 +243,7 @@ public sealed class ChatSystemTests
             zone.Events<ChatMessageEvent>().ToArray().Select(said => said.Message.ToString()));
 
         // The commands are gone; a swing at the same tick ends it.
-        zone.World.Add(player, new CryBits.Gameplay.Shared.Combat.AttackState(default, 1, 0));
+        zone.World.Add(player, new CryBits.Gameplay.Shared.Combat.AttackState(default, 0, 0, LastSwingTick: 1));
         zone.Run();
 
         Assert.True(zone.World.Read<Emote>(player).Name.IsEmpty);

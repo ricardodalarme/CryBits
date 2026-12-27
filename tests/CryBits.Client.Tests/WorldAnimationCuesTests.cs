@@ -41,6 +41,19 @@ public sealed class WorldAnimationCuesTests
         Assert.Null(cues.CueFor(Self));
     }
 
+    [Fact]
+    public void A_swing_at_nobody_shows_the_attack_and_is_heard_by_those_watching()
+    {
+        var cues = new WorldAnimationCues();
+
+        cues.Record(ClientEvent.Swung(1, Spider), tick: 10);
+
+        Assert.Equal(new CharacterAnimationCue(CharacterAnimation.Attack, 10), cues.CueFor(Spider));
+        Assert.Equal("swing", CryBits.Client.Audio.SoundBoard.Cue(ClientEvent.Swung(1, Spider), Self));
+        // Its own player heard it on the key press.
+        Assert.Null(CryBits.Client.Audio.SoundBoard.Cue(ClientEvent.Swung(1, Self), Self));
+    }
+
     /// <summary>A cast spell and an animation started by name reach the character.</summary>
     [Fact]
     public void Casting_and_own_animations_have_cues()

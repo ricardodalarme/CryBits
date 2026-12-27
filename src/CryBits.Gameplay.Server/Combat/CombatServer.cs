@@ -11,6 +11,7 @@ public sealed class CombatServer : IServerModule
     {
         ArgumentNullException.ThrowIfNull(server);
         server
-            .SendEvent<DamageDealtEvent>(static (in DamageDealtEvent f, IEventViewer viewer) => viewer.Sees(f.Attacker) && viewer.Sees(f.Victim));
+            .SendEvent<DamageDealtEvent>(static (in DamageDealtEvent f, IEventViewer viewer) => viewer.Sees(f.Attacker) && viewer.Sees(f.Victim))
+            .SendEvent<SwungEvent>(static (in SwungEvent f, IEventViewer viewer) => viewer.Sees(f.Attacker));
     }
 }

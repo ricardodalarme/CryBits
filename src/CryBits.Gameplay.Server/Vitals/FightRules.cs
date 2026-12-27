@@ -229,15 +229,6 @@ public static class FightRules
     private static bool IsPlayer(World world, EntityHandle entity) =>
         !entity.IsNone && world.Entities.IsAlive(entity) && world.Has<PlayerProfile>(entity) && world.Has<Position>(entity);
 
-    private static bool IsFightingAllowed(ContentSnapshot content, MapId map) =>
-        content.Maps.TryGet(map, out var found)
-        && found.Definition.FightRule switch
-        {
-            MapFightRule.Free => true,
-            MapFightRule.Safe => false,
-            _ => content.Rules.FairPlay.PlayersCanFight,
-        };
-
     /// <summary>Whether a safe place or the map's rule would keep two players from hurting each other.</summary>
     private static bool IsSheltered(ContentSnapshot content, World world, EntityHandle attacker, EntityHandle target) =>
         IsSafePlace(content, world, attacker)
@@ -247,26 +238,13 @@ public static class FightRules
     private static bool IsSafePlace(ContentSnapshot content, World world, EntityHandle entity)
     {
         var position = world.Read<Position>(entity);
-        if (!content.Maps.TryGet(position.Map, out var map))
-        {
-            return false;
-        }
-
-        if (map.Definition.FightRule == MapFightRule.Safe)
-        {
-            return true;
-        }
-
-        foreach (var area in map.Definition.Areas)
-        {
-            if (area.Kind == MapAreaKind.Safe && area.Rect.Contains(position.World))
-            {
-                return true;
-            }
-        }
-
-        return false;
+        return content.Maps.TryGet(position.Map, out var map) && SafePlaces.Contains(map.Definition, position.World);
     }
+
+    private static bool IsFightingAllowed(ContentSnapshot content, MapId map) =>
+        content.Maps.TryGet(map, out var found)
+            ? SafePlaces.AllowsFighting(found.Definition, content.Rules.FairPlay)
+            : content.Rules.FairPlay.PlayersCanFight;
 
     private static bool IsUnderLevel(FairPlayRules rules, World world, EntityHandle entity) =>
         rules.ProtectedBelowLevel > 0

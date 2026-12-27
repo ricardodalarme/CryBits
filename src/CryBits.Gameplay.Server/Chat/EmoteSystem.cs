@@ -57,7 +57,7 @@ public sealed class EmoteSystem : ISystem
             if ((world.Has<MovementState>(handle) && world.Read<MovementState>(handle).Moving)
                 || (world.Has<VitalPools>(handle) && world.Read<VitalPools>(handle).IsDead)
                 || (world.Has<Casting>(handle) && world.Read<Casting>(handle).IsCasting)
-                || (world.Has<AttackState>(handle) && world.Read<AttackState>(handle).LastAttackTick >= emote.StartTick))
+                || (world.Has<AttackState>(handle) && world.Read<AttackState>(handle).LastSwingTick >= emote.StartTick))
             {
                 using var write = world.Write<Emote>(handle);
                 write.Value = Emote.None;

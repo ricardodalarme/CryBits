@@ -21,6 +21,9 @@ public sealed class CombatClient : IClientModule
             hit.Outcome,
             hit.ShieldAbsorbed,
             hit.Source)))
+        .HandleEvent<SwungEvent>(static (swung, events) => events.Publish(ClientEvent.Swung(
+            (ulong)swung.Tick.Value,
+            events.KeyOf(swung.Attacker))))
         .HandleEvent<EntityDiedEvent>(static (died, events) => events.Publish(ClientEvent.EntityDied(
             (ulong)died.Tick.Value,
             events.KeyOf(died.Entity),

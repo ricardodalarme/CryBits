@@ -66,10 +66,6 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
         }
 
         _screens.ReadAlwaysKeys(_keys);
-        if (_keys.WasPressed(InputAction.Attack))
-        {
-            Swing();
-        }
 
         if (_keys.WasPressed(InputAction.Pickup))
         {
@@ -140,37 +136,31 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
             target.Clear();
         }
 
-        // A held key keeps attacking at the weapon's pace.
+        // A press or a held key attacks at the weapon's pace, whether or not anyone is in reach.
         _picked &= _keys.Input.IsDown(InputAction.Attack);
-        var pressed = !_picked && _keys.WasPressed(InputAction.Attack);
-        var repeats = !_picked && !pressed && _attackWait <= 0 && _keys.Input.IsDown(InputAction.Attack);
-        if (pressed || repeats)
+        var dead = _screens.Player is { Vitals: { MaxHp: > 0, Hp: <= 0 } };
+        var attacks = !_picked && !dead && _attackWait <= 0
+            && (_keys.WasPressed(InputAction.Attack) || _keys.Input.IsDown(InputAction.Attack));
+        if (attacks)
         {
             var weapon = Weapon();
             var reach = weapon is null ? ReachUnits : (weapon.RangeTiles * WorldUnits.PerTile) + BodyUnits;
-            // A shot needs nobody in reach: it flies the way the character faces.
-            var shoots = weapon is { Shape: WeaponShape.Projectile };
-            var foe = target.ResolveAttack(reach, monstersOnly: shoots);
-            if (foe is not null || shoots)
+            // A shot's long reach picks only monsters unasked.
+            var foe = target.ResolveAttack(reach, monstersOnly: weapon is { Shape: WeaponShape.Projectile });
+            var ticks = weapon is { AttackTicks: > 0 }
+                ? weapon.AttackTicks
+                : _screens.Context.Content.Rules.Combat.AttackCooldownTicks;
+
+            // One tick to spare, so a repeat does not reach the server early.
+            _attackWait = (ticks + 1) / (double)_graph.Session.Link.TickRate;
+            if (foe is not null)
             {
-                var ticks = weapon is { AttackTicks: > 0 }
-                    ? weapon.AttackTicks
-                    : _screens.Context.Content.Rules.Combat.AttackCooldownTicks;
-
-                // One tick to spare, so a repeat does not reach the server early.
-                _attackWait = (ticks + 1) / (double)_graph.Session.Link.TickRate;
-                if (foe is not null)
-                {
-                    target.Select(foe.Key);
-                }
-
-                var aimed = foe?.Key ?? EntityKey.Empty;
-                _screens.Context.Requests.Send(() => _graph.Session.Commands.AttackAsync(aimed));
-                if (repeats)
-                {
-                    Swing();
-                }
+                target.Select(foe.Key);
             }
+
+            var aimed = foe?.Key ?? EntityKey.Empty;
+            _screens.Context.Requests.Send(() => _graph.Session.Commands.AttackAsync(aimed));
+            Swing();
         }
 
         if (_keys.WasPressed(InputAction.Pickup) && Nearest(EntityKind.GroundItem) is { } loot)

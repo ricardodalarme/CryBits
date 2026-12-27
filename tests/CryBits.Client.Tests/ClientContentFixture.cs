@@ -189,7 +189,7 @@ internal static class ClientContentFixture
             "en");
 
     /// <summary>A snapshot with a conversation, a single-line NPC, a quest and the content they name.</summary>
-    public static ContentSnapshot StorySnapshot() =>
+    public static ContentSnapshot StorySnapshot(GameRules? rules = null) =>
         new(
             Revision,
             ContentSchemaVersion.Current,
@@ -311,7 +311,7 @@ internal static class ClientContentFixture
         },
             new MapCatalog([SceneFixture.Map(Map)]),
             AssetCatalog.Empty,
-            GameRules.Default,
+            rules ?? GameRules.Default,
             Localization());
 
     private static NpcDefinition Npc(
