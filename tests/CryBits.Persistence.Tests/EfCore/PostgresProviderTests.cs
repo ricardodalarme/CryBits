@@ -13,14 +13,12 @@ namespace CryBits.Persistence.Tests.EfCore;
 /// The provider matrix against a real PostgreSQL server, skipped when Docker is unavailable.
 /// </summary>
 /// <remarks>
-/// The class shares one container and resets its tables per test, so it runs sequentially. Every test
-/// would also pass on SQLite; these exercise the PostgreSQL-specific parts: <c>jsonb</c>,
+/// Every test would also pass on SQLite; these exercise the PostgreSQL-specific parts: <c>jsonb</c>,
 /// <c>timestamptz</c>, SQLSTATE duplicate mapping, the filtered single-live index, and the advisory-lock
 /// migration path.
 /// </remarks>
 public sealed class PostgresProviderTests
 {
-    // Here rather than with the other trade tests: this class alone may reset the shared database.
     [Fact]
     public async Task Postgres_keeps_every_item_when_the_trade_write_stops_at_any_step()
     {

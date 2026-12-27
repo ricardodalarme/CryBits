@@ -1,6 +1,7 @@
 using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.EntityFrameworkCore.Schema;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using Testcontainers.PostgreSql;
 
 #pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
@@ -8,7 +9,7 @@ using Testcontainers.PostgreSql;
 namespace CryBits.Persistence.Tests.EfCore;
 
 /// <summary>
-/// A PostgreSQL container shared by the provider tests.
+/// A PostgreSQL container shared by the provider tests, each of which gets its own database in it.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -89,26 +90,35 @@ internal static class PostgresTestServer
 }
 
 /// <summary>
-/// A migrated PostgreSQL database with a reset between tests.
+/// A migrated PostgreSQL database that one test owns and drops when it is done.
 /// </summary>
+/// <remarks>
+/// Test classes run in parallel against one container, so sharing a database would let one test
+/// delete the rows of another.
+/// </remarks>
 internal sealed class PostgresTestDatabase : ProviderTestDatabase, IAsyncDisposable
 {
-    private PostgresTestDatabase(string connectionString)
+    private readonly string _server;
+    private readonly string _name;
+
+    private PostgresTestDatabase(string server, string name)
     {
-        ConnectionString = connectionString;
+        _server = server;
+        _name = name;
+        ConnectionString = new NpgsqlConnectionStringBuilder(server) { Database = name }.ConnectionString;
     }
 
     /// <inheritdoc />
     public override string ConnectionString { get; }
 
-    /// <summary>Resets the shared database and returns a migrated instance.</summary>
-    /// <returns>The database.</returns>
+    /// <summary>Creates a new migrated database.</summary>
+    /// <returns>The database, which the caller disposes.</returns>
     public static async Task<PostgresTestDatabase> CreateAsync()
     {
-        var connectionString = await PostgresTestServer.GetConnectionStringAsync().ConfigureAwait(false);
-        var database = new PostgresTestDatabase(connectionString);
+        var server = await PostgresTestServer.GetConnectionStringAsync().ConfigureAwait(false);
+        var database = new PostgresTestDatabase(server, $"crybits_{Guid.NewGuid():N}");
+        await database.ExecuteOnServerAsync($"CREATE DATABASE {database._name}").ConfigureAwait(false);
         await database.MigrateAsync().ConfigureAwait(false);
-        await database.ResetAsync().ConfigureAwait(false);
         return database;
     }
 
@@ -123,23 +133,23 @@ internal sealed class PostgresTestDatabase : ProviderTestDatabase, IAsyncDisposa
     /// <inheritdoc />
     public override CryBitsDbContext CreateDbContext() => CreateContext();
 
-    /// <summary>Deletes every durable row, leaving the schema in place.</summary>
-    /// <returns>A task that completes when the tables are empty.</returns>
-    public async Task ResetAsync()
+    /// <inheritdoc />
+    public async ValueTask DisposeAsync()
     {
-        await using var context = CreateContext();
-        await context.Database.ExecuteSqlRawAsync(
-            """
-            DELETE FROM outbox_messages;
-            DELETE FROM admin_audit;
-            DELETE FROM bans;
-            DELETE FROM characters;
-            DELETE FROM content_revisions WHERE "ParentId" IS NOT NULL;
-            DELETE FROM content_revisions;
-            DELETE FROM accounts;
-            """).ConfigureAwait(false);
+        // Every database has its own pool; idle connections would add up to the server's limit.
+        await using (var connection = new NpgsqlConnection(ConnectionString))
+        {
+            NpgsqlConnection.ClearPool(connection);
+        }
+
+        await ExecuteOnServerAsync($"DROP DATABASE {_name} WITH (FORCE)").ConfigureAwait(false);
     }
 
-    /// <inheritdoc />
-    public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    private async Task ExecuteOnServerAsync(string sql)
+    {
+        await using var connection = new NpgsqlConnection(_server);
+        await connection.OpenAsync().ConfigureAwait(false);
+        await using var command = new NpgsqlCommand(sql, connection);
+        await command.ExecuteNonQueryAsync().ConfigureAwait(false);
+    }
 }
