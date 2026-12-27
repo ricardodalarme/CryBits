@@ -151,7 +151,9 @@ public sealed class ScriptCompiler
         {
             try
             {
-                sources.Add(new ScriptSource(relativePath, File.ReadAllText(fullPath)));
+                // A string literal that spans lines takes the file's line endings, which differ per checkout.
+                string text = File.ReadAllText(fullPath).Replace("\r\n", "\n", StringComparison.Ordinal);
+                sources.Add(new ScriptSource(relativePath, text));
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
             {

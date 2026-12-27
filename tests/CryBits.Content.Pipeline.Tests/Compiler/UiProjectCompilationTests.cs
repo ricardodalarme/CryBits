@@ -52,6 +52,17 @@ public sealed class UiProjectCompilationTests
         """;
 
     [Fact]
+    public void Line_endings_of_interface_files_do_not_change_the_bundle()
+    {
+        using var lineFeeds = CompilerTestWorkspace.Create(
+            files => AddProject(files, MainScreen.ReplaceLineEndings("\n")));
+        using var windows = CompilerTestWorkspace.Create(
+            files => AddProject(files, MainScreen.ReplaceLineEndings("\r\n")));
+
+        Assert.Equal(lineFeeds.CompileToBytes().Bytes, windows.CompileToBytes().Bytes);
+    }
+
+    [Fact]
     public void Gum_interface_files_are_stored_in_the_bundle_and_follow_edits()
     {
         using var workspace = CompilerTestWorkspace.Create(files => AddProject(files, MainScreen));

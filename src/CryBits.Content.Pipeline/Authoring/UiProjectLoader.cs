@@ -34,6 +34,29 @@ internal static class UiProjectLoader
 
     private static readonly string[] FontExtensions = [".ttf", ".otf", ".fnt", ".bmfc"];
 
+    // A checkout may turn line feeds into CRLF, and the bundle must not depend on that. A .fnt may be
+    // binary, which the zero bytes of its format give away.
+    private static bool IsText(string path, byte[] bytes)
+    {
+        string extension = Path.GetExtension(path).ToLowerInvariant();
+        return (GumJsonExtensions.Contains(extension, StringComparer.Ordinal) || extension is ".fnt" or ".bmfc")
+            && !bytes.AsSpan().Contains((byte)0);
+    }
+
+    private static byte[] WithLineFeeds(byte[] bytes)
+    {
+        var result = new List<byte>(bytes.Length);
+        for (int i = 0; i < bytes.Length; i++)
+        {
+            if (bytes[i] != '\r' || i + 1 == bytes.Length || bytes[i + 1] != '\n')
+            {
+                result.Add(bytes[i]);
+            }
+        }
+
+        return [.. result];
+    }
+
     /// <summary>One file carried in the client part of the bundle.</summary>
     /// <param name="Path">The path relative to the <c>ui</c> folder, with forward slashes.</param>
     /// <param name="Payload">The exact file bytes.</param>
@@ -93,7 +116,7 @@ internal static class UiProjectLoader
                 continue;
             }
 
-            bytesByPath[relative] = bytes;
+            bytesByPath[relative] = IsText(relative, bytes) ? WithLineFeeds(bytes) : bytes;
         }
 
         bool hasGumFiles = bytesByPath.Keys.Any(static path =>

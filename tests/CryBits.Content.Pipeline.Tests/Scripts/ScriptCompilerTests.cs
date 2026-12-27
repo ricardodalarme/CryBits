@@ -56,6 +56,23 @@ public sealed class ScriptCompilerTests
         Assert.Equal(first.AssemblyBytes, second.AssemblyBytes);
     }
 
+    /// <summary>A checkout with CRLF emits the same bytes, also for a literal that spans lines.</summary>
+    [Fact]
+    public void Line_endings_of_script_files_do_not_change_the_assembly()
+    {
+        const string source = "public static class A\n{\n    public const string Text = @\"one\ntwo\";\n}\n";
+        using var lineFeeds = ScriptTestDirectory.Create();
+        using var windows = ScriptTestDirectory.Create();
+        lineFeeds.Write("a.cs", source);
+        windows.Write("a.cs", source.ReplaceLineEndings("\r\n"));
+
+        var first = new ScriptCompiler().CompileDirectory(lineFeeds.Root);
+        var second = new ScriptCompiler().CompileDirectory(windows.Root);
+
+        Assert.True(first.Success, ScriptTestApi.Describe(first));
+        Assert.Equal(first.AssemblyBytes, second.AssemblyBytes);
+    }
+
     /// <summary>The source order does not change the emitted bytes.</summary>
     [Fact]
     public void Compile_is_independent_of_source_order()
