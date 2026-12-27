@@ -33,7 +33,11 @@ public sealed class SavedStates
         }
 
         _values = [.. _states.Select(static state => new SavedStateValue(state.Key, state.Revision, state.Write()))];
+        Undoable = [.. _states.OfType<ITickUndo>()];
     }
+
+    /// <summary>The states a cancelled zone tick has to take its writes back from.</summary>
+    public IReadOnlyList<ITickUndo> Undoable { get; }
 
     /// <summary>The states as of the last <see cref="Capture"/>, in key order. Safe to read from any thread.</summary>
     public IReadOnlyList<SavedStateValue> Values => Volatile.Read(ref _values);

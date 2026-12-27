@@ -4,6 +4,7 @@ using CryBits.Core.Time;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Server.Zones;
+using CryBits.Simulation.State;
 using CryBits.Simulation.Game;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
@@ -88,6 +89,7 @@ public sealed class ServerTickPipeline : ITickStep
     private readonly IContentReadiness _content;
     private readonly IPersistenceTickStep _persistence;
     private readonly IZoneEffects? _staging;
+    private readonly IReadOnlyList<ITickUndo>? _shared;
     private readonly IReplicationTickStep _replication;
     private readonly IEventFanOutStep _fanOut;
     private readonly ICharacterSpawnTickStep? _spawnStep;
@@ -121,6 +123,7 @@ public sealed class ServerTickPipeline : ITickStep
     /// It drains pending spawn requests after the persistence boundary advanced to the tick and before
     /// ingress or any zone system runs.
     /// </param>
+    /// <param name="shared">The state outside the zones that a cancelled zone tick takes its writes back from.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="rate"/> is not initialized.</exception>
     public ServerTickPipeline(
@@ -133,8 +136,10 @@ public sealed class ServerTickPipeline : ITickStep
         ILogger<ServerTickPipeline>? logger = null,
         IReplicationTickStep? replication = null,
         IEventFanOutStep? fanOut = null,
-        ICharacterSpawnTickStep? spawnStep = null)
+        ICharacterSpawnTickStep? spawnStep = null,
+        IReadOnlyList<ITickUndo>? shared = null)
     {
+        _shared = shared;
         _ingress = ingress ?? throw new ArgumentNullException(nameof(ingress));
         _zones = zones ?? throw new ArgumentNullException(nameof(zones));
         _snapshots = snapshots ?? throw new ArgumentNullException(nameof(snapshots));
@@ -259,7 +264,7 @@ public sealed class ServerTickPipeline : ITickStep
             ClockOffset = ClockOffset,
         };
 
-        if (!ZoneTick.TryRun(plan, in context, content, _staging, out ZoneFault fault))
+        if (!ZoneTick.TryRun(plan, in context, content, _staging, out ZoneFault fault, _shared))
         {
             if (fault.Committed)
             {

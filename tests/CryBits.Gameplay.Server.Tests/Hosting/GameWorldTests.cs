@@ -7,6 +7,7 @@ using CryBits.Gameplay.Server.Tests.Systems.Core;
 using CryBits.Gameplay.Server.Tests.Systems.Inventory;
 using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Shared.Inventory;
+using CryBits.Gameplay.Shared.Party;
 using CryBits.Gameplay.Shared.Trade;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs;
@@ -107,6 +108,24 @@ public sealed class GameWorldTests
         Assert.True(trade.Game.TryGet(Zone, out var after));
         Assert.NotSame(before.Zone, after.Zone);
         Assert.Equal(0, after.Zone.World.Entities.AliveCount);
+    }
+
+    [Fact]
+    public void A_cancelled_tick_leaves_no_party_behind()
+    {
+        var trade = Offered();
+        var parties = trade.Layout.Parties;
+        var (leader, member) = (DomainTestKit.Key(1), DomainTestKit.Key(2));
+        Assert.True(parties.TryInvite(new Tick(1), leader, member, out _));
+        parties.ClearPendingChanges();
+        trade.Ledger.FailPrepare = true;
+        trade.Game.Submit(Zone, new PlayerCommand<AcceptParty>(trade.B, 6, new AcceptParty(trade.A)));
+
+        Assert.Single(trade.Game.Step(new Tick(2), trade.Layout.Content, trade.Ledger, [parties]));
+
+        Assert.False(parties.TryGetParty(member, out _));
+        Assert.Equal(0, parties.PendingChangeCount);
+        Assert.True(parties.TryAccept(new Tick(3), leader, member, out _));
     }
 
     [Fact]

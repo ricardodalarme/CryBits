@@ -69,7 +69,7 @@ public readonly record struct VariableChange(
 /// concurrent players changing the same world variable never lose an update.
 /// </para>
 /// </remarks>
-public sealed class VariableStore : ISavedState
+public sealed class VariableStore : ISavedState, ITickUndo
 {
     /// <summary>The key the world-scoped variables are saved under.</summary>
     public const string SavedKey = "world";
@@ -81,6 +81,58 @@ public sealed class VariableStore : ISavedState
     string ISavedState.Write() => ExportWorldJson();
 
     bool ISavedState.TryRead(string data) => TryImportWorldJson(data);
+
+    void ITickUndo.Mark()
+    {
+        _replaced.Clear();
+        _markedChanges = _changes.Count;
+        _marking = true;
+    }
+
+    void ITickUndo.Undo()
+    {
+        if (!_marking)
+        {
+            return;
+        }
+
+        _marking = false;
+        for (var index = _replaced.Count - 1; index >= 0; index--)
+        {
+            var (scope, ownerId, key, previous) = _replaced[index];
+            if (scope == VariableScope.World)
+            {
+                lock (_worldGate)
+                {
+                    Put(_world, key, previous);
+                    _worldRevision++;
+                }
+            }
+            else
+            {
+                Put(GetOrCreateScoped(scope, ownerId), key, previous);
+                _serialized.Remove(ownerId);
+            }
+        }
+
+        _replaced.Clear();
+        if (_changes.Count > _markedChanges)
+        {
+            _changes.RemoveRange(_markedChanges, _changes.Count - _markedChanges);
+        }
+
+        static void Put(Dictionary<string, VariableValue> map, string key, VariableValue? value)
+        {
+            if (value is { } held)
+            {
+                map[key] = held;
+            }
+            else
+            {
+                map.Remove(key);
+            }
+        }
+    }
 
     /// <summary>The <see cref="ModuleSaveSection.Name"/> used to persist character variables.</summary>
     public const string CharacterSectionName = "rpg.variables";
@@ -108,6 +160,11 @@ public sealed class VariableStore : ISavedState
     private readonly Dictionary<Guid, string> _serialized = [];
     private readonly List<VariableChange> _changes = [];
     private long _worldRevision;
+
+    // What each write since the last mark replaced, so that it can be put back.
+    private readonly List<Replaced> _replaced = [];
+    private bool _marking;
+    private int _markedChanges;
 
     /// <summary>Monotonically increasing revision bumped whenever a world-scope variable changes.</summary>
     public long WorldRevision
@@ -502,7 +559,12 @@ public sealed class VariableStore : ISavedState
                     return false;
                 }
 
-                _world.TryGetValue(key, out prev);
+                var existed = _world.TryGetValue(key, out prev);
+                if (_marking)
+                {
+                    _replaced.Add(new Replaced(scope, Guid.Empty, key, existed ? prev : null));
+                }
+
                 _world[key] = next;
                 if (!prev.Equals(next))
                 {
@@ -525,6 +587,11 @@ public sealed class VariableStore : ISavedState
         }
 
         var held = map.TryGetValue(key, out var previous);
+        if (_marking)
+        {
+            _replaced.Add(new Replaced(scope, ownerId, key, held ? previous : null));
+        }
+
         map[key] = next;
         if (scope == VariableScope.Character && (!held || !previous.Equals(next)))
         {
@@ -543,6 +610,8 @@ public sealed class VariableStore : ISavedState
 
         return true;
     }
+
+    private readonly record struct Replaced(VariableScope Scope, Guid OwnerId, string Key, VariableValue? Previous);
 
     private static bool IsAboutMaps(string key) =>
         key.StartsWith(CryBits.Gameplay.Server.Maps.Explored.KeyPrefix, StringComparison.Ordinal)

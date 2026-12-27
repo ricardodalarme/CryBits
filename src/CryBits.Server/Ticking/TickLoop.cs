@@ -247,7 +247,8 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
             loggerFactory.CreateLogger<ServerTickPipeline>(),
             Replicator,
             router,
-            spawnStep: Placement)
+            spawnStep: Placement,
+            shared: states.Undoable)
         {
             ClockOffset = _options.ClockOffset,
         };

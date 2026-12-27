@@ -1,3 +1,4 @@
+using CryBits.Simulation.State;
 using CryBits.Content.Definitions;
 using CryBits.Content.Formulas;
 using CryBits.Core.Determinism;
@@ -135,5 +136,32 @@ public sealed class VariableStoreTests
         Assert.Equal(saved, store.CaptureCharacterSection(character)?.Data);
         store.ClearOwner(VariableScope.Character, character.Value);
         Assert.Null(store.CaptureCharacterSection(character));
+    }
+
+    [Fact]
+    public void A_cancelled_tick_takes_its_writes_back()
+    {
+        var store = new VariableStore();
+        var owner = Guid.Parse("11111111-1111-1111-1111-111111111111");
+        store.SetNumber(VariableScope.World, Guid.Empty, "doors", 1);
+        store.SetNumber(VariableScope.Character, owner, "kills", 2);
+        var saved = store.CaptureCharacterSection(new EntityKey(owner))!;
+        var revision = store.WorldRevision;
+        var changes = store.PendingChanges.Count;
+        var tick = (ITickUndo)store;
+
+        tick.Mark();
+        store.SetNumber(VariableScope.World, Guid.Empty, "doors", 5);
+        store.SetNumber(VariableScope.World, Guid.Empty, "doors", 6);
+        store.SetNumber(VariableScope.Character, owner, "kills", 3);
+        store.SetSwitch(VariableScope.Character, owner, "met", true);
+        tick.Undo();
+
+        Assert.Equal(1, store.GetWorldNumber("doors"));
+        Assert.Equal(2, store.GetNumber(VariableScope.Character, owner, "kills"));
+        Assert.False(store.TryGet(VariableScope.Character, owner, "met", out _));
+        Assert.Equal(saved, store.CaptureCharacterSection(new EntityKey(owner)));
+        Assert.True(store.WorldRevision > revision);
+        Assert.Equal(changes, store.PendingChanges.Count);
     }
 }

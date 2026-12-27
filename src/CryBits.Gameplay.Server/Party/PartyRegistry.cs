@@ -39,7 +39,7 @@ namespace CryBits.Gameplay.Server.Party;
 /// parties and their members survive a restart, invites do not.
 /// </para>
 /// </remarks>
-public sealed class PartyRegistry : IPartyQuery, ISavedState
+public sealed class PartyRegistry : IPartyQuery, ISavedState, ITickUndo
 {
     /// <summary>The hard bound on party size, matching the inline roster storage.</summary>
     public const int MaxMembers = 8;
@@ -73,6 +73,9 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState
     private int _droppedChangeCount;
     private int _revision;
     private ulong _nextPartyId;
+    private Marked? _marked;
+    private bool _marking;
+    private bool _preserved;
 
     /// <summary>Initializes an empty registry.</summary>
     /// <param name="rules">The party tunables.</param>
@@ -284,6 +287,7 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState
             return false;
         }
 
+        Preserve();
         _invites[invite] = new InviteRecord
         {
             Actor = actor,
@@ -319,6 +323,7 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState
         }
 
         var invite = _invites[inviteIndex];
+        Preserve();
 
         if (tick.Value >= invite.ExpiryTick)
         {
@@ -408,6 +413,7 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState
         }
 
         var invite = _invites[index];
+        Preserve();
 
         if (tick.Value >= invite.ExpiryTick)
         {
@@ -540,6 +546,7 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState
             return false;
         }
 
+        Preserve();
         _parties[index].Leader = member;
         Record(new PartyChangeFact(member, party.Id, member, PartyChangeKind.LeaderChanged, tick));
         failure = PartyFailure.None;
@@ -554,6 +561,11 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState
         if (!TryFindPartyOf(member, out var index) || !TryFindMember(index, member, out var slot))
         {
             return false;
+        }
+
+        if (_parties[index].Members[slot].Offline)
+        {
+            Preserve();
         }
 
         _parties[index].Members[slot].Offline = false;
@@ -578,6 +590,7 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState
 
         if (!_parties[index].Members[slot].Offline)
         {
+            Preserve();
             _parties[index].Members[slot].Offline = true;
             _parties[index].Members[slot].OfflineSinceTick = tick.Value;
         }
@@ -604,6 +617,50 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState
     string ISavedState.Key => SavedKey;
 
     long ISavedState.Revision => _revision;
+
+    void ITickUndo.Mark()
+    {
+        _marking = true;
+        _preserved = false;
+    }
+
+    void ITickUndo.Undo()
+    {
+        _marking = false;
+        if (!_preserved || _marked is not { } marked)
+        {
+            return;
+        }
+
+        _preserved = false;
+        marked.Parties.CopyTo(_parties, 0);
+        marked.Invites.CopyTo(_invites, 0);
+        marked.Changes.AsSpan(0, marked.ChangeCount).CopyTo(_changes);
+        _changeCount = marked.ChangeCount;
+        _droppedChangeCount = marked.DroppedChangeCount;
+        _nextPartyId = marked.NextPartyId;
+
+        // Forward, never back: a reader that saw the number of the undone state must look again.
+        _revision++;
+    }
+
+    // Copies the state before the first write after a mark, so a tick that changes no party costs nothing.
+    private void Preserve()
+    {
+        if (!_marking || _preserved)
+        {
+            return;
+        }
+
+        var marked = _marked ??= new Marked();
+        _parties.CopyTo(marked.Parties, 0);
+        _invites.CopyTo(marked.Invites, 0);
+        _changes.AsSpan(0, _changeCount).CopyTo(marked.Changes);
+        marked.ChangeCount = _changeCount;
+        marked.DroppedChangeCount = _droppedChangeCount;
+        marked.NextPartyId = _nextPartyId;
+        _preserved = true;
+    }
 
     /// <inheritdoc />
     public string Write()
@@ -988,6 +1045,7 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState
         }
 
         var wasLeader = record.Leader.Equals(member);
+        Preserve();
 
         for (var position = slot; position < record.MemberCount - 1; position++)
         {
@@ -1026,6 +1084,7 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState
     private void Dissolve(int index, Tick tick)
     {
         var record = _parties[index];
+        Preserve();
 
         for (var slot = 0; slot < record.MemberCount; slot++)
         {
@@ -1050,6 +1109,7 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState
 
             if (invite.Active && tick.Value >= invite.ExpiryTick)
             {
+                Preserve();
                 _invites[index] = default;
                 expired++;
             }
@@ -1110,6 +1170,21 @@ public sealed class PartyRegistry : IPartyQuery, ISavedState
     /// <summary>Computes an invite deadline from a tick and a positive tick lifetime.</summary>
     private static long ExpiryTick(Tick tick, int ticks) =>
         tick.Value > long.MaxValue - ticks ? long.MaxValue : tick.Value + ticks;
+
+    private sealed class Marked
+    {
+        public PartyRecord[] Parties { get; } = new PartyRecord[PartyCapacity];
+
+        public InviteRecord[] Invites { get; } = new InviteRecord[InviteCapacity];
+
+        public PartyChangeFact[] Changes { get; } = new PartyChangeFact[ChangeCapacity];
+
+        public int ChangeCount { get; set; }
+
+        public int DroppedChangeCount { get; set; }
+
+        public ulong NextPartyId { get; set; }
+    }
 
     /// <summary>One party slot: roster, leader, and activation state.</summary>
     private struct PartyRecord

@@ -1,6 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Core.Time;
 using CryBits.Simulation.Scheduling;
+using CryBits.Simulation.State;
 
 namespace CryBits.Simulation.Game;
 
@@ -26,23 +27,31 @@ public static class ZoneTick
     /// <param name="content">The content the zone pins for the tick.</param>
     /// <param name="effects">The durable side of the tick, or <see langword="null"/> when there is none.</param>
     /// <param name="fault">Why the tick was cancelled, when it was.</param>
+    /// <param name="shared">The state outside the zone that a cancelled tick must not keep writes in.</param>
     /// <returns><see langword="true"/> when the tick and its effects committed.</returns>
     /// <remarks>
-    /// A cancelled tick is not rolled back: the change frame is not committed, the staged effects are dropped
-    /// and the caller discards the zone (ADR-069).
+    /// A cancelled tick's zone is not rolled back: the change frame is not committed, the staged effects are
+    /// dropped and the caller discards the zone (ADR-069). The <paramref name="shared"/> state outlives the
+    /// zone, so its writes are undone.
     /// </remarks>
     public static bool TryRun(
         ZoneTickPlan plan,
         in TickContext context,
         ContentSnapshot content,
         IZoneEffects? effects,
-        out ZoneFault fault)
+        out ZoneFault fault,
+        IReadOnlyList<ITickUndo>? shared = null)
     {
         ArgumentNullException.ThrowIfNull(plan);
         ArgumentNullException.ThrowIfNull(content);
         fault = default;
         var zone = plan.Zone;
         var boundary = plan.Boundary;
+
+        for (var index = 0; index < shared?.Count; index++)
+        {
+            shared[index].Mark();
+        }
 
         try
         {
@@ -87,6 +96,7 @@ public static class ZoneTick
                 zone.AbortTick();
             }
 
+            Undo(shared);
             fault = new ZoneFault(exception, Committed: false);
             return false;
         }
@@ -99,10 +109,19 @@ public static class ZoneTick
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {
             effects?.DiscardZoneEffects();
+            Undo(shared);
             fault = new ZoneFault(exception, Committed: true);
             return false;
         }
 
         return true;
+    }
+
+    private static void Undo(IReadOnlyList<ITickUndo>? shared)
+    {
+        for (var index = 0; index < shared?.Count; index++)
+        {
+            shared[index].Undo();
+        }
     }
 }

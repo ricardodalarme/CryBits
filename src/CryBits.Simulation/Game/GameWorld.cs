@@ -197,18 +197,20 @@ public sealed class GameWorld : IZoneTickSource
     /// <param name="tick">The tick.</param>
     /// <param name="content">The live content.</param>
     /// <param name="effects">The durable side of the tick, or <see langword="null"/> when there is none.</param>
+    /// <param name="shared">The state outside the zones that a cancelled tick must not keep writes in.</param>
     /// <returns>The zones whose tick was cancelled, with why.</returns>
     public IReadOnlyList<(ZoneId Zone, ZoneFault Fault)> Step(
         Tick tick,
         ContentSnapshot content,
-        IZoneEffects? effects = null)
+        IZoneEffects? effects = null,
+        IReadOnlyList<ITickUndo>? shared = null)
     {
         ArgumentNullException.ThrowIfNull(content);
         List<(ZoneId Zone, ZoneFault Fault)> faults = [];
         foreach (var plan in Zones)
         {
             var context = TickContext.Create(tick, _rate, content.Revision, plan.Zone.WorldSeed);
-            if (!ZoneTick.TryRun(plan, in context, content, effects, out var fault))
+            if (!ZoneTick.TryRun(plan, in context, content, effects, out var fault, shared))
             {
                 faults.Add((plan.Zone.Id, fault));
             }
