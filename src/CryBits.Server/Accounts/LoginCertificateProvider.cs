@@ -253,13 +253,13 @@ public static class LoginCertificateProvider
 
     private static X509Certificate2 NormalizeFromPem(X509Certificate2 certificate)
     {
-        if (!OperatingSystem.IsMacOS())
+        if (OperatingSystem.IsLinux())
         {
             return certificate;
         }
 
-        // macOS needs a key-chain-backed key for SslStream; import the supplied pair with the default
-        // key set so the platform key store can use it.
+        // A key read from PEM is ephemeral: the Windows TLS stack refuses to serve with one and macOS
+        // needs a key-chain-backed one. Importing the pair again puts the key in the platform store.
         byte[] bundle = certificate.Export(X509ContentType.Pkcs12);
         certificate.Dispose();
         return X509CertificateLoader.LoadPkcs12(bundle, null, X509KeyStorageFlags.DefaultKeySet);
