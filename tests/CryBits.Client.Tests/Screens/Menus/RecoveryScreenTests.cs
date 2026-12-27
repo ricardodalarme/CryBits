@@ -13,7 +13,7 @@ using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests.Screens.Menus;
 
-/// <summary>The recover and account screens: recovery by code, email, password change and deletion.</summary>
+/// <summary>The recover and account screens: recovery by code, password change and deletion.</summary>
 public sealed class RecoveryScreenTests
 {
     [Fact]
@@ -31,6 +31,10 @@ public sealed class RecoveryScreenTests
         screens.Get<MenusWindow>().RecoveryInputs = () => ("hero", string.Empty, "short", "short");
         screens.Bindings.Actions["client.recover"]();
         Assert.Contains("8 or more", screens.Get<MenusWindow>().Status, StringComparison.OrdinalIgnoreCase);
+
+        screens.Get<MenusWindow>().RecoveryInputs = () => ("hero", string.Empty, "new-password", "new-password");
+        screens.Bindings.Actions["client.recover"]();
+        Assert.Contains("recovery code", screens.Get<MenusWindow>().Status, StringComparison.OrdinalIgnoreCase);
 
         screens.Get<MenusWindow>().RecoveryInputs = () => ("hero", string.Empty, "new-password", "other-password");
         screens.Bindings.Actions["client.recover"]();
@@ -76,7 +80,7 @@ public sealed class RecoveryScreenTests
     }
 
     [Fact]
-    public async Task Register_screen_validates_sends_an_optional_recovery_email_and_signs_in()
+    public async Task Register_screen_creates_the_account_shows_the_code_and_signs_in()
     {
         var factory = new ScriptedConnectionFactory();
         factory.Login.Registered = new RegisterResult(0, "CODE-1");
@@ -88,13 +92,6 @@ public sealed class RecoveryScreenTests
         screens.Get<MenusWindow>().Credentials = () => ("hero", "password-1");
         screens.Get<MenusWindow>().ConfirmPassword = () => "password-1";
         screens.Bindings.Actions["client.show_register"]();
-        screens.Get<MenusWindow>().RegistrationEmail = () => "hero@";
-        screens.Bindings.Actions["client.register"]();
-        Assert.Contains("valid email", screens.Get<MenusWindow>().Status, StringComparison.OrdinalIgnoreCase);
-        Assert.Equal(ClientScreen.Register, screens.Screen);
-        Assert.Empty(factory.Login.Requests);
-
-        screens.Get<MenusWindow>().RegistrationEmail = () => " hero@example.test ";
         screens.Bindings.Actions["client.register"]();
         await PumpUntilAsync(
             screens,
@@ -104,7 +101,6 @@ public sealed class RecoveryScreenTests
         var register = Assert.Single(factory.Login.Requests.OfType<Register>());
         Assert.Equal("hero", register.Username);
         Assert.Equal("password-1", register.Password);
-        Assert.Equal("hero@example.test", register.Email);
     }
 
     [Fact]
@@ -133,28 +129,6 @@ public sealed class RecoveryScreenTests
         Assert.Equal("hero", resetCommand.Username);
         Assert.Equal("reset-token", resetCommand.ResetToken);
         Assert.Equal("new-password", resetCommand.NewPassword);
-    }
-
-    [Fact]
-    public async Task Recover_with_an_empty_code_uses_email_recovery_and_stays_on_the_screen()
-    {
-        var factory = new ScriptedConnectionFactory();
-        factory.Login.ResetRequested = new PasswordResetRequested(0, string.Empty, string.Empty);
-
-        ScreenList screens = Screens(HostTestKit.Session(HostTestKit.OnlineOptions(), factory));
-        screens.Get<MenusWindow>().RecoveryInputs = () => ("hero", string.Empty, "new-password", "new-password");
-        screens.Bindings.Actions["client.show_recover"]();
-        screens.Bindings.Actions["client.recover"]();
-
-        await PumpUntilAsync(
-            screens,
-            () => screens.Get<MenusWindow>().Status.Contains("email", StringComparison.OrdinalIgnoreCase)
-                && screens.Get<MenusWindow>().Status.Contains("sent", StringComparison.OrdinalIgnoreCase),
-            "the email recovery message never appeared");
-
-        Assert.Equal(ClientScreen.Recover, screens.Screen);
-        var resetRequest = Assert.Single(factory.Login.Requests.OfType<RequestPasswordReset>());
-        Assert.Equal(string.Empty, resetRequest.RecoveryCode);
     }
 
     [Fact]

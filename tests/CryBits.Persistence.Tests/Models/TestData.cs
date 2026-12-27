@@ -65,7 +65,6 @@ internal static class TestData
     /// <param name="version">The optimistic version.</param>
     /// <param name="recoveryCodeHash">The optional recovery-code hash.</param>
     /// <param name="recoveryCodeScheme">The optional recovery-code scheme.</param>
-    /// <param name="email">The optional email address.</param>
     /// <param name="passwordResetTokenHash">The optional reset-token hash.</param>
     /// <param name="passwordResetTokenScheme">The optional reset-token scheme.</param>
     /// <param name="passwordResetTokenExpiresAt">The optional reset-token expiry.</param>
@@ -77,7 +76,6 @@ internal static class TestData
         long version = 0,
         string? recoveryCodeHash = null,
         string? recoveryCodeScheme = null,
-        string? email = null,
         string? passwordResetTokenHash = null,
         string? passwordResetTokenScheme = null,
         DateTimeOffset? passwordResetTokenExpiresAt = null) =>
@@ -94,7 +92,6 @@ internal static class TestData
             Created,
             recoveryCodeHash,
             recoveryCodeScheme,
-            email,
             passwordResetTokenHash,
             passwordResetTokenScheme,
             passwordResetTokenExpiresAt);

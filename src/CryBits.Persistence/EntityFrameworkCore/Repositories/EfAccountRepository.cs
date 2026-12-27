@@ -144,7 +144,6 @@ public sealed class EfAccountRepository : IAccountRepository
                         .SetProperty(stored => stored.Status, account.Status)
                         .SetProperty(stored => stored.RecoveryCodeHash, account.RecoveryCodeHash)
                         .SetProperty(stored => stored.RecoveryCodeScheme, account.RecoveryCodeScheme)
-                        .SetProperty(stored => stored.Email, account.Email)
                         .SetProperty(stored => stored.PasswordResetTokenHash, account.PasswordResetTokenHash)
                         .SetProperty(stored => stored.PasswordResetTokenScheme, account.PasswordResetTokenScheme)
                         .SetProperty(

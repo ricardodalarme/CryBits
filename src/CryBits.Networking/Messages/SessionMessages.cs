@@ -8,7 +8,7 @@ namespace CryBits.Networking.Messages;
 public readonly record struct ProtocolVersion(ushort Major, ushort Minor)
 {
     /// <summary>The version this build speaks. Raise the major number when the wire layout changes.</summary>
-    public static ProtocolVersion Current { get; } = new(4, 0);
+    public static ProtocolVersion Current { get; } = new(5, 0);
 }
 
 /// <summary>One character on the selection screen, with what it looks like in the world.</summary>
@@ -60,10 +60,8 @@ public enum AccountError : byte
     InvalidResetToken = 19,
     ResetTokenExpired = 20,
     InvalidCurrentPassword = 21,
-    EmailRecoveryUnavailable = 22,
     AccountNotFound = 23,
     UnknownLook = 24,
-    InvalidEmail = 25,
     /// <summary>The username or password is incorrect, or the account cannot sign in.</summary>
     InvalidCredentials = 26,
 }
@@ -119,16 +117,15 @@ public readonly partial record struct KeyframeRequest(Guid ZoneId, uint LastSnap
 [Message("net.keyframe_response")]
 public readonly partial record struct KeyframeResponse(Guid ZoneId, uint SnapshotSequence, ReadOnlyMemory<byte> Payload);
 
-/// <summary>Creates an account. An optional email address enables email password recovery.</summary>
+/// <summary>Creates an account.</summary>
 [Message("net.register")]
-public readonly partial record struct Register(string Username, string Password, string Email = "") : IBoundedMessage
+public readonly partial record struct Register(string Username, string Password) : IBoundedMessage
 {
     string? IBoundedMessage.Violation() =>
         MessageLimits.Text(Username, MessageLimits.LoginUsernameBytes)
-        ?? MessageLimits.Text(Password, MessageLimits.LoginPasswordBytes)
-        ?? MessageLimits.Text(Email, MessageLimits.EmailBytes);
+        ?? MessageLimits.Text(Password, MessageLimits.LoginPasswordBytes);
 
-    /// <summary>Names the type only, so a password and email address never reach a log.</summary>
+    /// <summary>Names the type only, so a password never reaches a log.</summary>
     public override string ToString() => nameof(Register);
 }
 
@@ -161,9 +158,9 @@ public readonly partial record struct CharacterList(ushort ErrorCode, ImmutableA
 [Message("net.snapshot_ack")]
 public readonly partial record struct SnapshotAck(Guid ZoneId, uint SnapshotSequence);
 
-/// <summary>Requests a password reset token with a recovery code, or by email when the code is blank.</summary>
+/// <summary>Requests a password reset token with a recovery code.</summary>
 [Message("net.request_password_reset")]
-public readonly partial record struct RequestPasswordReset(string Username, string RecoveryCode = "") : IBoundedMessage
+public readonly partial record struct RequestPasswordReset(string Username, string RecoveryCode) : IBoundedMessage
 {
     string? IBoundedMessage.Violation() =>
         MessageLimits.Text(Username, MessageLimits.LoginUsernameBytes)
@@ -174,8 +171,8 @@ public readonly partial record struct RequestPasswordReset(string Username, stri
 }
 
 /// <summary>
-/// Outcome of a password reset request. The reset token is returned for the recovery-code path; the new
-/// recovery code is returned once when a recovery code was consumed. Email recovery returns neither.
+/// Outcome of a password reset request: the reset token and the new recovery code, both empty on error.
+/// The new code is returned once, because the old one was consumed.
 /// </summary>
 [Message("net.password_reset_requested")]
 public readonly partial record struct PasswordResetRequested(

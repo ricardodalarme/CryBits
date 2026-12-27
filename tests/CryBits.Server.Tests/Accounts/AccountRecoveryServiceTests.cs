@@ -10,7 +10,7 @@ using Microsoft.Extensions.Time.Testing;
 namespace CryBits.Server.Tests.Accounts;
 
 /// <summary>
-/// Verifies recovery-code, email-seam and admin recovery, password changes, account deletion, rate
+/// Verifies recovery-code and admin recovery, password changes, account deletion, rate
 /// limits and log redaction.
 /// </summary>
 public sealed class AccountRecoveryServiceTests
@@ -168,43 +168,6 @@ public sealed class AccountRecoveryServiceTests
     }
 
     [Fact]
-    public async Task Email_seam_sends_a_token_and_does_not_reveal_account_existence()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var mailer = new RecordingMailer();
-        var harness = await CreateAsync(ct, mailer: mailer);
-        await harness.SeedAccountAsync(ct, "alice", "password-1", email: "alice@example.test");
-
-        var existing = await harness.Service.RequestPasswordResetAsync("alice", null, cancellationToken: ct);
-        Assert.True(existing.IsSuccess, Failure(existing));
-        Assert.Null(existing.Value.ResetToken);
-        Assert.Null(existing.Value.NewRecoveryCode);
-        var message = Assert.Single(mailer.Sent);
-        Assert.Equal("alice@example.test", message.Email);
-        Assert.False(string.IsNullOrWhiteSpace(message.Token));
-
-        var missing = await harness.Service.RequestPasswordResetAsync("nobody", null, cancellationToken: ct);
-        Assert.True(missing.IsSuccess, Failure(missing));
-        Assert.Null(missing.Value.ResetToken);
-        Assert.Single(mailer.Sent);
-
-        var reset = await harness.Service.ResetPasswordAsync(
-            "alice",
-            message.Token,
-            "password-2",
-            cancellationToken: ct);
-        Assert.True(reset.IsSuccess, Failure(reset));
-        var stored = Assert.Single(harness.Accounts.Accounts.Values);
-        Assert.True((await harness.Hasher.VerifyAsync(stored.PasswordHash, "password-2", ct)).Succeeded);
-
-        // Without a configured mailer the request is refused without touching an account.
-        var unconfigured = await CreateAsync(ct);
-        await unconfigured.SeedAccountAsync(ct, "bob", "password-1", email: "bob@example.test");
-        var refused = await unconfigured.Service.RequestPasswordResetAsync("bob", null, cancellationToken: ct);
-        Assert.Equal(RecoveryErrors.EmailUnavailable, refused.Error.Code);
-    }
-
-    [Fact]
     public async Task Password_change_requires_the_current_password_and_ends_all_sessions()
     {
         var ct = TestContext.Current.CancellationToken;
@@ -307,7 +270,7 @@ public sealed class AccountRecoveryServiceTests
             var result = await harness.Service.RequestPasswordResetAsync("alice", code, cancellationToken: ct);
             Assert.True(result.IsSuccess, Failure(result));
             // Each successful request rotates the code; keep using the newest one.
-            code = result.Value.NewRecoveryCode!;
+            code = result.Value.NewRecoveryCode;
         }
 
         var limited = await harness.Service.RequestPasswordResetAsync("alice", code, cancellationToken: ct);
@@ -336,18 +299,18 @@ public sealed class AccountRecoveryServiceTests
     }
 
     [Fact]
-    public async Task Logs_never_contain_passwords_tokens_codes_or_email_addresses()
+    public async Task Logs_never_contain_passwords_tokens_or_codes()
     {
         var ct = TestContext.Current.CancellationToken;
         var logger = new RecordingLogger();
         var harness = await CreateAsync(ct, logger: logger);
         var code = RecoveryCodes.Generate();
-        await harness.SeedAccountAsync(ct, "alice", "password-1", recoveryCode: code, email: "alice@example.test");
+        await harness.SeedAccountAsync(ct, "alice", "password-1", recoveryCode: code);
 
         var requested = await harness.Service.RequestPasswordResetAsync("alice", code, cancellationToken: ct);
         Assert.True(requested.IsSuccess, Failure(requested));
-        var resetToken = requested.Value.ResetToken!;
-        var newCode = requested.Value.NewRecoveryCode!;
+        var resetToken = requested.Value.ResetToken;
+        var newCode = requested.Value.NewRecoveryCode;
         Assert.True((await harness.Service.ResetPasswordAsync(
             "alice", resetToken, "password-2", cancellationToken: ct)).IsSuccess);
 
@@ -357,7 +320,6 @@ public sealed class AccountRecoveryServiceTests
         Assert.DoesNotContain(code, text, StringComparison.Ordinal);
         Assert.DoesNotContain(resetToken, text, StringComparison.Ordinal);
         Assert.DoesNotContain(newCode, text, StringComparison.Ordinal);
-        Assert.DoesNotContain("alice@example.test", text, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -482,58 +444,6 @@ public sealed class AccountRecoveryServiceTests
     }
 
     [Fact]
-    public async Task Email_reset_mail_failure_returns_generic_success_and_clears_the_token()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var logger = new RecordingLogger();
-        var mailer = new FailingMailer();
-        var harness = await CreateAsync(ct, mailer: mailer, logger: logger);
-        await harness.SeedAccountAsync(ct, "alice", "password-1", email: "alice@example.test");
-
-        var existing = await harness.Service.RequestPasswordResetAsync("alice", null, cancellationToken: ct);
-        var missing = await harness.Service.RequestPasswordResetAsync("nobody", null, cancellationToken: ct);
-
-        Assert.True(existing.IsSuccess, Failure(existing));
-        Assert.True(missing.IsSuccess, Failure(missing));
-        Assert.Null(existing.Value.ResetToken);
-        Assert.Null(existing.Value.NewRecoveryCode);
-        var stored = Assert.Single(harness.Accounts.Accounts.Values);
-        Assert.Null(stored.PasswordResetTokenHash);
-        Assert.Null(stored.PasswordResetTokenScheme);
-        Assert.Null(stored.PasswordResetTokenExpiresAt);
-        Assert.False(string.IsNullOrWhiteSpace(mailer.LastToken));
-
-        var text = string.Join("\n", logger.Messages);
-        Assert.Contains("failed", text, StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("alice@example.test", text, StringComparison.Ordinal);
-        Assert.DoesNotContain(mailer.LastToken!, text, StringComparison.Ordinal);
-    }
-
-    [Fact]
-    public async Task Email_reset_does_the_same_hashing_work_for_unknown_and_emailless_accounts()
-    {
-        var ct = TestContext.Current.CancellationToken;
-        var counting = new CountingPasswordHasher(new Argon2IdPasswordHasher(Fast));
-        var mailer = new RecordingMailer();
-        var harness = await CreateAsync(ct, mailer: mailer, hasher: counting);
-        await harness.SeedAccountAsync(ct, "alice", "password-1", email: "alice@example.test");
-        await harness.SeedAccountAsync(ct, "bob", "password-1");
-        counting.Reset();
-
-        Assert.True((await harness.Service.RequestPasswordResetAsync("nobody", null, cancellationToken: ct)).IsSuccess);
-        var afterUnknown = counting.HashCount;
-        Assert.True((await harness.Service.RequestPasswordResetAsync("bob", null, cancellationToken: ct)).IsSuccess);
-        var afterNoEmail = counting.HashCount;
-        Assert.True((await harness.Service.RequestPasswordResetAsync("alice", null, cancellationToken: ct)).IsSuccess);
-        var afterKnown = counting.HashCount;
-
-        Assert.Equal(1, afterUnknown);
-        Assert.Equal(2, afterNoEmail);
-        Assert.Equal(3, afterKnown);
-        Assert.Single(mailer.Sent);
-    }
-
-    [Fact]
     public void Token_generation_is_opaque_and_normalizes_whitespace()
     {
         var first = RecoveryTokens.Generate();
@@ -551,7 +461,6 @@ public sealed class AccountRecoveryServiceTests
     private static async Task<RecoveryHarness> CreateAsync(
         CancellationToken ct,
         TimeSpan? lifetime = null,
-        IRecoveryMailer? mailer = null,
         ILogger<AccountRecoveryService>? logger = null,
         IPasswordHasher? hasher = null,
         Func<FakeAccountRepository, IAccountRepository>? wrapAccounts = null)
@@ -568,7 +477,6 @@ public sealed class AccountRecoveryServiceTests
             store,
             actualHasher,
             sessions,
-            mailer,
             clock,
             lifetime,
             logger);
@@ -606,8 +514,7 @@ public sealed class AccountRecoveryServiceTests
             CancellationToken ct,
             string username,
             string password,
-            string? recoveryCode = null,
-            string? email = null)
+            string? recoveryCode = null)
         {
             var passwordHash = await Hasher.HashAsync(password, ct);
             var recoveryHash = recoveryCode is null
@@ -618,8 +525,7 @@ public sealed class AccountRecoveryServiceTests
                 passwordHash,
                 Hasher.Scheme,
                 recoveryCodeHash: recoveryHash,
-                recoveryCodeScheme: recoveryHash is null ? null : Hasher.Scheme,
-                email: email) with
+                recoveryCodeScheme: recoveryHash is null ? null : Hasher.Scheme) with
             {
                 Version = 0,
             };
@@ -638,42 +544,6 @@ public sealed class AccountRecoveryServiceTests
         {
             EndedAccounts.Add(accountId);
             return 1;
-        }
-    }
-
-    private sealed class RecordingMailer : IRecoveryMailer
-    {
-        public bool IsConfigured { get; set; } = true;
-
-        public List<(string Email, string Username, string Token, DateTimeOffset ExpiresAt)> Sent { get; } = [];
-
-        public Task SendPasswordResetAsync(
-            string email,
-            string username,
-            string resetToken,
-            DateTimeOffset expiresAt,
-            CancellationToken cancellationToken = default)
-        {
-            Sent.Add((email, username, resetToken, expiresAt));
-            return Task.CompletedTask;
-        }
-    }
-
-    private sealed class FailingMailer : IRecoveryMailer
-    {
-        public bool IsConfigured => true;
-
-        public string? LastToken { get; private set; }
-
-        public Task SendPasswordResetAsync(
-            string email,
-            string username,
-            string resetToken,
-            DateTimeOffset expiresAt,
-            CancellationToken cancellationToken = default)
-        {
-            LastToken = resetToken;
-            throw new InvalidOperationException("The mail transport is down.");
         }
     }
 

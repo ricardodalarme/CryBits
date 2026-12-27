@@ -15,7 +15,7 @@ partial class SqliteCryBitsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261226180703_CharacterSections";
+    public override string LastMigrationId => "20261227013526_DropAccountEmail";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -32,10 +32,6 @@ partial class SqliteCryBitsDbContextModelSnapshot : ModelSnapshot
 
                 b.Property<long>("CreatedAt")
                     .HasColumnType("INTEGER");
-
-                b.Property<string>("Email")
-                    .HasMaxLength(254)
-                    .HasColumnType("TEXT");
 
                 b.Property<string>("PasswordHash")
                     .IsRequired()

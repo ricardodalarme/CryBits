@@ -888,8 +888,8 @@ Product code adds no wall-clock, unseeded random or id calls:
 | Cross-connection or nonce reuse | Plaintext recovery, forgery | Fresh client salt and server nonce per attempt; token single-use; per-token token-encryption key (token key only used via HKDF); separate handshake and packet HKDF labels; cached records mean no re-encryption under a used nonce | Random generator failure on platform; tests cover known vectors and restart paths |
 | Unauthenticated UDP flood or spoofed source | CPU/memory/session exhaustion, amplification | Token needed before a session; pending handshake cap/timeouts; per-canonical-IP pending cap; silent drops; no response larger than request; address binding + challenge | Volumetric bandwidth DDoS and on-path drops remain |
 | TLS login flood or credential stuffing | CPU exhaustion, account lockout nuisance | Concurrent connection cap, handshake/request timeouts, per-canonical-IP connection limit, existing Argon2 concurrency and attempt limits, generic timing/answers, purpose gating | Distributed credential stuffing; rate limits can slow real users under attack |
-| Stolen recovery code, reset token or email | Account takeover | TLS only; recovery rules unchanged: hashed, single-use, expiring, generic email result, password reset ends sessions; rate limited; root keys/tokens never logged | Email account compromise; recovery code shown once at sign-up if copied |
-| Admin or recovery flow abuse | Unauthorized reset or deletion | Existing admin authorization seam, audit and optimistic version checks stay; admin reset bumps credential version and ends sessions; `AccountSessionGate` makes acceptance atomic with changes; no secrets in results/logs | Compromise of host/admin environment; out-of-scope mail delivery |
+| Stolen recovery code or reset token | Account takeover | TLS only; recovery rules unchanged: hashed, single-use, expiring, password reset ends sessions; rate limited; root keys/tokens never logged | Recovery code shown once at sign-up if copied |
+| Admin or recovery flow abuse | Unauthorized reset or deletion | Existing admin authorization seam, audit and optimistic version checks stay; admin reset bumps credential version and ends sessions; `AccountSessionGate` makes acceptance atomic with changes; no secrets in results/logs | Compromise of host/admin environment |
 | Session hijack by dropping a connection and racing the reconnect | Character or account access | Single-use token, character claim and save path, credential version check, atomic gate publication, address binding; reconnect must log in again | Shared account/password; stolen session keys or client malware |
 | Account enumeration from login/sign-up | Discovering valid names | Existing generic credentials answer, dummy hash work, equal sign-up behavior where possible, rate limits | Sign-up name-taken rules still reveal taken names as designed; timing noise |
 
@@ -941,10 +941,10 @@ must be preserved, not rewritten weaker.
 | Snapshot budget | `src/CryBits.Server/Replication/InterestPolicy.cs` / E05-04 | Reserve 25 bytes of secure envelope plus LiteNetLib/frame headers when fitting one packet |
 
 E16-03 recovery and E16-01 sign-up semantics must not change while their messages move:
-single-use expiring recovery/reset tokens, hashed recovery codes, generic email result,
+single-use expiring recovery/reset tokens, hashed recovery codes,
 password-reset session termination, admin authorization and audit, optimistic version guards.
 Only the transport moves from the UDP handshake to the TLS login endpoint. The open E16
-items (client recovery UI, mail transport seam, lost-response behavior) stay with E16.
+items (client recovery UI, lost-response behavior) stay with E16.
 
 ### Implementation order for E05-03
 
@@ -1051,13 +1051,13 @@ Integration and attack:
   pin entry stores nothing on mismatch/cancel, pin is authoritative per exact
   `host:loginport`, tampered or wrong pin fails closed, server cannot update pin, explicit
   reset/mode transition required, CA mode never creates a pin.
-- Existing tests preserved: recovery code single-use/expiry, email generic result, admin
+- Existing tests preserved: recovery code single-use/expiry, admin
   authorization/audit, character claim/save recovery, sign-up modes and limits.
 
 ## Non-goals
 
 - No new cryptography package, certificate authority, ACME client, OAuth/SSO, second factor,
-  email transport, or browser login.
+  or browser login.
 - No seamless mid-session roaming; no multi-server failover or load-balanced connect tokens
   yet.
 - No separate remote login service, shared token-key file or cross-process key distribution

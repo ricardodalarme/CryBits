@@ -15,8 +15,8 @@ namespace CryBits.Server.Accounts;
 /// <remarks>
 /// A wrong recovery code and an unknown account share <see cref="InvalidRecoveryCode"/>. A wrong or
 /// already-used reset token shares <see cref="InvalidResetToken"/>; an expired token is reported
-/// separately only after the token itself matched. No code or message contains a password, token,
-/// recovery code or email address.
+/// separately only after the token itself matched. No code or message contains a password, token or
+/// recovery code.
 /// </remarks>
 public static class RecoveryErrors
 {
@@ -37,9 +37,6 @@ public static class RecoveryErrors
 
     /// <summary>The current password or recovery token did not confirm the account.</summary>
     public const string InvalidCurrentPassword = "recovery.invalid_current_password";
-
-    /// <summary>No mail server is configured or mail delivery failed.</summary>
-    public const string EmailUnavailable = "recovery.email_unavailable";
 
     /// <summary>Too many attempts were made from this account, name or address.</summary>
     public const string TooManyAttempts = "recovery.too_many_attempts";
@@ -86,11 +83,6 @@ public static class RecoveryErrors
     public static Error InvalidCurrentPasswordError() =>
         new(InvalidCurrentPassword, "The current password is not correct.");
 
-    /// <summary>Creates an email-unavailable failure.</summary>
-    /// <returns>The error.</returns>
-    public static Error EmailUnavailableError() =>
-        new(EmailUnavailable, "Email recovery is not available on this server.");
-
     /// <summary>Creates a too-many-attempts failure.</summary>
     /// <returns>The error.</returns>
     public static Error TooManyAttemptsError() =>
@@ -111,14 +103,9 @@ public static class RecoveryErrors
 /// <summary>
 /// The outcome of a password reset request.
 /// </summary>
-/// <param name="ResetToken">
-/// The single-use reset token returned when the recovery code path issued it, or <see langword="null"/>
-/// when the token was sent by email.
-/// </param>
-/// <param name="NewRecoveryCode">
-/// The rotated recovery code returned once when a recovery code was consumed, or <see langword="null"/>.
-/// </param>
-public sealed record PasswordResetRequestResult(string? ResetToken, string? NewRecoveryCode)
+/// <param name="ResetToken">The single-use reset token.</param>
+/// <param name="NewRecoveryCode">The rotated recovery code, returned once because the old one was consumed.</param>
+public sealed record PasswordResetRequestResult(string ResetToken, string NewRecoveryCode)
 {
     /// <inheritdoc />
     public override string ToString() =>
@@ -159,28 +146,26 @@ public interface IAccountSessionTerminator
 /// <remarks>
 /// Every operation runs off the tick and opens its own persistence scope. Recovery codes and reset tokens
 /// are verified in constant time against stored hashes and never logged. The service does not reveal
-/// whether an account exists on the recovery and email paths, and every attempt is rate limited before
+/// whether an account exists on the recovery path, and every attempt is rate limited before
 /// hashing or database work.
 /// </remarks>
 public interface IAccountRecoveryService
 {
-    /// <summary>
-    /// Requests a password reset by recovery code, or by email when <paramref name="recoveryCode"/> is blank.
-    /// </summary>
+    /// <summary>Requests a password reset by recovery code.</summary>
     /// <param name="username">The account name as typed.</param>
-    /// <param name="recoveryCode">The typed recovery code, or blank to request email recovery.</param>
+    /// <param name="recoveryCode">The typed recovery code.</param>
     /// <param name="address">Where the request comes from, or <see langword="null"/> when unknown.</param>
     /// <param name="cancellationToken">Cancels the operation.</param>
     /// <returns>The reset token and rotated recovery code, or a stable failure.</returns>
     Task<Result<PasswordResetRequestResult>> RequestPasswordResetAsync(
         string username,
-        string? recoveryCode,
+        string recoveryCode,
         string? address = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>Sets a new password using a single-use reset token.</summary>
     /// <param name="username">The account name as typed.</param>
-    /// <param name="resetToken">The reset token issued by a recovery, email or admin request.</param>
+    /// <param name="resetToken">The reset token issued by a recovery or admin request.</param>
     /// <param name="newPassword">The new password.</param>
     /// <param name="address">Where the request comes from, or <see langword="null"/> when unknown.</param>
     /// <param name="cancellationToken">Cancels the operation.</param>
@@ -268,7 +253,6 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
     private readonly IPersistenceStoreFactory _storeFactory;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IAccountSessionTerminator? _sessions;
-    private readonly IRecoveryMailer? _mailer;
     private readonly TimeProvider _time;
     private readonly ILogger<AccountRecoveryService> _logger;
     private readonly DeletedCharacters? _deleted;
@@ -283,7 +267,6 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
     /// <param name="storeFactory">The persistence scope factory.</param>
     /// <param name="passwordHasher">The password hasher used for passwords, recovery codes and reset tokens.</param>
     /// <param name="sessions">The session terminator, or <see langword="null"/> when no sessions exist.</param>
-    /// <param name="mailer">The mail seam, or <see langword="null"/> when email recovery is disabled.</param>
     /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
     /// <param name="resetTokenLifetime">How long a reset token stays valid, or <see langword="null"/> for the default.</param>
     /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
@@ -294,7 +277,6 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
         IPersistenceStoreFactory storeFactory,
         IPasswordHasher passwordHasher,
         IAccountSessionTerminator? sessions = null,
-        IRecoveryMailer? mailer = null,
         TimeProvider? timeProvider = null,
         TimeSpan? resetTokenLifetime = null,
         ILogger<AccountRecoveryService>? logger = null,
@@ -304,7 +286,6 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
         _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
         _passwordHasher = passwordHasher ?? throw new ArgumentNullException(nameof(passwordHasher));
         _sessions = sessions;
-        _mailer = mailer;
         _time = timeProvider ?? TimeProvider.System;
         _resetTokenLifetime = resetTokenLifetime ?? DefaultResetTokenLifetime;
         if (_resetTokenLifetime <= TimeSpan.Zero)
@@ -335,7 +316,7 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
     /// <inheritdoc />
     public async Task<Result<PasswordResetRequestResult>> RequestPasswordResetAsync(
         string username,
-        string? recoveryCode,
+        string recoveryCode,
         string? address = null,
         CancellationToken cancellationToken = default)
     {
@@ -346,7 +327,6 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
                 RecoveryErrors.InvalidRequestError("A username is required."));
         }
 
-        var byEmail = string.IsNullOrWhiteSpace(recoveryCode);
         var normalizedName = NameRules.Normalize(name);
         if (!TryTakeRequestBudget(normalizedName, address))
         {
@@ -355,22 +335,7 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
 
         if (normalizedName.Length > NameRules.MaxUsernameLength)
         {
-            if (byEmail)
-            {
-                return Result<PasswordResetRequestResult>.Ok(new PasswordResetRequestResult(null, null));
-            }
-
             return Result<PasswordResetRequestResult>.Fail(RecoveryErrors.InvalidRecoveryCodeError());
-        }
-
-        if (byEmail)
-        {
-            if (_mailer is null || !_mailer.IsConfigured)
-            {
-                return Result<PasswordResetRequestResult>.Fail(RecoveryErrors.EmailUnavailableError());
-            }
-
-            return await RequestEmailResetAsync(normalizedName, cancellationToken).ConfigureAwait(false);
         }
 
         var normalizedCode = RecoveryCodes.Normalize(recoveryCode);
@@ -767,135 +732,6 @@ public sealed class AccountRecoveryService : IAccountRecoveryService
         return Result<IssuedResetToken>.Ok(new IssuedResetToken(token, expiresAt));
     }
 
-    private async Task<Result<PasswordResetRequestResult>> RequestEmailResetAsync(
-        string normalizedName,
-        CancellationToken cancellationToken)
-    {
-        var token = RecoveryTokens.Generate();
-        var now = _time.GetUtcNow();
-        var expiresAt = now + _resetTokenLifetime;
-
-        // Every email request pays the same derivation cost, so an unknown or email-less account is not
-        // distinguishable from a real one by response timing.
-        var tokenHash = await _passwordHasher
-            .HashAsync(RecoveryTokens.Normalize(token), cancellationToken)
-            .ConfigureAwait(false);
-
-        string? email = null;
-        string? displayName = null;
-        Guid accountId = Guid.Empty;
-        long updatedVersion = 0;
-
-        await using (var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false))
-        {
-            var found = await scope.Accounts
-                .FindByNormalizedUsernameAsync(normalizedName, cancellationToken)
-                .ConfigureAwait(false);
-            if (found.IsFailure)
-            {
-                if (found.Error.Code == PersistenceErrors.NotFound)
-                {
-                    // The response is identical whether or not the account exists.
-                    return Result<PasswordResetRequestResult>.Ok(new PasswordResetRequestResult(null, null));
-                }
-
-                return Result<PasswordResetRequestResult>.Fail(RecoveryErrors.PersistenceFailedError(found.Error));
-            }
-
-            var account = found.Value;
-            if (string.IsNullOrWhiteSpace(account.Email))
-            {
-                return Result<PasswordResetRequestResult>.Ok(new PasswordResetRequestResult(null, null));
-            }
-
-            var updated = account
-                .WithPasswordResetToken(tokenHash, _passwordHasher.Scheme, expiresAt) with
-            {
-                UpdatedAt = now,
-            };
-
-            var stored = await scope.Accounts
-                .UpdateAsync(updated, account.Version, cancellationToken)
-                .ConfigureAwait(false);
-            if (stored.IsFailure)
-            {
-                return Result<PasswordResetRequestResult>.Fail(RecoveryErrors.PersistenceFailedError(stored.Error));
-            }
-
-            email = account.Email;
-            displayName = account.UsernameDisplay;
-            accountId = account.Id;
-            updatedVersion = stored.Value.Version;
-        }
-
-        // The token is committed and the scope is closed before the mail transport runs, so no database
-        // scope is held across a network send.
-        try
-        {
-            await _mailer!
-                .SendPasswordResetAsync(email!, displayName!, token, expiresAt, cancellationToken)
-                .ConfigureAwait(false);
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            _logger.LogWarning(
-                "Sending a password reset email for account {AccountId} failed with {ErrorType}.",
-                accountId,
-                exception.GetType().Name);
-            await ClearUndeliveredTokenAsync(accountId, updatedVersion, cancellationToken).ConfigureAwait(false);
-
-            // A delivery failure returns the same generic success as a real request so an observer cannot
-            // use it to learn that the account exists or has an address.
-            return Result<PasswordResetRequestResult>.Ok(new PasswordResetRequestResult(null, null));
-        }
-
-        _logger.LogInformation("Sent a password reset email for account {AccountId}.", accountId);
-        return Result<PasswordResetRequestResult>.Ok(new PasswordResetRequestResult(null, null));
-    }
-
-    private async Task ClearUndeliveredTokenAsync(
-        Guid accountId,
-        long expectedVersion,
-        CancellationToken cancellationToken)
-    {
-        try
-        {
-            await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
-            var found = await scope.Accounts.GetAsync(accountId, cancellationToken).ConfigureAwait(false);
-            if (found.IsFailure || found.Value.PasswordResetTokenHash is null)
-            {
-                return;
-            }
-
-            var cleared = found.Value.WithoutPasswordResetToken() with { UpdatedAt = _time.GetUtcNow() };
-            var stored = await scope.Accounts
-                .UpdateAsync(cleared, expectedVersion, cancellationToken)
-                .ConfigureAwait(false);
-            if (stored.IsFailure)
-            {
-                _logger.LogWarning(
-                    "Could not clear an undelivered password reset token for account {AccountId} with {ErrorCode}.",
-                    accountId,
-                    stored.Error.Code);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            _logger.LogWarning(
-                "Could not clear an undelivered password reset token for account {AccountId} with {ErrorType}.",
-                accountId,
-                exception.GetType().Name);
-        }
-    }
-
     private async Task<Result> VerifyResetTokenAsync(
         AccountRecord account,
         string normalizedToken,
@@ -1001,7 +837,6 @@ public static class RecoveryErrorMapping
         RecoveryErrors.ResetTokenExpired => AccountError.ResetTokenExpired,
         RecoveryErrors.InvalidPassword => AccountError.InvalidPassword,
         RecoveryErrors.InvalidCurrentPassword => AccountError.InvalidCurrentPassword,
-        RecoveryErrors.EmailUnavailable => AccountError.EmailRecoveryUnavailable,
         RecoveryErrors.TooManyAttempts => AccountError.TooManyAttempts,
         RecoveryErrors.AccountNotFound => AccountError.AccountNotFound,
         _ => AccountError.Internal,

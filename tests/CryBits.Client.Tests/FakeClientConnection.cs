@@ -163,8 +163,8 @@ internal sealed class ScriptedLogin : IClientLogin
         Task.FromResult(new LoginResult(
             0, Guid.NewGuid(), clientNonce, new byte[] { 1 }, new byte[] { 2 }, new byte[] { 3 }, "localhost", 1));
 
-    public Task<RegisterResult> RegisterAsync(string username, string password, string email, CancellationToken ct) =>
-        Keep(new Register(username, password, email), Registered);
+    public Task<RegisterResult> RegisterAsync(string username, string password, CancellationToken ct) =>
+        Keep(new Register(username, password), Registered);
 
     public Task<PasswordResetRequested> RequestPasswordResetAsync(string username, string recoveryCode, CancellationToken ct) =>
         Keep(new RequestPasswordReset(username, recoveryCode), ResetRequested);

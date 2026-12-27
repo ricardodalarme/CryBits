@@ -80,27 +80,22 @@ public sealed class AccountRecordTests
         Assert.Throws<ArgumentException>(() => TestData.Account() with { RecoveryCodeScheme = " " });
     }
 
-    /// <summary>Email and reset-token material are optional, validated and redacted.</summary>
+    /// <summary>Reset-token material is optional, validated and redacted.</summary>
     [Fact]
-    public void Email_and_reset_token_material_are_validated_and_redacted()
+    public void Reset_token_material_is_validated_and_redacted()
     {
         var expires = TestData.Updated.AddMinutes(15);
         var account = TestData.Account(
-            email: "alice@example.test",
             passwordResetTokenHash: "token-hash",
             passwordResetTokenScheme: "argon2id",
             passwordResetTokenExpiresAt: expires);
 
-        Assert.Equal("alice@example.test", account.Email);
         Assert.Equal("token-hash", account.PasswordResetTokenHash);
         Assert.Equal("argon2id", account.PasswordResetTokenScheme);
         Assert.Equal(expires, account.PasswordResetTokenExpiresAt);
-        Assert.DoesNotContain("alice@example.test", account.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("token-hash", account.ToString(), StringComparison.Ordinal);
         Assert.DoesNotContain("argon2id", account.ToString(), StringComparison.Ordinal);
 
-        Assert.Throws<ArgumentException>(() => TestData.Account(email: " "));
-        Assert.Throws<ArgumentException>(() => TestData.Account(email: new string('a', 255)));
         Assert.Throws<ArgumentException>(() => TestData.Account(passwordResetTokenHash: "hash-only"));
         Assert.Throws<ArgumentException>(() => TestData.Account(passwordResetTokenScheme: "scheme-only"));
         Assert.Throws<ArgumentException>(() => TestData.Account(
@@ -109,9 +104,9 @@ public sealed class AccountRecordTests
         Assert.Throws<ArgumentException>(() => TestData.Account(passwordResetTokenExpiresAt: expires));
     }
 
-    /// <summary>Combined reset-token and email transitions apply together.</summary>
+    /// <summary>Reset-token transitions apply together.</summary>
     [Fact]
-    public void Reset_token_and_email_transitions_apply_together()
+    public void Reset_token_transitions_apply_together()
     {
         var expires = TestData.Updated.AddMinutes(15);
         var account = TestData.Account();
@@ -126,10 +121,6 @@ public sealed class AccountRecordTests
         Assert.Null(cleared.PasswordResetTokenHash);
         Assert.Null(cleared.PasswordResetTokenScheme);
         Assert.Null(cleared.PasswordResetTokenExpiresAt);
-
-        var emailed = account.WithEmail("alice@example.test");
-        Assert.Equal("alice@example.test", emailed.Email);
-        Assert.Null(emailed.WithEmail(null).Email);
 
         Assert.Throws<ArgumentException>(() => account.WithPasswordResetToken("hash", null, expires));
         Assert.Throws<ArgumentException>(() => account.WithPasswordResetToken("hash", "argon2id", null));

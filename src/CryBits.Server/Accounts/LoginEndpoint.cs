@@ -689,7 +689,7 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
         RegistrationResult result = _registration is null
             ? RegistrationResult.Failed(AccountError.RegistrationClosed)
             : await _registration
-                .RegisterAsync(register.Username, register.Password, addressKey, register.Email, ct)
+                .RegisterAsync(register.Username, register.Password, addressKey, ct)
                 .ConfigureAwait(false);
         await connection.WriteAsync(
             MessageIds.RegisterResult,
@@ -712,7 +712,7 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
         var result = await _recovery
             .RequestPasswordResetAsync(
                 request.Username,
-                string.IsNullOrEmpty(request.RecoveryCode) ? null : request.RecoveryCode,
+                request.RecoveryCode,
                 addressKey,
                 ct)
             .ConfigureAwait(false);
@@ -729,8 +729,8 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
             MessageIds.PasswordResetRequested,
             new PasswordResetRequested(
                 (ushort)AccountError.None,
-                result.Value.ResetToken ?? string.Empty,
-                result.Value.NewRecoveryCode ?? string.Empty),
+                result.Value.ResetToken,
+                result.Value.NewRecoveryCode),
             ct).ConfigureAwait(false);
     }
 

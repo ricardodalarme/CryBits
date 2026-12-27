@@ -26,9 +26,7 @@ internal static class AccountErrorText
         AccountError.InvalidResetToken => "That reset code is not valid or was already used.",
         AccountError.ResetTokenExpired => "That reset code has expired. Request a new one.",
         AccountError.InvalidCurrentPassword => "That password is not correct.",
-        AccountError.EmailRecoveryUnavailable => "Email recovery is not available on this server.",
         AccountError.AccountNotFound => "That account does not exist.",
-        AccountError.InvalidEmail => "That email address is not valid.",
         AccountError.InvalidCredentials => "The username or password is incorrect.",
         _ => "The server could not complete the request.",
     };

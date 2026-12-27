@@ -37,9 +37,6 @@ public sealed record AccountRecord
     private const int MaxPasswordResetTokenHashLength = 256;
     private const int MaxPasswordResetTokenSchemeLength = 64;
 
-    /// <summary>The largest accepted email address length.</summary>
-    public const int MaxEmailLength = 254;
-
     private readonly Guid _id;
     private readonly string _usernameNormalized;
     private readonly string _usernameDisplay;
@@ -48,7 +45,6 @@ public sealed record AccountRecord
     private readonly long _version;
     private readonly string? _recoveryCodeHash;
     private readonly string? _recoveryCodeScheme;
-    private readonly string? _email;
     private readonly string? _passwordResetTokenHash;
     private readonly string? _passwordResetTokenScheme;
     private readonly DateTimeOffset? _passwordResetTokenExpiresAt;
@@ -66,7 +62,6 @@ public sealed record AccountRecord
     /// <param name="UpdatedAt">When the account was last changed.</param>
     /// <param name="RecoveryCodeHash">The hash of the one-time recovery code, or <see langword="null"/> when none is stored.</param>
     /// <param name="RecoveryCodeScheme">The stable name of the hashing scheme for <paramref name="RecoveryCodeHash"/>, or <see langword="null"/>.</param>
-    /// <param name="Email">The optional email address used for password recovery.</param>
     /// <param name="PasswordResetTokenHash">The hash of the single-use password reset token, or <see langword="null"/>.</param>
     /// <param name="PasswordResetTokenScheme">The stable name of the hashing scheme for <paramref name="PasswordResetTokenHash"/>, or <see langword="null"/>.</param>
     /// <param name="PasswordResetTokenExpiresAt">When the password reset token expires, or <see langword="null"/> when none is stored.</param>
@@ -85,7 +80,6 @@ public sealed record AccountRecord
         DateTimeOffset UpdatedAt,
         string? RecoveryCodeHash = null,
         string? RecoveryCodeScheme = null,
-        string? Email = null,
         string? PasswordResetTokenHash = null,
         string? PasswordResetTokenScheme = null,
         DateTimeOffset? PasswordResetTokenExpiresAt = null)
@@ -105,7 +99,6 @@ public sealed record AccountRecord
             nameof(RecoveryCodeScheme),
             MaxRecoveryCodeSchemeLength);
         ValidateRecoveryPair(_recoveryCodeHash, _recoveryCodeScheme);
-        _email = ModelValidation.OptionalText(Email, nameof(Email), MaxEmailLength);
         _passwordResetTokenHash = ModelValidation.OptionalText(
             PasswordResetTokenHash,
             nameof(PasswordResetTokenHash),
@@ -217,14 +210,6 @@ public sealed record AccountRecord
         }
     }
 
-    /// <summary>The optional email address used for password recovery.</summary>
-    /// <exception cref="ArgumentException">The value is blank or over the column length.</exception>
-    public string? Email
-    {
-        get => _email;
-        init => _email = ModelValidation.OptionalText(value, nameof(Email), MaxEmailLength);
-    }
-
     /// <summary>The hash of the single-use password reset token, or <see langword="null"/>.</summary>
     /// <exception cref="ArgumentException">The value is blank, too long, or the token pair is incomplete.</exception>
     public string? PasswordResetTokenHash
@@ -295,7 +280,6 @@ public sealed record AccountRecord
             UpdatedAt,
             recoveryCodeHash,
             recoveryCodeScheme,
-            _email,
             _passwordResetTokenHash,
             _passwordResetTokenScheme,
             _passwordResetTokenExpiresAt);
@@ -324,7 +308,6 @@ public sealed record AccountRecord
             updatedAt,
             _recoveryCodeHash,
             _recoveryCodeScheme,
-            _email,
             _passwordResetTokenHash,
             _passwordResetTokenScheme,
             _passwordResetTokenExpiresAt);
@@ -352,7 +335,6 @@ public sealed record AccountRecord
             UpdatedAt,
             _recoveryCodeHash,
             _recoveryCodeScheme,
-            _email,
             tokenHash,
             tokenScheme,
             expiresAt);
@@ -360,29 +342,6 @@ public sealed record AccountRecord
     /// <summary>Returns a copy with the password reset token cleared.</summary>
     /// <returns>A new account record without reset-token material.</returns>
     public AccountRecord WithoutPasswordResetToken() => WithPasswordResetToken(null, null, null);
-
-    /// <summary>Returns a copy with a new optional email address.</summary>
-    /// <param name="email">The email address, or <see langword="null"/> to clear it.</param>
-    /// <returns>A new account record with the email applied.</returns>
-    /// <exception cref="ArgumentException">The email is blank or over the column length.</exception>
-    public AccountRecord WithEmail(string? email) =>
-        new(
-            Id,
-            UsernameNormalized,
-            UsernameDisplay,
-            PasswordHash,
-            PasswordScheme,
-            Access,
-            Status,
-            Version,
-            CreatedAt,
-            UpdatedAt,
-            _recoveryCodeHash,
-            _recoveryCodeScheme,
-            email,
-            _passwordResetTokenHash,
-            _passwordResetTokenScheme,
-            _passwordResetTokenExpiresAt);
 
     /// <summary>Writes the non-sensitive account shape, redacting credential material.</summary>
     /// <param name="builder">The record text builder.</param>
@@ -405,7 +364,7 @@ public sealed record AccountRecord
         builder.Append(CreatedAt);
         builder.Append(", UpdatedAt = ");
         builder.Append(UpdatedAt);
-        builder.Append(", Email = ***, PasswordHash = ***, PasswordScheme = ***, RecoveryCodeHash = ***, RecoveryCodeScheme = ***, PasswordResetTokenHash = ***, PasswordResetTokenScheme = ***, PasswordResetTokenExpiresAt = ***");
+        builder.Append(", PasswordHash = ***, PasswordScheme = ***, RecoveryCodeHash = ***, RecoveryCodeScheme = ***, PasswordResetTokenHash = ***, PasswordResetTokenScheme = ***, PasswordResetTokenExpiresAt = ***");
         return true;
     }
 

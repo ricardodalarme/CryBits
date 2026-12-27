@@ -56,7 +56,7 @@
           "Name": "Box.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 410.0
+          "ValueAsFloat": 358.0
         },
         {
           "Name": "Box.HeightUnits",
@@ -599,132 +599,6 @@
           "ValueAsString": ""
         },
         {
-          "Name": "EmailCaption.Parent",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "Box"
-        },
-        {
-          "Name": "EmailCaption.X",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 30.0
-        },
-        {
-          "Name": "EmailCaption.Y",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 232.0
-        },
-        {
-          "Name": "EmailCaption.XUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "EmailCaption.XOrigin",
-          "Type": "HorizontalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "EmailCaption.YUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 1
-        },
-        {
-          "Name": "EmailCaption.YOrigin",
-          "Type": "VerticalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "EmailCaption.Text",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": ""
-        },
-        {
-          "Name": "EmailCaption.ValueName",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "screen.register.email"
-        },
-        {
-          "Name": "Email.Parent",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "Box"
-        },
-        {
-          "Name": "Email.X",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 30.0
-        },
-        {
-          "Name": "Email.Y",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 254.0
-        },
-        {
-          "Name": "Email.XUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "Email.XOrigin",
-          "Type": "HorizontalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "Email.YUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 1
-        },
-        {
-          "Name": "Email.YOrigin",
-          "Type": "VerticalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "Email.Width",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 300.0
-        },
-        {
-          "Name": "Email.WidthUnits",
-          "Type": "DimensionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "Email.Height",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 28.0
-        },
-        {
-          "Name": "Email.HeightUnits",
-          "Type": "DimensionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "Email.Placeholder",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": ""
-        },
-        {
           "Name": "CreateAccountButton.Parent",
           "Type": "string",
           "SetsValue": true,
@@ -740,7 +614,7 @@
           "Name": "CreateAccountButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 300.0
+          "ValueAsFloat": 248.0
         },
         {
           "Name": "CreateAccountButton.XUnits",
@@ -818,7 +692,7 @@
           "Name": "BackButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 300.0
+          "ValueAsFloat": 248.0
         },
         {
           "Name": "BackButton.XUnits",
@@ -896,7 +770,7 @@
           "Name": "Status.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 346.0
+          "ValueAsFloat": 294.0
         },
         {
           "Name": "Status.XUnits",
@@ -1039,14 +913,6 @@
     {
       "Name": "Confirm",
       "BaseType": "Controls/PasswordBox"
-    },
-    {
-      "Name": "EmailCaption",
-      "BaseType": "Controls/Label"
-    },
-    {
-      "Name": "Email",
-      "BaseType": "Controls/TextBox"
     },
     {
       "Name": "CreateAccountButton",

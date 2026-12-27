@@ -39,7 +39,6 @@ internal static class RecordMapping
             UpdatedAt = record.UpdatedAt.ToUniversalTime(),
             RecoveryCodeHash = record.RecoveryCodeHash,
             RecoveryCodeScheme = record.RecoveryCodeScheme,
-            Email = record.Email,
             PasswordResetTokenHash = record.PasswordResetTokenHash,
             PasswordResetTokenScheme = record.PasswordResetTokenScheme,
             PasswordResetTokenExpiresAt = record.PasswordResetTokenExpiresAt?.ToUniversalTime(),
@@ -65,7 +64,6 @@ internal static class RecordMapping
             entity.UpdatedAt,
             entity.RecoveryCodeHash,
             entity.RecoveryCodeScheme,
-            entity.Email,
             entity.PasswordResetTokenHash,
             entity.PasswordResetTokenScheme,
             entity.PasswordResetTokenExpiresAt);

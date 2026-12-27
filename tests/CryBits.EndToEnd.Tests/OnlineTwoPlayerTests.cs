@@ -702,7 +702,7 @@ public sealed partial class OnlineTwoPlayerTests
         };
         var login = new TlsLoginClient(clientOptions, new LoginTrustStore(), NetworkContract.HashFor(RpgShared.Model), "test-client");
         Guid nonce = Guid.Parse("a1a1a1a1-1111-4111-8111-111111111111");
-        RegisterResult registered = await login.RegisterAsync("token_race", "password-1", string.Empty, ct);
+        RegisterResult registered = await login.RegisterAsync("token_race", "password-1", ct);
         Assert.Equal((ushort)AccountError.None, registered.ErrorCode);
         LoginResult issued = await login.SignInAsync("token_race", "password-1", nonce, ct);
         Assert.Equal((ushort)0, issued.ErrorCode);

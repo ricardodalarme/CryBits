@@ -107,16 +107,14 @@ internal static class MessageWireBounds
 
     private static bool ValidateRegister(ReadOnlySpan<byte> payload)
     {
-        if (payload.Length > 2 + MessageLimits.LoginUsernameBytes + 2 + MessageLimits.LoginPasswordBytes
-            + 2 + MessageLimits.EmailBytes)
+        if (payload.Length > 2 + MessageLimits.LoginUsernameBytes + 2 + MessageLimits.LoginPasswordBytes)
         {
             return false;
         }
 
         var offset = 0;
         if (!ReadString(payload, ref offset, MessageLimits.LoginUsernameBytes)
-            || !ReadString(payload, ref offset, MessageLimits.LoginPasswordBytes)
-            || !ReadString(payload, ref offset, MessageLimits.EmailBytes))
+            || !ReadString(payload, ref offset, MessageLimits.LoginPasswordBytes))
         {
             return false;
         }

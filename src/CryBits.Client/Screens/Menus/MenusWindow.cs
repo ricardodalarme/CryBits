@@ -57,10 +57,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
     /// <summary>The password typed a second time on the register screen.</summary>
     public Func<string> ConfirmPassword { get; set; } = () => string.Empty;
 
-    /// <summary>The optional recovery email address typed on the register screen.</summary>
-    public Func<string> RegistrationEmail { get; set; } = () => string.Empty;
-
-    /// <summary>The values typed on the recover screen: user name, recovery code (blank for email), new password, repeated password.</summary>
+    /// <summary>The values typed on the recover screen: user name, recovery code, new password, repeated password.</summary>
     public Func<(string User, string Code, string Password, string Again)> RecoveryInputs { get; set; } =
         () => (string.Empty, string.Empty, string.Empty, string.Empty);
 
@@ -133,17 +130,6 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
             : password != again ? NewAccountProblem.Mismatch
             : NewAccountProblem.None;
 
-    private static bool IsValidEmail(string email)
-    {
-        var at = email.IndexOf('@');
-        return email.Length <= 254
-            && at > 0
-            && at == email.LastIndexOf('@')
-            && at < email.Length - 1
-            && email.Contains('.', StringComparison.Ordinal)
-            && !email.Any(static character => char.IsWhiteSpace(character) || char.IsControl(character));
-    }
-
     /// <summary>Does what Enter means on the screen on display.</summary>
     public void Submit()
     {
@@ -184,7 +170,6 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
             if (screen == nameof(ClientScreen.Register))
             {
                 ConfirmPassword = () => ui.PasswordBox("Confirm").Password ?? string.Empty;
-                RegistrationEmail = () => ui.TextBox("Email").Text ?? string.Empty;
             }
 
             ui.TextBox("Username").IsFocused = true;
@@ -341,7 +326,7 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         b.Values["screen.recover.username"] = () =>
             Context.Texts.Local("ui.screen.recover.username", "User name");
         b.Values["screen.recover.code"] = () =>
-            Context.Texts.Local("ui.screen.recover.code", "Recovery code (leave blank to use email)");
+            Context.Texts.Local("ui.screen.recover.code", "Recovery code");
         b.Values["screen.recover.password"] = () =>
             Context.Texts.Local("ui.screen.recover.password", "New password (8 or more characters)");
         b.Values["screen.recover.confirm"] = () =>
@@ -371,8 +356,6 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         b.Values["screen.register.password"] = () =>
             Context.Texts.Local("ui.screen.register.password", "Password (8 or more characters)");
         b.Values["screen.register.confirm"] = () => Context.Texts.Local("ui.screen.register.confirm", "Password again");
-        b.Values["screen.register.email"] = () =>
-            Context.Texts.Local("ui.screen.register.email", "Email for recovery (optional)");
         b.Values["screen.register.create"] = () => Context.Texts.Local("ui.screen.register.create", "Create");
         b.Values["screen.register.back"] = () => Context.Texts.Local("ui.screen.register.back", "Back");
         b.Values["screen.characters.title"] = () =>
@@ -429,30 +412,26 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
             return;
         }
 
+        if (code.Length == 0)
+        {
+            Status = Context.Texts.Local("ui.recover.need_code", "Type your recovery code.");
+            return;
+        }
+
         Run(async () =>
         {
             Status = Context.Texts.Local("ui.recover.requesting", "Checking the recovery code...");
-            ClientPasswordResetRequest request = await Context.Session.Accounts.RequestPasswordResetAsync(
-                user,
-                code.Length == 0 ? null : code);
+            ClientPasswordResetRequest request = await Context.Session.Accounts.RequestPasswordResetAsync(user, code);
             if (!request.Succeeded)
             {
                 Status = Context.Texts.Friendly(request.Error!);
                 return;
             }
 
-            if (string.IsNullOrEmpty(request.ResetToken))
-            {
-                Status = Context.Texts.Local(
-                    "ui.recover.email_sent",
-                    "If that account has an email address, a recovery message was sent.");
-                return;
-            }
-
             Status = Context.Texts.Local("ui.recover.resetting", "Setting the new password...");
             ClientCommandResult reset = await Context.Session.Accounts.ResetPasswordAsync(
                 user,
-                request.ResetToken,
+                request.ResetToken!,
                 password);
             if (!reset.Succeeded)
             {
@@ -461,12 +440,10 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
             }
 
             Screen = ClientScreen.Login;
-            Status = string.IsNullOrEmpty(request.NewRecoveryCode)
-                ? Context.Texts.Local("ui.recover.done", "Password reset. Log in with the new password.")
-                : Context.Texts.Format(
-                    "ui.recover.done_code",
-                    "Password reset. New recovery code (shown once): {0}. Log in.",
-                    request.NewRecoveryCode);
+            Status = Context.Texts.Format(
+                "ui.recover.done_code",
+                "Password reset. New recovery code (shown once): {0}. Log in.",
+                request.NewRecoveryCode!);
         });
     }
 
@@ -549,18 +526,11 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
             return;
         }
 
-        var email = RegistrationEmail().Trim();
-        if (email.Length > 0 && !IsValidEmail(email))
-        {
-            Status = Context.Texts.Local("ui.register.email", "Type a valid email address, or leave it blank.");
-            return;
-        }
-
         Run(async () =>
         {
             Status = Context.Texts.Local("ui.register.creating", "Creating the account...");
             ClientAccounts commands = Context.Session.Accounts;
-            ClientCommandResult result = await commands.RegisterAsync(user, password, email);
+            ClientCommandResult result = await commands.RegisterAsync(user, password);
             if (!result.Succeeded)
             {
                 Status = Context.Texts.Friendly(result.Error!);

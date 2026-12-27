@@ -20,9 +20,9 @@ public interface IClientLogin
     Task<LoginResult> SignInAsync(string username, string password, Guid clientNonce, CancellationToken ct);
 
     /// <summary>Creates an account.</summary>
-    Task<RegisterResult> RegisterAsync(string username, string password, string email, CancellationToken ct);
+    Task<RegisterResult> RegisterAsync(string username, string password, CancellationToken ct);
 
-    /// <summary>Requests a password reset token or email recovery.</summary>
+    /// <summary>Requests a password reset token.</summary>
     Task<PasswordResetRequested> RequestPasswordResetAsync(string username, string recoveryCode, CancellationToken ct);
 
     /// <summary>Sets a new password with a reset token.</summary>
@@ -117,12 +117,12 @@ public sealed class TlsLoginClient : IClientLogin
             ct);
 
     /// <inheritdoc />
-    public Task<RegisterResult> RegisterAsync(string username, string password, string email, CancellationToken ct) =>
+    public Task<RegisterResult> RegisterAsync(string username, string password, CancellationToken ct) =>
         ExecuteAsync<RegisterResult>(
             LoginPurpose.Recovery,
             (frames, token) => frames.WriteAsync(
                 MessageIds.Register,
-                new Register(username, password, email ?? string.Empty),
+                new Register(username, password),
                 token),
             MessageIds.RegisterResult,
             ct);
@@ -136,7 +136,7 @@ public sealed class TlsLoginClient : IClientLogin
             LoginPurpose.Recovery,
             (frames, token) => frames.WriteAsync(
                 MessageIds.RequestPasswordReset,
-                new RequestPasswordReset(username, recoveryCode ?? string.Empty),
+                new RequestPasswordReset(username, recoveryCode),
                 token),
             MessageIds.PasswordResetRequested,
             ct);

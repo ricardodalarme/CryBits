@@ -153,24 +153,9 @@ public sealed class ClientAccounts
     /// <param name="password">The password, at least eight characters.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>Success, or why the server refused.</returns>
-    public Task<ClientCommandResult> RegisterAsync(
-        string username,
-        string password,
-        CancellationToken cancellationToken = default) =>
-        RegisterAsync(username, password, string.Empty, cancellationToken);
-
-    /// <summary>
-    /// Creates an account with an optional recovery email address. It does not sign in.
-    /// </summary>
-    /// <param name="username">The account name: letters, digits and underscores.</param>
-    /// <param name="password">The password, at least eight characters.</param>
-    /// <param name="email">An optional recovery email address, or blank for none.</param>
-    /// <param name="cancellationToken">Cancels the request.</param>
-    /// <returns>Success, or why the server refused.</returns>
     public async Task<ClientCommandResult> RegisterAsync(
         string username,
         string password,
-        string email,
         CancellationToken cancellationToken = default)
     {
         if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(password))
@@ -186,7 +171,7 @@ public sealed class ClientAccounts
         try
         {
             RegisterResult registered = await _login
-                .RegisterAsync(username, password, email ?? string.Empty, cancellationToken)
+                .RegisterAsync(username, password, cancellationToken)
                 .ConfigureAwait(false);
             return registered.ErrorCode == 0
                 ? ClientCommandResult.Ok(
@@ -199,21 +184,19 @@ public sealed class ClientAccounts
         }
     }
 
-    /// <summary>
-    /// Requests a password reset token with a recovery code, or by email when the code is blank.
-    /// </summary>
+    /// <summary>Requests a password reset token with a recovery code.</summary>
     /// <param name="username">The account name.</param>
-    /// <param name="recoveryCode">The typed recovery code, or <see langword="null"/> for email recovery.</param>
+    /// <param name="recoveryCode">The typed recovery code.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>The reset token and rotated recovery code, or why the request was refused.</returns>
     public async Task<ClientPasswordResetRequest> RequestPasswordResetAsync(
         string username,
-        string? recoveryCode,
+        string recoveryCode,
         CancellationToken cancellationToken = default)
     {
-        if (string.IsNullOrWhiteSpace(username))
+        if (string.IsNullOrWhiteSpace(username) || string.IsNullOrWhiteSpace(recoveryCode))
         {
-            return ClientPasswordResetRequest.Fail("A username is required.");
+            return ClientPasswordResetRequest.Fail("A username and recovery code are required.");
         }
 
         if (_session.State >= ClientSessionState.CharacterSelect)
@@ -224,12 +207,10 @@ public sealed class ClientAccounts
         try
         {
             PasswordResetRequested requested = await _login
-                .RequestPasswordResetAsync(username, recoveryCode ?? string.Empty, cancellationToken)
+                .RequestPasswordResetAsync(username, recoveryCode, cancellationToken)
                 .ConfigureAwait(false);
             return requested.ErrorCode == 0
-                ? ClientPasswordResetRequest.Ok(
-                    string.IsNullOrEmpty(requested.ResetToken) ? null : requested.ResetToken,
-                    string.IsNullOrEmpty(requested.NewRecoveryCode) ? null : requested.NewRecoveryCode)
+                ? ClientPasswordResetRequest.Ok(requested.ResetToken, requested.NewRecoveryCode)
                 : ClientPasswordResetRequest.Fail(AccountErrorText.Describe((AccountError)requested.ErrorCode));
         }
         catch (LoginEndpointException exception)
@@ -240,7 +221,7 @@ public sealed class ClientAccounts
 
     /// <summary>Sets a new password using a single-use reset token.</summary>
     /// <param name="username">The account name.</param>
-    /// <param name="resetToken">The reset token from a recovery, email or admin request.</param>
+    /// <param name="resetToken">The reset token from a recovery or admin request.</param>
     /// <param name="newPassword">The new password.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>Success, or why the reset was refused.</returns>
@@ -302,7 +283,7 @@ public sealed class ClientAccounts
 
     /// <summary>Deletes an account and its data using a single-use reset token.</summary>
     /// <param name="username">The account name.</param>
-    /// <param name="resetToken">The reset token from a recovery, email or admin request.</param>
+    /// <param name="resetToken">The reset token from a recovery or admin request.</param>
     /// <param name="cancellationToken">Cancels the request.</param>
     /// <returns>Success, or why the deletion was refused.</returns>
     public async Task<ClientCommandResult> DeleteAccountWithTokenAsync(

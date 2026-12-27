@@ -30,9 +30,6 @@ internal static class MessageLimits
     /// <summary>The longest reset token in a login or recovery message.</summary>
     public const int ResetTokenBytes = 128;
 
-    /// <summary>The longest email address in <c>Register</c>.</summary>
-    public const int EmailBytes = 256;
-
     /// <summary>The longest game host in <c>LoginResult</c>.</summary>
     public const int GameHostBytes = 253;
 

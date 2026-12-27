@@ -70,13 +70,12 @@ public sealed class SqliteAccountRepositoryTests
     }
 
     [Fact]
-    public async Task Email_and_reset_token_fields_RoundTripAndUpdate()
+    public async Task Reset_token_fields_RoundTripAndUpdate()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();
         await using var store = database.CreateStore();
         var expires = TestData.Updated.AddMinutes(15);
         var account = TestData.Account(
-            email: "alice@example.test",
             passwordResetTokenHash: "$argon2id$v=19$m=8,t=1,p=1$c2FsdA$aGFzaA",
             passwordResetTokenScheme: "argon2id",
             passwordResetTokenExpiresAt: expires);
@@ -85,19 +84,16 @@ public sealed class SqliteAccountRepositoryTests
 
         var loaded = await store.Accounts.GetAsync(TestData.AccountId);
         Assert.True(loaded.IsSuccess, Failure(loaded));
-        Assert.Equal("alice@example.test", loaded.Value.Email);
         Assert.Equal(account.PasswordResetTokenHash, loaded.Value.PasswordResetTokenHash);
         Assert.Equal("argon2id", loaded.Value.PasswordResetTokenScheme);
         Assert.Equal(expires, loaded.Value.PasswordResetTokenExpiresAt);
 
         var updated = await store.Accounts.UpdateAsync(
             loaded.Value
-                .WithEmail("new@example.test")
                 .WithoutPasswordResetToken()
                 .WithPassword("hash:changed", "argon2id", TestData.Updated),
             loaded.Value.Version);
         Assert.True(updated.IsSuccess, Failure(updated));
-        Assert.Equal("new@example.test", updated.Value.Email);
         Assert.Null(updated.Value.PasswordResetTokenHash);
         Assert.Null(updated.Value.PasswordResetTokenScheme);
         Assert.Null(updated.Value.PasswordResetTokenExpiresAt);

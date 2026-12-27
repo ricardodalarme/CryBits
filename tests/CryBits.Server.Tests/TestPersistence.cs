@@ -450,7 +450,6 @@ internal static class TestData
         Guid? id = null,
         string? recoveryCodeHash = null,
         string? recoveryCodeScheme = null,
-        string? email = null,
         string? passwordResetTokenHash = null,
         string? passwordResetTokenScheme = null,
         DateTimeOffset? passwordResetTokenExpiresAt = null)
@@ -469,7 +468,6 @@ internal static class TestData
             now,
             recoveryCodeHash,
             recoveryCodeScheme,
-            email,
             passwordResetTokenHash,
             passwordResetTokenScheme,
             passwordResetTokenExpiresAt);

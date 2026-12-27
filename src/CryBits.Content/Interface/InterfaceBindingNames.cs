@@ -138,7 +138,6 @@ public static class InterfaceBindingNames
         "screen.register.back",
         "screen.register.confirm",
         "screen.register.create",
-        "screen.register.email",
         "screen.register.password",
         "screen.register.title",
         "screen.register.username",

@@ -67,7 +67,6 @@ public sealed class LoginEndpointTests
             Recovery = new AccountRecoveryService(
                 Harness.StoreFactory,
                 Harness.PasswordHasher,
-                mailer: new NoopRecoveryMailer(),
                 timeProvider: Time);
             Endpoint = new LoginEndpoint(
                 options,
@@ -420,7 +419,7 @@ public sealed class LoginEndpointTests
         await host.StartAsync();
         TlsLoginClient client = host.LoginClient();
 
-        RegisterResult registered = await client.RegisterAsync("bob", "password-1", string.Empty, TestContext.Current.CancellationToken);
+        RegisterResult registered = await client.RegisterAsync("bob", "password-1", TestContext.Current.CancellationToken);
         Assert.Equal((ushort)AccountError.None, registered.ErrorCode);
         Assert.False(string.IsNullOrEmpty(registered.RecoveryCode));
 

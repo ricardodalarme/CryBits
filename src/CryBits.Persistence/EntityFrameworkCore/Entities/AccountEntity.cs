@@ -45,9 +45,6 @@ public sealed class AccountEntity
     /// <summary>The stable name of the recovery-code hashing scheme, or <see langword="null"/>.</summary>
     public string? RecoveryCodeScheme { get; set; }
 
-    /// <summary>The optional email address used for password recovery.</summary>
-    public string? Email { get; set; }
-
     /// <summary>The hash of the single-use password reset token, or <see langword="null"/>.</summary>
     public string? PasswordResetTokenHash { get; set; }
 

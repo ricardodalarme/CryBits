@@ -136,7 +136,7 @@ public sealed class PostgresProviderTests
     }
 
     [Fact]
-    public async Task Migrations_AddNullableEmailAndResetTokenColumnsWithExpectedLengths()
+    public async Task Migrations_AddNullableResetTokenColumnsAndDropTheEmailColumn()
     {
         await using var database = await PostgresTestDatabase.CreateAsync();
         await using var context = database.CreateContext();
@@ -159,7 +159,6 @@ public sealed class PostgresProviderTests
 
         Assert.Equal(
             [
-                "Email:character varying:YES:254",
                 "PasswordResetTokenExpiresAt:timestamp with time zone:YES:",
                 "PasswordResetTokenHash:character varying:YES:256",
                 "PasswordResetTokenScheme:character varying:YES:64",

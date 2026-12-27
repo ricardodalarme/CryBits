@@ -129,14 +129,12 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<IPasswordHasher>(),
                 provider.GetRequiredService<TimeProvider>(),
                 provider.GetRequiredService<IBanService>()));
-        services.TryAddSingleton<IRecoveryMailer, NoopRecoveryMailer>();
         services.TryAddSingleton<DeletedCharacters>();
         services.TryAddSingleton<IAccountRecoveryService>(provider =>
             new AccountRecoveryService(
                 provider.GetRequiredService<IPersistenceStoreFactory>(),
                 provider.GetRequiredService<IPasswordHasher>(),
                 provider.GetRequiredService<IAccountSessionTerminator>(),
-                provider.GetRequiredService<IRecoveryMailer>(),
                 provider.GetRequiredService<TimeProvider>(),
                 logger: provider.GetService<Microsoft.Extensions.Logging.ILogger<AccountRecoveryService>>(),
                 deletedCharacters: provider.GetRequiredService<DeletedCharacters>()));

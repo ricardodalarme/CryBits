@@ -164,9 +164,6 @@ public sealed class LoginMessageTests
         Assert.Throws<ProtocolEncodeException>(() => Encode(
             MessageIds.AccountActionAuthenticated,
             new AccountActionAuthenticated(1, Account, Nonce)));
-        Assert.Throws<ProtocolEncodeException>(() => Encode(
-            MessageIds.Register,
-            new Register("hero", "password-1", new string('e', 257))));
     }
 
     [Fact]
@@ -188,10 +185,9 @@ public sealed class LoginMessageTests
         Assert.False(MessageRegistry.TryRead(MessageIds.Authenticate, huge, out _, out _));
 
         // A Register frame over the computed frame size is refused.
-        var register = new byte[2 + 80 + 2 + 512 + 2 + 256 + 1];
+        var register = new byte[2 + 80 + 2 + 512 + 1];
         BinaryPrimitives.WriteUInt16LittleEndian(register, 80);
         BinaryPrimitives.WriteUInt16LittleEndian(register.AsSpan(82 + 80), 512);
-        register[82 + 80 + 2 + 512] = 1;
         Assert.False(MessageRegistry.TryRead(MessageIds.Register, register, out _, out _));
 
         // LoginResult with a total over 560 bytes is refused before reading.
@@ -229,6 +225,6 @@ public sealed class LoginMessageTests
     {
         Assert.Equal((ushort)1, (ushort)AccountError.InvalidName);
         Assert.Equal((ushort)3, (ushort)AccountError.InvalidPassword);
-        Assert.Equal((ushort)25, (ushort)AccountError.InvalidEmail);
+        Assert.Equal((ushort)26, (ushort)AccountError.InvalidCredentials);
     }
 }
