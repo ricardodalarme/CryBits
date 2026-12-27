@@ -129,6 +129,20 @@ public sealed class GameWorldTests
     }
 
     [Fact]
+    public void One_zone_that_cannot_be_built_does_not_take_the_others_with_it()
+    {
+        var content = DomainTestKit.Content();
+        var other = new ZoneId(Guid.Parse("22222222-2222-2222-2222-222222222222"));
+        var layout = new TestLayout(content, new TestLedger(), Zone, other) { Broken = Zone };
+        var game = new GameWorld(layout, GameWorldTestKit.Rate);
+
+        Assert.Throws<AggregateException>(() => game.Build(content));
+
+        Assert.Equal(other, Assert.Single(game.Zones).Zone.Id);
+        Assert.False(game.Build(content));
+    }
+
+    [Fact]
     public void A_zone_that_keeps_failing_stays_closed()
     {
         var trade = Offered();

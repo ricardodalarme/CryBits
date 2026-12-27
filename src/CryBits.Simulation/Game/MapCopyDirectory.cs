@@ -86,7 +86,19 @@ public sealed class MapCopyDirectory
     public ZoneState? Find(MapDefinition map, EntityKey character)
     {
         ArgumentNullException.ThrowIfNull(map);
-        return _copyZones.TryGetValue(Owner(map, character), out var id) ? _zones(id) : null;
+        if (!_copyZones.TryGetValue(Owner(map, character), out var id))
+        {
+            return null;
+        }
+
+        // A faulted copy is discarded and not rebuilt, so its entry goes and the next visit opens a new one.
+        if (!_world.TryGet(id, out _))
+        {
+            _ = Close(id);
+            return null;
+        }
+
+        return _zones(id);
     }
 
     /// <summary>Finds the copy a character enters, opening it when it is not open yet.</summary>

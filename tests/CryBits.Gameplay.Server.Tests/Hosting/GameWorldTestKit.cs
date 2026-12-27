@@ -77,6 +77,8 @@ internal sealed class TestLayout(ContentSnapshot content, TestLedger ledger, par
 
     public ContentSnapshot Content => content;
 
+    public ZoneId Broken { get; init; }
+
     public IReadOnlyList<ZoneDefinition> Zones => [.. zones.Select(Define)];
 
     public ZoneDefinition Rebuild(ZoneDefinition definition, int restart) => Define(definition.Zone);
@@ -96,6 +98,11 @@ internal sealed class TestLayout(ContentSnapshot content, TestLedger ledger, par
             model.CreateDescriptors(services),
             pinned =>
             {
+                if (id == Broken)
+                {
+                    throw new InvalidOperationException("broken on purpose");
+                }
+
                 var world = new World();
                 model.RegisterComponents(world);
                 return new ZoneState(id, world, pinned, new ZoneSpatialIndex(), CoreSystemTestKit.WorldSeed)

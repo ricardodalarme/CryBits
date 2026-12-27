@@ -122,4 +122,22 @@ public sealed class ZoneTravelTests
         Assert.False(setup.Game.TryGet(copy.Id, out _));
         Assert.Equal(1, setup.Copies.Count);
     }
+
+    [Fact]
+    public void A_copy_that_faulted_is_forgotten()
+    {
+        var setup = Create();
+        var content = setup.Layout.Content;
+        Assert.True(content.Maps.TryGet(CoreSystemTestKit.WarpMap, out var authored));
+        var map = authored.Definition with { Copy = new MapCopyRule(MapCopies.Party) };
+        var key = DomainTestKit.Key(1);
+        var copy = setup.Copies.FindOrOpen(content, map, key, out _)!;
+
+        _ = setup.Game.Restart(copy.Id, new Tick(2), content, out _);
+        var next = setup.Copies.FindOrOpen(content, map, key, out var opened);
+
+        Assert.True(opened);
+        Assert.NotEqual(copy.Id, next!.Id);
+        Assert.Equal(1, setup.Copies.Count);
+    }
 }

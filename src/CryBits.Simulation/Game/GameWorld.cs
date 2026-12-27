@@ -88,6 +88,9 @@ public sealed class GameWorld : IZoneTickSource
     /// <summary>Builds the zones of the layout, once.</summary>
     /// <param name="content">The live content.</param>
     /// <returns><see langword="true"/> when this call built them.</returns>
+    /// <exception cref="AggregateException">
+    /// A zone could not be built. Every other zone was, and the failed one stays closed.
+    /// </exception>
     public bool Build(ContentSnapshot content)
     {
         ArgumentNullException.ThrowIfNull(content);
@@ -97,12 +100,20 @@ public sealed class GameWorld : IZoneTickSource
         }
 
         _built = true;
+        List<Exception>? failures = null;
         foreach (var definition in _layout.Zones)
         {
-            _ = Open(definition, content);
+            try
+            {
+                _ = Open(definition, content);
+            }
+            catch (Exception exception) when (exception is not OutOfMemoryException)
+            {
+                (failures ??= []).Add(new InvalidOperationException($"The zone {definition.Zone} could not be built.", exception));
+            }
         }
 
-        return true;
+        return failures is null ? true : throw new AggregateException(failures);
     }
 
     /// <summary>Builds one more zone.</summary>
