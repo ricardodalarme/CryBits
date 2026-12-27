@@ -57,27 +57,28 @@ public sealed class LightFieldTests
         Assert.Equal(255, outside);
     }
 
+    // Time depends on the machine, so this holds what the time of a frame depends on: how many
+    // rectangles are drawn, and that nothing but those rectangles is made anew.
     [Fact]
     public void A_hundred_lights_cost_a_small_part_of_a_frame()
     {
         var lights = Enumerable.Range(0, 100).Select(i => Lamp(i % 25, i / 7, 5) with { Flickers = true }).ToArray();
         var field = new LightField();
-        var times = new List<double>();
-        var quads = 0;
-        for (var frame = 0; frame < 30; frame++)
+        var builder = new DrawListBuilder();
+        var darkness = LightField.Darkness(90);
+        void Frame()
         {
-            var builder = new DrawListBuilder();
-            var started = System.Diagnostics.Stopwatch.GetTimestamp();
-            field.Add(builder, View, Cell, LightField.Darkness(90), lights, (ulong)frame);
-            times.Add(System.Diagnostics.Stopwatch.GetElapsedTime(started).TotalMilliseconds);
-            quads = builder.Count;
+            builder.Clear();
+            field.Add(builder, View, Cell, darkness, lights, tick: 7);
         }
 
-        times.Sort();
-        TestContext.Current.TestOutputHelper?.WriteLine($"best {times[0]:F2} ms, {quads} rectangles");
+        Frame();
+        var before = GC.GetAllocatedBytesForCurrentThread();
+        Frame();
+        var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+        TestContext.Current.TestOutputHelper?.WriteLine($"{builder.Count} rectangles, {allocated} bytes");
 
-        // A frame has 16 ms. The fastest frame is measured: the others include waiting for the rest of the tests.
-        Assert.True(times[0] < 8, $"best {times[0]:F2} ms");
-        Assert.True(quads < 6500, $"{quads} rectangles");
+        Assert.True(builder.Count < 6500, $"{builder.Count} rectangles");
+        Assert.True(allocated <= builder.Count * 64, $"{allocated} bytes for {builder.Count} rectangles");
     }
 }
