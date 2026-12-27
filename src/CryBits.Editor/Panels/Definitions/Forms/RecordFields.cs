@@ -260,7 +260,15 @@ internal static class RecordFields
         }
         else if (effective.IsValueType && Editable(effective).Any())
         {
-            AddNested(fields, definitionType, type, member, effective);
+            // One that may be absent, such as a tile to end on, is switched on first.
+            if (nullable)
+            {
+                AddProfile(fields, definitionType, type, member, effective, help);
+            }
+            else
+            {
+                AddNested(fields, definitionType, type, member, effective);
+            }
         }
         else if (!effective.IsValueType && effective.IsSealed && effective.GetConstructor(Type.EmptyTypes) is not null)
         {
