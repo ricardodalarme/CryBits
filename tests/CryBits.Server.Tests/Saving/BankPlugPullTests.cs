@@ -119,6 +119,10 @@ public sealed class BankPlugPullTests
 
                 pulls++;
                 await AssertNothingLostOrCopiedAsync(options, seed, ct);
+
+                // Saves already running outlive the cancellation, unlike in a killed process. They only
+                // touch the old disk, and have to end before its file can be deleted.
+                Assert.True(await worker.FlushAsync(cancellationToken: ct));
             }
 
             Assert.True(pulls >= 10, $"Only {pulls} restarts.");
