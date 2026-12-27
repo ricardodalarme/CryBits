@@ -24,6 +24,9 @@ using CryBits.Gameplay.Shared.Spells;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Simulation.Ecs.Spatial;
 
+using CryBits.Gameplay.Server.Crafting;
+using CryBits.Gameplay.Shared.Crafting;
+
 namespace CryBits.Gameplay.Server.Effects;
 
 /// <summary>Reports that a visual effect should be shown on the target.</summary>
@@ -647,6 +650,22 @@ internal sealed class LearnSpellEffectHandler : IEffectHandler<LearnSpellEffect>
 
         context.Events?.Emit(new ToZone<SpellEvent>(new SpellEvent(
             context.Target, EntityHandle.None, spell.Id, SpellEventKind.Learned, context.Tick.Tick)));
+        return true;
+    }
+}
+
+/// <summary>Teaches a player a recipe; refused when it teaches nothing, so a scroll is not spent.</summary>
+internal sealed class LearnRecipeEffectHandler : IEffectHandler<LearnRecipeEffect>
+{
+    /// <inheritdoc />
+    public bool Apply(EffectContext context, LearnRecipeEffect effect)
+    {
+        if (!RecipeRules.TryTeach(context.World, context.Content, context.Target, effect.Recipe))
+        {
+            return false;
+        }
+
+        context.Events?.Emit(new RecipeLearnedEvent(context.Target, effect.Recipe, context.Tick.Tick));
         return true;
     }
 }

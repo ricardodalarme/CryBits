@@ -94,7 +94,7 @@ public sealed class GameplayValidationTests
         {
             Id = new(Guid.Parse("51000000-0000-4000-8000-000000000001")),
             Name = ValidationTestData.FirstMapNameKey,
-            Ingredients = [new RecipeItem { Item = ValidationTestData.ItemId, Amount = 2 }],
+            Ingredients = [new RecipeMaterial { Item = ValidationTestData.ItemId, Amount = 2 }],
             Results = [new RecipeItem { Item = ValidationTestData.ItemId, Amount = made }],
         };
 
@@ -103,6 +103,73 @@ public sealed class GameplayValidationTests
         Assert.Equal(warned, report.Diagnostics.Any(static found => found.Code == ValidationCodes.RecipeMakesItsMaterial));
         Assert.True(report.Diagnostics.All(static found => found.Severity != DiagnosticSeverity.Error));
     }
+
+    /// <summary>A material names an item or a category that exists, and never both or neither.</summary>
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(false, true)]
+    public void A_material_that_is_not_one_item_or_one_category_is_rejected(bool item, bool category)
+    {
+        var recipe = Recipe(new RecipeMaterial
+        {
+            Item = item ? ValidationTestData.ItemId : null,
+            Category = category ? new(Guid.Parse("54000000-0000-4000-8000-000000000009")) : null,
+        });
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(recipes: [recipe]));
+
+        Assert.Contains(report.Diagnostics, static found => found.Severity == DiagnosticSeverity.Error);
+    }
+
+    /// <summary>A game has no more recipes to learn than a character has room for.</summary>
+    [Theory]
+    [InlineData(RecipeDefinition.MaxLearned, false)]
+    [InlineData(RecipeDefinition.MaxLearned + 1, true)]
+    public void More_recipes_to_learn_than_fit_are_rejected(int count, bool rejected)
+    {
+        var recipes = Enumerable.Range(0, count)
+            .Select(static _ => Recipe(new RecipeMaterial { Item = ValidationTestData.ItemId }) with
+            {
+                Id = new(Guid.NewGuid()),
+                MustBeLearned = true,
+            })
+            .ToArray();
+
+        var report = ContentValidator.Validate(ValidationTestData.CreateSnapshot(recipes: [.. recipes]));
+
+        Assert.Equal(rejected, report.Diagnostics.Any(static found => found.Severity == DiagnosticSeverity.Error));
+    }
+
+    /// <summary>Only a recipe that must be learned can be taught.</summary>
+    [Theory]
+    [InlineData(true, false)]
+    [InlineData(false, true)]
+    public void Teaching_a_recipe_that_needs_no_learning_is_rejected(bool mustBeLearned, bool rejected)
+    {
+        var recipe = Recipe(new RecipeMaterial { Item = ValidationTestData.ItemId }) with { MustBeLearned = mustBeLearned };
+        var npc = ValidationTestData.CreateNpc();
+        var snapshot = ValidationTestData.CreateSnapshot(recipes: [recipe], npcs: [npc]);
+        snapshot = snapshot.WithDefinitions(snapshot.Definitions with
+        {
+            Items = new DefinitionCatalog<ItemDefinition>(
+            [
+                .. snapshot.Definitions.Items.Items.Select(item => item with { Effects = [new LearnRecipeEffect(recipe.Id)] }),
+            ]),
+        });
+
+        var report = ContentValidator.Validate(snapshot);
+
+        Assert.Equal(rejected, report.Diagnostics.Any(static found => found.Severity == DiagnosticSeverity.Error));
+    }
+
+    private static RecipeDefinition Recipe(RecipeMaterial material) => new()
+    {
+        Id = new(Guid.Parse("51000000-0000-4000-8000-000000000001")),
+        Name = ValidationTestData.FirstMapNameKey,
+        Ingredients = [material],
+        Results = [new RecipeItem { Item = ValidationTestData.ItemId }],
+    };
 
     /// <summary>A loot chance above 1000 per mille is rejected.</summary>
     [Fact]

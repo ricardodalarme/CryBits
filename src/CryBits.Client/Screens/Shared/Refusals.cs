@@ -33,7 +33,7 @@ public static class Refusals
         CommandRejectionReason.RateLimited => "Too fast. Wait a moment.",
         CommandRejectionReason.Unauthorized => "You cannot do that.",
         CommandRejectionReason.UnknownTarget => "That is no longer there.",
-        CommandRejectionReason.RequirementNotMet => "Your level or stats do not meet what a slot needs.",
+        CommandRejectionReason.RequirementNotMet => "You do not meet the requirements.",
         CommandRejectionReason.SafeArea => "Players cannot fight here.",
         CommandRejectionReason.TargetProtected => "That player is protected right now.",
         CommandRejectionReason.SameParty => "You cannot hurt your own party.",
@@ -63,6 +63,7 @@ public static class Refusals
         CommandRejectionReason.Occupied => "You are doing something else now.",
         CommandRejectionReason.SpotEmpty => "There is nothing left here yet.",
         CommandRejectionReason.SpotInUse => "Someone else is using that.",
+        CommandRejectionReason.AlreadyKnown => "You already know that.",
         _ => null,
     };
 }

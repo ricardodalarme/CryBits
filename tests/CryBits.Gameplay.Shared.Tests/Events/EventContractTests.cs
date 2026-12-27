@@ -321,6 +321,7 @@ public sealed class EventContractTests
         new BankClosedEvent(Entity, Tick),
         new CraftFailedEvent(Entity, default, Tick),
         new RecipeCheckedEvent(Entity, default, true, Tick),
+        new RecipeLearnedEvent(Entity, default, Tick),
         new GatheredEvent(Entity, default, default, 1, Tick),
         new ProfessionLevelEvent(Entity, default, 2, Tick),
         new CraftingOpenedEvent(Entity, default, Tick),

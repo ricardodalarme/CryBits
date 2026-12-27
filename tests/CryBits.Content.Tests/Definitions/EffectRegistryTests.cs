@@ -28,6 +28,7 @@ public sealed class EffectRegistryTests
                 EffectTypes.GiveItem,
                 EffectTypes.GiveStatPoints,
                 EffectTypes.Heal,
+                EffectTypes.LearnRecipe,
                 EffectTypes.LearnSpell,
                 EffectTypes.PlayVisual,
                 EffectTypes.RemoveStatus,
@@ -39,7 +40,7 @@ public sealed class EffectRegistryTests
                 EffectTypes.Warp,
             ],
             ContentVocabulary.BuiltIn.Names);
-        Assert.Equal(20, ContentVocabulary.BuiltIn.Count);
+        Assert.Equal(21, ContentVocabulary.BuiltIn.Count);
 
         Assert.True(ContentVocabulary.BuiltIn.TryGetType(EffectTypes.Damage, out var damageType));
         Assert.Equal(typeof(DamageEffect), damageType);
@@ -61,6 +62,7 @@ public sealed class EffectRegistryTests
             new GiveExperienceEffect(1),
             new WarpEffect(default, default),
             new SetRespawnEffect(default, default),
+            new LearnRecipeEffect(default),
             new ApplyStatusEffect("status", 1),
             new RemoveStatusEffect("status"),
         ];

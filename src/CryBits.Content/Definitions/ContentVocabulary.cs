@@ -158,6 +158,7 @@ public sealed partial class ContentVocabulary
             .Register<ApplyStatusEffect>(EffectTypes.ApplyStatus)
             .Register<RemoveStatusEffect>(EffectTypes.RemoveStatus)
             .Register<LearnSpellEffect>(EffectTypes.LearnSpell)
+            .Register<LearnRecipeEffect>(EffectTypes.LearnRecipe)
             .Register<DashEffect>(EffectTypes.Dash)
             .Register<SetVariableEffect>(EffectTypes.SetVariable)
             .Register<FullRestoreEffect>(EffectTypes.FullRestore)

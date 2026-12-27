@@ -141,4 +141,7 @@ public enum CommandRejectionReason
 
     /// <summary>The character's level in a profession is too low.</summary>
     ProfessionTooLow = 42,
+
+    /// <summary>A lesson teaches what the player already knows.</summary>
+    AlreadyKnown = 43,
 }

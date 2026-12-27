@@ -104,6 +104,14 @@ public sealed record LearnSpellEffect(string Spell) : Effect
     public override string Type => EffectTypes.LearnSpell;
 }
 
+/// <summary>Teaches the recipient a recipe that must be learned.</summary>
+/// <param name="Recipe">The recipe.</param>
+public sealed record LearnRecipeEffect(ContentId<RecipeDefinition> Recipe) : Effect
+{
+    /// <inheritdoc />
+    public override string Type => EffectTypes.LearnRecipe;
+}
+
 /// <summary>Moves a target up to a number of tiles the way it faces, stopping before anything solid.</summary>
 /// <param name="Tiles">The farthest it moves; must be positive.</param>
 public sealed record DashEffect(int Tiles) : Effect

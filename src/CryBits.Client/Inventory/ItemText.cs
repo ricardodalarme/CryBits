@@ -177,6 +177,8 @@ public static class ItemText
             "remove {0}",
             StatusName(context, remove.Status)),
         LearnSpellEffect learn => context.Texts.Format("ui.item.effect.learn_spell", "teaches {0}", SpellName(context, learn.Spell)),
+        LearnRecipeEffect learnRecipe when context.Content.Definitions.Recipes.TryGet(learnRecipe.Recipe, out var recipe) =>
+            context.Texts.Format("ui.item.effect.learn_recipe", "teaches how to make {0}", context.Texts.Text(recipe.Name)),
         FullRestoreEffect => context.Texts.Local("ui.class.reward_restore", "full recovery"),
         GiveStatPointsEffect points => context.Texts.Format("ui.class.stat_points", "+{0} stat points", points.Amount),
         DrainEffect drain => context.Texts.Format("ui.item.effect.drain", "drains {0} hp", drain.Amount),

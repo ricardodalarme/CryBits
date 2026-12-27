@@ -18,6 +18,13 @@
       "name": "category.ring.name",
       "key": "ring",
       "sortOrder": 20
+    },
+    {
+      "id": "f4000000-0000-4000-8000-000000000004",
+      "name": "category.reagent.name",
+      "key": "reagent",
+      "sortOrder": 30,
+      "showAsFilter": false
     }
   ]
 }

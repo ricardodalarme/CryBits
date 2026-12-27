@@ -1,3 +1,4 @@
+using CryBits.Client.Events;
 using CryBits.Client.Session;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
@@ -8,6 +9,7 @@ using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Professions;
 using CryBits.Networking.Versioning;
 using CryBits.Server.Setup;
+using System.Text.Json.Nodes;
 
 namespace CryBits.EndToEnd.Tests;
 
@@ -76,8 +78,69 @@ public sealed partial class OnlineTwoPlayerTests
         }
     }
 
+    /// <summary>Using a written recipe teaches it: the player is told, and their program knows the recipe.</summary>
+    [Fact]
+    public async Task Learning_a_recipe_is_told_to_the_player()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        DirectoryInfo folder = Directory.CreateTempSubdirectory("crybits-learn-");
+        var elixir = new ContentId<ItemDefinition>(Guid.Parse("e2203100-0000-4000-8000-000000000001"));
+        var recipe = new ContentId<RecipeDefinition>(Guid.Parse("c4a70000-0000-4000-8000-0000000001fe"));
+        try
+        {
+            BuildStarterGameWithRecipe(
+                folder.FullName,
+                $$"""
+                { "recipes": [ {
+                  "id": "{{recipe.Value}}", "name": "recipe.antidote.name", "mustBeLearned": true,
+                  "ingredients": [ { "item": "{{elixir.Value}}", "amount": 1 } ],
+                  "results": [ { "item": "{{elixir.Value}}", "amount": 1 } ]
+                } ] }
+                """,
+                source =>
+                {
+                    var path = Path.Combine(source, "definitions", "items-consumables.json");
+                    var items = JsonNode.Parse(File.ReadAllText(path))!;
+                    var scroll = items["items"]!.AsArray().Single(item => (string?)item!["id"] == elixir.Value.ToString())!;
+                    scroll["effects"] = JsonNode.Parse($$"""[ { "type": "learn_recipe", "recipe": "{{recipe.Value}}" } ]""");
+                    File.WriteAllText(path, items.ToJsonString());
+                });
+            await using var server = await Server.StartAsync(folder, ct);
+            await using LiveClientSession client = server.Client();
+            await JoinAsync(client, "learning_player", "Alice", ct);
+            await WaitUntilAsync(() => Sees(client, client) && Count(client, elixir) > 0, client.Pump, ct);
+            ClientEventReader heard = client.Runtime.Events.Subscribe();
+            var bag = Self(client).Inventory!;
+            var slot = 0;
+            while (bag[slot].Item != elixir)
+            {
+                slot++;
+            }
+
+            var told = false;
+            await client.Commands.UseItemAsync(slot, ct);
+            await WaitUntilAsync(
+                () =>
+                {
+                    while (heard.TryRead(out ClientEvent raised))
+                    {
+                        told |= raised is RecipeLearnedRaised && raised.RecipeId == recipe;
+                    }
+
+                    return told && Self(client).Get<RecipeBook>().Knows(recipe);
+                },
+                client.Pump,
+                ct);
+            AssertOk(await client.DisconnectAsync(ct));
+        }
+        finally
+        {
+            folder.Delete(recursive: true);
+        }
+    }
+
     // The sample game with one more recipe file, built as the server reads it.
-    private static void BuildStarterGameWithRecipe(string output, string recipes)
+    private static void BuildStarterGameWithRecipe(string output, string recipes, Action<string>? change = null)
     {
         var root = new DirectoryInfo(AppContext.BaseDirectory);
         while (root is not null && !File.Exists(Path.Combine(root.FullName, "CryBits.slnx")))
@@ -98,6 +161,7 @@ public sealed partial class OnlineTwoPlayerTests
             }
 
             File.WriteAllText(Path.Combine(copy.FullName, "definitions", "recipes-test.json"), recipes);
+            change?.Invoke(copy.FullName);
             ContentCompileResult result = ContentCompiler.Compile(new ContentCompileRequest(
                 copy.FullName,
                 Path.Combine(copy.FullName, "assets"),

@@ -375,9 +375,9 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         if (screens.Game.Crafting.Current is { } station)
         {
             var name = Content.Definitions.CraftingStations.TryGet(station, out var place) ? Text(place.Name) : "unknown";
-            var recipes = Recipes(station).Select(recipe => string.Create(
+            var recipes = Recipes(player, station).Select(recipe => string.Create(
                 CultureInfo.InvariantCulture,
-                $"{Text(recipe.Name)} (needs {string.Join(", ", recipe.Ingredients.Select(part => $"{ItemName(part.Item)} x{part.Amount}"))})"));
+                $"{Text(recipe.Name)} (needs {string.Join(", ", recipe.Ingredients.Select(part => $"{MaterialName(part)} x{part.Amount}"))})"));
             text.AppendLine(CultureInfo.InvariantCulture, $"crafting at {name}: {string.Join("; ", recipes)}");
         }
 
@@ -409,15 +409,23 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     public RecipeDefinition Recipe(Player player, string name)
     {
         var station = player.Screens.Game.Crafting.Current;
-        var recipes = Recipes(station).ToList();
+        var recipes = Recipes(player, station).ToList();
         return recipes.FirstOrDefault(recipe => Text(recipe.Name).Equals(name, StringComparison.OrdinalIgnoreCase))
             ?? recipes.FirstOrDefault(recipe => Text(recipe.Name).Contains(name, StringComparison.OrdinalIgnoreCase))
             ?? throw new InvalidOperationException(
                 $"Nothing named '{name}' is made here. Recipes: {string.Join(", ", recipes.Select(recipe => Text(recipe.Name)))}.");
     }
 
-    private IEnumerable<RecipeDefinition> Recipes(ContentId<CraftingStationDefinition>? station) =>
-        Content.Definitions.Recipes.Items.Where(recipe => recipe.Station is null || recipe.Station == station);
+    private IEnumerable<RecipeDefinition> Recipes(Player player, ContentId<CraftingStationDefinition>? station) =>
+        Content.Definitions.Recipes.Items.Where(recipe =>
+            (recipe.Station is null || recipe.Station == station) && player.Screens.Game.Crafting.Knows(recipe));
+
+    private string MaterialName(RecipeMaterial material) =>
+        material.Item is { } item
+            ? ItemName(item)
+            : material.Category is { } id && Content.Definitions.ItemCategories.TryGet(id, out var category)
+                ? $"any {Text(category.Name)}"
+                : "unknown";
 
     /// <summary>The open trade window as text, or <c>trade: (none)</c>. Call inside <see cref="With{T}"/>.</summary>
     public string Trade(Player player)

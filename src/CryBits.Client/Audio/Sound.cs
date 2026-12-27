@@ -105,6 +105,7 @@ public sealed class SoundBoard : IDisposable
         ShopRaised when raised.Subject == self => "coin",
         BankShownRaised when raised.Subject == self => "pickup",
         CraftedRaised when raised.Subject == self => "pickup",
+        RecipeLearnedRaised when raised.Subject == self => "levelup",
         GatheredRaised when raised.Subject == self => "pickup",
         ProfessionLevelRaised when raised.Subject == self => "levelup",
         _ => null,

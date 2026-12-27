@@ -161,6 +161,22 @@
           "areaRadiusTiles": 2
         }
       ]
+    },
+    {
+      "id": "c4a70000-0000-4000-8000-000000000501",
+      "name": "item.tonic_recipe.name",
+      "description": "item.tonic_recipe.description",
+      "icon": "c631059b-733e-56e7-ac1a-4ebf26768f4b",
+      "kind": "consumable",
+      "stackable": false,
+      "maxStack": 1,
+      "price": 60,
+      "effects": [
+        {
+          "type": "learn_recipe",
+          "recipe": "c4a70000-0000-4000-8000-000000000107"
+        }
+      ]
     }
   ]
 }

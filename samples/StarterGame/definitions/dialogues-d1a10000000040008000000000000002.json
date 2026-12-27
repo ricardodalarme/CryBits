@@ -207,6 +207,20 @@
               ]
             },
             {
+              "text": "dialogue.elder.teach_tonic",
+              "effects": [
+                {
+                  "type": "take_item",
+                  "item": "eb9883e0-b5f6-586e-b297-8ea1b7ebb2e3",
+                  "amount": 20
+                },
+                {
+                  "type": "learn_recipe",
+                  "recipe": "c4a70000-0000-4000-8000-000000000107"
+                }
+              ]
+            },
+            {
               "text": "dialogue.elder.forget",
               "conditions": [
                 {

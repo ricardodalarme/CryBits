@@ -523,6 +523,18 @@ internal static class EffectRules
 
                 break;
 
+            case LearnRecipeEffect learnRecipe:
+                if (!context.Definitions.Recipes.TryGet(learnRecipe.Recipe, out var taught) || !taught.MustBeLearned)
+                {
+                    context.Error(
+                        ValidationCodes.InvalidEffect,
+                        FormattableString.Invariant(
+                            $"The field '{field}.recipe' must name a recipe that has 'Must be learned' on."),
+                        source);
+                }
+
+                break;
+
             case DashEffect dash:
                 Positive(context, dash.Tiles, source, $"{field}.tiles", typeName);
                 break;

@@ -84,6 +84,10 @@ public abstract record ClientEvent
     public static ClientEvent Crafted(ulong serverTick, EntityKey entity, ContentId<RecipeDefinition> recipe) =>
         new CraftedRaised { ServerTick = serverTick, Subject = entity, RecipeId = recipe };
 
+    /// <summary>Creates a recipe-learned event.</summary>
+    public static ClientEvent RecipeLearned(ulong serverTick, EntityKey entity, ContentId<RecipeDefinition> recipe) =>
+        new RecipeLearnedRaised { ServerTick = serverTick, Subject = entity, RecipeId = recipe };
+
     /// <summary>Gets whether the player meets what the recipe requires, for <see cref="RecipeCheckedRaised"/>.</summary>
     public bool Allowed { get; init; }
 
@@ -586,6 +590,9 @@ public sealed record CraftingOpenedRaised : ClientEvent;
 
 /// <summary>The server closed the local player's crafting place.</summary>
 public sealed record CraftingClosedRaised : ClientEvent;
+
+/// <summary>The local player learned a recipe.</summary>
+public sealed record RecipeLearnedRaised : ClientEvent;
 
 /// <summary>The server said whether the local player may make a recipe.</summary>
 public sealed record RecipeCheckedRaised : ClientEvent;

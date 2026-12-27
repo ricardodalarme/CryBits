@@ -5,7 +5,10 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Equipment;
+using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Rendering.Views;
+using Gum.Forms.Controls;
+using Microsoft.Xna.Framework.Input;
 
 namespace CryBits.Client.Inventory;
 
@@ -18,8 +21,12 @@ public sealed class CraftingWindow : ClientWindow
     private readonly ItemGrids _grids;
     private ContentId<RecipeDefinition> _selected;
     private bool _anywhere;
+    private bool _ready;
+    private bool _wasTyping;
+    private string _search = string.Empty;
+    private TextBox? _box;
     private int _count = 1;
-    private (CraftingJob Job, long Progress) _stamp;
+    private (CraftingJob Job, long Progress, int Learned) _stamp;
 
     /// <summary>Creates the window.</summary>
     public CraftingWindow(ScreenContext context)
@@ -36,7 +43,7 @@ public sealed class CraftingWindow : ClientWindow
             if (value)
             {
                 // Without a crafting place there is only something to show when a recipe needs none.
-                _anywhere = Context.Content.Definitions.Recipes.Items.Any(static recipe => recipe.Station is null);
+                _anywhere = Context.Content.Definitions.Recipes.Items.Any(recipe => recipe.Station is null && State.Knows(recipe));
                 if (_anywhere)
                 {
                     State.Check();
@@ -56,6 +63,35 @@ public sealed class CraftingWindow : ClientWindow
     public override InputAction ToggleAction => InputAction.Crafting;
 
     /// <inheritdoc />
+    public override void Shown(string screen, GumInterface ui)
+    {
+        ArgumentNullException.ThrowIfNull(ui);
+        _box = screen == "Hud" && ui.ElementOrNull("CraftingSearch") is not null ? ui.TextBox("CraftingSearch") : null;
+    }
+
+    /// <inheritdoc />
+    public override bool ReadCapturedKeys(ScreenKeys keys)
+    {
+        ArgumentNullException.ThrowIfNull(keys);
+
+        // A box the player is typing in keeps every key. It gives up the focus on Enter before this runs, and
+        // that Enter must not also open the chat.
+        if (!IsOpen || _box is not { } box || !(box.IsFocused || _wasTyping))
+        {
+            return false;
+        }
+
+        if (keys.Pressed(Keys.Escape) || keys.Pressed(Keys.Enter))
+        {
+            box.IsFocused = false;
+            _wasTyping = false;
+            return true;
+        }
+
+        return box.IsFocused;
+    }
+
+    /// <inheritdoc />
     public override void Update()
     {
         // A crafting place takes over from the window opened anywhere, so walking away closes it.
@@ -64,11 +100,39 @@ public sealed class CraftingWindow : ClientWindow
             _anywhere = false;
         }
 
+        ReadSearch();
+        if (!IsOpen)
+        {
+            return;
+        }
+
         var job = State.Job;
         var now = job.IsWorking ? Progress(job) : 0;
-        if (IsOpen && _stamp != (job, now))
+        var learned = State.Learned.Count;
+        if (_stamp != (job, now, learned))
         {
-            _stamp = (job, now);
+            _stamp = (job, now, learned);
+            Context.Changed();
+        }
+    }
+
+    // The box holds the search only while the window is open.
+    private void ReadSearch()
+    {
+        if (_box is not { } box)
+        {
+            return;
+        }
+
+        _wasTyping = box.IsFocused;
+        if (!IsOpen)
+        {
+            box.IsFocused = false;
+            box.Text = _search = string.Empty;
+        }
+        else if ((box.Text ?? string.Empty) is var typed && typed != _search)
+        {
+            _search = typed;
             Context.Changed();
         }
     }
@@ -98,12 +162,23 @@ public sealed class CraftingWindow : ClientWindow
         b.Values["crafting.title"] = Title;
         b.Values["crafting.chosen"] = () => Chosen() is { } recipe
             ? Context.Texts.Text(recipe.Name)
-            : Context.Texts.Local("ui.crafting.none", "Nothing is made here.");
+            : _search.Trim().Length > 0 || _ready
+                ? Context.Texts.Local("ui.crafting.no_match", "No recipe matches.")
+                : Context.Texts.Local("ui.crafting.none", "Nothing is made here.");
         b.Values["crafting.make"] = () => State.Job.IsWorking
             ? Context.Texts.Local("ui.crafting.stop", "Stop")
             : Wanted() > 1
                 ? Context.Texts.Format("ui.crafting.make_many", "Make {0}", Wanted())
                 : Context.Texts.Local("ui.crafting.make", "Make");
+        b.Actions["rpg.craft_ready"] = () =>
+        {
+            _ready = !_ready;
+            Context.Changed();
+        };
+        b.Values["crafting.ready"] = () => _ready
+            ? Context.Texts.Local("ui.crafting.ready_only", "Can make now")
+            : Context.Texts.Local("ui.crafting.all", "All recipes");
+        b.Values["crafting.search"] = () => Context.Texts.Local("ui.crafting.search", "Search recipes");
         b.Values["crafting.less"] = static () => "-";
         b.Values["crafting.more"] = static () => "+";
         b.Lists[ItemGridNames.Recipes] = Recipes;
@@ -116,7 +191,10 @@ public sealed class CraftingWindow : ClientWindow
     private IReadOnlyList<RecipeDefinition> Listed() =>
         IsOpen
             ? [.. Context.Content.Definitions.Recipes.Items
-                .Where(recipe => recipe.Station is null || recipe.Station == State.Current)
+                .Where(recipe => (recipe.Station is null || recipe.Station == State.Current)
+                    && State.Knows(recipe)
+                    && Found(recipe)
+                    && (!_ready || CanMake(recipe)))
                 .OrderBy(recipe => Context.Texts.Text(recipe.Name), StringComparer.CurrentCulture)]
             : [];
 
@@ -131,24 +209,36 @@ public sealed class CraftingWindow : ClientWindow
             ? Context.Texts.Text(station.Name)
             : Context.Texts.Local("ui.crafting.title", "Crafting");
 
-    // What the server would take from: a slot offered in a trade is not there to use.
-    private int Held(ContentId<ItemDefinition> item)
+    // The search looks at the recipe's name and at the names of what it gives.
+    private bool Found(RecipeDefinition recipe)
     {
-        long total = 0;
+        var search = _search.Trim();
+        return search.Length == 0
+            || Context.Texts.Text(recipe.Name).Contains(search, StringComparison.CurrentCultureIgnoreCase)
+            || recipe.Results.Any(part => Context.Names.Item(part.Item).Contains(search, StringComparison.CurrentCultureIgnoreCase));
+    }
+
+    // What the server would take from: a slot offered in a trade is not there to use.
+    private ItemStack[] Usable()
+    {
+        var usable = new ItemStack[InventoryState.Capacity];
         if (Context.Self?.Inventory is { } inventory)
         {
-            for (var index = 0; index < inventory.Slots.Length; index++)
+            for (var index = 0; index < inventory.Slots.Length && index < usable.Length; index++)
             {
                 InventorySlotView slot = inventory[index];
-                if (!slot.IsEmpty && slot.Item == item && !State.IsOffered(index))
+                if (!slot.IsEmpty && !State.IsOffered(index))
                 {
-                    total += slot.Amount;
+                    usable[index] = new ItemStack(slot.Item, slot.Amount);
                 }
             }
         }
 
-        return (int)Math.Min(total, int.MaxValue);
+        return usable;
     }
+
+    private static int Total(ItemStack[] bag, Func<ContentId<ItemDefinition>, bool> wanted) =>
+        (int)Math.Min(bag.Sum(stack => !stack.IsEmpty && wanted(stack.Item) ? (long)stack.Amount : 0), int.MaxValue);
 
     private bool Wears(RecipeItem tool)
     {
@@ -167,16 +257,38 @@ public sealed class CraftingWindow : ClientWindow
     }
 
     // How many the materials in the bag are enough for.
-    private int Affordable(RecipeDefinition recipe) =>
-        recipe.Ingredients.GroupBy(static part => part.Item)
-            .Select(parts => Held(parts.Key) / Math.Max(1L, parts.Sum(static part => (long)part.Amount)))
-            .DefaultIfEmpty(CraftRecipe.MaxCount)
-            .Min(static times => (int)Math.Min(times, CraftRecipe.MaxCount));
+    private int Affordable(RecipeDefinition recipe)
+    {
+        var bag = Usable();
+        var (least, most) = (0, CraftRecipe.MaxCount);
+        while (least < most)
+        {
+            var times = (least + most + 1) / 2;
+            if (MaterialPicking.Take(Context.Content.Definitions, recipe, (ItemStack[])bag.Clone(), times, default))
+            {
+                least = times;
+            }
+            else
+            {
+                most = times - 1;
+            }
+        }
 
-    private bool HasTool(RecipeDefinition recipe, RecipeItem tool) =>
-        Wears(tool)
-        || Held(tool.Item) - recipe.Ingredients.Where(part => part.Item == tool.Item).Sum(static part => (long)part.Amount)
-            >= tool.Amount;
+        return least;
+    }
+
+    // A tool is looked for in what the materials of one leave, as the server does.
+    private bool HasTool(RecipeDefinition recipe, RecipeItem tool)
+    {
+        if (Wears(tool))
+        {
+            return true;
+        }
+
+        var left = Usable();
+        _ = MaterialPicking.Take(Context.Content.Definitions, recipe, left, 1, default);
+        return Total(left, item => item == tool.Item) >= tool.Amount;
+    }
 
     private bool CanMake(RecipeDefinition recipe) =>
         Skilled(recipe) && !State.IsLocked(recipe.Id) && Affordable(recipe) > 0 && recipe.Tools.All(tool => HasTool(recipe, tool));
@@ -219,7 +331,8 @@ public sealed class CraftingWindow : ClientWindow
             var at = recipe;
             var selected = recipe.Id == chosen?.Id;
             var tooltip = string.Join('\n', new[] { Context.Texts.Text(recipe.Name) }
-                .Concat(recipe.Ingredients.Select(Line))
+                .Concat(recipe.Ingredients.Select(part => Context.Texts.Format(
+                    "ui.crafting.takes", "Uses {0} x{1}", Material(part), part.Amount)))
                 .Concat(recipe.Tools.Select(tool => Context.Texts.Format("ui.crafting.tool", "Tool: {0}", Context.Names.Item(tool.Item))))
                 .Concat(recipe.Results.Select(part => Context.Texts.Format(
                     "ui.crafting.gives", "Gives {0} x{1}", Context.Names.Item(part.Item), part.Amount))));
@@ -237,14 +350,21 @@ public sealed class CraftingWindow : ClientWindow
         return rows;
     }
 
+    private string Material(RecipeMaterial part) =>
+        part.Item is { } item
+            ? Context.Names.Item(item)
+            : part.Category is { } id && Context.Content.Definitions.ItemCategories.TryGet(id, out var category)
+                ? Context.Texts.Format("ui.crafting.any", "Any {0}", Context.Texts.Text(category.Name))
+                : "?";
+
     // Said in words as well as in colour.
-    private string Line(RecipeItem part)
+    private ListEntry Needed(RecipeMaterial part, long missing)
     {
-        var held = Held(part.Item);
-        var name = Context.Names.Item(part.Item);
-        return held >= part.Amount
-            ? Context.Texts.Format("ui.crafting.material", "{0}: have {1}, need {2}", name, held, part.Amount)
-            : Context.Texts.Format("ui.crafting.material_missing", "{0}: have {1}, need {2} (missing)", name, held, part.Amount);
+        var held = Total(Usable(), item => MaterialPicking.Matches(Context.Content.Definitions, part, item));
+        var text = missing == 0
+            ? Context.Texts.Format("ui.crafting.material", "{0}: have {1}, need {2}", Material(part), held, part.Amount)
+            : Context.Texts.Format("ui.crafting.material_missing", "{0}: have {1}, need {2} (missing)", Material(part), held, part.Amount);
+        return Row(text, (part.Amount - missing) * 100d / Math.Max(1, part.Amount), missing == 0 ? Enough : Short);
     }
 
     // What is running, then what the chosen recipe needs.
@@ -283,10 +403,11 @@ public sealed class CraftingWindow : ClientWindow
             rows.Add(Row(Context.Texts.Local("ui.crafting.locked", "You do not meet the requirements (missing)"), 100, Short));
         }
 
-        foreach (var part in recipe.Ingredients)
+        var missing = new long[recipe.Ingredients.Length];
+        _ = MaterialPicking.Take(Context.Content.Definitions, recipe, Usable(), 1, missing);
+        for (var index = 0; index < recipe.Ingredients.Length; index++)
         {
-            var held = Held(part.Item);
-            rows.Add(Row(Line(part), held * 100d / Math.Max(1, part.Amount), held >= part.Amount ? Enough : Short));
+            rows.Add(Needed(recipe.Ingredients[index], missing[index]));
         }
 
         foreach (var tool in recipe.Tools)
@@ -327,6 +448,8 @@ public sealed class CraftingWindow : ClientWindow
 
         _selected = recipe.Id;
         _count = 1;
+        // What was said about the recipe chosen before does not hold for this one.
+        _grids.Say(ItemGridKind.Crafting, string.Empty);
         Context.Changed();
     }
 
@@ -345,6 +468,7 @@ public sealed class CraftingWindow : ClientWindow
             return;
         }
 
+        _grids.Say(ItemGridKind.Crafting, string.Empty);
         var command = new CraftRecipe(recipe.Id, Wanted());
         if (recipe.CraftTicks > 0)
         {

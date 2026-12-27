@@ -52,6 +52,7 @@ public sealed class RpgShared : IGameModule
         game.AddComponent<BankSession>();
         game.AddComponent<Crafting.CraftingSession>();
         game.AddComponent<Crafting.CraftingJob>();
+        game.AddComponent<Crafting.RecipeBook>();
         game.AddComponent<Gathering.GatheringJob>();
         game.AddComponent<Gathering.GatheringNode>();
         game.AddComponent<Professions.ProfessionBook>();

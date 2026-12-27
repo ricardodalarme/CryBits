@@ -17795,6 +17795,144 @@
           "ValueAsString": "rpg.close_crafting"
         },
         {
+          "Name": "CraftingSearch.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CraftingWindow"
+        },
+        {
+          "Name": "CraftingSearch.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 14.0
+        },
+        {
+          "Name": "CraftingSearch.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 42.0
+        },
+        {
+          "Name": "CraftingSearch.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingSearch.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "CraftingSearch.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingSearch.Placeholder",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "CraftingSearch.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 160.0
+        },
+        {
+          "Name": "CraftingSearch.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "crafting.search"
+        },
+        {
+          "Name": "CraftingReady.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CraftingWindow"
+        },
+        {
+          "Name": "CraftingReady.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 180.0
+        },
+        {
+          "Name": "CraftingReady.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 42.0
+        },
+        {
+          "Name": "CraftingReady.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingReady.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingReady.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "CraftingReady.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingReady.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 107.0
+        },
+        {
+          "Name": "CraftingReady.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingReady.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 26.0
+        },
+        {
+          "Name": "CraftingReady.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CraftingReady.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "CraftingReady.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "crafting.ready"
+        },
+        {
+          "Name": "CraftingReady.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.craft_ready"
+        },
+        {
           "Name": "CraftingRecipes.Parent",
           "Type": "string",
           "SetsValue": true,
@@ -17810,7 +17948,7 @@
           "Name": "CraftingRecipes.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 44.0
+          "ValueAsFloat": 76.0
         },
         {
           "Name": "CraftingRecipes.XUnits",
@@ -17852,7 +17990,7 @@
           "Name": "CraftingRecipes.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 156.0
+          "ValueAsFloat": 124.0
         },
         {
           "Name": "CraftingRecipes.HeightUnits",
@@ -21187,6 +21325,14 @@
     },
     {
       "Name": "CraftingWindowClose",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "CraftingSearch",
+      "BaseType": "Controls/TextBox"
+    },
+    {
+      "Name": "CraftingReady",
       "BaseType": "Controls/ButtonStandard"
     },
     {

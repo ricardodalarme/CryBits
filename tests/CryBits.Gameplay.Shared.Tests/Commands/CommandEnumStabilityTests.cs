@@ -70,7 +70,8 @@ public sealed class CommandEnumStabilityTests
         Assert.Equal(40, (int)CommandRejectionReason.Attacked);
         Assert.Equal(41, (int)CommandRejectionReason.Occupied);
         Assert.Equal(42, (int)CommandRejectionReason.ProfessionTooLow);
-        Assert.Equal(43, Enum.GetValues<CommandRejectionReason>().Length);
+        Assert.Equal(43, (int)CommandRejectionReason.AlreadyKnown);
+        Assert.Equal(44, Enum.GetValues<CommandRejectionReason>().Length);
     }
 
     /// <summary>The reasons stay distinct, so no two causes share one wire value.</summary>

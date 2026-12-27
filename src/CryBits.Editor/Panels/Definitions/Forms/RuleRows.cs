@@ -47,6 +47,7 @@ internal enum EffectKind
     ChangeClass,
     ResetStats,
     LearnSpell,
+    LearnRecipe,
     Dash,
     ShowEffect,
 
@@ -205,6 +206,8 @@ internal sealed record EffectRow
 
     public ContentId<VisualEffectDefinition>? Visual { get; init; }
 
+    public ContentId<RecipeDefinition>? Recipe { get; init; }
+
     public int X { get; init; }
 
     public int Y { get; init; }
@@ -281,6 +284,7 @@ internal sealed record EffectRow
             ApplyStatusEffect e => row with { Kind = EffectKind.ApplyStatus, Name = e.Status, Amount = e.DurationTicks },
             RemoveStatusEffect e => row with { Kind = EffectKind.RemoveStatus, Name = e.Status, StatusCategory = e.Category },
             LearnSpellEffect e => row with { Kind = EffectKind.LearnSpell, Name = e.Spell },
+            LearnRecipeEffect e => row with { Kind = EffectKind.LearnRecipe, Recipe = e.Recipe },
             DashEffect e => row with { Kind = EffectKind.Dash, Amount = e.Tiles },
             PlayVisualEffect e => row with { Kind = EffectKind.ShowEffect, Visual = e.Visual },
             _ => new EffectRow { Original = effect, Kind = EffectKind.Other },
@@ -315,6 +319,7 @@ internal sealed record EffectRow
             EffectKind.ApplyStatus => new ApplyStatusEffect(row.Name.Trim(), amount),
             EffectKind.RemoveStatus => new RemoveStatusEffect(row.Name.Trim(), row.StatusCategory),
             EffectKind.LearnSpell => new LearnSpellEffect(row.Name.Trim()),
+            EffectKind.LearnRecipe => new LearnRecipeEffect(row.Recipe ?? default),
             EffectKind.Dash => new DashEffect(amount),
             EffectKind.ShowEffect => new PlayVisualEffect(row.Visual ?? default),
             _ => new ChangeVitalEffect(row.Vital, amount),

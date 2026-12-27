@@ -530,7 +530,7 @@ public sealed class PlayTools(PlaySession game)
             _ => throw new InvalidOperationException("action must be mine, account, sort or buy_tab."),
         }, cancellationToken);
 
-    [McpServerTool(Name = "craft"), Description("Make a recipe, or several one after another. Talk to the anvil or other crafting place first for its recipes; those that need none work anywhere. observe shows what is being made. Moving or being hit stops it.")]
+    [McpServerTool(Name = "craft"), Description("Make a recipe, or several one after another. Talk to the anvil or other crafting place first for its recipes; those that need none work anywhere; one that must be learned exists only once the player learned it. observe shows what is being made. Moving or being hit stops it.")]
     public Task<string> Craft(
         string player,
         [Description("Part of the recipe's name, or 'stop' to stop making")] string recipe,

@@ -42,6 +42,9 @@ public static class EffectTypes
     /// <summary>Teaches a spell.</summary>
     public const string LearnSpell = "learn_spell";
 
+    /// <summary>Teaches a recipe.</summary>
+    public const string LearnRecipe = "learn_recipe";
+
     /// <summary>Moves a target forward.</summary>
     public const string Dash = "dash";
 

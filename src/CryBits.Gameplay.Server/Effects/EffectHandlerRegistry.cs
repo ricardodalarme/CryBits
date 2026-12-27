@@ -135,6 +135,7 @@ public sealed class EffectHandlerRegistry
         new(new Dictionary<Type, EffectHandler>
         {
             [typeof(LearnSpellEffect)] = new TypedHandler<LearnSpellEffect>(new LearnSpellEffectHandler()),
+            [typeof(LearnRecipeEffect)] = new TypedHandler<LearnRecipeEffect>(new LearnRecipeEffectHandler()),
             [typeof(DashEffect)] = new TypedHandler<DashEffect>(new DashEffectHandler()),
             [typeof(DamageEffect)] = new TypedHandler<DamageEffect>(new DamageEffectHandler()),
             [typeof(HealEffect)] = new TypedHandler<HealEffect>(new HealEffectHandler()),

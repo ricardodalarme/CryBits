@@ -490,8 +490,8 @@ internal static class InventoryTestKit
                         Station = Forge,
                         Ingredients =
                         [
-                            new RecipeItem { Item = Rock, Amount = 3 },
-                            new RecipeItem { Item = Gold, Amount = 2 },
+                            new RecipeMaterial { Item = Rock, Amount = 3 },
+                            new RecipeMaterial { Item = Gold, Amount = 2 },
                         ],
                         Results = [new RecipeItem { Item = Plate }],
                     },
@@ -543,7 +543,7 @@ internal static class InventoryTestKit
     {
         Id = id,
         Name = new LocalizationKey("recipe.plate.name"),
-        Ingredients = [new RecipeItem { Item = Rock }],
+        Ingredients = [new RecipeMaterial { Item = Rock }],
         Results = [new RecipeItem { Item = Plate }],
     };
 
@@ -741,6 +741,7 @@ internal sealed class InventoryZone
         World.Add(handle, default(CraftingSession)); World.Add(handle, default(CraftingJob));
         World.Add(handle, default(GatheringJob));
         World.Add(handle, default(ProfessionBook));
+        World.Add(handle, default(RecipeBook));
         World.Add(handle, default(QuestLog));
         World.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));

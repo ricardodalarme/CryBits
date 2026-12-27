@@ -18,6 +18,7 @@ public sealed class CraftingModule : IGameModule
             .AddEvent<CraftingClosedEvent>()
             .AddEvent<ItemCraftedEvent>()
             .AddEvent<CraftFailedEvent>()
-            .AddEvent<RecipeCheckedEvent>();
+            .AddEvent<RecipeCheckedEvent>()
+            .AddEvent<RecipeLearnedEvent>();
     }
 }

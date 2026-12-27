@@ -44,6 +44,7 @@ namespace CryBits.Gameplay.Server.Crafting;
         typeof(CraftingJob),
         typeof(GatheringJob),
         typeof(ProfessionBook),
+        typeof(RecipeBook),
         typeof(AttackState),
         typeof(Casting),
         typeof(EquipmentState),
@@ -285,6 +286,7 @@ public sealed class CraftingSystem(
         return context.Content.Definitions.Recipes.TryGet(id, out recipe!)
             && !recipe.Results.IsEmpty
             && world.Has<InventoryState>(actor)
+            && RecipeRules.Knows(world, actor, recipe)
             && (recipe.Station is not { } station
                 || (world.Has<CraftingSession>(actor) && world.Read<CraftingSession>(actor).Station == station));
     }
@@ -351,15 +353,28 @@ public sealed class CraftingSystem(
             }
         }
 
-        var bag = before;
-        foreach (var part in recipe.Ingredients)
+        // A slot offered in a trade looks empty to the picking, and is never written back.
+        Span<ItemStack> usable = stackalloc ItemStack[InventoryState.Capacity];
+        before.CopySlotsTo(usable);
+        for (var index = 0; index < usable.Length; index++)
         {
-            var failure = InventoryOperations.TryRemove(context.Content, bag, part.Item, part.Amount, reservations, owner, out bag);
-            if (failure != InventoryFailure.None)
+            if (InventoryOperations.IsReserved(reservations, owner, index))
             {
-                return failure == InventoryFailure.NotEnoughItems
-                    ? CommandRejectionReason.MissingIngredients
-                    : CommandRejectionReason.InvalidState;
+                usable[index] = ItemStack.Empty;
+            }
+        }
+
+        if (!MaterialPicking.Take(context.Content.Definitions, recipe, usable, 1, default))
+        {
+            return CommandRejectionReason.MissingIngredients;
+        }
+
+        var bag = before;
+        for (var index = 0; index < usable.Length; index++)
+        {
+            if (!InventoryOperations.IsReserved(reservations, owner, index) && !before.GetSlot(index).Equals(usable[index]))
+            {
+                bag = bag.WithSlot(index, usable[index]);
             }
         }
 

@@ -4,6 +4,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Registration;
 using CryBits.Gameplay.Server.Vitals;
+using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Hotbar;
@@ -37,6 +38,7 @@ public sealed class StoredSaveTests
         [("rpg.active_statuses", 1)] =
             $$"""{"statuses":[{"key":"blessing","caster":"{{Content}}","remaining":100,"shield":3,"stacks":2,"countsOffline":false}]}""",
         [("rpg.professions", 1)] = $$"""{"entries":[{"profession":{"value":"{{Content}}"},"experience":120}]}""",
+        [("rpg.recipe_book", 1)] = $$"""{"entries":[{"value":"{{Content}}"}]}""",
         [("rpg.hotbar", 1)] = $$"""{"slots":[{},{"item":{"value":"{{Content}}"},"type":"Spell"}]}""",
         [("rpg.quest_log", 1)] =
             $$"""{"entries":[{"quest":{"value":"{{Content}}"},"kills0":1,"kills1":2,"kills2":3,"kills3":4,"done":true}]}""",
@@ -88,5 +90,6 @@ public sealed class StoredSaveTests
         Assert.Equal(new QuestEntry(new(item), 1, 2, 3, 4, true), world.Read<QuestLog>(handle)[0]);
         Assert.Equal(new SpellSlot(new(item), new Tick(Now.Value + 45)), world.Read<Spellbook>(handle).Slots[0]);
         Assert.Equal(new PendingLevelReward(3, true, 2), world.Read<PendingLevelReward>(handle));
+        Assert.True(world.Read<RecipeBook>(handle).Knows(new(item)));
     }
 }

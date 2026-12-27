@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Dialogues;
@@ -81,8 +82,49 @@ public sealed class DialogueEffectTests
 
         Assert.Equal(paid, zone.World.Read<InventoryState>(player));
         Assert.Equal(
-            CommandRejectionReason.RequirementNotMet,
+            CommandRejectionReason.AlreadyKnown,
             Assert.Single(zone.Events<CommandRejectedEvent>().ToArray()).Reason);
+    }
+
+    [Fact]
+    public void A_lesson_in_a_recipe_teaches_once_and_is_paid_once()
+    {
+        var recipe = new RecipeDefinition
+        {
+            Id = new ContentId<RecipeDefinition>(Guid.Parse("e2801000-0000-4000-8000-0000000000aa")),
+            Name = new LocalizationKey("recipe.blade"),
+            MustBeLearned = true,
+            Results = [new RecipeItem { Item = DialogueQuestTestKit.Blade }],
+        };
+        var lesson = new DialogueChoice
+        {
+            Text = new LocalizationKey("dialogue.lesson"),
+            Effects = [new TakeItemEffect(DialogueQuestTestKit.Pelt, 2), new LearnRecipeEffect(recipe.Id)],
+        };
+        var content = DialogueQuestTestKit.NewContent([lesson]);
+        content = content.WithDefinitions(content.Definitions with
+        {
+            Recipes = new DefinitionCatalog<RecipeDefinition>([recipe]),
+        });
+        var zone = new DialogueQuestZone(content);
+        var player = zone.AddPlayer(1, new TilePosition(1, 1), InventoryState.Empty.WithSlot(0, new ItemStack(DialogueQuestTestKit.Pelt, 5)));
+        zone.World.Add(player, default(RecipeBook));
+        var teacher = zone.AddNpc(2, new TilePosition(2, 1), DialogueQuestTestKit.Speaker);
+        zone.AddCommand(new PlayerCommand<Interact>(player, 1, new Interact(teacher)));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
+        Choose(zone, player, sequence: 9);
+        Assert.True(zone.World.Read<RecipeBook>(player).Knows(recipe.Id));
+        Assert.Equal(3, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
+
+        zone.AddCommand(new PlayerCommand<Interact>(player, 10, new Interact(teacher)));
+        zone.RunPhase(SystemPhase.Simulation, 101);
+        zone.AddCommand(new PlayerCommand<ChooseDialogue>(player, 11, new ChooseDialogue(DialogueQuestTestKit.GreetNode, 0)));
+        zone.RunPhase(SystemPhase.Simulation, 102);
+        Assert.Equal(
+            CommandRejectionReason.AlreadyKnown,
+            Assert.Single(zone.Events<CommandRejectedEvent>().ToArray()).Reason);
+        Assert.Equal(3, zone.World.Read<InventoryState>(player).GetSlot(0).Amount);
     }
 
     [Fact]

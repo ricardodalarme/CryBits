@@ -15,6 +15,22 @@ public sealed record RecipeItem
     public int Amount { get; init; } = 1;
 }
 
+/// <summary>What a recipe uses up: a number of one item, or of anything in a category.</summary>
+public sealed record RecipeMaterial
+{
+    /// <summary>The item, or <see langword="null"/> when a category is named instead.</summary>
+    [Form("Item", "Fill in this or Category, not both.")]
+    public ContentId<ItemDefinition>? Item { get; init; }
+
+    /// <summary>A category whose items, and those of its child categories, all count.</summary>
+    [Form("Category", "Any item of this category or of one inside it, such as any wood.")]
+    public ContentId<ItemCategoryDefinition>? Category { get; init; }
+
+    /// <summary>How many.</summary>
+    [Form("Amount", Min = 1, Start = 1)]
+    public int Amount { get; init; } = 1;
+}
+
 /// <summary>What can be made: the items a player hands over and the items they get for them.</summary>
 [FormType(TextKey = "recipe",
     NameHelp = "The name players read in the crafting window.",
@@ -32,15 +48,22 @@ public sealed record RecipeDefinition : Definition<RecipeDefinition>
     /// <summary>The longest one item takes to make, in ticks.</summary>
     public const int MaxCraftTicks = 30 * 600;
 
+    /// <summary>The most recipes of one game that must be learned, which is what one character has room for.</summary>
+    public const int MaxLearned = 128;
+
     /// <summary>
     /// Where it is made, or <see langword="null"/> when no crafting place is needed: it is then made anywhere.
     /// </summary>
     [Form("Made at", "The crafting place the recipe needs; empty means it can be made anywhere.", Group = "General")]
     public ContentId<CraftingStationDefinition>? Station { get; init; }
 
+    /// <summary>Whether a character only sees and makes it after learning it.</summary>
+    [Form("Must be learned", "Players see and make it only after an effect \"learn_recipe\" taught it to them.", Group = "General")]
+    public bool MustBeLearned { get; init; }
+
     /// <summary>What is used up.</summary>
     [Form("Materials", "What making it uses up. Add the currency item to make it cost money.", Group = "Materials", Each = "Material")]
-    public ImmutableArray<RecipeItem> Ingredients
+    public ImmutableArray<RecipeMaterial> Ingredients
     {
         get;
         init => field = ContentArrays.Normalize(value);

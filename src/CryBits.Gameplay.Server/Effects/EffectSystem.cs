@@ -6,6 +6,7 @@ using CryBits.Core.Collections;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Server.Crafting;
 using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.Inventory;
 using CryBits.Gameplay.Server.Party;
@@ -15,6 +16,7 @@ using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Combat;
+using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Dialogues;
 using CryBits.Gameplay.Shared.Effects;
 using CryBits.Gameplay.Shared.Equipment;
@@ -95,6 +97,7 @@ namespace CryBits.Gameplay.Server.Effects;
         typeof(PendingLevelReward),
         typeof(Appearance),
         typeof(Spellbook),
+        typeof(RecipeBook),
         typeof(EventViews),
     ],
     Writes = [
@@ -110,6 +113,7 @@ namespace CryBits.Gameplay.Server.Effects;
         typeof(StatusImmunity),
         typeof(PendingLevelReward),
         typeof(Spellbook),
+        typeof(RecipeBook),
     ],
     RunsAfter = ["rpg.dialogue"],
     RunsBefore = ["rpg.chat"],
@@ -287,7 +291,7 @@ public sealed class EffectSystem : IDescribedSystem
             used |= Plan(context, _dispatch[index], index);
         }
 
-        if (request.Action is not null && (ItemsDoNotMove(context) ?? SpellsCannotBeLearned(context)) is { } reason)
+        if (request.Action is not null && (ItemsDoNotMove(context) ?? NothingIsLearned(context)) is { } reason)
         {
             Refuse(context, request, reason);
             return;
@@ -514,17 +518,29 @@ public sealed class EffectSystem : IDescribedSystem
     }
 
     // A lesson that teaches nothing is not paid for: the whole action is refused.
-    private CommandRejectionReason? SpellsCannotBeLearned(in SystemContext context)
+    private CommandRejectionReason? NothingIsLearned(in SystemContext context)
     {
         var world = context.World;
         foreach (var planned in _planned)
         {
+            if (planned.Effect is LearnRecipeEffect taught
+                && world.Has<RecipeBook>(planned.Recipient)
+                && !RecipeRules.CanTeach(world, context.Content, planned.Recipient, taught.Recipe))
+            {
+                return world.Read<RecipeBook>(planned.Recipient).Knows(taught.Recipe)
+                    ? CommandRejectionReason.AlreadyKnown
+                    : CommandRejectionReason.RequirementNotMet;
+            }
+
             if (planned.Effect is LearnSpellEffect learn
                 && world.Has<Spellbook>(planned.Recipient)
                 && (SpellRules.ByKey(context.Content, learn.Spell) is not { } spell
                     || !SpellRules.CanTeach(world, planned.Recipient, spell)))
             {
-                return CommandRejectionReason.RequirementNotMet;
+                return SpellRules.ByKey(context.Content, learn.Spell) is { } known
+                    && world.Read<Spellbook>(planned.Recipient).IndexOf(known.Id) >= 0
+                        ? CommandRejectionReason.AlreadyKnown
+                        : CommandRejectionReason.RequirementNotMet;
             }
         }
 

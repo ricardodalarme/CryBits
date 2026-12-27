@@ -1,8 +1,9 @@
-using CryBits.Core.Ids;
-using CryBits.Content.Formulas;
-using CryBits.Core.Math;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Formulas;
 using CryBits.Content.Rules;
+using CryBits.Core.Ids;
+using CryBits.Core.Math;
 
 namespace CryBits.Content.Validation;
 
@@ -80,8 +81,9 @@ internal static class GameplayRules
                 FormattableString.Invariant($"results must list 1 to {RecipeDefinition.MaxItems} items"));
             Check(
                 context,
-                definition.Ingredients.Concat(definition.Results)
-                    .All(static part => part.Amount is >= 1 and <= RecipeDefinition.MaxAmount),
+                definition.Ingredients.Select(static part => part.Amount)
+                    .Concat(definition.Results.Select(static part => part.Amount))
+                    .All(static amount => amount is >= 1 and <= RecipeDefinition.MaxAmount),
                 at,
                 FormattableString.Invariant($"every amount must be 1 to {RecipeDefinition.MaxAmount}"));
             Check(
@@ -90,6 +92,17 @@ internal static class GameplayRules
                     && definition.Tools.All(static part => part.Amount is >= 1 and <= RecipeDefinition.MaxAmount),
                 at,
                 FormattableString.Invariant($"tools must list at most {RecipeDefinition.MaxItems} items"));
+            Check(
+                context,
+                definition.Ingredients.All(static part => part.Item is null != part.Category is null),
+                at,
+                "every material names an item or a category, not both");
+            Check(
+                context,
+                definition.Ingredients.All(part =>
+                    part.Category is not { } category || context.Definitions.ItemCategories.Contains(category.Value)),
+                at,
+                "a material names a category that does not exist");
             Check(context, definition.Chance is >= 1 and <= 100, at, "the chance must be 1 to 100");
             Check(
                 context,
@@ -99,7 +112,8 @@ internal static class GameplayRules
             ConditionRules.Validate(context, definition.Conditions, at, "conditions");
             if (definition.Results.GroupBy(static part => part.Item).Any(made =>
             {
-                var used = definition.Ingredients.Where(part => part.Item == made.Key).Sum(static part => (long)part.Amount);
+                var used = definition.Ingredients.Where(part => Uses(context.Definitions, part, made.Key))
+                    .Sum(static part => (long)part.Amount);
                 return used > 0 && made.Sum(static part => (long)part.Amount) > used;
             }))
             {
@@ -109,6 +123,12 @@ internal static class GameplayRules
                     at);
             }
         }
+
+        Check(
+            context,
+            context.Definitions.Recipes.Items.Count(static recipe => recipe.MustBeLearned) <= RecipeDefinition.MaxLearned,
+            ValidationSources.Definition("recipe", context.Definitions.Recipes.Items.FirstOrDefault()?.Id.Value ?? default),
+            FormattableString.Invariant($"at most {RecipeDefinition.MaxLearned} recipes can have 'Must be learned' on"));
 
         foreach (var npc in context.Definitions.Npcs.All)
         {
@@ -700,4 +720,12 @@ internal static class GameplayRules
                 source);
         }
     }
+
+    // Whether a material takes the item, by name or through its category.
+    private static bool Uses(DefinitionSet definitions, RecipeMaterial material, ContentId<ItemDefinition> item) =>
+        material.Item == item
+        || (material.Category is { } category
+            && definitions.Items.TryGet(item, out var made)
+            && made.Category is { } own
+            && ItemCategoryRules.IsSameOrDescendant(definitions, own, category));
 }

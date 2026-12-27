@@ -41,6 +41,12 @@ public sealed class CraftingState(ScreenContext context) : ScreenPart(context)
         return (level, experience - start, step);
     }
 
+    /// <summary>The recipes the player has learned.</summary>
+    public RecipeBook Learned => Context.Self?.Get<RecipeBook>() ?? default;
+
+    /// <summary>Whether the player may see a recipe: it needs no learning, or they learned it.</summary>
+    public bool Knows(RecipeDefinition recipe) => !recipe.MustBeLearned || Learned.Knows(recipe.Id);
+
     /// <summary>Whether the server said the player does not meet what a recipe requires.</summary>
     public bool IsLocked(ContentId<RecipeDefinition> recipe) => _locked.Contains(recipe);
 
@@ -78,6 +84,13 @@ public sealed class CraftingState(ScreenContext context) : ScreenPart(context)
                 Context.Log.Add(Context.Texts.Format(
                     "ui.profession.up", "{0} is now level {1}.", Context.Texts.Text(profession.Name), raised.Amount));
                 Context.Changed();
+                break;
+            case RecipeLearnedRaised when Context.Content.Definitions.Recipes.TryGet(raised.RecipeId, out var taught):
+                var lesson = Context.Texts.Format(
+                    "ui.crafting.learned", "You learned how to make {0}.", Context.Texts.Text(taught.Name));
+                Context.Log.Add(lesson);
+                Context.Log.Announce(lesson);
+                Check();
                 break;
             case RecipeCheckedRaised:
                 _ = raised.Allowed ? _locked.Remove(raised.RecipeId) : _locked.Add(raised.RecipeId);

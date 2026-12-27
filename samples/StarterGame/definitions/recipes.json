@@ -151,6 +151,28 @@
         }
       ],
       "craftTicks": 30
+    },
+    {
+      "id": "c4a70000-0000-4000-8000-000000000107",
+      "profession": "c4a70000-0000-4000-8000-000000000401",
+      "professionLevel": 1,
+      "professionExperience": 10,
+      "name": "recipe.monster_tonic.name",
+      "station": "c4a70000-0000-4000-8000-000000000002",
+      "mustBeLearned": true,
+      "ingredients": [
+        {
+          "category": "f4000000-0000-4000-8000-000000000004",
+          "amount": 4
+        }
+      ],
+      "results": [
+        {
+          "item": "3f3fbc82-1cc1-57c1-8981-958a3893510d",
+          "amount": 1
+        }
+      ],
+      "craftTicks": 45
     }
   ]
 }
