@@ -5,11 +5,12 @@ using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Content.Definitions;
 using CryBits.Rendering.Views;
+using Gum.Wireframe;
 using System.Globalization;
 
 namespace CryBits.Client.Progression;
 
-/// <summary>The character's attributes and stats, and spending stat points.</summary>
+/// <summary>The character's attributes, stats and worn items, and spending stat points.</summary>
 public sealed class CharacterWindow(ScreenContext context) : ClientWindow(context)
 {
     /// <summary>The list name of the content-defined stats.</summary>
@@ -18,11 +19,50 @@ public sealed class CharacterWindow(ScreenContext context) : ClientWindow(contex
     // Class, level and experience are shown here and on the HUD, so they are a part of their own.
     private readonly CharacterGrowth _growth = context.Shared(static c => new CharacterGrowth(c));
 
+    private readonly WornItems _worn = context.Shared(static c => new WornItems(c));
+
+    // Beside another item window only the worn items show, in the size the screen file gives this instance.
+    private GraphicalUiElement? _window;
+    private (float Width, float Height) _full;
+    private (float Width, float Height)? _compact;
+
+    private bool Beside =>
+        Context.IsSet("window.shop") || Context.IsSet("window.bank") || Context.IsSet("window.trade");
+
+    private bool SheetShown => _compact is null || !Beside;
+
+    // Item squares, so the keyboard and gamepad reach the worn items.
     /// <inheritdoc />
-    public override WindowKind Kind => WindowKind.Panel;
+    public override WindowKind Kind => WindowKind.Items;
 
     /// <inheritdoc />
     public override InputAction ToggleAction => InputAction.Character;
+
+    /// <inheritdoc />
+    public override void Shown(string screen, GumInterface ui)
+    {
+        ArgumentNullException.ThrowIfNull(ui);
+        _window = null;
+        _compact = null;
+        if (screen != "Hud" || ui.ElementOrNull("CharacterWindow") is not { } window
+            || ui.ElementOrNull("CharacterCompact") is not { } compact)
+        {
+            return;
+        }
+
+        _window = window;
+        _full = (window.Width, window.Height);
+        _compact = (compact.Width, compact.Height);
+    }
+
+    /// <inheritdoc />
+    public override void BeginFrame()
+    {
+        if (_window is { } window && _compact is { } compact)
+        {
+            (window.Width, window.Height) = Beside ? compact : _full;
+        }
+    }
 
     /// <inheritdoc />
     public override void Bind(InterfaceBindings b)
@@ -34,7 +74,8 @@ public sealed class CharacterWindow(ScreenContext context) : ClientWindow(contex
             "ui.hud.stat_points",
             "Stat points: {0}",
             AvailableStatPoints());
-        b.Flags["player.can_spend"] = () => AvailableStatPoints() > 0;
+        b.Flags["player.can_spend"] = () => SheetShown && AvailableStatPoints() > 0;
+        b.Flags["character.sheet"] = () => SheetShown;
         Stat(b, "strength", AttributeKind.Strength, p => p.Strength);
         Stat(b, "endurance", AttributeKind.Endurance, p => p.Endurance);
         Stat(b, "intelligence", AttributeKind.Intelligence, p => p.Intelligence);

@@ -1,5 +1,6 @@
 using CryBits.Gameplay.Shared.Hotbar;
 using CryBits.Client.Game;
+using CryBits.Content.Definitions;
 using CryBits.Client.Interface;
 using Gum.Managers;
 using Gum.Wireframe;
@@ -16,7 +17,7 @@ public sealed class HudLayoutTests
 {
     private static readonly string[] FixedHud =
     [
-        "Vitals", "TargetFrame", "Chat", "QuestTracker", "HotbarWindow", "CharacterButton", "EquipmentButton",
+        "Vitals", "TargetFrame", "Chat", "QuestTracker", "HotbarWindow", "CharacterButton",
         "InventoryButton", "PartyButton", "TradeButton", "SettingsButton",
     ];
 
@@ -56,7 +57,7 @@ public sealed class HudLayoutTests
         {
             ("InventorySlots", "InventoryWindow", 30),
             ("InventorySlots", "InventoryWindow", 40),
-            ("EquipmentSlots", "EquipmentWindow", 6),
+            ("EquipmentSlots", "CharacterWindow", EquipmentSlotCatalog.MaxTotalSlots),
             ("ShopStock", "ShopWindow", 18),
             ("HotbarSlots", "HotbarWindow", HotbarState.Capacity),
             ("TradeInventory", "TradeWindow", 30),
@@ -83,7 +84,7 @@ public sealed class HudLayoutTests
     public void The_fixed_hud_and_the_item_windows_do_not_cover_each_other(int width, int height)
     {
         var hud = Hud.Load(width, height);
-        string[] names = [.. FixedHud, "InventoryWindow", "EquipmentWindow", "ShopWindow"];
+        string[] names = [.. FixedHud, "InventoryWindow", "ShopWindow"];
         var overlaps =
             from first in Enumerable.Range(0, names.Length)
             from second in Enumerable.Range(first + 1, names.Length - first - 1)
@@ -160,6 +161,37 @@ public sealed class HudLayoutTests
         }
 
         Assert.All(rows, row => Assert.Single(rows, row.Overlaps));
+    }
+
+    // Beside a shop, a trade or a bank the character window shrinks to the worn items, clear of them all.
+    [Theory]
+    [InlineData(1280, 720)]
+    [InlineData(960, 540)]
+    public void Worn_items_stay_beside_the_bag_shop_trade_and_bank(int width, int height)
+    {
+        var hud = Hud.Load(width, height);
+        Rect window = hud.Rect("CharacterWindow");
+        var compact = new Rect(
+            window.X, window.Y, hud.Int("CharacterCompact", "Width"), hud.Int("CharacterCompact", "Height"));
+        int cell = hud.Int("EquipmentSlots", "CellWidth");
+        int gap = hud.Int("EquipmentSlots", "CellGap");
+        int left = hud.Int("EquipmentSlots", "X");
+        int room = hud.Int("EquipmentSlots", "Width"); // Relative to the window: a margin.
+
+        // One row in the full window; the sample's eight slots stay one row in the shrunk one.
+        var full = new ItemGridLayout((int)window.Width + room, cell, cell, gap);
+        var shrunk = new ItemGridLayout((int)compact.Width + room, cell, cell, gap);
+        Assert.Equal(1, full.Rows(EquipmentSlotCatalog.MaxTotalSlots));
+        Assert.Equal(1, shrunk.Rows(8));
+        ItemGridCell last = shrunk.Cell(EquipmentSlotCatalog.MaxTotalSlots - 1);
+        Assert.InRange(hud.Int("EquipmentSlots", "Y") + last.Y + last.Height, 0, (int)compact.Height);
+        Assert.InRange(left + last.X + last.Width, 0, (int)compact.Width);
+
+        Assert.False(window.Overlaps(hud.Rect("InventoryWindow")));
+        foreach (string other in new[] { "InventoryWindow", "ShopWindow", "TradeWindow", "BankWindow" })
+        {
+            Assert.False(compact.Overlaps(hud.Rect(other)), other);
+        }
     }
 
     [Theory]
@@ -326,8 +358,11 @@ public sealed class HudLayoutTests
             var parent = values.TryGetValue(name + ".Parent", out var parentName)
                 ? Rect(parentName.GetString()!)
                 : new Rect(0, 0, width, height);
-            float ownWidth = Size(name, "Width");
-            float ownHeight = Size(name, "Height");
+            // A width or height "relative to parent" adds to the parent's.
+            float ownWidth = Size(name, "Width")
+                + (Has(name, "WidthUnits") && Int(name, "WidthUnits") == 2 ? parent.Width : 0);
+            float ownHeight = Size(name, "Height")
+                + (Has(name, "HeightUnits") && Int(name, "HeightUnits") == 2 ? parent.Height : 0);
             return new Rect(
                 Position(name, "X", parent.X, parent.Width, ownWidth),
                 Position(name, "Y", parent.Y, parent.Height, ownHeight),

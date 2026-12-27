@@ -415,7 +415,6 @@
     "ui.hud.gold": "{0} ouro",
     "ui.hud.chat_placeholder": "Pressione Enter para conversar",
     "ui.hud.inventory_button": "Mochila (I)",
-    "ui.hud.equipment_button": "Equipamento (G)",
     "ui.hud.character_button": "Personagem (C)",
     "ui.hud.inventory_title": "Mochila",
     "ui.hud.equipment_title": "Equipamento",

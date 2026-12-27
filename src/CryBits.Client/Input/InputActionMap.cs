@@ -109,7 +109,6 @@ public sealed class InputActionMap
         Party = P
         Trade = T
         Settings = O
-        Equipment = G
         Character = C
         Quests = J
         Mute = M
@@ -351,8 +350,9 @@ public sealed class InputActionMap
                 continue;
             }
 
-            // Saved files from when the key screen had its own shortcut still name it.
-            if (name.Equals("KeyBindings", StringComparison.OrdinalIgnoreCase))
+            // Saved files from when the key screen and the equipment window had shortcuts still name them.
+            if (name.Equals("KeyBindings", StringComparison.OrdinalIgnoreCase)
+                || name.Equals("Equipment", StringComparison.OrdinalIgnoreCase))
             {
                 continue;
             }

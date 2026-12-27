@@ -89,9 +89,6 @@ public enum InputAction : byte
     /// <summary>Press to open or close the settings window.</summary>
     Settings = 25,
 
-    /// <summary>Press to open or close the equipment window.</summary>
-    Equipment = 27,
-
     /// <summary>Press to open or close the character window.</summary>
     Character = 28,
 
@@ -154,7 +151,6 @@ public static class InputActions
         InputAction.Party,
         InputAction.Trade,
         InputAction.Settings,
-        InputAction.Equipment,
         InputAction.Character,
         InputAction.Quests,
         InputAction.Mute,

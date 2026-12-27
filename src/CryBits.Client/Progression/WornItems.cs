@@ -1,15 +1,14 @@
 using CryBits.Client.Inventory;
 using CryBits.Client.Screens;
-using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Content.Definitions;
 using CryBits.Rendering.Views;
 using System.Globalization;
 
-namespace CryBits.Client.Equipment;
+namespace CryBits.Client.Progression;
 
-/// <summary>What the character wears, one square for each slot.</summary>
-public sealed class EquipmentWindow : ClientWindow
+/// <summary>What the character wears, one square for each slot, shown in the character window.</summary>
+public sealed class WornItems : ScreenPart
 {
     /// <summary>The list name of the equipment grid.</summary>
     public const string EquipmentGrid = ItemGridNames.Equipment;
@@ -18,9 +17,9 @@ public sealed class EquipmentWindow : ClientWindow
 
     private readonly ItemGrids _grids;
 
-    /// <summary>Creates the window.</summary>
+    /// <summary>Creates the part.</summary>
     /// <param name="context">What every window can see.</param>
-    public EquipmentWindow(ScreenContext context)
+    public WornItems(ScreenContext context)
         : base(context)
     {
         _grids = ItemGrids.Of(context);
@@ -29,18 +28,8 @@ public sealed class EquipmentWindow : ClientWindow
     }
 
     /// <inheritdoc />
-    public override WindowKind Kind => WindowKind.Items;
-
-    /// <inheritdoc />
-    public override InputAction ToggleAction => InputAction.Equipment;
-
-    /// <inheritdoc />
     public override void Bind(InterfaceBindings b)
     {
-        b.Flags["window.equipment"] = () => IsOpen;
-        b.Actions["rpg.toggle_equipment"] = () => IsOpen = !IsOpen;
-        b.Actions["rpg.close_equipment"] = () => IsOpen = false;
-        b.Values["hud.equipment_button"] = () => Context.Texts.Local("ui.hud.equipment_button", "Equipment (G)");
         b.Values["hud.equipment_title"] = () => Context.Texts.Local("ui.hud.equipment_title", "Equipment");
         b.Lists[EquipmentGrid] = EquipmentRows;
         _grids.Declare(b, EquipmentGrid, ItemGridKind.Equipment, "equipment",

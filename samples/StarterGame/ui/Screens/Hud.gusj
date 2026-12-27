@@ -680,13 +680,13 @@
           "Name": "CharacterWindow.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 10.0
+          "ValueAsFloat": 2.0
         },
         {
           "Name": "CharacterWindow.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 152.0
+          "ValueAsFloat": 150.0
         },
         {
           "Name": "CharacterWindow.XUnits",
@@ -716,7 +716,7 @@
           "Name": "CharacterWindow.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 650.0
+          "ValueAsFloat": 634.0
         },
         {
           "Name": "CharacterWindow.WidthUnits",
@@ -728,7 +728,7 @@
           "Name": "CharacterWindow.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 380.0
+          "ValueAsFloat": 382.0
         },
         {
           "Name": "CharacterWindow.HeightUnits",
@@ -884,7 +884,7 @@
           "Name": "StatPoints.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 10.0
+          "ValueAsFloat": 104.0
         },
         {
           "Name": "StatPoints.XUnits",
@@ -923,6 +923,12 @@
           "ValueAsString": "player.stat_points"
         },
         {
+          "Name": "StatPoints.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "character.sheet"
+        },
+        {
           "Name": "strengthValue.Parent",
           "Type": "string",
           "SetsValue": true,
@@ -938,7 +944,7 @@
           "Name": "strengthValue.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 44.0
+          "ValueAsFloat": 136.0
         },
         {
           "Name": "strengthValue.XUnits",
@@ -992,7 +998,7 @@
           "Name": "strengthSpend.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 40.0
+          "ValueAsFloat": 130.0
         },
         {
           "Name": "strengthSpend.XUnits",
@@ -1076,7 +1082,7 @@
           "Name": "enduranceValue.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 78.0
+          "ValueAsFloat": 166.0
         },
         {
           "Name": "enduranceValue.XUnits",
@@ -1130,7 +1136,7 @@
           "Name": "enduranceSpend.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 74.0
+          "ValueAsFloat": 160.0
         },
         {
           "Name": "enduranceSpend.XUnits",
@@ -1214,7 +1220,7 @@
           "Name": "intelligenceValue.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 112.0
+          "ValueAsFloat": 196.0
         },
         {
           "Name": "intelligenceValue.XUnits",
@@ -1268,7 +1274,7 @@
           "Name": "intelligenceSpend.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 108.0
+          "ValueAsFloat": 190.0
         },
         {
           "Name": "intelligenceSpend.XUnits",
@@ -1352,7 +1358,7 @@
           "Name": "agilityValue.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 146.0
+          "ValueAsFloat": 226.0
         },
         {
           "Name": "agilityValue.XUnits",
@@ -1406,7 +1412,7 @@
           "Name": "agilitySpend.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 142.0
+          "ValueAsFloat": 220.0
         },
         {
           "Name": "agilitySpend.XUnits",
@@ -1490,7 +1496,7 @@
           "Name": "willValue.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 180.0
+          "ValueAsFloat": 256.0
         },
         {
           "Name": "willValue.XUnits",
@@ -1544,7 +1550,7 @@
           "Name": "willSpend.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 176.0
+          "ValueAsFloat": 250.0
         },
         {
           "Name": "willSpend.XUnits",
@@ -2093,78 +2099,6 @@
           "ValueAsString": "rpg.toggle_inventory"
         },
         {
-          "Name": "EquipmentButton.X",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": -10.0
-        },
-        {
-          "Name": "EquipmentButton.Y",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": -78.0
-        },
-        {
-          "Name": "EquipmentButton.XUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 4
-        },
-        {
-          "Name": "EquipmentButton.XOrigin",
-          "Type": "HorizontalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 2
-        },
-        {
-          "Name": "EquipmentButton.YUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 5
-        },
-        {
-          "Name": "EquipmentButton.YOrigin",
-          "Type": "VerticalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 2
-        },
-        {
-          "Name": "EquipmentButton.Width",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 122.0
-        },
-        {
-          "Name": "EquipmentButton.WidthUnits",
-          "Type": "DimensionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "EquipmentButton.Height",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 28.0
-        },
-        {
-          "Name": "EquipmentButton.HeightUnits",
-          "Type": "DimensionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "EquipmentButton.Text",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": ""
-        },
-        {
-          "Name": "EquipmentButton.ActionName",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "rpg.toggle_equipment"
-        },
-        {
           "Name": "CharacterButton.X",
           "Type": "float",
           "SetsValue": true,
@@ -2663,196 +2597,10 @@
           "ValueAsInt": 2
         },
         {
-          "Name": "EquipmentWindow.X",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": -320.0
-        },
-        {
-          "Name": "EquipmentWindow.Y",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 78.0
-        },
-        {
-          "Name": "EquipmentWindow.XUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 4
-        },
-        {
-          "Name": "EquipmentWindow.XOrigin",
-          "Type": "HorizontalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 2
-        },
-        {
-          "Name": "EquipmentWindow.YUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 1
-        },
-        {
-          "Name": "EquipmentWindow.YOrigin",
-          "Type": "VerticalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "EquipmentWindow.Width",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 330.0
-        },
-        {
-          "Name": "EquipmentWindow.WidthUnits",
-          "Type": "DimensionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "EquipmentWindow.HeightUnits",
-          "Type": "DimensionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "EquipmentWindow.HasEvents",
-          "Type": "bool",
-          "SetsValue": true,
-          "ValueAsBool": true
-        },
-        {
-          "Name": "EquipmentWindow.VisibleName",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "window.equipment"
-        },
-        {
-          "Name": "EquipmentWindowBack.Parent",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "EquipmentWindow"
-        },
-        {
-          "Name": "EquipmentWindowBack.X",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 0.0
-        },
-        {
-          "Name": "EquipmentWindowBack.Y",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 0.0
-        },
-        {
-          "Name": "EquipmentWindowBack.XUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "EquipmentWindowBack.XOrigin",
-          "Type": "HorizontalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "EquipmentWindowBack.YUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 1
-        },
-        {
-          "Name": "EquipmentWindowBack.YOrigin",
-          "Type": "VerticalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "EquipmentWindowBack.Width",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 0.0
-        },
-        {
-          "Name": "EquipmentWindowBack.WidthUnits",
-          "Type": "DimensionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 2
-        },
-        {
-          "Name": "EquipmentWindowBack.Height",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 0.0
-        },
-        {
-          "Name": "EquipmentWindowBack.HeightUnits",
-          "Type": "DimensionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 2
-        },
-        {
-          "Name": "EquipmentWindowBack.IsFilled",
-          "Type": "bool",
-          "SetsValue": true,
-          "ValueAsBool": true
-        },
-        {
-          "Name": "EquipmentWindowBack.FillRed",
-          "Type": "int",
-          "SetsValue": true,
-          "ValueAsInt": 18
-        },
-        {
-          "Name": "EquipmentWindowBack.FillGreen",
-          "Type": "int",
-          "SetsValue": true,
-          "ValueAsInt": 20
-        },
-        {
-          "Name": "EquipmentWindowBack.FillBlue",
-          "Type": "int",
-          "SetsValue": true,
-          "ValueAsInt": 30
-        },
-        {
-          "Name": "EquipmentWindowBack.FillAlpha",
-          "Type": "int",
-          "SetsValue": true,
-          "ValueAsInt": 225
-        },
-        {
-          "Name": "EquipmentWindowBack.StrokeRed",
-          "Type": "int",
-          "SetsValue": true,
-          "ValueAsInt": 90
-        },
-        {
-          "Name": "EquipmentWindowBack.StrokeGreen",
-          "Type": "int",
-          "SetsValue": true,
-          "ValueAsInt": 100
-        },
-        {
-          "Name": "EquipmentWindowBack.StrokeBlue",
-          "Type": "int",
-          "SetsValue": true,
-          "ValueAsInt": 140
-        },
-        {
-          "Name": "EquipmentWindowBack.StrokeWidth",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 1.0
-        },
-        {
           "Name": "EquipmentWindowTitle.Parent",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "EquipmentWindow"
+          "ValueAsString": "CharacterWindow"
         },
         {
           "Name": "EquipmentWindowTitle.X",
@@ -2864,7 +2612,7 @@
           "Name": "EquipmentWindowTitle.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 10.0
+          "ValueAsFloat": 8.0
         },
         {
           "Name": "EquipmentWindowTitle.XUnits",
@@ -2897,100 +2645,22 @@
           "ValueAsString": ""
         },
         {
-          "Name": "EquipmentWindowClose.Parent",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "EquipmentWindow"
-        },
-        {
-          "Name": "EquipmentWindowClose.X",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": -8.0
-        },
-        {
-          "Name": "EquipmentWindowClose.Y",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 8.0
-        },
-        {
-          "Name": "EquipmentWindowClose.XUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 4
-        },
-        {
-          "Name": "EquipmentWindowClose.XOrigin",
-          "Type": "HorizontalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 2
-        },
-        {
-          "Name": "EquipmentWindowClose.YUnits",
-          "Type": "PositionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 1
-        },
-        {
-          "Name": "EquipmentWindowClose.YOrigin",
-          "Type": "VerticalAlignment",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "EquipmentWindowClose.Width",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 30.0
-        },
-        {
-          "Name": "EquipmentWindowClose.WidthUnits",
-          "Type": "DimensionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "EquipmentWindowClose.Height",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 26.0
-        },
-        {
-          "Name": "EquipmentWindowClose.HeightUnits",
-          "Type": "DimensionUnitType",
-          "SetsValue": true,
-          "ValueAsInt": 0
-        },
-        {
-          "Name": "EquipmentWindowClose.Text",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "X"
-        },
-        {
-          "Name": "EquipmentWindowClose.ActionName",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "rpg.close_equipment"
-        },
-        {
           "Name": "EquipmentSlots.Parent",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "EquipmentWindow"
+          "ValueAsString": "CharacterWindow"
         },
         {
           "Name": "EquipmentSlots.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 12.0
+          "ValueAsFloat": 3.0
         },
         {
           "Name": "EquipmentSlots.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 44.0
+          "ValueAsFloat": 64.0
         },
         {
           "Name": "EquipmentSlots.XUnits",
@@ -3020,13 +2690,13 @@
           "Name": "EquipmentSlots.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 306.0
+          "ValueAsFloat": -6.0
         },
         {
           "Name": "EquipmentSlots.WidthUnits",
           "Type": "DimensionUnitType",
           "SetsValue": true,
-          "ValueAsInt": 0
+          "ValueAsInt": 2
         },
         {
           "Name": "EquipmentSlots.HeightUnits",
@@ -3056,19 +2726,19 @@
           "Name": "EquipmentWindowHint.Parent",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "EquipmentWindow"
+          "ValueAsString": "CharacterWindow"
         },
         {
           "Name": "EquipmentWindowHint.X",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 12.0
+          "ValueAsFloat": 8.0
         },
         {
           "Name": "EquipmentWindowHint.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -8.0
+          "ValueAsFloat": 28.0
         },
         {
           "Name": "EquipmentWindowHint.XUnits",
@@ -3086,13 +2756,13 @@
           "Name": "EquipmentWindowHint.YUnits",
           "Type": "PositionUnitType",
           "SetsValue": true,
-          "ValueAsInt": 5
+          "ValueAsInt": 1
         },
         {
           "Name": "EquipmentWindowHint.YOrigin",
           "Type": "VerticalAlignment",
           "SetsValue": true,
-          "ValueAsInt": 2
+          "ValueAsInt": 0
         },
         {
           "Name": "EquipmentWindowHint.Text",
@@ -3809,16 +3479,10 @@
           "ValueAsFloat": 4.0
         },
         {
-          "Name": "EquipmentWindow.Height",
-          "Type": "float",
-          "SetsValue": true,
-          "ValueAsFloat": 122.0
-        },
-        {
           "Name": "EquipmentSlots.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 42.0
+          "ValueAsFloat": 28.0
         },
         {
           "Name": "ShopWindow.Y",
@@ -3883,21 +3547,21 @@
           "Name": "EquipmentSlots.CellWidth",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "34",
+          "ValueAsString": "28",
           "IsCustomVariable": true
         },
         {
           "Name": "EquipmentSlots.CellHeight",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "34",
+          "ValueAsString": "28",
           "IsCustomVariable": true
         },
         {
           "Name": "EquipmentSlots.CellGap",
           "Type": "string",
           "SetsValue": true,
-          "ValueAsString": "4",
+          "ValueAsString": "2",
           "IsCustomVariable": true
         },
         {
@@ -3962,7 +3626,7 @@
           "Name": "EquipmentWindowHint.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 276.0
+          "ValueAsFloat": 228.0
         },
         {
           "Name": "EquipmentWindowHint.WidthUnits",
@@ -9969,12 +9633,6 @@
           "ValueAsString": "hud.inventory_button"
         },
         {
-          "Name": "EquipmentButton.ValueName",
-          "Type": "string",
-          "SetsValue": true,
-          "ValueAsString": "hud.equipment_button"
-        },
-        {
           "Name": "CharacterButton.ValueName",
           "Type": "string",
           "SetsValue": true,
@@ -11079,7 +10737,7 @@
           "Name": "ExtraStats.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 216.0
+          "ValueAsFloat": 284.0
         },
         {
           "Name": "ExtraStats.XUnits",
@@ -11109,7 +10767,7 @@
           "Name": "ExtraStats.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 276.0
+          "ValueAsFloat": 610.0
         },
         {
           "Name": "ExtraStats.WidthUnits",
@@ -11121,7 +10779,7 @@
           "Name": "ExtraStats.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 110.0
+          "ValueAsFloat": 90.0
         },
         {
           "Name": "ExtraStats.HeightUnits",
@@ -11140,6 +10798,12 @@
           "Type": "ChildrenLayout",
           "SetsValue": true,
           "ValueAsInt": 1
+        },
+        {
+          "Name": "ExtraStats.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "character.sheet"
         },
         {
           "Name": "VitalBars.Parent",
@@ -12851,7 +12515,7 @@
           "Name": "CharacterSummary.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 10.0
+          "ValueAsFloat": 104.0
         },
         {
           "Name": "CharacterSummary.XUnits",
@@ -12893,7 +12557,7 @@
           "Name": "CharacterSummary.Width",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 244.0
+          "ValueAsFloat": 228.0
         },
         {
           "Name": "CharacterSummary.WidthUnits",
@@ -12905,13 +12569,19 @@
           "Name": "CharacterSummary.Height",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": 350.0
+          "ValueAsFloat": 172.0
         },
         {
           "Name": "CharacterSummary.HeightUnits",
           "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
+        },
+        {
+          "Name": "CharacterSummary.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "character.sheet"
         },
         {
           "Name": "SpellBookWindow.X",
@@ -13665,7 +13335,7 @@
           "Name": "SpellsButton.Y",
           "Type": "float",
           "SetsValue": true,
-          "ValueAsFloat": -112.0
+          "ValueAsFloat": -78.0
         },
         {
           "Name": "SpellsButton.XUnits",
@@ -15924,6 +15594,12 @@
           "ValueAsInt": 0
         },
         {
+          "Name": "strengthValue.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "character.sheet"
+        },
+        {
           "Name": "enduranceValue.Width",
           "Type": "float",
           "SetsValue": true,
@@ -15934,6 +15610,12 @@
           "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
+        },
+        {
+          "Name": "enduranceValue.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "character.sheet"
         },
         {
           "Name": "intelligenceValue.Width",
@@ -15948,6 +15630,12 @@
           "ValueAsInt": 0
         },
         {
+          "Name": "intelligenceValue.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "character.sheet"
+        },
+        {
           "Name": "agilityValue.Width",
           "Type": "float",
           "SetsValue": true,
@@ -15960,6 +15648,12 @@
           "ValueAsInt": 0
         },
         {
+          "Name": "agilityValue.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "character.sheet"
+        },
+        {
           "Name": "willValue.Width",
           "Type": "float",
           "SetsValue": true,
@@ -15970,6 +15664,12 @@
           "Type": "DimensionUnitType",
           "SetsValue": true,
           "ValueAsInt": 0
+        },
+        {
+          "Name": "willValue.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "character.sheet"
         },
         {
           "Name": "BankWindow.X",
@@ -16799,6 +16499,48 @@
           "SetsValue": true,
           "ValueAsString": "Items/ItemCell",
           "IsCustomVariable": true
+        },
+        {
+          "Name": "CharacterCompact.Parent",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "CharacterWindow"
+        },
+        {
+          "Name": "CharacterCompact.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "CharacterCompact.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "CharacterCompact.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 244.0
+        },
+        {
+          "Name": "CharacterCompact.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "CharacterCompact.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 128.0
+        },
+        {
+          "Name": "CharacterCompact.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
         },
         {
           "Name": "BankTab.Parent",
@@ -17821,10 +17563,6 @@
       "BaseType": "Controls/ButtonStandard"
     },
     {
-      "Name": "EquipmentButton",
-      "BaseType": "Controls/ButtonStandard"
-    },
-    {
       "Name": "InventoryButton",
       "BaseType": "Controls/ButtonStandard"
     },
@@ -17847,6 +17585,10 @@
     {
       "Name": "CharacterWindowBack",
       "BaseType": "Rectangle"
+    },
+    {
+      "Name": "CharacterCompact",
+      "BaseType": "Container"
     },
     {
       "Name": "StatPoints",
@@ -17917,20 +17659,8 @@
       "BaseType": "Controls/Label"
     },
     {
-      "Name": "EquipmentWindow",
-      "BaseType": "Container"
-    },
-    {
-      "Name": "EquipmentWindowBack",
-      "BaseType": "Rectangle"
-    },
-    {
       "Name": "EquipmentWindowTitle",
       "BaseType": "Controls/Label"
-    },
-    {
-      "Name": "EquipmentWindowClose",
-      "BaseType": "Controls/ButtonStandard"
     },
     {
       "Name": "EquipmentSlots",

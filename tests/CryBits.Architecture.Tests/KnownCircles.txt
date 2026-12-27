@@ -11,9 +11,6 @@ CryBits.Client: Dialogues -> Chat
 CryBits.Client: Dialogues -> Modules
 CryBits.Client: Dialogues -> Screens
 CryBits.Client: Dialogues -> Session
-CryBits.Client: Equipment -> Inventory
-CryBits.Client: Equipment -> Screens
-CryBits.Client: Equipment -> Session
 CryBits.Client: Game -> Combat
 CryBits.Client: Game -> Maps
 CryBits.Client: Game -> Modules
@@ -52,7 +49,6 @@ CryBits.Client: Quests -> Session
 CryBits.Client: Screens -> Chat
 CryBits.Client: Screens -> Combat
 CryBits.Client: Screens -> Dialogues
-CryBits.Client: Screens -> Equipment
 CryBits.Client: Screens -> Hotbar
 CryBits.Client: Screens -> Inventory
 CryBits.Client: Screens -> Maps

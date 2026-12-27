@@ -2,7 +2,6 @@ using CryBits.Gameplay.Shared.Registration;
 using CryBits.Gameplay.Shared.Effects;
 using CryBits.Client.Combat;
 using CryBits.Client.Dialogues;
-using CryBits.Client.Equipment;
 using CryBits.Client.Hotbar;
 using CryBits.Client.Inventory;
 using CryBits.Client.Maps;
@@ -84,7 +83,6 @@ public sealed class BuiltInWindows : IClientModule
         .AddWindow("rpg.party", context => new PartyWindow(context))
         .AddWindow("rpg.trade", context => new TradeWindow(context))
         .AddWindow("rpg.inventory", context => new InventoryWindow(context))
-        .AddWindow("rpg.equipment", context => new EquipmentWindow(context))
         .AddWindow("rpg.character", context => new CharacterWindow(context))
         .AddWindow("rpg.shop", context => new ShopWindow(context))
         .AddWindow("rpg.hotbar", context => new HotbarWindow(context))

@@ -414,7 +414,6 @@
     "ui.hud.gold": "{0} gold",
     "ui.hud.chat_placeholder": "Press Enter to chat",
     "ui.hud.inventory_button": "Inventory (I)",
-    "ui.hud.equipment_button": "Equipment (G)",
     "ui.hud.character_button": "Character (C)",
     "ui.hud.inventory_title": "Inventory",
     "ui.hud.equipment_title": "Equipment",

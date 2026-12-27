@@ -29,7 +29,7 @@ public sealed partial class GumInterface
     private static readonly string[] MovableWindows =
     [
         "InventoryWindow",
-        "EquipmentWindow",
+        "CharacterWindow",
         "ShopWindow",
         "BankWindow",
         "QuestLogWindow",

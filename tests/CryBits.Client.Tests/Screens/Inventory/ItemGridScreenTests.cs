@@ -11,7 +11,7 @@ using CryBits.Gameplay.Shared.Party;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Shops;
-using CryBits.Client.Equipment;
+using CryBits.Client.Progression;
 using CryBits.Client.Hotbar;
 using CryBits.Client.Inventory;
 using CryBits.Client.Shops;
@@ -151,12 +151,12 @@ public sealed class ItemGridScreenTests
             InventorySlots((0, ClientContentFixture.Sword.Value, 1), (1, ClientContentFixture.Potion.Value, 3)));
 
         Assert.False(fixture.Screens.Get<ItemGrids>().Apply(new ItemGridDrop(
-            InventoryWindow.InventoryGrid, 1, EquipmentWindow.EquipmentGrid, (int)EquipmentSlot.Weapon, Split: false)));
+            InventoryWindow.InventoryGrid, 1, WornItems.EquipmentGrid, (int)EquipmentSlot.Weapon, Split: false)));
         Assert.Equal(0, fixture.Connection.Sends.Count(frame => ModuleFrames.IsCommand<EquipItem>(frame.Payload)));
         Assert.Contains("does not fit", fixture.Screens.Bindings.Values["equipment.status"](), StringComparison.Ordinal);
 
         Assert.True(fixture.Screens.Get<ItemGrids>().Apply(new ItemGridDrop(
-            InventoryWindow.InventoryGrid, 0, EquipmentWindow.EquipmentGrid, (int)EquipmentSlot.Weapon, Split: false)));
+            InventoryWindow.InventoryGrid, 0, WornItems.EquipmentGrid, (int)EquipmentSlot.Weapon, Split: false)));
         FakeClientConnection.SentFrame frame = await fixture.SingleSentAsync<EquipItem>();
         var decoded = frame.Payload;
         Assert.Equal(0, ModuleFrames.ReadCommand<EquipItem>(decoded).InventorySlot);
@@ -172,7 +172,7 @@ public sealed class ItemGridScreenTests
             EquipmentSlots((0, ClientContentFixture.Sword.Value, 1)));
 
         Assert.True(fixture.Screens.Get<ItemGrids>().Apply(new ItemGridDrop(
-            EquipmentWindow.EquipmentGrid, 0, InventoryWindow.InventoryGrid, 0, Split: false)));
+            WornItems.EquipmentGrid, 0, InventoryWindow.InventoryGrid, 0, Split: false)));
         FakeClientConnection.SentFrame frame = await fixture.SingleSentAsync<UnequipItem>();
         var decoded = frame.Payload;
         Assert.Equal(EquipmentSlot.Weapon, ModuleFrames.ReadCommand<UnequipItem>(decoded).Slot);
@@ -298,7 +298,7 @@ public sealed class ItemGridScreenTests
             EquipmentSlots((0, ClientContentFixture.Sword.Value, 1)));
 
         Assert.False(fixture.Screens.Get<ItemGrids>().Apply(new ItemGridDrop(
-            EquipmentWindow.EquipmentGrid, 0, HotbarWindow.HotbarGrid, 1, Split: false)));
+            WornItems.EquipmentGrid, 0, HotbarWindow.HotbarGrid, 1, Split: false)));
         Assert.DoesNotContain(fixture.Connection.Sends, frame => ModuleFrames.IsCommand<BindHotbar>(frame.Payload));
         Assert.Contains(
             "Only bag items",
@@ -422,7 +422,7 @@ public sealed class ItemGridScreenTests
         await using ScreenFixture worn = await ScreenFixture.StartAsync(
             InventorySlots(),
             EquipmentSlots((0, ClientContentFixture.Sword.Value, 1)));
-        worn.Screens.Bindings.Lists[EquipmentWindow.EquipmentGrid]()[0].Activate();
+        worn.Screens.Bindings.Lists[WornItems.EquipmentGrid]()[0].Activate();
         FakeClientConnection.SentFrame unequip = await worn.SingleSentAsync<UnequipItem>();
         var decodedUnequip = unequip.Payload;
         Assert.Equal(EquipmentSlot.Weapon, ModuleFrames.ReadCommand<UnequipItem>(decodedUnequip).Slot);
@@ -485,14 +485,14 @@ public sealed class ItemGridScreenTests
             () => ClientContentFixture.ItemSnapshot());
 
         Assert.True(screens.Bindings.Knows("ListName", InventoryWindow.InventoryGrid));
-        Assert.True(screens.Bindings.Knows("ListName", EquipmentWindow.EquipmentGrid));
+        Assert.True(screens.Bindings.Knows("ListName", WornItems.EquipmentGrid));
         Assert.True(screens.Bindings.Knows("ListName", HotbarWindow.HotbarGrid));
         Assert.True(screens.Bindings.Knows("ListName", ShopWindow.ShopGrid));
         Assert.True(screens.Bindings.Knows("ValueName", "inventory.status"));
         Assert.True(screens.Bindings.Knows("VisibleName", "inventory.waiting"));
         Assert.True(screens.Bindings.GridDrops.ContainsKey(InventoryWindow.InventoryGrid));
         Assert.True(screens.Bindings.GridWaiting.ContainsKey(ShopWindow.ShopGrid));
-        Assert.Empty(screens.Bindings.Lists[EquipmentWindow.EquipmentGrid]());
+        Assert.Empty(screens.Bindings.Lists[WornItems.EquipmentGrid]());
     }
 
     private static (Guid? Item, int Amount)[] InventorySlots(

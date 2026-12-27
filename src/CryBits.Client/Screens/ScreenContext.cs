@@ -98,6 +98,13 @@ public sealed class ScreenContext
     public void Changed() => Bindings.Changed();
 
     /// <summary>
+    /// Whether a named flag of the interface is set, such as <c>window.shop</c>. A part reads another window's
+    /// state this way without knowing its class.
+    /// </summary>
+    /// <param name="flag">The name the screen files use.</param>
+    public bool IsSet(string flag) => Bindings.TryGetFlag(flag, out Func<bool> value) && value();
+
+    /// <summary>
     /// The one instance of a small class two windows need. A <see cref="ScreenPart"/> is also fed frames
     /// and events, before the windows that asked for it.
     /// </summary>
