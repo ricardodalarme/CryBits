@@ -133,7 +133,10 @@ public static class Replayer
         provider.GetRequiredService<TickLoop>().RestoreRecordedStates(recording.Events);
 
         ServerRuntime runtime = provider.GetRequiredService<ServerRuntime>();
+        // Asked to pause before it starts, so a busy computer cannot run it past the first recorded tick.
+        Task paused = provider.GetRequiredService<TickLoop>().PauseAsync(cancellationToken);
         await runtime.StartAsync(cancellationToken).ConfigureAwait(false);
+        await paused.ConfigureAwait(false);
         await using var seen = new PlaySession(repository);
         try
         {
