@@ -72,11 +72,35 @@ public static class ExperienceCurve
     /// <c>threshold(n + 1) = threshold(n) * (1000 + growthPerMille) / 1000</c>.
     /// </summary>
     /// <remarks>
-    /// Level 2 therefore needs the base raised once. Fractions of a point carry from level to level, so a
-    /// small base with a small growth still grows instead of rounding to the same threshold forever.
+    /// Level 2 therefore needs the base raised once, and each level drops the fraction of a point. A curve whose
+    /// base gains less than a point from one growth would drop all of it and ask the same at every level, so
+    /// that one alone carries the fractions from level to level.
     /// </remarks>
     /// <returns>The threshold, or <see cref="long.MaxValue"/> when it does not fit.</returns>
     public static long Recurrence(int baseExperience, int growthPerMille, int level)
+    {
+        if (growthPerMille > 0 && (long)baseExperience * growthPerMille < 1000)
+        {
+            return CarriedRecurrence(baseExperience, growthPerMille, level);
+        }
+
+        var required = (long)baseExperience;
+        var factor = 1000L + growthPerMille;
+
+        for (var current = 1; current < level; current++)
+        {
+            if (required > long.MaxValue / factor)
+            {
+                return long.MaxValue;
+            }
+
+            required = required * factor / 1000;
+        }
+
+        return required;
+    }
+
+    private static long CarriedRecurrence(int baseExperience, int growthPerMille, int level)
     {
         const long Scale = 1_000_000;
         var required = (Int128)baseExperience * Scale;

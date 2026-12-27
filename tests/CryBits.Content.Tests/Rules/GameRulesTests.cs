@@ -73,8 +73,14 @@ public sealed class GameRulesTests
     public void Default_progression_curve_fits_in_long()
     {
         var rules = GameRules.Default.Progression;
-        Assert.Equal(
-            ExperienceCurve.ExperienceForLevel(in rules, rules.MaxLevel), rules.ExperienceToReachMaxLevel);
+        var expected = (long)rules.BaseExperience;
+
+        for (var level = 1; level < rules.MaxLevel; level++)
+        {
+            expected = expected * (1000L + rules.ExperienceGrowthPerMille) / 1000;
+        }
+
+        Assert.Equal(expected, rules.ExperienceToReachMaxLevel);
         Assert.True(rules.ExperienceToReachMaxLevel > rules.BaseExperience);
         Assert.True(rules.ExperienceToReachMaxLevel < long.MaxValue);
     }
@@ -88,6 +94,16 @@ public sealed class GameRulesTests
         Assert.Equal(5, ExperienceCurve.ExperienceForLevel(in rules, 2));
         Assert.Equal(6, ExperienceCurve.ExperienceForLevel(in rules, 3));
         Assert.True(rules.ExperienceToReachMaxLevel > 40_000);
+    }
+
+    /// <summary>A curve that already grows keeps dropping the fraction of each level, as saved games expect.</summary>
+    [Fact]
+    public void A_curve_that_grows_drops_the_fraction_of_each_level()
+    {
+        var rules = new ProgressionRules(10, 150, 99, 0, 0);
+
+        Assert.Equal(11, ExperienceCurve.ExperienceForLevel(in rules, 2));
+        Assert.Equal(12, ExperienceCurve.ExperienceForLevel(in rules, 3));
     }
 
     /// <summary>ProgressionState rejects a curve that overflows or an unsupported maximum level.</summary>
