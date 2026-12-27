@@ -334,6 +334,13 @@ public sealed record NameColorCommand(LookTint? Color) : EventCommand;
 /// <param name="Finish">Whether it is handed in instead of given.</param>
 public sealed record QuestCommand(ContentId<QuestDefinition> Quest, bool Finish = false) : EventCommand;
 
+/// <summary>
+/// Plays a cutscene for the player, or their party, and goes on when everyone has seen or skipped it.
+/// </summary>
+/// <param name="Cutscene">The scene.</param>
+/// <param name="EveryTime">Whether a character who has seen it watches it again; otherwise each one watches once.</param>
+public sealed record CutsceneCommand(ContentId<CutsceneDefinition> Cutscene, bool EveryTime = false) : EventCommand;
+
 /// <summary>Shows a visual effect at a place, for everyone who can see it. The event goes on.</summary>
 /// <param name="Visual">The effect.</param>
 /// <param name="AtEvent">Whether it plays on the event itself.</param>

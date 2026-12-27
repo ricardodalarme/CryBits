@@ -97,6 +97,9 @@ public sealed record DefinitionListColumn
     /// <summary>The CLR definition type of a reference column.</summary>
     public Type? ReferenceType { get; init; }
 
+    /// <summary>The one kind of file an asset column offers, or <see langword="null"/> for any.</summary>
+    public CryBits.Content.Assets.AssetKind? AssetKind { get; init; }
+
     /// <summary>Whether the value may be empty.</summary>
     public bool Optional { get; init; } = true;
 
@@ -167,6 +170,9 @@ public sealed record DefinitionFieldSpec
 
     /// <summary>The CLR definition type of a reference field.</summary>
     public Type? ReferenceType { get; init; }
+
+    /// <summary>The one kind of file an asset field offers, or <see langword="null"/> for any.</summary>
+    public CryBits.Content.Assets.AssetKind? AssetKind { get; init; }
 
     /// <summary>Whether a reference field may be cleared.</summary>
     public bool OptionalReference { get; init; } = true;

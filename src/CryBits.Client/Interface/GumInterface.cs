@@ -111,6 +111,9 @@ public sealed partial class GumInterface
     /// <param name="portrait">The character.</param>
     public Texture2D? Picture(Portrait portrait) => _portraits?.Invoke(portrait);
 
+    /// <summary>Whether the project has a screen with this name.</summary>
+    public bool Has(string name) => _project.Screens.Any(candidate => candidate.Name == name);
+
     /// <summary>Replaces the current screen.</summary>
     /// <param name="name">The screen name in the project.</param>
     public void Show(string name)

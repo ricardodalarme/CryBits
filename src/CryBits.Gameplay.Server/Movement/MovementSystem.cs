@@ -41,7 +41,7 @@ namespace CryBits.Gameplay.Server.Movement;
 [System(
     Name = "rpg.movement",
     Phase = SystemPhase.Simulation,
-    Reads = [typeof(Position), typeof(MovementState), typeof(PathFollow), typeof(VitalPools), typeof(NpcState), typeof(PlayerProfile), typeof(ActiveStatuses), typeof(EventViews)],
+    Reads = [typeof(Position), typeof(MovementState), typeof(PathFollow), typeof(VitalPools), typeof(NpcState), typeof(PlayerProfile), typeof(ActiveStatuses), typeof(EventViews), typeof(Shared.Cutscenes.CutsceneWatch)],
     Writes = [typeof(Position), typeof(MovementState), typeof(PathFollow), typeof(ZoneTransfer), typeof(ActiveStatuses)],
     Cadence = 1)]
 public sealed class MovementSystem : ISystem

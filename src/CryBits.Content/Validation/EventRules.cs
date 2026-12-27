@@ -441,6 +441,9 @@ internal static class EventRules
                 case QuestCommand quest when !context.Definitions.Get<QuestDefinition>().TryGet(quest.Quest, out _):
                     Fail("gives or finishes a quest that does not exist.");
                     break;
+                case CutsceneCommand scene when !context.Definitions.Get<CutsceneDefinition>().TryGet(scene.Cutscene, out _):
+                    Fail("plays a cutscene that does not exist. Pick one of the game's cutscenes.");
+                    break;
                 case ShopCommand shop when !context.Definitions.Shops.TryGet(shop.Shop, out _):
                     Fail("opens a shop that does not exist. Pick one of the game's shops.");
                     break;

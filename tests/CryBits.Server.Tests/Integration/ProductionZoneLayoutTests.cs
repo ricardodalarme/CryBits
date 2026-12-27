@@ -963,6 +963,7 @@ public sealed class ProductionZoneLayoutTests
         ComponentId.Progression,
         CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Spawning.Spawn>(),
         CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Maps.ZoneTransfer>(),
+        CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Cutscenes.CutsceneWatch>(),
         ComponentId.Inventory,
         ComponentId.Equipment,
         CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Hotbar.HotbarState>(),

@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Shared.Cutscenes;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Contracts.Common;
@@ -54,6 +55,21 @@ public static class StatusRules
     public static bool HasComponent(World world, EntityHandle entity) =>
         world.Components.TryGet<ActiveStatuses>(out _) && world.Has<ActiveStatuses>(entity);
 
+    // Whoever watches a cutscene does nothing and nothing is done to them.
+    private const StatusRestriction WhileWatching = StatusRestriction.CannotMove | StatusRestriction.CannotTurn
+        | StatusRestriction.CannotAttack | StatusRestriction.CannotCast | StatusRestriction.CannotUseItems
+        | StatusRestriction.CannotTalk | StatusRestriction.Untargetable | StatusRestriction.Invulnerable;
+
+    // What a scene takes from its watcher; one that ends when they are hit leaves them open to blows.
+    private static StatusRestriction Watching(World world, EntityHandle entity) =>
+        world.Components.TryGet<CutsceneWatch>(out _)
+        && world.Has<CutsceneWatch>(entity)
+        && world.Read<CutsceneWatch>(entity) is { IsWatching: true } watch
+            ? watch.Exposed
+                ? WhileWatching & ~(StatusRestriction.Untargetable | StatusRestriction.Invulnerable)
+                : WhileWatching
+            : StatusRestriction.None;
+
     /// <summary>Returns whether <paramref name="entity"/> currently has <paramref name="restriction"/> active.</summary>
     public static bool HasRestriction(
         ContentSnapshot content,
@@ -61,7 +77,17 @@ public static class StatusRules
         EntityHandle entity,
         StatusRestriction restriction)
     {
-        if (restriction == StatusRestriction.None || !HasComponent(world, entity))
+        if (restriction == StatusRestriction.None)
+        {
+            return false;
+        }
+
+        if ((restriction & WhileWatching) != 0 && (restriction & Watching(world, entity)) != 0)
+        {
+            return true;
+        }
+
+        if (!HasComponent(world, entity))
         {
             return false;
         }

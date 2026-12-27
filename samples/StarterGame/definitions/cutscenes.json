@@ -1,0 +1,115 @@
+{
+  "cutscenes": [
+    {
+      "id": "c5ce0000-0000-4000-8000-000000000001",
+      "name": "cutscene.cyclops.name",
+      "audience": "party",
+      "endsAt": {
+        "x": 19,
+        "y": 15
+      },
+      "steps": [
+        {
+          "do": "bars",
+          "duration": 20
+        },
+        {
+          "do": "appear",
+          "at": 15,
+          "actor": "boss",
+          "npc": "6fb4e6ea-1dfc-599e-ab16-67ec745ea9f6",
+          "tile": {
+            "x": 20,
+            "y": 5
+          }
+        },
+        {
+          "do": "camera",
+          "at": 15,
+          "duration": 60,
+          "focus": "actor",
+          "actor": "boss"
+        },
+        {
+          "do": "zoom",
+          "at": 60,
+          "duration": 30,
+          "percent": 150
+        },
+        {
+          "do": "title",
+          "at": 75,
+          "duration": 70,
+          "text": "cutscene.cyclops.title",
+          "subtitle": "cutscene.cyclops.subtitle"
+        },
+        {
+          "do": "walk",
+          "at": 80,
+          "duration": 45,
+          "actor": "boss",
+          "tile": {
+            "x": 20,
+            "y": 8
+          }
+        },
+        {
+          "do": "animate",
+          "at": 135,
+          "actor": "boss",
+          "animation": "attack"
+        },
+        {
+          "do": "shake",
+          "at": 140,
+          "duration": 25,
+          "pixels": 4
+        },
+        {
+          "do": "sound",
+          "at": 140,
+          "sound": "a7a50000-0000-4000-8000-000000000106"
+        },
+        {
+          "do": "dialogue",
+          "at": 150,
+          "duration": 75,
+          "speaker": "npc.cyclops.name",
+          "text": "cutscene.cyclops.line"
+        },
+        {
+          "do": "fade",
+          "at": 230,
+          "duration": 15,
+          "out": true
+        },
+        {
+          "do": "leave",
+          "at": 245,
+          "actor": "boss"
+        },
+        {
+          "do": "zoom",
+          "at": 245,
+          "percent": 100
+        },
+        {
+          "do": "camera",
+          "at": 245,
+          "focus": "player"
+        },
+        {
+          "do": "fade",
+          "at": 247,
+          "duration": 20
+        },
+        {
+          "do": "bars",
+          "at": 255,
+          "duration": 15,
+          "hide": true
+        }
+      ]
+    }
+  ]
+}

@@ -751,6 +751,14 @@
     "event.home.help": "Go back to the village (once a minute).",
     "event.home.done": "You are back in the village.",
     "event.welcome.name": "Welcome message",
-    "event.welcome.message": "Welcome, {name}. Type /help to see what you can ask for."
+    "event.welcome.message": "Welcome, {name}. Type /help to see what you can ask for.",
+    "cutscene.cyclops.line": "Who walks into my cave? You will not walk out, {name}.",
+    "cutscene.cyclops.name": "The Eye Below wakes",
+    "cutscene.cyclops.title": "The Eye Below",
+    "cutscene.cyclops.subtitle": "Keeper of the deep cave",
+    "event.cyclops.name": "Cyclops lair",
+    "ui.cutscene.hint": "Press Escape or Enter to skip.",
+    "ui.cutscene.skip": "Skip",
+    "ui.cutscene.votes": "{0} of {1} want to skip. Press Escape or Enter to agree."
   }
 }

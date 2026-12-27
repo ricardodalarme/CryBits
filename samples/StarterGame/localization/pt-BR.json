@@ -751,6 +751,14 @@
     "event.home.help": "Voltar para a vila (uma vez por minuto).",
     "event.home.done": "Você voltou para a vila.",
     "event.welcome.name": "Boas-vindas",
-    "event.welcome.message": "Boas-vindas, {name}. Digite /help para ver o que pode pedir."
+    "event.welcome.message": "Boas-vindas, {name}. Digite /help para ver o que pode pedir.",
+    "cutscene.cyclops.line": "Quem entra na minha caverna? Você não sairá daqui, {name}.",
+    "cutscene.cyclops.name": "O Olho das Profundezas desperta",
+    "cutscene.cyclops.title": "O Olho das Profundezas",
+    "cutscene.cyclops.subtitle": "Guardião da caverna funda",
+    "event.cyclops.name": "Covil do ciclope",
+    "ui.cutscene.hint": "Pressione Esc ou Enter para pular.",
+    "ui.cutscene.skip": "Pular",
+    "ui.cutscene.votes": "{0} de {1} querem pular. Aperte Esc ou Enter para concordar."
   }
 }

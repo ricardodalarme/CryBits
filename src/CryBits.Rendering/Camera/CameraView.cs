@@ -175,6 +175,10 @@ public readonly record struct CameraView
             FloorDiv(((long)world.X - OriginX) * ZoomNumerator, ZoomDenominator),
             FloorDiv(((long)world.Y - OriginY) * ZoomNumerator, ZoomDenominator));
 
+    /// <summary>How many whole screen pixels a distance in world units covers at this zoom.</summary>
+    /// <param name="worldUnits">The distance in world units.</param>
+    public int PixelsFor(int worldUnits) => FloorDiv((long)worldUnits * ZoomNumerator, ZoomDenominator);
+
     /// <summary>Maps a screen pixel to the world position at its top-left corner.</summary>
     /// <param name="screen">The screen pixel.</param>
     /// <returns>The world position of the pixel's top-left corner.</returns>

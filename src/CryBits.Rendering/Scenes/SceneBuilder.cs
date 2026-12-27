@@ -207,14 +207,20 @@ public sealed class SceneBuilder
     /// <param name="visible">The visible world rectangle.</param>
     private void AddEntities(DrawListBuilder builder, SceneBuildRequest request, WorldBounds visible)
     {
-        if (request.Replica is null || request.Replica.Count == 0)
+        IEnumerable<ReplicaEntity> present = request.Replica?.Entities ?? Enumerable.Empty<ReplicaEntity>();
+        if (request.Hidden is { } hidden)
         {
-            return;
+            present = present.Where(entity => !hidden(entity));
+        }
+
+        if (request.Puppets is { } puppets)
+        {
+            present = present.Concat(puppets);
         }
 
         int worldUnitsPerPixel = Math.Max(1, _maps.ToWorldUnits(1));
-        var draws = new List<EntityDraw>(request.Replica.Count);
-        foreach (ReplicaEntity entity in request.Replica.Entities)
+        var draws = new List<EntityDraw>(request.Replica?.Count ?? 0);
+        foreach (ReplicaEntity entity in present)
         {
             CharacterAnimationCue? cue = request.AnimationCue?.Invoke(entity);
 

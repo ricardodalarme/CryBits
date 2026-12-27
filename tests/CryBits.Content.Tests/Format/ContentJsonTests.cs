@@ -175,6 +175,7 @@ public sealed class ContentJsonTests
         typeof(Effect).IsAssignableFrom(type) ? typeof(Effect)
         : typeof(Condition).IsAssignableFrom(type) ? typeof(Condition)
         : typeof(EventCommand).IsAssignableFrom(type) ? typeof(EventCommand)
+        : typeof(CutsceneStep).IsAssignableFrom(type) ? typeof(CutsceneStep)
         : null;
 
     private static object? Filled(Type type, int depth)
@@ -260,6 +261,7 @@ public sealed class ContentJsonTests
         type == typeof(Effect) ? typeof(HealEffect)
         : type == typeof(Condition) ? typeof(LevelCondition)
         : type == typeof(EventCommand) ? typeof(SayCommand)
+        : type == typeof(CutsceneStep) ? typeof(TitleStep)
         : type;
 
     private static IEnumerable<PropertyInfo> Fields(Type type) =>

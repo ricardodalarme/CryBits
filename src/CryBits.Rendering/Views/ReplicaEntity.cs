@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Shared.Movement;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Chat;
@@ -299,7 +300,7 @@ public sealed class ReplicaEntity
         int count = PositionHistory.Count;
         if (count < 2)
         {
-            return Math.Max(0, Distance(PositionHistory.Newest.Value.World, shown));
+            return Math.Max(0, TravelledUnits + Distance(PositionHistory.Newest.Value.World, shown));
         }
 
         long cumulativeAtNext = TravelledUnits;
@@ -328,6 +329,45 @@ public sealed class ReplicaEntity
 
         long previousCumulative = Math.Max(0, newestCumulative - lastSegment);
         return Math.Max(0, previousCumulative + Distance(previous, shown));
+    }
+
+    /// <summary>
+    /// Makes a character that is in no world, such as an actor of a cutscene: only what it takes to draw it.
+    /// </summary>
+    /// <param name="key">A name of its own among what is drawn.</param>
+    /// <param name="kind">What it looks like.</param>
+    /// <param name="components">Its look and placement.</param>
+    /// <param name="walked">How far it has walked, in world units.</param>
+    /// <returns>The character.</returns>
+    public static ReplicaEntity Puppet(
+        EntityKey key, EntityKind kind, in ReplicaComponentSet components, long walked = 0)
+    {
+        var entity = new ReplicaEntity(new WireEntityId(1), key, kind);
+        entity.ApplySpawn(components, serverTick: 0, sequence: 0);
+        entity.TravelledUnits = walked;
+        return entity;
+    }
+
+    /// <summary>Makes a <see cref="Puppet"/> that looks like a kind of NPC.</summary>
+    /// <param name="key">A name of its own among what is drawn.</param>
+    /// <param name="npc">The kind.</param>
+    /// <param name="map">The map it is on.</param>
+    /// <param name="at">Where it stands.</param>
+    /// <param name="facing">Which way it faces.</param>
+    /// <param name="walking">Whether it is walking.</param>
+    /// <param name="walked">How far it has walked, in world units.</param>
+    /// <returns>The character.</returns>
+    public static ReplicaEntity NpcPuppet(
+        EntityKey key, NpcDefinition npc, MapId map, WorldPosition at, Direction facing, bool walking = false,
+        long walked = 0)
+    {
+        ArgumentNullException.ThrowIfNull(npc);
+        var look = ReplicaComponentSet.Of(
+            new Position(map, at, facing),
+            new MovementState(0, MovementMode.Walk, 0, walking),
+            new Appearance(npc.Sprite, 0, 0, 0, 0),
+            new NpcState(npc.Id, default, -1, 0));
+        return Puppet(key, EntityKind.Npc, look, walked);
     }
 
     // A player that is in no world, holding only what it takes to draw it standing.

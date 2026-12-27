@@ -1,3 +1,4 @@
+using CryBits.Client.Screens.Cutscene;
 using CryBits.Client.Maps;
 using CryBits.Client.Quests;
 using CryBits.Client.Input;
@@ -130,10 +131,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         _elapsed += gameTime.ElapsedGameTime.TotalSeconds;
         _graph.Session.Pump();
         _screens.Update();
-        if (_interface.ScreenName != _screens.Screen.ToString())
-        {
-            Show(_screens.Screen);
-        }
+        ShowScreen();
 
         if (!_entered && _screens.Screen == ClientScreen.Characters && _options.Character is { } character)
         {
@@ -237,6 +235,8 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         base.Draw(gameTime);
     }
 
+    private const string CutsceneScreen = "Cutscene";
+
     private void Show(ClientScreen screen)
     {
         _interface.Show(screen.ToString());
@@ -251,6 +251,39 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
                     toggle();
                 }
             }
+        }
+    }
+
+    // A scene has a screen file of its own, so the rest of the interface is out of the way. A game
+    // without one keeps what it shows.
+    private void ShowScreen()
+    {
+        var scene = _screens.Get<CutsceneWindow>();
+        var line = _world.SceneLine;
+        scene.Speaker = line is { Speaker.IsEmpty: false } ? _world.SceneWords(line.Speaker) : string.Empty;
+        scene.Line = line is null ? string.Empty : _world.SceneWords(line.Text);
+        var wanted = _screens.Screen == ClientScreen.Hud && scene.IsOpen
+            && _interface.Has(CutsceneScreen)
+                ? CutsceneScreen
+                : _screens.Screen.ToString();
+        if (_interface.ScreenName == wanted)
+        {
+            return;
+        }
+
+        if (wanted == CutsceneScreen)
+        {
+            _interface.Show(CutsceneScreen);
+        }
+        else if (_interface.ScreenName == CutsceneScreen && _screens.Screen == ClientScreen.Hud)
+        {
+            // Back from the scene: the windows are as they were.
+            _interface.Show(wanted);
+            _screens.Shown(wanted, _interface);
+        }
+        else
+        {
+            Show(_screens.Screen);
         }
     }
 

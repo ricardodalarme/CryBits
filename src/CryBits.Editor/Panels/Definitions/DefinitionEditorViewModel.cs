@@ -10,6 +10,7 @@ using CryBits.Content.Pipeline.Workspace.Editing;
 using CryBits.Core.Diagnostics;
 using CryBits.Core.Ids;
 using CryBits.Editor.Panels.Definitions.Forms;
+using CryBits.Editor.Panels.Cutscenes;
 using CryBits.Editor.Panels.Effects;
 using CryBits.Editor.Panels.Text;
 using CryBits.Editor.Rendering;
@@ -95,6 +96,9 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         EffectPreview = new EffectPreviewViewModel(
             () => (_draft, IsEffectKind ? Form<VisualEffectDefinition>()?.Record as VisualEffectDefinition : null),
             images ?? EditorAssetImageSource.Empty);
+        CutscenePreview = new CutscenePreviewViewModel(
+            () => (_draft, IsCutsceneKind ? Form<CutsceneDefinition>() : null),
+            images ?? EditorAssetImageSource.Empty);
         foreach (var type in BuiltInKinds)
         {
             if (type.RecordType != typeof(DialogueDefinition) && type.RecordType != typeof(EventDefinition))
@@ -170,6 +174,12 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
 
     /// <summary>Whether visual effects are being edited.</summary>
     public bool IsEffectKind => _kind == ContentType.Of<VisualEffectDefinition>();
+
+    /// <summary>The time line and picture of the cutscene being edited.</summary>
+    public CutscenePreviewViewModel CutscenePreview { get; }
+
+    /// <summary>Whether cutscenes are being edited.</summary>
+    public bool IsCutsceneKind => _kind == ContentType.Of<CutsceneDefinition>();
 
     /// <summary>The definition kinds the module can author, including definition types modules add.</summary>
     public IReadOnlyList<ContentType> Kinds => _kinds;
@@ -938,6 +948,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     private void RaiseKindFlags()
     {
         OnPropertyChanged(nameof(IsEffectKind));
+        OnPropertyChanged(nameof(IsCutsceneKind));
         OnPropertyChanged(nameof(IsDialogueKind));
         OnPropertyChanged(nameof(IsEventKind));
         OnPropertyChanged(nameof(IsGeneratedKind));

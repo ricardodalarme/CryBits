@@ -47,6 +47,7 @@ internal sealed partial class WorldView : IDisposable
     private readonly InterpolationClock _clock = new(delayTicks: 1);
 
     private EntityKey _player;
+    private readonly int _fontHeight;
     private ulong _newestTick;
     private double _tickRemainder;
     private bool _clockStarted;
@@ -64,6 +65,7 @@ internal sealed partial class WorldView : IDisposable
     {
         var (font, page) = LoadFont(device, interfaceFiles);
         _labels = new WorldLabels(FontPage, font.LineHeight);
+        _fontHeight = font.LineHeight;
         _events = events.Subscribe();
         _prediction = prediction ?? (static () => null);
         images = new WithFontPage(images, page);
@@ -107,6 +109,7 @@ internal sealed partial class WorldView : IDisposable
         }
 
         _feel.Advance(seconds);
+        FollowScene(seconds);
 
         _labels.Update(seconds);
         while (_events.TryRead(out ClientEvent raised))
@@ -204,7 +207,7 @@ internal sealed partial class WorldView : IDisposable
         _player = player;
         _visuals.Viewer = player;
         var scale = Display.WorldScale(width, height, _content.Rules.TileSize);
-        CameraView camera = Shaken(Camera(player, width, height, scale));
+        CameraView camera = SceneShake(Shaken(Camera(player, width, height, scale)));
 
         var overlays = new DrawListBuilder();
         foreach (ReplicaEntity entity in _replica.Entities)
@@ -255,9 +258,18 @@ internal sealed partial class WorldView : IDisposable
             Placement = Pushed,
             Flash = entity => _feel.FlashOf(entity.Key),
             Overlays = overlays.Build(),
+            Puppets = _puppets,
+            Hidden = HiddenByScene,
         });
         _renderer.Draw(frame);
-        DrawLabels(camera, player, width, height);
+        if (Scene is { } scene)
+        {
+            DrawScene(scene, width, height);
+        }
+        else
+        {
+            DrawLabels(camera, player, width, height);
+        }
     }
 
     /// <summary>The visuals the game's modules draw over entities.</summary>
@@ -288,19 +300,27 @@ internal sealed partial class WorldView : IDisposable
     public CameraView Camera(EntityKey player, int width, int height, int scale)
     {
         WorldPosition focus = _replica.TryGet(player, out ReplicaEntity? self) ? Placement(self) : default;
+        if (Scene is { } scene)
+        {
+            focus = SceneFocus(scene, focus);
+        }
 
         // Screen pixels per world unit, as a fraction so that any tile size stays exact.
-        var numerator = scale * _content.Rules.TileSize;
+        // A scene may bring the picture closer or farther, in percent.
+        var zoom = Scene is { } playing ? (int)Math.Round(CryBits.Rendering.Cutscenes.CutsceneStage.Zoom(playing, _sceneTicks)) : 100;
+        var numerator = scale * _content.Rules.TileSize * zoom;
+        var denominator = WorldUnits.PerTile * 100;
         return new CameraView(
-            Snap(focus.X - (int)((long)width * WorldUnits.PerTile / numerator / 2)),
-            Snap(focus.Y - (int)((long)height * WorldUnits.PerTile / numerator / 2)),
+            Snap(focus.X - (int)((long)width * denominator / numerator / 2)),
+            Snap(focus.Y - (int)((long)height * denominator / numerator / 2)),
             numerator,
-            WorldUnits.PerTile,
+            denominator,
             width,
             height);
     }
 
-    private CharacterAnimationCue? CueFor(ReplicaEntity entity) => _animationCues.CueFor(entity);
+    private CharacterAnimationCue? CueFor(ReplicaEntity entity) =>
+        _puppetCues.TryGetValue(entity.Key, out var acting) ? acting : _animationCues.CueFor(entity);
 
     /// <summary>Renders the corner minimap texture when visible, or returns <see langword="null"/>.</summary>
     public Texture2D? Picture(CryBits.Client.Interface.Portrait portrait) => _portraits.Picture(portrait);

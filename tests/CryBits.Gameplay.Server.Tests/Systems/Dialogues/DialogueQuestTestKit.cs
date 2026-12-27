@@ -545,6 +545,7 @@ internal sealed class DialogueQuestZone
             new ChatSystem(),
             new GroundItemSystem(reservations),
             new NpcSpawnSystem(stage: stage),
+            new CryBits.Gameplay.Server.Cutscenes.CutsceneSystem(Variables),
         ];
 
         var descriptors = new SystemDescriptor[systems.Length];
@@ -615,6 +616,7 @@ internal sealed class DialogueQuestZone
         World.Add(handle, default(ShopSession));
         World.Add(handle, default(DialogueSession));
         World.Add(handle, default(EventViews));
+        World.Add(handle, default(CryBits.Gameplay.Shared.Cutscenes.CutsceneWatch));
         World.Add(handle, default(HiddenNpcs));
         World.Add(handle, default(NameStyle));
         World.Add(handle, default(TextValues));

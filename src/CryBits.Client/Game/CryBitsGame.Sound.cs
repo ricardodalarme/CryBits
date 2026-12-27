@@ -35,7 +35,7 @@ internal sealed partial class CryBitsGame
             _eventMusic = null;
         }
 
-        return map is null ? null : _eventMusic ?? map.Definition.Environment.Music;
+        return map is null ? null : _world.SceneMusic ?? _eventMusic ?? map.Definition.Environment.Music;
     }
 
     private void StartSound()
@@ -140,6 +140,12 @@ internal sealed partial class CryBitsGame
             PlayCue(raised, cue, self, listener);
         }
 
+        foreach (var sound in _world.SceneSounds)
+        {
+            _sound.PlayAsset(sound);
+        }
+
+        _world.SceneSounds.Clear();
         PlayMarkSounds(self, listener, map);
         PlayEffectSounds(elapsed, self, listener);
 

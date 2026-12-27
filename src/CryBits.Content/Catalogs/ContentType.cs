@@ -48,6 +48,7 @@ public abstract class ContentType
         Engine<LootTableDefinition>(),
         Engine<EventDefinition>(),
         Engine<VisualEffectDefinition>(),
+        Engine<CutsceneDefinition>(),
     ];
 
     /// <summary>The record one definition of the type is.</summary>

@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Shared.Cutscenes;
 using CryBits.Client.Events;
 using CryBits.Client.Prediction;
 using CryBits.Client.Replication;
@@ -143,7 +144,7 @@ public sealed class ClientRuntime : IReplicaChangeSink
             EnsurePrediction(authoritative);
             if (Synchronizer.World.TryGet(Synchronizer.LocalPlayerKey, out ReplicaEntity? self))
             {
-                UpdateEventWalls(map, self.Events);
+                UpdateEventWalls(map, self.Events, self.TryGet(out CutsceneWatch watch) && watch.IsWatching);
             }
 
             if (_prediction is not null)
@@ -222,14 +223,14 @@ public sealed class ClientRuntime : IReplicaChangeSink
     }
 
     // The events the player sees as solid are walls to the prediction, as they are to the server.
-    private void UpdateEventWalls(MapId map, EventViewsView seen)
+    private void UpdateEventWalls(MapId map, EventViewsView seen, bool watching)
     {
         if (_content is null || _walls.Map != map)
         {
             return;
         }
 
-        _eventWalls.Reset(_walls, seen.Asks && seen.Map == map);
+        _eventWalls.Reset(_walls, watching || (seen.Asks && seen.Map == map));
         if (seen.Map != map)
         {
             return;

@@ -17,6 +17,7 @@ internal sealed partial class WorldView
 {
     // Players carry a small light, so nobody is lost in a black cave.
     private const int PlayerLightRadius = 5 * WorldUnits.PerTile / 2;
+    private const int SceneLightRadius = 4 * WorldUnits.PerTile;
 
     private readonly LightField _lightField = new();
     private readonly List<LightSource> _lights = [];
@@ -174,6 +175,13 @@ internal sealed partial class WorldView
                 WorldPosition at = Placement(entity);
                 _lights.Add(new LightSource(at.X, at.Y, PlayerLightRadius, LightSource.Warm, Flickers: false));
             }
+        }
+
+        // A scene looks away from the player, so the light goes with what it looks at.
+        if (Scene is { } scene && _replica.TryGet(_player, out ReplicaEntity? self))
+        {
+            WorldPosition focus = SceneFocus(scene, Placement(self));
+            _lights.Add(new LightSource(focus.X, focus.Y, SceneLightRadius, LightSource.Warm, Flickers: false));
         }
 
         _visuals.AddLights(_lights);

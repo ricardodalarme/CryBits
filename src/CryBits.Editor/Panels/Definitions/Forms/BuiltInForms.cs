@@ -33,6 +33,9 @@ internal static class BuiltInForms
             };
         });
 
+        // The steps are of many kinds, so they are edited as rows that show the fields of their own.
+        Change<CutsceneDefinition>(registry, fields => fields.Add(RuleLists.CutsceneSteps()));
+
         Change<NpcDefinition>(registry, fields =>
         {
             AimShots(fields);

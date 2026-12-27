@@ -139,7 +139,7 @@ public sealed class ContentTools(ContentSession projects)
     [McpServerTool(Name = "create_definition"), Description("Create a definition from a JSON object of authoring fields. If 'id' is omitted a stable id is derived from the project, kind and name; an explicit UUID wins. Name and description are localization keys; set them with set_localization. Returns the new id and check result; invalid drafts are staged but not saved.")]
     public Task<string> CreateDefinition(
         string project,
-        [Description("Definition kind: class, item, npc, shop, tileset, dialogue or quest")] string kind,
+        [Description("Definition kind, such as class, item, npc, shop, tileset, dialogue, quest or cutscene")] string kind,
         [Description("JSON object of definition fields, for example {\"name\":\"item.sword.name\",\"icon\":\"...\",...}")] string definition,
         CancellationToken cancellationToken = default) => Run(async () =>
         await projects.WithProjectAsync(
@@ -390,7 +390,7 @@ public sealed class ContentTools(ContentSession projects)
     /// <param name="project">Optional project folder whose modules assemblies are inspected.</param>
     /// <param name="cancellationToken">Cancels waiting for the project lock or the tool call.</param>
     /// <returns>The field description.</returns>
-    [McpServerTool(Name = "describe_fields"), Description("Describe the JSON fields of a content type: class, item, npc, shop, tileset, dialogue, quest, map, rules, localization, or a reflected module definition name such as mygame.ore. Shows required markers, nested fields and enum values.")]
+    [McpServerTool(Name = "describe_fields"), Description("Describe the JSON fields of a content type: class, item, npc, shop, tileset, dialogue, quest, cutscene, map, rules, localization, or a reflected module definition name such as mygame.ore. Shows required markers, nested fields and enum values.")]
     public Task<string> DescribeFields(
         [Description("Content kind or module definition name")] string kind,
         [Description("Optional already-open project folder path to inspect modules/*.dll for module definitions")] string project = "",

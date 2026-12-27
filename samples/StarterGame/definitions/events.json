@@ -445,6 +445,21 @@
           ]
         }
       ]
+    },
+    {
+      "id": "e7e70000-0000-4000-8000-000000000030",
+      "name": "event.cyclops.name",
+      "pages": [
+        {
+          "trigger": "enter",
+          "commands": [
+            {
+              "do": "cutscene",
+              "cutscene": "c5ce0000-0000-4000-8000-000000000001"
+            }
+          ]
+        }
+      ]
     }
   ]
 }

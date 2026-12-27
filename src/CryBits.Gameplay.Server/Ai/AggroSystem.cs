@@ -1,4 +1,5 @@
 using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Cutscenes;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Maps;
 using CryBits.Contracts.Movement;
@@ -48,6 +49,7 @@ namespace CryBits.Gameplay.Server.Ai;
         typeof(ZoneTransfer),
         typeof(NpcMind),
         typeof(Spawn),
+        typeof(CutsceneWatch),
     ],
     Writes = [typeof(Aggro), typeof(NpcMind), typeof(VitalPools)],
     Cadence = 1)]
@@ -90,6 +92,14 @@ public sealed class AggroSystem : ISystem
 
             if (GivesUp(context, world, handle, position, definition, aggro))
             {
+                Clear(world, handle, aggro);
+                continue;
+            }
+
+            // Whoever watches a scene is left alone: who was after them goes home instead of waiting by them.
+            if (aggro.HasTarget && IsWatching(world, aggro.Target))
+            {
+                SendHome(context, world, handle);
                 Clear(world, handle, aggro);
                 continue;
             }
@@ -147,6 +157,7 @@ public sealed class AggroSystem : ISystem
                     || !world.Has<VitalPools>(candidate)
                     || world.Read<VitalPools>(candidate).IsDead
                     || NpcSight.Apart(world, handle, candidate)
+                    || IsWatching(world, candidate)
                     || HasPendingTransfer(world, candidate))
                 {
                     continue;
@@ -207,7 +218,6 @@ public sealed class AggroSystem : ISystem
         in Aggro aggro)
     {
         var tick = context.Tick.Tick.Value;
-        var ticksPerSecond = context.Tick.Rate.Hertz;
         if (!world.Has<NpcMind>(handle))
         {
             return false;
@@ -237,9 +247,23 @@ public sealed class AggroSystem : ISystem
             return false;
         }
 
+        SendHome(context, world, handle);
+        return true;
+    }
+
+    // It walks back healed and forgets everyone; nothing can harm it until it arrives.
+    private static void SendHome(in SystemContext context, World world, EntityHandle handle)
+    {
+        if (!world.Has<NpcMind>(handle))
+        {
+            return;
+        }
+
+        var mind = world.Read<NpcMind>(handle);
         using (var write = world.Write<NpcMind>(handle))
         {
-            write.Value = mind.GivingUp(returnBy: tick + ((long)ReturnSeconds * ticksPerSecond));
+            write.Value = mind.GivingUp(
+                returnBy: context.Tick.Tick.Value + ((long)ReturnSeconds * context.Tick.Rate.Hertz));
         }
 
         var vitals = world.Read<VitalPools>(handle);
@@ -247,9 +271,10 @@ public sealed class AggroSystem : ISystem
         {
             write.Value = vitals with { Hp = vitals.MaxHp, Mp = vitals.MaxMp };
         }
-
-        return true;
     }
+
+    private static bool IsWatching(World world, EntityHandle handle) =>
+        world.Has<CutsceneWatch>(handle) && world.Read<CutsceneWatch>(handle) is { IsWatching: true, Exposed: false };
 
     // Chebyshev distance to the rectangle spanned by two tiles.
     private static int FromRoute(TilePosition tile, TilePosition one, TilePosition other) => Math.Max(
@@ -305,6 +330,7 @@ public sealed class AggroSystem : ISystem
                 || !world.Has<VitalPools>(foe)
                 || world.Read<VitalPools>(foe).IsDead
                 || HasPendingTransfer(world, foe)
+                || IsWatching(world, foe)
                 || NpcSight.Apart(world, handle, foe)
                 || world.Read<Position>(foe).Map != position.Map
                 || ChebyshevDistance(position.Tile, world.Read<Position>(foe).Tile) > reach)

@@ -486,6 +486,7 @@ public sealed class DefinitionEditorTests
                 ContentType.Of<SpellDefinition>(),
                 ContentType.Of<LootTableDefinition>(),
                 ContentType.Of<VisualEffectDefinition>(),
+                ContentType.Of<CutsceneDefinition>(),
                 ContentType.Of<EventDefinition>(),
             ],
             module.Kinds);

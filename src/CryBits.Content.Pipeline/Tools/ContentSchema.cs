@@ -187,6 +187,14 @@ public static class ContentSchema
                         string.Join(", ", ContentVocabulary.BuiltIn.Names);
                 }
 
+                if (element == typeof(CutsceneStep))
+                {
+                    return "array of step objects with 'do' and kind fields: " + string.Join(
+                        "; ",
+                        ContentVocabulary.BuiltIn.Of<CutsceneStep>().Select(step =>
+                            FormattableString.Invariant($"{step.Name} {DescribeProperty(step.Type, depth + 1)}")));
+                }
+
                 return FormattableString.Invariant($"array of {DescribeProperty(element, depth + 1)}");
             }
 

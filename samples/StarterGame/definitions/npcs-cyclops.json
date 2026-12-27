@@ -11,10 +11,6 @@
           "do": "recover"
         },
         {
-          "when": "calm",
-          "do": "wander"
-        },
-        {
           "when": "healthBelow",
           "value": 66,
           "do": "say",

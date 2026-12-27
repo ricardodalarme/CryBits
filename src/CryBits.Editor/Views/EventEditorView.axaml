@@ -69,6 +69,8 @@
             <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command sound" IsVisible="{Binding HasSound}" ItemsSource="{Binding SoundChoices}" SelectedIndex="{Binding SoundIndex, Mode=TwoWay}" />
             <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Called event" IsVisible="{Binding HasCall}" ItemsSource="{Binding SharedChoices}" SelectedIndex="{Binding CallIndex, Mode=TwoWay}" />
             <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command shop" IsVisible="{Binding HasShop}" ItemsSource="{Binding ShopChoices}" SelectedIndex="{Binding ShopIndex, Mode=TwoWay}" />
+            <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Command cutscene" IsVisible="{Binding HasScene}" ItemsSource="{Binding SceneChoices}" SelectedIndex="{Binding SceneIndex, Mode=TwoWay}" />
+            <CheckBox Content="Every time, not once for each character" AutomationProperties.Name="Cutscene every time" IsVisible="{Binding HasScene}" IsChecked="{Binding SceneEveryTime, Mode=TwoWay}" />
             <Grid ColumnDefinitions="*,*" ColumnSpacing="6" IsVisible="{Binding HasWho}">
                 <ComboBox HorizontalAlignment="Stretch" AutomationProperties.Name="Who moves" ItemsSource="{Binding WhoChoices}" SelectedIndex="{Binding WhoIndex, Mode=TwoWay}" />
                 <ComboBox Grid.Column="1" HorizontalAlignment="Stretch" AutomationProperties.Name="Which way" ItemsSource="{Binding WayChoices}" SelectedIndex="{Binding WayIndex, Mode=TwoWay}" />

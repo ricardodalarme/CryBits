@@ -49,6 +49,7 @@ public sealed partial class EventEditorForm : ViewModelBase
     private ImmutableArray<AssetId> _tracks = [];
     private ImmutableArray<ContentId<EventDefinition>> _shared = [];
     private ImmutableArray<ContentId<ShopDefinition>> _shops = [];
+    private ImmutableArray<ContentId<CutsceneDefinition>> _scenes = [];
     private ImmutableArray<ContentId<NpcDefinition>> _npcs = [];
     private ImmutableArray<ContentId<VisualEffectDefinition>> _visuals = [];
 
@@ -75,7 +76,7 @@ public sealed partial class EventEditorForm : ViewModelBase
 
     /// <summary>The commands that can be added.</summary>
     public IReadOnlyList<string> CommandKinds { get; } =
-        ["Say", "Choices", "Effects", "If", "Open shop", "Walk", "Face", "Spawn NPC", "Remove NPC", "Hide NPC", "Show NPC", "Show effect", "Change look", "Set title", "Name colour", "Give quest", "Finish quest", "Wait", "Notice", "Sound", "Music", "Repeat", "Break", "Call", "End"];
+        ["Say", "Choices", "Effects", "If", "Open shop", "Cutscene", "Walk", "Face", "Spawn NPC", "Remove NPC", "Hide NPC", "Show NPC", "Show effect", "Change look", "Set title", "Name colour", "Give quest", "Finish quest", "Wait", "Notice", "Sound", "Music", "Repeat", "Break", "Call", "End"];
 
     /// <summary>What starts a page.</summary>
     public IReadOnlyList<string> Triggers { get; } = [
@@ -416,6 +417,42 @@ public sealed partial class EventEditorForm : ViewModelBase
         }
     }
 
+
+
+
+    /// <summary>The cutscenes a command can play.</summary>
+    public IReadOnlyList<string> SceneChoices { get; private set; } = [];
+
+    /// <summary>Whether the selected line plays a cutscene.</summary>
+    public bool HasScene => Line is { IsHeader: false, Command: CutsceneCommand };
+
+    /// <summary>The cutscene played.</summary>
+    public int SceneIndex
+    {
+        get => Line?.Command is CutsceneCommand scene ? _scenes.IndexOf(scene.Cutscene) : -1;
+        set
+        {
+            if (!_loading && HasScene && (uint)value < (uint)_scenes.Length && value != SceneIndex
+                && Line is { Command: CutsceneCommand played } line)
+            {
+                Replace(line.Block, line.Index, played with { Cutscene = _scenes[value] }, []);
+            }
+        }
+    }
+
+    /// <summary>Whether a character who has seen the cutscene sees it again.</summary>
+    public bool SceneEveryTime
+    {
+        get => Line?.Command is CutsceneCommand { EveryTime: true };
+        set
+        {
+            if (!_loading && Line is { Command: CutsceneCommand played } line && value != played.EveryTime)
+            {
+                Replace(line.Block, line.Index, played with { EveryTime = value }, []);
+            }
+        }
+    }
+
     /// <summary>Who a walk or face command can move: the player, or a kind of NPC.</summary>
     public IReadOnlyList<string> WhoChoices { get; private set; } = [ThePlayer];
 
@@ -698,6 +735,14 @@ public sealed partial class EventEditorForm : ViewModelBase
         _shops = [.. shops.Select(static shop => shop.Id)];
         ShopChoices = [.. shops.Select(static shop => shop.Name)];
 
+
+        var scenes = (draft?.Definitions.Get<CutsceneDefinition>().Items ?? [])
+            .Select(scene => (scene.Id, Name: Read(scene.Name)))
+            .OrderBy(static scene => scene.Name, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+        _scenes = [.. scenes.Select(static scene => scene.Id)];
+        SceneChoices = [.. scenes.Select(static scene => scene.Name)];
+
         var npcs = (draft?.Definitions.Npcs.Items ?? [])
             .Select(npc => (npc.Id, Name: Read(npc.Name)))
             .OrderBy(static npc => npc.Name, StringComparer.OrdinalIgnoreCase)
@@ -775,7 +820,8 @@ public sealed partial class EventEditorForm : ViewModelBase
                          nameof(LineIndex), nameof(HasText), nameof(Text), nameof(HasTicks), nameof(Ticks),
                          nameof(HasEffects), nameof(Effects), nameof(HasConditions), nameof(Conditions),
                          nameof(HasSound), nameof(SoundIndex), nameof(HasCall), nameof(CallIndex), nameof(CanAddChoice),
-                         nameof(HasShop), nameof(ShopIndex), nameof(HasWho), nameof(WayChoices), nameof(WhoIndex),
+                         nameof(HasShop), nameof(ShopIndex), nameof(HasScene), nameof(SceneIndex), nameof(SceneEveryTime),
+                         nameof(HasWho), nameof(WayChoices), nameof(WhoIndex),
                          nameof(WayIndex), nameof(HasTiles), nameof(Tiles),
                          nameof(HasMusic), nameof(MusicIndex), nameof(HasVisual), nameof(VisualIndex), nameof(PlaceIndex),
                          nameof(HasNpc), nameof(NpcIndex), nameof(HasCount), nameof(Count),
@@ -939,6 +985,7 @@ public sealed partial class EventEditorForm : ViewModelBase
             "Wait" => new WaitCommand(TickRate.DefaultHertz),
             "Notice" => new NoticeCommand(Write(default, "...", "notice", edits)),
             "Open shop" => new ShopCommand(_shops.IsEmpty ? default : _shops[0]),
+            "Cutscene" => new CutsceneCommand(_scenes.IsEmpty ? default : _scenes[0]),
             "Walk" => new WalkCommand(default, Direction.Down, 2),
             "Face" => new FaceCommand(default, Direction.None),
             "Spawn NPC" => new SpawnNpcCommand(FirstNpc, 1),
@@ -958,6 +1005,7 @@ public sealed partial class EventEditorForm : ViewModelBase
         };
         if (command is SoundCommand { Sound.IsEmpty: true } || (command is CallCommand && _shared.IsEmpty)
             || (command is ShopCommand && _shops.IsEmpty)
+            || (command is CutsceneCommand && _scenes.IsEmpty)
             || (command is VisualCommand && _visuals.IsEmpty)
             || (command is LookCommand && _looks.IsEmpty)
             || (command is QuestCommand && _quests.IsEmpty)
@@ -1126,6 +1174,7 @@ public sealed partial class EventEditorForm : ViewModelBase
             TitleCommand title => title.Title.IsEmpty ? "Take the title away" : $"Set title \"{Read(title.Title)}\"",
             NameColorCommand name => "Name colour " + (name.Color is { } tint ? NameColors.Format(tint) : "as usual"),
             QuestCommand quest => (quest.Finish ? "Finish quest " : "Give quest ") + QuestName(quest.Quest),
+            CutsceneCommand scene => "Cutscene " + (_scenes.IndexOf(scene.Cutscene) is var shown && shown >= 0 ? SceneChoices[shown] : "(missing)"),
             ShopCommand shop => "Open shop " + (_shops.IndexOf(shop.Shop) is var found && found >= 0 ? ShopChoices[found] : "(missing)"),
             WalkCommand walk => FormattableString.Invariant($"Walk {Cast(walk.Npc)} {walk.Tiles} tiles {walk.Direction}"),
             FaceCommand face => $"Turn {Cast(face.Npc)} " + (face.Direction == Direction.None ? "towards the other" : face.Direction.ToString()),

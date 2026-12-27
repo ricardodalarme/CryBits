@@ -137,6 +137,16 @@ public sealed class ContentToolSeamTests : IDisposable
     }
 
     [Fact]
+    public void Describing_a_cutscene_names_every_kind_of_step()
+    {
+        var text = ContentSchema.Describe("cutscene");
+
+        Assert.All(
+            ContentVocabulary.BuiltIn.Of<CutsceneStep>(),
+            step => Assert.Contains(step.Name + " {", text, StringComparison.Ordinal));
+    }
+
+    [Fact]
     public void Schema_describer_reflects_only_supplied_definition_assemblies()
     {
         var text = ContentSchema.Describe("TestWidget", [typeof(TestWidgetDefinition).Assembly]);

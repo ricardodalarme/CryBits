@@ -502,6 +502,28 @@ public sealed class DefinitionForm : ViewModelBase
         return Stage(spec, current, next, []);
     }
 
+    // The list control keeps the rows it handed over and builds its next change from them, so what a row
+    // carries unseen, such as the authored value with its text keys, has to be what was just written.
+    private static void Carry(DefinitionFieldSpec spec, object record, PropertyGridListValue rows)
+    {
+        var written = RecordAccess.ReadList(spec.Getter(record));
+        for (var column = 0; column < spec.ListColumns.Count; column++)
+        {
+            if (spec.ListColumns[column].Kind != DefinitionFieldKind.Carried)
+            {
+                continue;
+            }
+
+            for (var row = 0; row < rows.Rows.Count && row < written.Count; row++)
+            {
+                if (column < rows.Rows[row].Values.Length)
+                {
+                    rows.Rows[row].Values[column] = spec.ListColumns[column].Read(written[row]);
+                }
+            }
+        }
+    }
+
     private object ApplyList(
         DefinitionFieldSpec spec,
         object current,
@@ -541,7 +563,9 @@ public sealed class DefinitionForm : ViewModelBase
         }
 
         var next = spec.Setter(current, rows);
-        return Stage(spec, current, next, edits);
+        var staged = Stage(spec, current, next, edits);
+        Carry(spec, staged, source);
+        return staged;
     }
 
     private object Stage(
@@ -700,6 +724,7 @@ public sealed class DefinitionForm : ViewModelBase
                         Setter = static (record, _) => record,
                         ReferenceKind = column.ReferenceKind,
                         ReferenceType = column.ReferenceType,
+                        AssetKind = column.AssetKind,
                         OptionalReference = column.Optional,
                     }).ToArray();
                 var defaultValue = column.Optional
@@ -960,6 +985,7 @@ public sealed class DefinitionForm : ViewModelBase
                 Setter = static (record, _) => record,
                 ReferenceKind = column.ReferenceKind,
                 ReferenceType = column.ReferenceType,
+                AssetKind = column.AssetKind,
                 OptionalReference = column.Optional,
             }).ToArray();
 
@@ -988,7 +1014,7 @@ public sealed class DefinitionForm : ViewModelBase
             case DefinitionReferenceKind.Asset:
                 foreach (var asset in _draft.Assets.Items)
                 {
-                    if (asset.Id.IsEmpty)
+                    if (asset.Id.IsEmpty || (spec.AssetKind is { } only && asset.Kind != only))
                     {
                         continue;
                     }

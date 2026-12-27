@@ -86,6 +86,11 @@
       "Name": "Account",
       "ElementType": 0,
       "LinkType": 0
+    },
+    {
+      "Name": "Cutscene",
+      "ElementType": 0,
+      "LinkType": 0
     }
   ],
   "ComponentReferences": [

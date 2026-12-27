@@ -81,7 +81,7 @@ M5 to M10 are the milestones in the roadmap.
 | Ready-made objects | Door, chest, lever, sign: place and fill in | None | M6 |
 | Event editor | Sentences, search, problems at the line, run from here | Parts | M6 |
 | Event debugging | Why is this page not active | None | M9 |
-| Cutscenes | Camera, actors, skip by vote | None | M7 |
+| Cutscenes | Camera, actors, skip by vote | Parts | M7 |
 | Quests | Many kinds of goals, steps, choices, time limits, group quests | Parts | M6 |
 | Log and tracker | Marks above NPCs, arrows, chapters | Parts | M6 |
 | Repeatable quests | Daily, weekly, boards | Parts | M7 |

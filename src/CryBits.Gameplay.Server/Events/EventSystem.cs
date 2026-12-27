@@ -3,6 +3,8 @@ using CryBits.Contracts.Modules;
 using CryBits.Gameplay.Shared.Effects;
 using CryBits.Gameplay.Shared.Ai;
 using CryBits.Gameplay.Shared.Characters;
+using CryBits.Gameplay.Shared.Cutscenes;
+using CryBits.Gameplay.Server.Cutscenes;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Contracts.Common;
 using CryBits.Gameplay.Shared.Equipment;
@@ -74,10 +76,11 @@ namespace CryBits.Gameplay.Server.Events;
         typeof(Appearance),
         typeof(NameStyle),
         typeof(TextValues),
+        typeof(CutsceneWatch),
     ],
     Writes = [
         typeof(EventViews), typeof(Position), typeof(ShopSession), typeof(HiddenNpcs), typeof(QuestLog),
-        typeof(InventoryState), typeof(Appearance), typeof(NameStyle), typeof(TextValues),
+        typeof(InventoryState), typeof(Appearance), typeof(NameStyle), typeof(TextValues), typeof(CutsceneWatch),
     ],
     RunsAfter = ["rpg.map_area", "rpg.dialogue", "rpg.combat", "rpg.custom_vitals", "rpg.level_rewards"],
     RunsBefore = ["rpg.effects"],
@@ -1419,6 +1422,27 @@ public sealed partial class EventSystem : IDescribedSystem
                     Pause(context, actor, session, run, page.HoldsPlayer, views);
                     Save(key, run);
                     return;
+                case CutsceneCommand scene:
+                    if (session.SceneStep != run.Step)
+                    {
+                        session.SceneStep = run.Step;
+                        CutsceneStarter.TryStart(
+                            context.World, context.Content, context.Tick.Tick, actor, scene.Cutscene, _parties,
+                            _variables, once: !scene.EveryTime);
+                    }
+
+                    // The event goes on when the last one has seen or skipped it.
+                    if (CutsceneStarter.IsPlaying(context.World, key))
+                    {
+                        Pause(context, actor, session, run, hold: false, views);
+                        Save(key, run);
+                        session.Taken = 0;
+                        return;
+                    }
+
+                    session.SceneStep = -1;
+                    run = run with { Step = run.Step + 1 };
+                    break;
                 case ShopCommand shop:
                     OpenShop(context, actor, shop);
                     run = run with { Step = run.Step + 1 };
@@ -1981,6 +2005,7 @@ public sealed partial class EventSystem : IDescribedSystem
         _variables.SetText(VariableScope.Character, key.Value, EventRun.Key, string.Empty);
         session.Taken = 0;
         session.WaitStep = -1;
+        session.SceneStep = -1;
         session.Dirty = true;
     }
 
@@ -2024,6 +2049,7 @@ public sealed partial class EventSystem : IDescribedSystem
         public int Taken;
         public int WaitStep = -1;
         public int WalkStep = -1;
+        public int SceneStep = -1;
         public EntityHandle Walker;
         public long TakenSince = -1;
         public long HeldSince = -1;

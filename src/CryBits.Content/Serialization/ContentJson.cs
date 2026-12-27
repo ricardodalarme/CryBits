@@ -74,6 +74,10 @@ public static class ContentJson
         {
             Polymorphic(type, "do", vocabulary.Of<EventCommand>());
         }
+        else if (type.Type == typeof(CutsceneStep))
+        {
+            Polymorphic(type, "do", vocabulary.Of<CutsceneStep>());
+        }
 
         if (type.Kind == JsonTypeInfoKind.Object)
         {

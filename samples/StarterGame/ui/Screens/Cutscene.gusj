@@ -1,0 +1,358 @@
+{
+  "Name": "Cutscene",
+  "States": [
+    {
+      "Name": "Default",
+      "Variables": [
+        {
+          "Name": "Hint.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 12.0
+        },
+        {
+          "Name": "Hint.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -10.0
+        },
+        {
+          "Name": "Hint.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Hint.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Hint.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "Hint.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "Hint.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 420.0
+        },
+        {
+          "Name": "Hint.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Hint.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 24.0
+        },
+        {
+          "Name": "Hint.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Hint.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "Hint.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "cutscene.hint"
+        },
+        {
+          "Name": "Hint.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "cutscene.can_skip"
+        },
+        {
+          "Name": "Skip.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -12.0
+        },
+        {
+          "Name": "Skip.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -8.0
+        },
+        {
+          "Name": "Skip.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 4
+        },
+        {
+          "Name": "Skip.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "Skip.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "Skip.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "Skip.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 110.0
+        },
+        {
+          "Name": "Skip.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Skip.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 28.0
+        },
+        {
+          "Name": "Skip.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Skip.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "Skip.ActionName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "rpg.cutscene_skip"
+        },
+        {
+          "Name": "Skip.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "cutscene.skip"
+        },
+        {
+          "Name": "Skip.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "cutscene.can_skip"
+        },
+        {
+          "Name": "Speaker.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "Speaker.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -60.0
+        },
+        {
+          "Name": "Speaker.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 760.0
+        },
+        {
+          "Name": "Speaker.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 24.0
+        },
+        {
+          "Name": "Speaker.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "Speaker.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "Speaker.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "Speaker.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "Speaker.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Speaker.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Speaker.HorizontalAlignment",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "Speaker.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "Speaker.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "cutscene.speaker"
+        },
+        {
+          "Name": "Speaker.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "cutscene.talking"
+        },
+        {
+          "Name": "Line.X",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 0.0
+        },
+        {
+          "Name": "Line.Y",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": -38.0
+        },
+        {
+          "Name": "Line.Width",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 760.0
+        },
+        {
+          "Name": "Line.Height",
+          "Type": "float",
+          "SetsValue": true,
+          "ValueAsFloat": 24.0
+        },
+        {
+          "Name": "Line.XUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 6
+        },
+        {
+          "Name": "Line.XOrigin",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "Line.YUnits",
+          "Type": "PositionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 5
+        },
+        {
+          "Name": "Line.YOrigin",
+          "Type": "VerticalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 2
+        },
+        {
+          "Name": "Line.WidthUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Line.HeightUnits",
+          "Type": "DimensionUnitType",
+          "SetsValue": true,
+          "ValueAsInt": 0
+        },
+        {
+          "Name": "Line.HorizontalAlignment",
+          "Type": "HorizontalAlignment",
+          "SetsValue": true,
+          "ValueAsInt": 1
+        },
+        {
+          "Name": "Line.Text",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": ""
+        },
+        {
+          "Name": "Line.ValueName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "cutscene.line"
+        },
+        {
+          "Name": "Line.VisibleName",
+          "Type": "string",
+          "SetsValue": true,
+          "ValueAsString": "cutscene.talking"
+        }
+      ]
+    }
+  ],
+  "Instances": [
+    {
+      "Name": "Hint",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "Skip",
+      "BaseType": "Controls/ButtonStandard"
+    },
+    {
+      "Name": "Speaker",
+      "BaseType": "Controls/Label"
+    },
+    {
+      "Name": "Line",
+      "BaseType": "Controls/Label"
+    }
+  ]
+}

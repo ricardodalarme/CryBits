@@ -59,7 +59,7 @@ public sealed partial class ContentVocabulary
         _byType.TryGetValue(type, out name!);
 
     /// <summary>The names and records of one kind, in ordinal name order.</summary>
-    /// <typeparam name="TKind"><see cref="Effect"/>, <see cref="Condition"/> or <see cref="EventCommand"/>.</typeparam>
+    /// <typeparam name="TKind"><see cref="Effect"/>, <see cref="Condition"/>, <see cref="EventCommand"/> or <see cref="CutsceneStep"/>.</typeparam>
     public IEnumerable<(string Name, Type Type)> Of<TKind>() =>
         _byName.Where(entry => entry.Key.Kind == typeof(TKind))
             .Select(entry => (entry.Key.Name, entry.Value))
@@ -102,16 +102,17 @@ public sealed partial class ContentVocabulary
         var kind = type.IsAssignableTo(typeof(Effect)) ? typeof(Effect)
             : type.IsAssignableTo(typeof(Condition)) ? typeof(Condition)
             : type.IsAssignableTo(typeof(EventCommand)) ? typeof(EventCommand)
+            : type.IsAssignableTo(typeof(CutsceneStep)) ? typeof(CutsceneStep)
             : null;
         if (kind is null || type.IsAbstract || !type.IsClass)
         {
             throw new ArgumentException(
-                $"The type {type.Name} must be a concrete record derived from Effect, Condition or EventCommand.",
+                $"The type {type.Name} must be a concrete record derived from Effect, Condition, EventCommand or CutsceneStep.",
                 nameof(type));
         }
 
         var word = Word(kind);
-        if (!(kind == typeof(EventCommand) ? CamelPattern() : NamePattern()).IsMatch(name))
+        if (!(kind == typeof(EventCommand) || kind == typeof(CutsceneStep) ? CamelPattern() : NamePattern()).IsMatch(name))
         {
             throw new ArgumentException(
                 $"The {word} type name '{name}' must be identifiers separated by dots, such as 'damage' or 'mygame.knockback'.",
@@ -141,7 +142,8 @@ public sealed partial class ContentVocabulary
     }
 
     private static string Word(Type kind) =>
-        kind == typeof(Effect) ? "effect" : kind == typeof(Condition) ? "condition" : "event command";
+        kind == typeof(Effect) ? "effect" : kind == typeof(Condition) ? "condition"
+            : kind == typeof(EventCommand) ? "event command" : "cutscene step";
 
     private static ContentVocabulary CreateBuiltIn() =>
         CreateEmpty()
@@ -204,7 +206,24 @@ public sealed partial class ContentVocabulary
             .Register<TitleCommand>("title")
             .Register<NameColorCommand>("nameColor")
             .Register<QuestCommand>("quest")
-            .Register<VisualCommand>("visual");
+            .Register<VisualCommand>("visual")
+            .Register<CutsceneCommand>("cutscene")
+            .Register<CameraStep>("camera")
+            .Register<FadeStep>("fade")
+            .Register<BarsStep>("bars")
+            .Register<TitleStep>("title")
+            .Register<ZoomStep>("zoom")
+            .Register<ShakeStep>("shake")
+            .Register<AppearStep>("appear")
+            .Register<LeaveStep>("leave")
+            .Register<ActorWalkStep>("walk")
+            .Register<TurnStep>("turn")
+            .Register<AnimateStep>("animate")
+            .Register<EmoteStep>("emote")
+            .Register<PictureStep>("picture")
+            .Register<MusicStep>("music")
+            .Register<SoundStep>("sound")
+            .Register<DialogueStep>("dialogue");
 
     [GeneratedRegex(@"^[a-z0-9_]+(\.[a-z0-9_]+)*$")]
     private static partial Regex NamePattern();

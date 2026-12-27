@@ -39,6 +39,12 @@ public sealed record SceneBuildRequest
     /// <summary>The replica to draw entities from, or <see langword="null"/> for map-only frames.</summary>
     public ReplicaWorld? Replica { get; init; }
 
+    /// <summary>Characters drawn beside the replicated ones, such as the actors of a cutscene.</summary>
+    public IReadOnlyList<ReplicaEntity>? Puppets { get; init; }
+
+    /// <summary>Which replicated entities are not drawn now, or <see langword="null"/> for none.</summary>
+    public Func<ReplicaEntity, bool>? Hidden { get; init; }
+
     /// <summary>
     /// The shared animation clock tick used for character and animated tile frames. Hosts advance it
     /// from the same simulation timeline they use for interpolation and input.

@@ -88,7 +88,7 @@ public sealed class DialogueQuestFolderTests : IDisposable
                 Weathers = snapshot.Definitions.Weathers,
                 LootTables = snapshot.Definitions.LootTables,
                 VisualEffects = snapshot.Definitions.VisualEffects,
-            });
+            }.With(snapshot.Definitions.Get<CutsceneDefinition>()));
 
         var written = folder.Save(draft);
 
@@ -162,7 +162,7 @@ public sealed class DialogueQuestFolderTests : IDisposable
                 Weathers = savedFolder.Snapshot.Definitions.Weathers,
                 LootTables = savedFolder.Snapshot.Definitions.LootTables,
                 VisualEffects = savedFolder.Snapshot.Definitions.VisualEffects,
-            });
+            }.With(savedFolder.Snapshot.Definitions.Get<CutsceneDefinition>()));
 
         var rewritten = savedFolder.Save(updated);
 

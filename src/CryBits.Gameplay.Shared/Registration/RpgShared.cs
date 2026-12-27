@@ -64,11 +64,13 @@ public sealed class RpgShared : IGameModule
         game.AddComponent<TextValues>();
         game.AddComponent<Spellbook>();
         game.AddComponent<Casting>();
+        game.AddComponent<Cutscenes.CutsceneWatch>();
         game.AddCommand<SetMapNote>();
         game.Add<Spells.SpellsModule>();
         game.Add<Chat.ChatModule>();
         game.Add<Combat.CombatModule>();
         game.Add<CryBits.Contracts.Common.CommonModule>();
+        game.Add<Cutscenes.CutscenesModule>();
         game.Add<Death.DeathModule>();
         game.Add<Dialogues.DialoguesModule>();
         game.Add<Effects.EffectsModule>();

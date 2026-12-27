@@ -281,6 +281,9 @@
             <Panel Grid.Column="2" Width="380" IsVisible="{Binding IsEffectKind}">
                 <views:EffectPreviewView DataContext="{Binding EffectPreview}" />
             </Panel>
+            <Panel Grid.Column="2" Width="420" IsVisible="{Binding IsCutsceneKind}">
+                <views:CutscenePreviewView DataContext="{Binding CutscenePreview}" />
+            </Panel>
         </Grid>
     </Grid>
 </UserControl>

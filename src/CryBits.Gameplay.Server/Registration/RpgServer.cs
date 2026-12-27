@@ -246,6 +246,7 @@ public sealed class RpgServer : IServerModule
                     Optional<IGameDay>(services),
                     Optional<ZoneCopy>(services),
                     s.Registry<EventCommandRegistrations>().Handlers)),
+            static s => s.AddSystem(services => new Cutscenes.CutsceneSystem(Optional<VariableStore>(services))),
             static s => s.AddSystem(
                 services => new EventTriggerSystem(Optional<VariableStore>(services))),
             static s => s.AddSystem(

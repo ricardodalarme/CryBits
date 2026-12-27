@@ -63,6 +63,7 @@ public sealed class BuiltInWindows : IClientModule
             events.KeyOf(spell.Target),
             spell.SpellId.Value,
             spell.Kind)))
+        .AddWindow("rpg.cutscene", context => new Cutscene.CutsceneWindow(context))
         .AddWindow("rpg.menus", context => new MenusWindow(context))
         .AddWindow("rpg.combat_log", context => new CombatLogWindow(context))
         .AddWindow("rpg.statuses", context => new StatusesWindow(context))

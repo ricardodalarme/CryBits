@@ -1,3 +1,4 @@
+using CryBits.Gameplay.Shared.Cutscenes;
 using CryBits.Gameplay.Shared.Chat;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Dialogues;
@@ -364,6 +365,10 @@ public sealed class ClientCommands : ICommandSink
     /// <summary>Reads on from, or answers, what a map event shows.</summary>
     public Task<ClientCommandResult> AnswerEventAsync(int step, int choice, CancellationToken cancellationToken = default) =>
         SendModuleCommandAsync(new AnswerEvent(step, choice), cancellationToken);
+
+    /// <summary>Stops watching the cutscene.</summary>
+    public Task<ClientCommandResult> SkipCutsceneAsync(CancellationToken cancellationToken = default) =>
+        SendModuleCommandAsync(new SkipCutscene(), cancellationToken);
 
     /// <summary>Moves, merges, swaps, or splits inventory stacks.</summary>
     public Task<ClientCommandResult> MoveItemAsync(int from, int to, int amount, CancellationToken cancellationToken = default) =>
