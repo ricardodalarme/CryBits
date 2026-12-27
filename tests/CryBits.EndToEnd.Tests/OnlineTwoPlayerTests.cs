@@ -984,15 +984,20 @@ public sealed partial class OnlineTwoPlayerTests
     {
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(ct);
         deadline.CancelAfter(TimeSpan.FromSeconds(30));
-        WorldPosition door = new TilePosition(39, 14).ToWorldCenter();
+        WorldPosition approach = new TilePosition(37, 14).ToWorldCenter();
         while (client.Runtime.Synchronizer.World.CurrentMap == village)
         {
             // Line up with the doorway first, then walk through it.
-            WorldPosition from = Self(client).Position.World;
-            var lined = Math.Abs(from.Y - door.Y) < 200;
-            await StepAsync(client, lined ? door with { X = door.X + 1024 } : door with { X = Math.Min(from.X, 37 * 1024) }, deadline.Token);
-            await Task.Delay(33, deadline.Token);
-            client.Pump();
+            if (Self(client).Position.Tile.Y == 14)
+            {
+                await client.Commands.SendMoveAsync(Heading.Right, run: true, deadline.Token);
+                await Task.Delay(33, deadline.Token);
+                client.Pump();
+            }
+            else
+            {
+                await ApproachAsync(client, approach, at => at.ToTile().Y == 14, deadline.Token);
+            }
         }
     }
 
@@ -1460,13 +1465,18 @@ public sealed partial class OnlineTwoPlayerTests
             }
 
             WorldPosition from = self.Position.World;
-            if (Math.Abs(from.Y - approach.Y) < 200)
+            if (from.ToTile().Y == door.Y)
             {
                 await client.Commands.SendMoveAsync(Heading.FromVector(east ? 1 : -1, 0), run: true, ct);
             }
-            else
+            else if (from.DistanceSquared(approach) > 3072L * 3072L)
             {
                 await StepTowardAsync(client, content, approach, ct);
+            }
+            else
+            {
+                // Close by, a held heading would carry the character past the row of the door and back again.
+                await ApproachAsync(client, approach, at => at.ToTile().Y == door.Y, ct);
             }
 
             await Task.Delay(33, ct);
