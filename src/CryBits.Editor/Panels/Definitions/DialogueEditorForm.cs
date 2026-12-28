@@ -71,12 +71,10 @@ public sealed class DialogueEditorForm : ViewModelBase
     public IReadOnlyList<ReferenceChoice> QuestChoices { get; private set; } = [];
 
     /// <summary>The quest states offered by a condition.</summary>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public IReadOnlyList<QuestState> QuestStates => States;
 
     /// <summary>The form warnings and errors.</summary>
     public ImmutableArray<DefinitionFormIssue> Issues { get; private set; } = [];
-#pragma warning restore CA1822
 
     /// <summary>Whether the form is staging its own edit.</summary>
     public bool IsApplying { get; private set; }

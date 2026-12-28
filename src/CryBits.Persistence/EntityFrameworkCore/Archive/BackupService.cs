@@ -218,7 +218,6 @@ public sealed class BackupService
     /// <param name="password">The password, or <see langword="null"/> when the package is not protected.</param>
     /// <param name="cancellationToken">Cancels the work.</param>
     /// <returns>The verification summary, or the reason the backup is unusable.</returns>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public async Task<Result<BackupVerification>> VerifyAsync(
         string backupPath,
         string? password = null,
@@ -237,14 +236,12 @@ public sealed class BackupService
             ? Result<BackupVerification>.Fail(loaded.Error)
             : Result<BackupVerification>.Ok(loaded.Value.Verification);
     }
-#pragma warning restore CA1822
 
     /// <summary>Reads the manifest of a backup without checking every file checksum.</summary>
     /// <param name="backupPath">The backup file.</param>
     /// <param name="password">The password, or <see langword="null"/> when the package is not protected.</param>
     /// <param name="cancellationToken">Cancels the read.</param>
     /// <returns>The manifest, or a stable failure.</returns>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public async Task<Result<BackupManifest>> ReadManifestAsync(
         string backupPath,
         string? password = null,
@@ -277,7 +274,6 @@ public sealed class BackupService
             );
         }
     }
-#pragma warning restore CA1822
 
     /// <summary>Reports whether a database has a CryBits schema with at least one account or character.</summary>
     /// <param name="connectionString">The database connection string.</param>
@@ -344,7 +340,6 @@ public sealed class BackupService
     /// <param name="request">The backup and target folder.</param>
     /// <param name="cancellationToken">Cancels the work.</param>
     /// <returns>What was restored, or a stable failure.</returns>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public async Task<Result<RestoreToFolderResult>> RestoreToFolderAsync(
         RestoreToFolderRequest request,
         CancellationToken cancellationToken = default
@@ -430,7 +425,6 @@ public sealed class BackupService
             TryDeleteDirectory(staging);
         }
     }
-#pragma warning restore CA1822
 
     /// <summary>Describes or applies a restore over a live database.</summary>
     /// <param name="request">The backup, target, and whether the restore is confirmed.</param>
@@ -620,7 +614,6 @@ public sealed class BackupService
     /// <param name="request">The backup, character, target database, and whether to apply.</param>
     /// <param name="cancellationToken">Cancels the work.</param>
     /// <returns>The comparison, warning, and whether the row was replaced.</returns>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public async Task<Result<CharacterRestoreResult>> RestoreCharacterAsync(
         CharacterRestoreRequest request,
         CancellationToken cancellationToken = default
@@ -800,7 +793,6 @@ public sealed class BackupService
             TryDeleteDirectory(staging);
         }
     }
-#pragma warning restore CA1822
 
     /// <summary>Lists the backup files in a folder, newest first.</summary>
     /// <param name="folder">The folder to scan.</param>

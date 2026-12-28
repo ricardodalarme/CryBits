@@ -110,12 +110,12 @@ internal sealed class TeleportCommand : AdminCommandHandler
 
         foreach (var actor in _sessions.Sessions)
         {
-            if (!_players.MatchesPlayer(actor, target, accountId))
+            if (!AdminPlayers.MatchesPlayer(actor, target, accountId))
             {
                 continue;
             }
 
-            var scoped = _players.CheckMapScope(command, _players.MapOf(actor));
+            var scoped = _players.CheckMapScope(command, AdminPlayers.MapOf(actor));
             if (scoped.IsFailure)
             {
                 return Result<AdminResult>.Fail(scoped.Error);
@@ -133,7 +133,7 @@ internal sealed class TeleportCommand : AdminCommandHandler
         foreach (var actor in _sessions.Sessions)
         {
             if (
-                !_players.MatchesPlayer(actor, target, accountId)
+                !AdminPlayers.MatchesPlayer(actor, target, accountId)
                 || actor.CharacterId == Guid.Empty
                 || actor.AccountId == Guid.Empty
                 || actor.State != SessionState.Active

@@ -99,13 +99,11 @@ public sealed class SnapshotProjection
     /// <param name="handle">The entity handle.</param>
     /// <param name="kind">The wire kind when the entity is classified.</param>
     /// <returns><see langword="true"/> when the entity has a replication kind.</returns>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public bool TryClassify(ZoneState zone, EntityHandle handle, out EntityKind kind)
     {
         ArgumentNullException.ThrowIfNull(zone);
         return TryClassify(zone.World, handle, out kind);
     }
-#pragma warning restore CA1822
 
     /// <summary>Classifies an entity by the marker component it owns.</summary>
     /// <param name="world">The world that owns the entity.</param>

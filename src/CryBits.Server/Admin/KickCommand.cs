@@ -42,7 +42,7 @@ internal sealed class KickCommand : AdminCommandHandler
                 continue;
             }
 
-            var scoped = _players.CheckMapScope(command, _players.MapOf(actor));
+            var scoped = _players.CheckMapScope(command, AdminPlayers.MapOf(actor));
             if (scoped.IsFailure)
             {
                 return Result<AdminResult>.Fail(scoped.Error);
@@ -93,7 +93,7 @@ internal sealed class KickCommand : AdminCommandHandler
         );
     }
 
-    private bool MatchesKick(SessionActor actor, string target, Guid? accountId) =>
-        _players.MatchesPlayer(actor, target, accountId)
+    private static bool MatchesKick(SessionActor actor, string target, Guid? accountId) =>
+        AdminPlayers.MatchesPlayer(actor, target, accountId)
         || string.Equals(actor.Id.Value.ToString("D"), target, StringComparison.OrdinalIgnoreCase);
 }

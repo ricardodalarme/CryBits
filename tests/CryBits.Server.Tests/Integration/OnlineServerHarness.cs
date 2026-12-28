@@ -534,11 +534,9 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
 
     public bool StartManager { get; }
 
-#pragma warning disable CA1822 // Public API keeps its instance signature.
-    public string Username => "alice";
+    public static string Username => "alice";
 
-#pragma warning disable CA1822 // Public API keeps its instance signature.
-    public string Password => "secret";
+    public static string Password => "secret";
 
     public static readonly Guid FirstLookId = Guid.Parse("c1000000-0000-4000-8000-000000000001");
     public static readonly Guid SecondLookId = Guid.Parse("c1000000-0000-4000-8000-000000000002");
@@ -649,8 +647,6 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             basic.Localization
         );
     }
-#pragma warning restore CA1822
-#pragma warning restore CA1822
 
     public sealed record OnlineClient(SessionActor Actor, FakeSessionChannel Channel);
 
@@ -878,8 +874,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
 #pragma warning restore IDE0060
 
 #pragma warning disable IDE0060 // The harness sends synchronously; the token keeps call sites production-shaped.
-#pragma warning disable CA1822 // Public API keeps its instance signature.
-    public async Task SendRawAsync(
+    public static async Task SendRawAsync(
         FakeSessionChannel channel,
         ChannelKind kind,
         byte[] payload,
@@ -889,7 +884,6 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         channel.Push(kind, payload);
         await Task.CompletedTask;
     }
-#pragma warning restore CA1822
 #pragma warning restore IDE0060
 
 #pragma warning disable IDE0060 // The harness sends synchronously; the token keeps call sites production-shaped.
@@ -941,8 +935,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
     }
 #pragma warning restore IDE0060
 
-#pragma warning disable CA1822 // Public API keeps its instance signature.
-    public byte[] Frame(ushort messageId, object payload, MessageChannel channel, uint sequence)
+    public static byte[] Frame(ushort messageId, object payload, MessageChannel channel, uint sequence)
     {
         var bodyWriter = new ArrayBufferWriter<byte>();
         Assert.True(MessageRegistry.TryWrite(messageId, payload, bodyWriter));
@@ -954,7 +947,6 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         );
         return framed.WrittenMemory.ToArray();
     }
-#pragma warning restore CA1822
 
     public static byte[] RawFrame(ushort messageId, MessageChannel channel, uint sequence, ReadOnlySpan<byte> payload)
     {
@@ -970,8 +962,7 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         return raw;
     }
 
-#pragma warning disable CA1822 // Public API keeps its instance signature.
-    public IReadOnlyList<ushort> SentControlMessageIds(FakeSessionChannel channel)
+    public static IReadOnlyList<ushort> SentControlMessageIds(FakeSessionChannel channel)
     {
         var ids = new List<ushort>();
         lock (channel.Sent)
@@ -993,7 +984,6 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
 
         return ids;
     }
-#pragma warning restore CA1822
 
     public IReadOnlyList<ushort> SentControlMessageIds()
     {

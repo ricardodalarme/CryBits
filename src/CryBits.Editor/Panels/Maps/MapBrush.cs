@@ -113,7 +113,6 @@ public sealed class MapBrush : ViewModelBase
     [TileFlags.None, TileFlags.FlipX, TileFlags.FlipY, TileFlags.Rotate90, TileFlags.Autotile, TileFlags.Animated];
 
     /// <summary>The paint flag choices exposed to the view.</summary>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public IReadOnlyList<TileFlags> FlagOptions => FlagChoices;
 
     /// <summary>The selected paint flag index.</summary>
@@ -122,7 +121,6 @@ public sealed class MapBrush : ViewModelBase
         get => Math.Max(0, MapText.IndexOfChoice(FlagChoices, Flags));
         set => Flags = FlagChoices[Math.Clamp(value, 0, FlagChoices.Count - 1)];
     }
-#pragma warning restore CA1822
 
     /// <summary>A readable active palette summary.</summary>
     public string Summary =>

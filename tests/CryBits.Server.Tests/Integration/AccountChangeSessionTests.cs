@@ -74,7 +74,12 @@ public sealed class AccountChangeSessionTests
         await using var harness = new OnlineServerHarness();
         var client = await harness.ConnectClientAsync(ct);
         var changed = await CreateRecovery(harness)
-            .ChangePasswordAsync(harness.Account.Id, harness.Password, "new-password", cancellationToken: ct);
+            .ChangePasswordAsync(
+                harness.Account.Id,
+                OnlineServerHarness.Password,
+                "new-password",
+                cancellationToken: ct
+            );
         Assert.True(changed.IsSuccess, changed.IsFailure ? changed.Error.Message : null);
 
         var auth = await harness.SignInAsync(client.Channel, ct);
@@ -104,7 +109,7 @@ public sealed class AccountChangeSessionTests
             done = (
                 await recovery.ChangePasswordAsync(
                     harness.Account.Id,
-                    harness.Password,
+                    OnlineServerHarness.Password,
                     "new-password",
                     cancellationToken: ct
                 )
@@ -112,10 +117,10 @@ public sealed class AccountChangeSessionTests
         }
         else if (change == "reset")
         {
-            var issued = await recovery.IssueAdminResetTokenAsync(harness.Username, ct);
+            var issued = await recovery.IssueAdminResetTokenAsync(OnlineServerHarness.Username, ct);
             done = (
                 await recovery.ResetPasswordAsync(
-                    harness.Username,
+                    OnlineServerHarness.Username,
                     issued.Value.ResetToken,
                     "new-password",
                     cancellationToken: ct
@@ -125,7 +130,11 @@ public sealed class AccountChangeSessionTests
         else
         {
             done = (
-                await recovery.DeleteAccountAsync(harness.Account.Id, harness.Password, cancellationToken: ct)
+                await recovery.DeleteAccountAsync(
+                    harness.Account.Id,
+                    OnlineServerHarness.Password,
+                    cancellationToken: ct
+                )
             ).IsSuccess;
         }
 

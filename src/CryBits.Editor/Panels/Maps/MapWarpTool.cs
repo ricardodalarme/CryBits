@@ -162,7 +162,6 @@ public sealed class MapWarpTool : ViewModelBase
     }
 
     /// <summary>The facing choices the picker shows.</summary>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public IReadOnlyList<Direction> DirectionOptions => MapText.Directions;
 
     /// <summary>Raises the values that depend on the maps of the draft.</summary>
@@ -171,5 +170,4 @@ public sealed class MapWarpTool : ViewModelBase
         OnPropertyChanged(nameof(Summary));
         OnPropertyChanged(nameof(TargetMapIndex));
     }
-#pragma warning restore CA1822
 }

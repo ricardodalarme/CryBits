@@ -208,7 +208,11 @@ public sealed class StaffRoleAssignmentWireTests
         var admin = CreateAdmin(harness);
 
         var rights = await admin.ExecuteAsync(
-            AccountCommand("assign-role", [harness.Username, StrongId.Value.ToString("D")], harness.Account.Id),
+            AccountCommand(
+                "assign-role",
+                [OnlineServerHarness.Username, StrongId.Value.ToString("D")],
+                harness.Account.Id
+            ),
             ct
         );
         Assert.True(rights.IsFailure);

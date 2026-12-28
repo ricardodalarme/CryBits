@@ -66,7 +66,6 @@ public readonly record struct TickRate
     /// <param name="count">The number of ticks to add. May be negative.</param>
     /// <returns>The advanced tick.</returns>
     /// <exception cref="OverflowException">The result is outside the <see cref="long"/> range.</exception>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public Tick Add(Tick tick, long count) => new(checked(tick.Value + count));
 
     /// <summary>Converts a duration to a whole number of ticks, rounding down.</summary>
@@ -87,7 +86,6 @@ public readonly record struct TickRate
         var remainder = duration.Ticks % TimeSpan.TicksPerSecond;
         return (seconds * Hertz) + (remainder * Hertz / TimeSpan.TicksPerSecond);
     }
-#pragma warning restore CA1822
 
     /// <inheritdoc />
     /// <remarks>The text is formatted with the invariant culture.</remarks>

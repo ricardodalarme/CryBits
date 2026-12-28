@@ -129,7 +129,6 @@ public sealed class ZoneInterest
     /// <exception cref="ArgumentException"><paramref name="destination"/> is too small.</exception>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="radiusChunks"/> is negative.</exception>
     /// <exception cref="OverflowException">The square does not fit in <see cref="int"/>.</exception>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public int ComputeVisibleChunks(in Position position, int radiusChunks, Span<ChunkCoord> destination) =>
         InterestChunks.Fill(ChunkCoord.FromTile(position.Tile), radiusChunks, destination);
 
@@ -140,7 +139,6 @@ public sealed class ZoneInterest
     /// <param name="destination">The buffer that receives the ring, ascending on Y then X.</param>
     /// <returns>The number of chunks written; zero when the extension is zero.</returns>
     /// <exception cref="ArgumentException"><paramref name="destination"/> is too small.</exception>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public int ComputePartyChunks(
         in Position position,
         int radiusChunks,
@@ -188,8 +186,6 @@ public sealed class ZoneInterest
         SortAscending(results);
         return results.Count;
     }
-#pragma warning restore CA1822
-#pragma warning restore CA1822
 
     private static void SortAscending(ICollection<EntityHandle> results)
     {

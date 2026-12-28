@@ -23,8 +23,7 @@ public sealed class PlayOrchestrationTests
             var maps = opened.Snapshot.Maps.All.ToArray();
             var target = maps.First(map => map.Definition.Id != classStart);
             var openMap = target.Definition.Id;
-            var runner = new FakePlayProcessRunner();
-            runner.OnStart = runner.ActLikeTheRealPrograms;
+            var runner = new FakePlayProcessRunner { OnStart = FakePlayProcessRunner.ActLikeTheRealPrograms };
             using var service = new EditorPlayService(Options(), runner, new EditorPlayGameBuilder());
             var saved = false;
 
@@ -126,8 +125,7 @@ public sealed class PlayOrchestrationTests
     [Fact]
     public async Task Stop_kills_all_started_processes_and_removes_the_session_folder()
     {
-        var runner = new FakePlayProcessRunner();
-        runner.OnStart = runner.ActLikeTheRealPrograms;
+        var runner = new FakePlayProcessRunner { OnStart = FakePlayProcessRunner.ActLikeTheRealPrograms };
         var builder = new FakePlayGameBuilder();
         using var service = new EditorPlayService(Options(), runner, builder);
         Assert.True((await StartAsync(service)).Success);
@@ -151,8 +149,7 @@ public sealed class PlayOrchestrationTests
     [Fact]
     public async Task Dispose_kills_all_started_processes()
     {
-        var runner = new FakePlayProcessRunner();
-        runner.OnStart = runner.ActLikeTheRealPrograms;
+        var runner = new FakePlayProcessRunner { OnStart = FakePlayProcessRunner.ActLikeTheRealPrograms };
         var service = new EditorPlayService(Options(), runner, new FakePlayGameBuilder());
         Assert.True((await StartAsync(service)).Success);
 
@@ -170,8 +167,7 @@ public sealed class PlayOrchestrationTests
     [Fact]
     public async Task Server_crash_stops_the_client_and_reports_the_problem()
     {
-        var runner = new FakePlayProcessRunner();
-        runner.OnStart = runner.ActLikeTheRealPrograms;
+        var runner = new FakePlayProcessRunner { OnStart = FakePlayProcessRunner.ActLikeTheRealPrograms };
         var builder = new FakePlayGameBuilder();
         using var service = new EditorPlayService(Options(), runner, builder);
         Assert.True((await StartAsync(service)).Success);
@@ -195,8 +191,7 @@ public sealed class PlayOrchestrationTests
     [Fact]
     public async Task Client_window_close_stops_the_server()
     {
-        var runner = new FakePlayProcessRunner();
-        runner.OnStart = runner.ActLikeTheRealPrograms;
+        var runner = new FakePlayProcessRunner { OnStart = FakePlayProcessRunner.ActLikeTheRealPrograms };
         using var service = new EditorPlayService(Options(), runner, new FakePlayGameBuilder());
         Assert.True((await StartAsync(service)).Success);
         var server = runner.Find("--listen");

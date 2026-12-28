@@ -48,7 +48,6 @@ public sealed class ContentBuildService
     /// <param name="assetRoot">The directory source asset paths resolve against.</param>
     /// <param name="revision">The revision to validate under, or empty to allocate a temporary one.</param>
     /// <returns>The outcome.</returns>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public ContentBuildOutcome Validate(string authoringRoot, string assetRoot, ContentRevision revision)
     {
         var effective = revision.IsEmpty ? ContentRevision.New() : revision;
@@ -86,7 +85,6 @@ public sealed class ContentBuildService
             result.Diagnostics
         );
     }
-#pragma warning restore CA1822
 
     /// <summary>Builds a deterministic bundle to a file.</summary>
     /// <param name="authoringRoot">The authoring root.</param>
@@ -100,7 +98,6 @@ public sealed class ContentBuildService
     /// The module assemblies run with full trust while the game is built.
     /// </param>
     /// <returns>The outcome.</returns>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public ContentBuildOutcome Build(
         string authoringRoot,
         string assetRoot,
@@ -246,7 +243,6 @@ public sealed class ContentBuildService
             [.. result.Diagnostics, .. trust]
         );
     }
-#pragma warning restore CA1822
 
     private static ContentBuildOutcome Failed(ContentRevision revision, Diagnostic diagnostic) =>
         new(false, 1, revision, ContentHash.Empty, null, [diagnostic]);

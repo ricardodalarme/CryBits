@@ -335,7 +335,6 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
     /// <param name="diagnostic">The diagnostic to resolve.</param>
     /// <param name="path">The resolved document path.</param>
     /// <returns><see langword="true"/> when the source names a localization entry.</returns>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public bool TryResolveDiagnostic(Diagnostic diagnostic, out DocumentPath path)
     {
         var source = diagnostic.Source;
@@ -362,7 +361,6 @@ public sealed class LocalizationEditorViewModel : EditorModuleViewModel, IDispos
         path = default;
         return false;
     }
-#pragma warning restore CA1822
 
     /// <summary>Opens or selects the locale table typed in <see cref="NewLocaleCode"/>.</summary>
     public void AddLocale()

@@ -107,7 +107,7 @@ public sealed class StaffRolesTests
         var admin = CreateAdmin(harness);
 
         var assigned = await admin.ExecuteAsync(
-            new AdminCommand("assign-role", [harness.Username, HelperId.Value.ToString("D")]),
+            new AdminCommand("assign-role", [OnlineServerHarness.Username, HelperId.Value.ToString("D")]),
             ct
         );
         Assert.True(assigned.IsSuccess, assigned.IsFailure ? assigned.Error.Message : null);
@@ -123,7 +123,7 @@ public sealed class StaffRolesTests
         Assert.True(refused.IsFailure);
         Assert.Contains("ban", refused.Error.Message, StringComparison.OrdinalIgnoreCase);
 
-        var revoked = await admin.ExecuteAsync(new AdminCommand("revoke-role", [harness.Username]), ct);
+        var revoked = await admin.ExecuteAsync(new AdminCommand("revoke-role", [OnlineServerHarness.Username]), ct);
         Assert.True(revoked.IsSuccess, revoked.IsFailure ? revoked.Error.Message : null);
         Assert.Empty(((FakeStaffRoleRepository)harness.StoreFactory.StaffRoles).Assignments);
 
@@ -132,7 +132,7 @@ public sealed class StaffRolesTests
         Assert.Equal(AdminErrors.Unauthorized, afterRevoke.Error.Code);
         Assert.Contains("see reports", afterRevoke.Error.Message, StringComparison.OrdinalIgnoreCase);
 
-        var missing = await admin.ExecuteAsync(new AdminCommand("revoke-role", [harness.Username]), ct);
+        var missing = await admin.ExecuteAsync(new AdminCommand("revoke-role", [OnlineServerHarness.Username]), ct);
         Assert.True(missing.IsFailure);
         Assert.Equal(AdminErrors.NotFound, missing.Error.Code);
     }

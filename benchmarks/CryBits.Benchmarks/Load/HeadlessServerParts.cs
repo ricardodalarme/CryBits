@@ -200,10 +200,8 @@ internal sealed class NoopDrainSteps : ISessionDrainSteps
 #pragma warning disable CA1822 // Interface implementation keeps its instance method.
     public ValueTask LeavePartyAsync(SessionDrainContext context, CancellationToken cancellationToken = default) =>
         ValueTask.CompletedTask;
-#pragma warning restore CA1822
 
     /// <inheritdoc />
-#pragma warning disable CA1822 // Interface implementation keeps its instance method.
     public ValueTask CancelTradeAsync(SessionDrainContext context, CancellationToken cancellationToken = default) =>
         ValueTask.CompletedTask;
 #pragma warning restore CA1822

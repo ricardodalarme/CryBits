@@ -139,7 +139,6 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     public event EventHandler? EditStaged;
 
     /// <summary>The effects a new one can start from.</summary>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public IReadOnlyList<EffectPreset> EffectPresets => EffectPreset.All;
 
     /// <summary>The preset <see cref="NewFromPresetCommand"/> copies.</summary>
@@ -155,7 +154,6 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
             }
         }
     } = EffectPreset.All[0];
-#pragma warning restore CA1822
 
     /// <summary>Adds an effect made from the chosen preset.</summary>
     public RelayCommand NewFromPresetCommand { get; }

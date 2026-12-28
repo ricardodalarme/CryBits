@@ -54,7 +54,7 @@ public sealed class StaffRoleEnforcementTests
         Assign(harness, harness.Account.Id, WardenId.Value);
 
         var banned = await admin.ExecuteAsync(
-            AccountCommand("ban", [harness.Username, "3d", "cheating"], harness.Account.Id),
+            AccountCommand("ban", [OnlineServerHarness.Username, "3d", "cheating"], harness.Account.Id),
             ct
         );
 
@@ -77,7 +77,10 @@ public sealed class StaffRoleEnforcementTests
         var admin = CreateAdmin(harness, clock);
         Assign(harness, harness.Account.Id, WardenId.Value);
 
-        var refused = await admin.ExecuteAsync(AccountCommand("ban", [harness.Username, "4d"], harness.Account.Id), ct);
+        var refused = await admin.ExecuteAsync(
+            AccountCommand("ban", [OnlineServerHarness.Username, "4d"], harness.Account.Id),
+            ct
+        );
 
         Assert.True(refused.IsFailure);
         Assert.Equal(AdminErrors.LimitExceeded, refused.Error.Code);
@@ -95,7 +98,10 @@ public sealed class StaffRoleEnforcementTests
         var admin = CreateAdmin(harness, clock, moderation);
         Assign(harness, harness.Account.Id, WardenId.Value);
 
-        var muted = await admin.ExecuteAsync(AccountCommand("mute", [harness.Username, "2h"], harness.Account.Id), ct);
+        var muted = await admin.ExecuteAsync(
+            AccountCommand("mute", [OnlineServerHarness.Username, "2h"], harness.Account.Id),
+            ct
+        );
 
         Assert.True(muted.IsSuccess, muted.IsFailure ? muted.Error.Message : null);
         var stored = harness.Accounts.Accounts[harness.Account.Id];
@@ -125,7 +131,7 @@ public sealed class StaffRoleEnforcementTests
         Assign(harness, harness.Account.Id, WardenId.Value);
 
         var refused = await admin.ExecuteAsync(
-            AccountCommand("mute", [harness.Username, "25h"], harness.Account.Id),
+            AccountCommand("mute", [OnlineServerHarness.Username, "25h"], harness.Account.Id),
             ct
         );
 
@@ -143,7 +149,10 @@ public sealed class StaffRoleEnforcementTests
         var admin = CreateAdmin(harness, clock, new ModerationCache(clock));
         Assign(harness, harness.Account.Id, RestrictedId.Value);
 
-        var refused = await admin.ExecuteAsync(AccountCommand("mute", [harness.Username], harness.Account.Id), ct);
+        var refused = await admin.ExecuteAsync(
+            AccountCommand("mute", [OnlineServerHarness.Username], harness.Account.Id),
+            ct
+        );
 
         Assert.True(refused.IsFailure);
         Assert.Equal(AdminErrors.Unauthorized, refused.Error.Code);
@@ -210,7 +219,7 @@ public sealed class StaffRoleEnforcementTests
         var challenge = await harness.ReadControlAsync(client.Channel, ct);
         Assert.Equal(MessageIds.StaffLoginChallenge, challenge.MessageId);
         Assert.NotEmpty(Assert.IsType<StaffLoginChallenge>(challenge.Payload).RoleName);
-        Assert.DoesNotContain(MessageIds.ContentManifest, harness.SentControlMessageIds(client.Channel));
+        Assert.DoesNotContain(MessageIds.ContentManifest, OnlineServerHarness.SentControlMessageIds(client.Channel));
 
         await harness.SendHandshakeAsync(
             client.Channel,
@@ -271,7 +280,10 @@ public sealed class StaffRoleEnforcementTests
             position.Value = position.Value with { Map = OtherMapId };
         }
 
-        var refused = await admin.ExecuteAsync(AccountCommand("mute", [harness.Username], harness.Account.Id), ct);
+        var refused = await admin.ExecuteAsync(
+            AccountCommand("mute", [OnlineServerHarness.Username], harness.Account.Id),
+            ct
+        );
 
         Assert.True(refused.IsFailure);
         Assert.Equal(AdminErrors.Unauthorized, refused.Error.Code);
@@ -319,7 +331,7 @@ public sealed class StaffRoleEnforcementTests
         Assert.Equal(StaffCharacterFlags.None, before.StaffFlags);
 
         var assigned = await admin.ExecuteAsync(
-            new AdminCommand("assign-role", [harness.Username, FieldStaffId.Value.ToString("D")]),
+            new AdminCommand("assign-role", [OnlineServerHarness.Username, FieldStaffId.Value.ToString("D")]),
             ct
         );
         Assert.True(assigned.IsSuccess, assigned.IsFailure ? assigned.Error.Message : null);
@@ -332,7 +344,7 @@ public sealed class StaffRoleEnforcementTests
         Assert.True(StaffCharacterFlags.HasCannotTradeOrDrop(afterAssign.StaffFlags));
         Assert.True(StaffCharacterFlags.HasHiddenFromRankings(afterAssign.StaffFlags));
 
-        var revoked = await admin.ExecuteAsync(new AdminCommand("revoke-role", [harness.Username]), ct);
+        var revoked = await admin.ExecuteAsync(new AdminCommand("revoke-role", [OnlineServerHarness.Username]), ct);
         Assert.True(revoked.IsSuccess, revoked.IsFailure ? revoked.Error.Message : null);
         harness.Tick();
 

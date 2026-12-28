@@ -39,7 +39,6 @@ public sealed class HistoryService
     /// <param name="key">A trace identity, an entry identity, or an item definition identity.</param>
     /// <param name="cancellationToken">Cancels the work.</param>
     /// <returns>The timeline, or a stable failure.</returns>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public async Task<Result<HistoryTimeline>> FollowAsync(
         string connectionString,
         PersistenceProvider provider,
@@ -104,7 +103,6 @@ public sealed class HistoryService
         var itemNames = await NamesForAsync(store, byItem.Value, cancellationToken).ConfigureAwait(false);
         return Result<HistoryTimeline>.Ok(new HistoryTimeline(key, "item", byItem.Value, itemNames));
     }
-#pragma warning restore CA1822
 
     /// <summary>Returns one character's ledger day and totals.</summary>
     /// <param name="connectionString">The database connection string.</param>
@@ -113,7 +111,6 @@ public sealed class HistoryService
     /// <param name="day">The UTC day.</param>
     /// <param name="cancellationToken">Cancels the work.</param>
     /// <returns>The day report, or a stable failure.</returns>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public async Task<Result<CharacterDayReport>> CharacterDayAsync(
         string connectionString,
         PersistenceProvider provider,
@@ -205,7 +202,6 @@ public sealed class HistoryService
             )
         );
     }
-#pragma warning restore CA1822
 
     /// <summary>Builds the daily report: money by reason, richest characters and alerts.</summary>
     /// <param name="connectionString">The database connection string.</param>
@@ -214,7 +210,6 @@ public sealed class HistoryService
     /// <param name="thresholds">The alert limits, or <see langword="null"/> for the defaults.</param>
     /// <param name="cancellationToken">Cancels the work.</param>
     /// <returns>The report, or a stable failure.</returns>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public async Task<Result<HistoryDailyReport>> DailyReportAsync(
         string connectionString,
         PersistenceProvider provider,
@@ -388,7 +383,6 @@ public sealed class HistoryService
 
         return Result<HistoryDailyReport>.Ok(new HistoryDailyReport(day, [.. moneyByReason], richestList, [.. alerts]));
     }
-#pragma warning restore CA1822
 
     /// <summary>Gives items or money to a character as an administrator repair.</summary>
     /// <param name="connectionString">The database connection string.</param>
@@ -729,7 +723,6 @@ public sealed class HistoryService
     /// <param name="kind">The kind to prune, or <see langword="null"/> for every kind.</param>
     /// <param name="cancellationToken">Cancels the work.</param>
     /// <returns>How many rows were removed.</returns>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public async Task<Result<int>> PruneAsync(
         string connectionString,
         PersistenceProvider provider,
@@ -744,7 +737,6 @@ public sealed class HistoryService
             ? Result<int>.Fail(HistoryErrors.PersistenceFailedError(pruned.Error.Message))
             : Result<int>.Ok(pruned.Value);
     }
-#pragma warning restore CA1822
 
     private async Task<Result<ItemRepairResult>> RepairItemAsync(
         string connectionString,

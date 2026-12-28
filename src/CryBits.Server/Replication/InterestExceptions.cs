@@ -40,7 +40,6 @@ public sealed class UnknownAliasException : Exception
     public WireEntityId Alias { get; } = WireEntityId.None;
 
     /// <summary>The structured protocol error this condition maps to.</summary>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public SnapshotErrorCode ErrorCode => SnapshotErrorCode.UnknownAlias;
 }
 
@@ -57,7 +56,6 @@ public sealed class AliasCollisionException : Exception
     /// <param name="message">The message that describes the error.</param>
     public AliasCollisionException(string message)
         : base(message) { }
-#pragma warning restore CA1822
 
     /// <summary>Creates an exception with a message and an inner exception.</summary>
     /// <param name="message">The message that describes the error.</param>

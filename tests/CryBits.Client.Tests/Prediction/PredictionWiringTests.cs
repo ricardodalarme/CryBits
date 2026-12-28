@@ -133,7 +133,7 @@ public sealed class PredictionWiringTests
         var pending = Assert.Single(prediction.Unacked);
         Assert.Equal(move.Sequence, pending.Sequence);
         Assert.Equal(Heading.Right, new Heading(pending.Heading));
-        Assert.Equal(fixture.StartWorld.X + 64, prediction.Position.World.X);
+        Assert.Equal(SessionFixture.StartWorld.X + 64, prediction.Position.World.X);
     }
 
     [Fact]
@@ -154,7 +154,7 @@ public sealed class PredictionWiringTests
         );
 
         // The server confirms sequence 1 at the predicted position.
-        var predicted = fixture.StartWorld with { X = fixture.StartWorld.X + 64 };
+        var predicted = SessionFixture.StartWorld with { X = SessionFixture.StartWorld.X + 64 };
         fixture.EnqueueSnapshot(
             SnapshotFactory.Encode(
                 2,
@@ -244,8 +244,7 @@ public sealed class PredictionWiringTests
 
         public ClientRuntime Runtime => Session.Runtime;
 
-#pragma warning disable CA1822 // Public API keeps its instance signature.
-        public WorldPosition StartWorld => new((4 * WorldUnits.PerTile) + 512, (6 * WorldUnits.PerTile) + 512);
+        public static WorldPosition StartWorld => new((4 * WorldUnits.PerTile) + 512, (6 * WorldUnits.PerTile) + 512);
 
         public static async Task<SessionFixture> StartAsync()
         {
@@ -319,7 +318,6 @@ public sealed class PredictionWiringTests
             Assert.True(selected.Succeeded, selected.Error);
             return new SessionFixture(connection, session);
         }
-#pragma warning restore CA1822
 
         public void EnqueueSnapshot(byte[] payload) =>
             EnqueueRaw(ChannelKind.Snapshots, 0, MessageChannel.Snapshots, payload);

@@ -325,7 +325,6 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     }
 
     /// <summary>One line about the player. Call inside <see cref="With{T}"/>.</summary>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public string Status(Player player)
     {
         if (player.Self is not { } self)
@@ -362,7 +361,6 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
 
         return text.ToString();
     }
-#pragma warning restore CA1822
 
     /// <summary>The open dialogue and shop as this player's client sees them. Call inside <see cref="With{T}"/>.</summary>
     public string Dialogue(Player player)
@@ -526,7 +524,6 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
             );
 
     /// <summary>The player's accepted quests with progress, readiness and rewards. Call inside <see cref="With{T}"/>.</summary>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public string Quests(Player player)
     {
         var lines = player.Screens.Get<QuestsWindow>().Quests();
@@ -553,10 +550,8 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
 
         return text.ToString().TrimEnd();
     }
-#pragma warning restore CA1822
 
     /// <summary>The detailed quest log window text. Call inside <see cref="With{T}"/>.</summary>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public string QuestLog(Player player) => player.Screens.Get<QuestsWindow>().QuestLogText();
 
     /// <summary>The offered choice index that opens a shop in the open dialogue, or <see langword="null"/>.</summary>
@@ -586,7 +581,6 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
 
         return null;
     }
-#pragma warning restore CA1822
 
     /// <summary>The nearest visible shopkeeper whose shop matches, or else the nearest trader.</summary>
     public ReplicaEntity Shopkeeper(Player player, ContentId<ShopDefinition> shop)
@@ -800,11 +794,9 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         Content.Definitions.Spells.TryGet(id, out var spell) ? Text(spell.Name) : "unknown spell";
 
     /// <summary>The bank a player has open.</summary>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public BankContents OpenBank(Player player) =>
         player.Screens.Game.Bank.Current
         ?? throw new InvalidOperationException($"{player.Name} has no bank open. Talk to a banker first.");
-#pragma warning restore CA1822
 
     /// <summary>A stack in the open bank whose item name contains the text.</summary>
     public BankStack Banked(Player player, string item) =>

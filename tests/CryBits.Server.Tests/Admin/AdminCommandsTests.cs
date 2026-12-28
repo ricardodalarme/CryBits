@@ -138,7 +138,11 @@ public sealed class AdminCommandsTests
         var restarted = new BanService(harness.StoreFactory);
         Assert.True(await restarted.IsAccountBannedAsync(account.Id, ct));
         var authentication = new AuthenticationService(harness.StoreFactory, harness.PasswordHasher, bans: restarted);
-        var login = await authentication.AuthenticateAsync(harness.Username, harness.Password, cancellationToken: ct);
+        var login = await authentication.AuthenticateAsync(
+            OnlineServerHarness.Username,
+            OnlineServerHarness.Password,
+            cancellationToken: ct
+        );
         Assert.True(login.IsFailure);
         Assert.Equal(AuthenticationErrors.AccountBanned, login.Error.Code);
 
@@ -163,8 +167,8 @@ public sealed class AdminCommandsTests
         Assert.Equal(SessionCloseReason.Banned, actor.CloseReason);
 
         var stillBanned = await harness.Authentication.AuthenticateAsync(
-            harness.Username,
-            harness.Password,
+            OnlineServerHarness.Username,
+            OnlineServerHarness.Password,
             cancellationToken: ct
         );
         Assert.True(stillBanned.IsFailure);
@@ -183,8 +187,8 @@ public sealed class AdminCommandsTests
         Assert.Empty(((FakeBanRepository)harness.StoreFactory.Bans).Bans);
 
         var login = await harness.Authentication.AuthenticateAsync(
-            harness.Username,
-            harness.Password,
+            OnlineServerHarness.Username,
+            OnlineServerHarness.Password,
             cancellationToken: ct
         );
         Assert.True(login.IsSuccess, login.IsFailure ? login.Error.Message : null);
@@ -247,7 +251,7 @@ public sealed class AdminCommandsTests
         harness.CharactersRepository.Characters[second.Id] = second;
 
         // By account name, with nobody online.
-        var muted = await admin.ExecuteAsync(new AdminCommand("mute", [harness.Username]), ct);
+        var muted = await admin.ExecuteAsync(new AdminCommand("mute", [OnlineServerHarness.Username]), ct);
         Assert.True(muted.IsSuccess, muted.IsFailure ? muted.Error.Message : null);
         Assert.True(AccountStatusPolicy.IsActive(harness.Accounts.Accounts[harness.Account.Id].Status));
 
@@ -273,7 +277,7 @@ public sealed class AdminCommandsTests
             recovery: new AccountRecoveryService(harness.StoreFactory, harness.PasswordHasher, new NoSessions())
         );
         var actor = await harness.CompleteHandshakeAsync(ct);
-        var target = command == "reset-account" ? harness.Username : "Alice";
+        var target = command == "reset-account" ? OnlineServerHarness.Username : "Alice";
 
         var result = await admin.ExecuteAsync(
             new AdminCommand(command, [target], "account:staff")
@@ -551,10 +555,20 @@ public sealed class AdminCommandsTests
 
         Assert.True((await bans.BanAsync(BanKind.Address, "203.0.113.9", null, "host", ct)).IsSuccess);
         var auth = new AuthenticationService(harness.StoreFactory, harness.PasswordHasher, bans: bans);
-        var refused = await auth.AuthenticateAsync(harness.Username, harness.Password, "203.0.113.9", ct);
+        var refused = await auth.AuthenticateAsync(
+            OnlineServerHarness.Username,
+            OnlineServerHarness.Password,
+            "203.0.113.9",
+            ct
+        );
         Assert.True(refused.IsFailure);
         Assert.Equal(AuthenticationErrors.AccountBanned, refused.Error.Code);
-        var allowed = await auth.AuthenticateAsync(harness.Username, harness.Password, "203.0.113.10", ct);
+        var allowed = await auth.AuthenticateAsync(
+            OnlineServerHarness.Username,
+            OnlineServerHarness.Password,
+            "203.0.113.10",
+            ct
+        );
         Assert.True(allowed.IsSuccess, allowed.IsFailure ? allowed.Error.Message : null);
 
         Assert.True(
@@ -651,7 +665,7 @@ public sealed class AdminCommandsTests
         Assert.True(result.IsSuccess, result.IsFailure ? result.Error.Message : null);
         Assert.Equal("1", result.Value.Values["delivered"]);
         Assert.Equal(SessionState.Active, active.State);
-        Assert.DoesNotContain(MessageIds.ServerNotice, harness.SentControlMessageIds(connecting.Channel));
+        Assert.DoesNotContain(MessageIds.ServerNotice, OnlineServerHarness.SentControlMessageIds(connecting.Channel));
         var frame = await harness.ReadControlAsync(ct);
         Assert.Equal(MessageIds.ServerNotice, frame.MessageId);
     }
@@ -675,10 +689,20 @@ public sealed class AdminCommandsTests
         Assert.True(await bans.IsAddressBannedAsync("203.0.113.9", ct));
 
         var auth = new AuthenticationService(harness.StoreFactory, harness.PasswordHasher, bans: bans);
-        var refusedMapped = await auth.AuthenticateAsync(harness.Username, harness.Password, "203.0.113.9", ct);
+        var refusedMapped = await auth.AuthenticateAsync(
+            OnlineServerHarness.Username,
+            OnlineServerHarness.Password,
+            "203.0.113.9",
+            ct
+        );
         Assert.True(refusedMapped.IsFailure);
         Assert.Equal(AuthenticationErrors.AccountBanned, refusedMapped.Error.Code);
-        var refusedV6 = await auth.AuthenticateAsync(harness.Username, harness.Password, "2001:db8:1:2:cccc::3", ct);
+        var refusedV6 = await auth.AuthenticateAsync(
+            OnlineServerHarness.Username,
+            OnlineServerHarness.Password,
+            "2001:db8:1:2:cccc::3",
+            ct
+        );
         Assert.True(refusedV6.IsFailure);
         Assert.Equal(AuthenticationErrors.AccountBanned, refusedV6.Error.Code);
     }

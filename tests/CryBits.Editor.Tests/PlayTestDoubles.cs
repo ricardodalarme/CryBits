@@ -108,8 +108,7 @@ internal sealed class FakePlayProcessRunner : IPlayProcessRunner
     }
 
     /// <summary>The behaviour the Play flow expects from the real programs, without starting them.</summary>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
-    public void ActLikeTheRealPrograms(PlayProcessSpec spec, FakePlayProcess process)
+    public static void ActLikeTheRealPrograms(PlayProcessSpec spec, FakePlayProcess process)
     {
         if (spec.Arguments.Contains("--listen"))
         {
@@ -121,7 +120,6 @@ internal sealed class FakePlayProcessRunner : IPlayProcessRunner
             process.Complete(0);
         }
     }
-#pragma warning restore CA1822
 }
 
 /// <summary>A game builder that records its requests and returns a scripted result.</summary>

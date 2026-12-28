@@ -509,7 +509,7 @@ public sealed class OnlineHandshakeTests
         await actor.ProcessAllAsync(TestContext.Current.CancellationToken);
         Assert.Equal(SessionState.Authenticating, actor.State);
 
-        var hello = harness.Frame(
+        var hello = OnlineServerHarness.Frame(
             MessageIds.ClientHello,
             new ClientHello(
                 ProtocolVersion.Current,
@@ -537,7 +537,7 @@ public sealed class OnlineHandshakeTests
         Assert.Equal(0, harness.Zone.World.Entities.AliveCount);
         Assert.Equal(0, harness.Queue.Count);
 
-        var command = harness.Frame(
+        var command = OnlineServerHarness.Frame(
             MessageIds.Move,
             new Move(0, 1, 1, MovementMode.Walk),
             MessageChannel.Commands,
@@ -628,7 +628,7 @@ public sealed class OnlineHandshakeTests
             () => client.Actor.State == SessionState.Closed && client.Channel.CloseCount == 1,
             "the invalid transition to close once"
         );
-        Assert.Single(harness.SentControlMessageIds(client.Channel), id => id == MessageIds.ProtocolError);
+        Assert.Single(OnlineServerHarness.SentControlMessageIds(client.Channel), id => id == MessageIds.ProtocolError);
     }
 
     [Fact]
@@ -768,7 +768,7 @@ public sealed class OnlineHandshakeTests
             Assert.Equal(SessionState.Active, client.Actor.State);
         }
 
-        var replies = harness.SentControlMessageIds(client.Channel).Count;
+        var replies = OnlineServerHarness.SentControlMessageIds(client.Channel).Count;
         await harness.SendHandshakeAsync(
             client.Channel,
             MessageIds.ProtocolError,
@@ -781,7 +781,7 @@ public sealed class OnlineHandshakeTests
             "the peer protocol error to close once"
         );
         Assert.Equal(SessionCloseReason.PeerProtocolError, client.Actor.CloseReason);
-        Assert.Equal(replies, harness.SentControlMessageIds(client.Channel).Count);
+        Assert.Equal(replies, OnlineServerHarness.SentControlMessageIds(client.Channel).Count);
     }
 
     [Theory]
@@ -836,7 +836,7 @@ public sealed class OnlineHandshakeTests
         switch (scenario)
         {
             case "malformed":
-                await harness.SendRawAsync(
+                await OnlineServerHarness.SendRawAsync(
                     client.Channel,
                     ChannelKind.Control,
                     [1, 2, 3],
@@ -845,7 +845,7 @@ public sealed class OnlineHandshakeTests
                 break;
 
             case "unknown":
-                await harness.SendRawAsync(
+                await OnlineServerHarness.SendRawAsync(
                     client.Channel,
                     ChannelKind.Control,
                     OnlineServerHarness.RawFrame(60_000, MessageChannel.Control, 0, [1]),
@@ -854,7 +854,7 @@ public sealed class OnlineHandshakeTests
                 break;
 
             case "wrong-channel":
-                var hello = harness.Frame(
+                var hello = OnlineServerHarness.Frame(
                     MessageIds.ClientHello,
                     new ClientHello(
                         ProtocolVersion.Current,
@@ -866,7 +866,7 @@ public sealed class OnlineHandshakeTests
                     MessageChannel.Control,
                     0
                 );
-                await harness.SendRawAsync(
+                await OnlineServerHarness.SendRawAsync(
                     client.Channel,
                     ChannelKind.Commands,
                     hello,

@@ -30,7 +30,6 @@ public sealed class KeyBindingsWindow(ScreenContext context) : ClientWindow(cont
     public int BindingPage { get; private set; }
 
     /// <summary>The number of pages of binding rows.</summary>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
     public int BindingPageCount =>
         Math.Max(1, (InputActions.All.Length + KeyBindingsPageSize - 1) / KeyBindingsPageSize);
 
@@ -52,7 +51,6 @@ public sealed class KeyBindingsWindow(ScreenContext context) : ClientWindow(cont
         );
         return true;
     }
-#pragma warning restore CA1822
 
     /// <summary>Cancels a pending capture.</summary>
     /// <returns><see langword="true"/> when a capture was active.</returns>

@@ -56,6 +56,7 @@ csharp_style_expression_bodied_operators = when_on_single_line
 csharp_style_expression_bodied_properties = true
 
 # Immutable and static wherever possible
+dotnet_code_quality.CA1822.api_surface = private, internal
 dotnet_style_readonly_field = true
 csharp_style_prefer_readonly_struct = true
 csharp_style_prefer_readonly_struct_member = true

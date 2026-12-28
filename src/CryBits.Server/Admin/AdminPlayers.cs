@@ -30,13 +30,11 @@ internal sealed class AdminPlayers
     /// Administrative commands run off the tick. The zone world is tick-thread state, so this reads the
     /// session snapshot the replication step updates at the tick boundary instead of the live world.
     /// </remarks>
-#pragma warning disable CA1822 // Public API keeps its instance signature.
-    public MapId MapOf(SessionActor actor)
+    public static MapId MapOf(SessionActor actor)
     {
         var snapshot = actor.CurrentMap;
         return snapshot.IsEmpty ? actor.Character?.State.Map ?? MapId.Empty : snapshot;
     }
-#pragma warning restore CA1822
 
     /// <summary>Refuses a command whose target is outside the requester's allowed maps.</summary>
     public Result CheckMapScope(AdminCommand command, MapId map)
@@ -212,8 +210,7 @@ internal sealed class AdminPlayers
             _ => false,
         };
 
-#pragma warning disable CA1822 // Public API keeps its instance signature.
-    public bool MatchesPlayer(SessionActor actor, string target, Guid? accountId)
+    public static bool MatchesPlayer(SessionActor actor, string target, Guid? accountId)
     {
         var name = actor.Character?.Record.NameDisplay;
         if (!string.IsNullOrEmpty(name) && string.Equals(name, target, StringComparison.OrdinalIgnoreCase))
@@ -223,7 +220,6 @@ internal sealed class AdminPlayers
 
         return accountId is { } id && actor.AccountId == id;
     }
-#pragma warning restore CA1822
 
     public bool TryFindOnlineCharacter(string target, out Guid characterId)
     {
