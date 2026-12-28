@@ -7,7 +7,7 @@ using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Networking.Snapshots;
-using CryBits.Server.Replication;
+using CryBits.Server.Replication.Snapshots;
 using CryBits.Server.Tests;
 
 namespace CryBits.EndToEnd.Tests;

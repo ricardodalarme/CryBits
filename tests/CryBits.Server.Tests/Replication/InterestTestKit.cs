@@ -6,7 +6,7 @@ using CryBits.Core.Math;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Networking.Abstractions;
-using CryBits.Server.Replication;
+using CryBits.Server.Replication.Interest;
 using CryBits.Simulation.Zones;
 
 namespace CryBits.Server.Tests.Replication;

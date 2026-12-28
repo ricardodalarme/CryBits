@@ -1,4 +1,5 @@
-using CryBits.Server.Replication;
+using CryBits.Server.Replication.Interest;
+using CryBits.Server.Replication.Snapshots;
 using CryBits.Server.Sessions;
 using CryBits.Simulation.Buffers;
 

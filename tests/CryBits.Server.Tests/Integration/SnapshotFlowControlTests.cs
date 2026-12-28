@@ -1,6 +1,7 @@
 using System.Buffers;
 using CryBits.Networking.Snapshots;
-using CryBits.Server.Replication;
+using CryBits.Server.Replication.Interest;
+using CryBits.Server.Replication.Snapshots;
 using CryBits.Server.Tests.Replication;
 using Microsoft.Extensions.Logging;
 

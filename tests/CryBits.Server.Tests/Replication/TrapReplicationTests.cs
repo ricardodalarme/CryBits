@@ -8,8 +8,9 @@ using CryBits.Gameplay.Shared.Areas;
 using CryBits.Gameplay.Shared.Statuses;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Snapshots;
-using CryBits.Server.Replication;
-using CryBits.Server.Sessions;
+using CryBits.Server.Replication.Interest;
+using CryBits.Server.Replication.Snapshots;
+using CryBits.Server.Sessions.Drain;
 using CryBits.Simulation.Ecs;
 
 namespace CryBits.Server.Tests.Replication;

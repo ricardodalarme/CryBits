@@ -1,6 +1,7 @@
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Errors;
 using CryBits.Server.Operations;
+using CryBits.Server.Sessions.Handshake;
 using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Sessions;

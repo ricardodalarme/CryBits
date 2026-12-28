@@ -6,6 +6,7 @@ using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Persistence.Models;
 using CryBits.Server.Sessions;
+using CryBits.Server.Sessions.Commands;
 using CryBits.Server.Setup;
 using CryBits.Server.Tests.Ticking;
 using CryBits.Simulation.Buffers;

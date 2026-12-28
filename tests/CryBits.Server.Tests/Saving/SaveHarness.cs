@@ -5,7 +5,7 @@ using CryBits.Gameplay.Server.Registration;
 using CryBits.Gameplay.Server.Saving;
 using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.Models;
-using CryBits.Server.Accounts;
+using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Saving;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Scheduling;

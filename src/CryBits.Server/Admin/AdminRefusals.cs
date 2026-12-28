@@ -1,6 +1,7 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
 using CryBits.Core.Results;
+using CryBits.Server.Admin.Roles;
 
 namespace CryBits.Server.Admin;
 

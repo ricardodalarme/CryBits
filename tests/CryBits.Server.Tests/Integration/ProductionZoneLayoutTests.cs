@@ -49,6 +49,7 @@ using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.EntityFrameworkCore.History;
 using CryBits.Persistence.Models;
 using CryBits.Server.Accounts;
+using CryBits.Server.Replication.Events;
 using CryBits.Server.Saving;
 using CryBits.Server.Sessions;
 using CryBits.Server.Setup;
@@ -74,9 +75,7 @@ public sealed class ProductionZoneLayoutTests
     private static TickEventAccumulator Captured()
     {
         var batch = new TickEventAccumulator();
-        new Server.Replication.ModuleEventDispatcher(
-            Gameplay.Server.Registration.RpgServer.CreateDefaultGame()
-        ).RegisterCaptures(batch);
+        new ModuleEventDispatcher(Gameplay.Server.Registration.RpgServer.CreateDefaultGame()).RegisterCaptures(batch);
         return batch;
     }
 

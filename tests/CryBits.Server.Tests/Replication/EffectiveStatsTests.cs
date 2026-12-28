@@ -4,7 +4,7 @@ using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Networking.Snapshots;
-using CryBits.Server.Replication;
+using CryBits.Server.Replication.Snapshots;
 using CryBits.Server.Tests.Integration;
 
 namespace CryBits.Server.Tests.Replication;

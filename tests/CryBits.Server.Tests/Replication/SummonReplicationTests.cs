@@ -10,7 +10,7 @@ using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Summons;
 using CryBits.Gameplay.Shared.Vitals;
 using CryBits.Networking.Messages;
-using CryBits.Server.Replication;
+using CryBits.Server.Replication.Events;
 using CryBits.Simulation.Buffers;
 
 namespace CryBits.Server.Tests.Replication;

@@ -8,7 +8,7 @@ using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Saving;
 using CryBits.Gameplay.Shared.Registration;
 using CryBits.Persistence.EntityFrameworkCore.Json;
-using CryBits.Server.Accounts;
+using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Saving;
 using CryBits.Server.Tests.Integration;
 using CryBits.Simulation.Buffers;

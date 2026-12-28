@@ -1,0 +1,1107 @@
+using System.Buffers;
+using System.Runtime.InteropServices;
+using CryBits.Contracts.Common;
+using CryBits.Contracts.Movement;
+using CryBits.Core.Collections;
+using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Ai;
+using CryBits.Gameplay.Shared.Combat;
+using CryBits.Networking.Abstractions;
+using CryBits.Networking.Messages;
+using CryBits.Networking.Snapshots;
+using CryBits.Server.Replication.Interest;
+using CryBits.Simulation.Zones;
+
+namespace CryBits.Server.Replication.Snapshots;
+
+/// <summary>
+/// Builds the per-observer snapshots of one zone: spawns, updates, despawns, and keyframes.
+/// </summary>
+/// <remarks>
+/// <para>
+/// The builder is the only encoder of snapshot payloads. It reads the zone's world, change table, spatial
+/// interest, and content, and never mutates any of them: encoding a snapshot cannot change the observer's
+/// known or assigned alias set, the world, or the content catalog. The only state it owns is the
+/// per-observer <see cref="ObserverReplicationLedger"/>.
+/// </para>
+/// <para>
+/// <b>Baseline.</b> A delta is encoded against the observer's last <i>acknowledged</i> snapshot, never
+/// against the last sent one (ADR-039 coalesces payloads). The builder therefore asks the zone's change
+/// table what was written since, which makes a snapshot correct even when an earlier one was superseded
+/// before it reached the client. When the baseline is unknown or from before an aborted tick, the
+/// snapshot becomes a keyframe.
+/// </para>
+/// <para>
+/// <b>Spawns.</b> A spawn carries the entity's whole projected component set and is all-or-nothing: a
+/// missing required component is an invariant failure for the whole snapshot, never a partial entity. An
+/// entity that keeps failing is quarantined after
+/// <see cref="SnapshotClientFlowPolicy.QuarantineAfterFailures"/> consecutive failures and then skipped,
+/// so one unencodable entity cannot stall the observer's whole stream forever.
+/// </para>
+/// <para>
+/// <b>Updates.</b> An update carries only the components written since the client last heard of the entity and are
+/// replicated for the entity's kind. The mask is derived from the encoded entries.
+/// </para>
+/// <para>
+/// <b>Despawns.</b> A despawn is emitted only for an alias the client provably holds, and only once the
+/// alias has left the interest set or was quarantined. Despawns are always sent, because a starved
+/// despawn leaves a ghost entity the client can never remove.
+/// </para>
+/// <para>
+/// <b>Order.</b> Records are encoded in ascending alias order, so identical world and tick input produce
+/// identical bytes. The bandwidth planner decides which entities fit the budget; the encoded order is
+/// canonical regardless of the planner's priority order.
+/// </para>
+/// <para>
+/// <b>Delivery.</b> One payload is one complete snapshot (ADR-039a). The builder never fragments, and a
+/// payload that would exceed the configured limit is a structured failure instead. Per-observer state
+/// (the sent ring, the known set, the quarantine, and the pacing timestamp) advances only after the
+/// payload was produced and, for a keyframe response, after it fit the response limit, so a failed build
+/// can never leave the ledger believing it sent something.
+/// </para>
+/// <para>
+/// The builder and its <see cref="SnapshotProjection"/> own reusable buffers. They are not thread-safe
+/// and belong to the tick thread that owns the zone.
+/// </para>
+/// </remarks>
+public sealed class SnapshotBuilder
+{
+    private const int RecordScratch = 64;
+    private const int SnapshotPrefixBytes = SnapshotCodec.HeaderSize + (4 * sizeof(ushort));
+    private const int DespawnRecordBytes = 4;
+
+    private readonly ZoneState _zone;
+    private readonly Dictionary<SessionId, ObserverReplicationLedger> _ledgers = [];
+
+    // What a player sees of another entity is the same for every player, so it is projected once. The owner's
+    // view carries private components and is projected for the owner alone.
+    private readonly Dictionary<EntityHandle, ProjectionResult> _sharedSpawns = [];
+    private readonly Dictionary<(EntityHandle Handle, BitSet256 Changed), ProjectionResult> _sharedUpdates = [];
+    private (long Tick, ulong Revision) _sharedAt = (-1, 0);
+    private readonly List<RecordCandidate> _records = [];
+    private readonly List<SnapshotCandidate> _candidates = [];
+    private readonly List<(EntityHandle Handle, WireEntityId Alias)> _spawnPairs = [];
+    private readonly List<(EntityHandle Handle, WireEntityId Alias)> _despawnPairs = [];
+    private readonly List<WireEntityId> _despawnAliases = [];
+    private readonly List<WireEntityId> _pendingAliases = [];
+    private readonly List<WireEntityId> _encodedAliases = [];
+    private readonly List<WireEntityId> _deferredAliases = [];
+    private readonly List<EntityHandle> _spawned = [];
+    private bool[] _selected = new bool[RecordScratch];
+    private ulong[] _keys = new ulong[RecordScratch];
+    private int[] _order = new int[RecordScratch];
+    private readonly ArrayBufferWriter<byte> _payload = new(2048);
+
+    private EntitySpawnSnapshot[] _spawns = new EntitySpawnSnapshot[RecordScratch];
+    private EntityUpdateSnapshot[] _updates = new EntityUpdateSnapshot[RecordScratch];
+    private EntityDespawnSnapshot[] _despawns = new EntityDespawnSnapshot[RecordScratch];
+
+    /// <summary>Creates a builder for one zone.</summary>
+    /// <param name="zone">The zone whose observers are replicated.</param>
+    /// <param name="projection">How entities are projected for this game.</param>
+    /// <param name="codecOptions">The codec limits; <see cref="SnapshotCodecOptions.Default"/> when omitted.</param>
+    /// <param name="flowPolicy">The client-flow policy; <see cref="SnapshotClientFlowPolicy.Default"/> when omitted.</param>
+    /// <param name="maxKeyframeResponseBytes">
+    /// The largest keyframe payload this host will put in one response; <see cref="KeyframeCodec.MaxKeyframeBytes"/>
+    /// when omitted or zero. A host may set a smaller soft cap than the protocol ceiling.
+    /// </param>
+    /// <exception cref="ArgumentNullException"><paramref name="zone"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxKeyframeResponseBytes"/> is negative.</exception>
+    public SnapshotBuilder(
+        ZoneState zone,
+        SnapshotProjection projection,
+        SnapshotCodecOptions? codecOptions = null,
+        SnapshotClientFlowPolicy? flowPolicy = null,
+        int maxKeyframeResponseBytes = 0
+    )
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(maxKeyframeResponseBytes);
+
+        _zone = zone ?? throw new ArgumentNullException(nameof(zone));
+        Projection = projection ?? throw new ArgumentNullException(nameof(projection));
+        CodecOptions = codecOptions ?? SnapshotCodecOptions.Default;
+        FlowPolicy = flowPolicy ?? SnapshotClientFlowPolicy.Default;
+        FlowPolicy.Validate();
+        MaxKeyframeResponseBytes =
+            maxKeyframeResponseBytes > 0
+                ? Math.Min(maxKeyframeResponseBytes, KeyframeCodec.MaxKeyframeBytes)
+                : KeyframeCodec.MaxKeyframeBytes;
+    }
+
+    /// <summary>The zone this builder replicates.</summary>
+    public ZoneId Zone => _zone.Id;
+
+    /// <summary>The component projection this builder encodes with.</summary>
+    public SnapshotProjection Projection { get; }
+
+    /// <summary>The codec limits this builder encodes with.</summary>
+    public SnapshotCodecOptions CodecOptions { get; }
+
+    /// <summary>The client-flow policy this builder applies.</summary>
+    public SnapshotClientFlowPolicy FlowPolicy { get; }
+
+    /// <summary>The largest keyframe payload a response may carry, in bytes.</summary>
+    public int MaxKeyframeResponseBytes { get; }
+
+    /// <summary>The number of observers with replication state.</summary>
+    public int ObserverCount => _ledgers.Count;
+
+    /// <summary>
+    /// Builds the next snapshot for one observer.
+    /// </summary>
+    /// <param name="observer">The observer to build for; it must be registered in this builder's zone.</param>
+    /// <param name="reliableKeyframe">
+    /// Whether a keyframe travels reliably to this observer. It then holds the whole view, and nothing more is
+    /// built while it is on its way.
+    /// </param>
+    /// <returns>The encoded snapshot, a skip decision, or a structured invariant failure.</returns>
+    /// <exception cref="ArgumentNullException"><paramref name="observer"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The observer does not observe this builder's zone.</exception>
+    /// <exception cref="InvalidOperationException">The zone has an open tick; call after the tick's frame is committed.</exception>
+    public SnapshotBuildResult Build(ObserverInterest observer, bool reliableKeyframe = false) =>
+        BuildCore(observer, forceKeyframe: false, reliableKeyframe);
+
+    /// <summary>
+    /// Answers one keyframe request with a full keyframe response, or a structured error.
+    /// </summary>
+    /// <param name="observer">The requesting observer.</param>
+    /// <param name="requestPayload">
+    /// The generated <c>KeyframeRequest</c> payload (wire id <c>9</c>), exactly as framed.
+    /// </param>
+    /// <returns>
+    /// The encoded generated <c>KeyframeResponse</c> payload (wire id <c>10</c>) on success, or a
+    /// structured failure. A request is always answered with one or the other; it is never ignored.
+    /// </returns>
+    /// <remarks>
+    /// <para>
+    /// Repeat requests are coalesced without ever failing the client. A request that arrives inside
+    /// <see cref="SnapshotClientFlowPolicy.KeyframeMinIntervalTicks"/> of the last response is answered by
+    /// replaying the exact keyframe payload that response carried, so a benign retry costs no encoding and
+    /// never becomes a session-fatal protocol error. A request with no replayable payload (the first one,
+    /// or the first after a zone change or alias reset) always builds a fresh keyframe, even inside the
+    /// interval.
+    /// </para>
+    /// <para>
+    /// The per-observer ledger and the pacing window advance only when a fresh payload was encoded and fit
+    /// the response limit, so a failed keyframe neither starts the window nor leaves the next build on a
+    /// delta the client cannot apply.
+    /// </para>
+    /// </remarks>
+    /// <exception cref="ArgumentNullException"><paramref name="observer"/> is <see langword="null"/>.</exception>
+    /// <exception cref="ArgumentException">The observer does not observe this builder's zone.</exception>
+    public KeyframeResponseResult BuildKeyframeResponse(ObserverInterest observer, ReadOnlySpan<byte> requestPayload)
+    {
+        ArgumentNullException.ThrowIfNull(observer);
+        ThrowIfForeignObserver(observer);
+        ThrowIfTickOpen();
+
+        if (!MessageRegistry.TryRead(MessageIds.KeyframeRequest, requestPayload, out var decoded, out var decodeError))
+        {
+            return KeyframeResponseResult.Fail(
+                KeyframeResponseErrorCode.MalformedRequest,
+                decodeError.Detail ?? "The keyframe request payload is malformed."
+            );
+        }
+
+        if (decoded is not KeyframeRequest request)
+        {
+            return KeyframeResponseResult.Fail(
+                KeyframeResponseErrorCode.MalformedRequest,
+                "The payload is not a generated keyframe request."
+            );
+        }
+
+        if (request.ZoneId != _zone.Id.Value)
+        {
+            return KeyframeResponseResult.Fail(
+                KeyframeResponseErrorCode.ZoneMismatch,
+                "The keyframe request names a zone the observer is not observing."
+            );
+        }
+
+        var ledger = GetLedger(observer.Session);
+        _ = ledger.Reconcile(observer);
+
+        // A zone change or an alias reset invalidates every binding the cached payload carries.
+        if (observer.RequiresKeyframe)
+        {
+            ledger.InvalidateKeyframeCache();
+        }
+
+        if (
+            ledger.AwaitsReliableKeyframe(observer, _zone.Tick.Value, FlowPolicy.KeyframeResendTicks)
+            || ledger.IsWithinKeyframeInterval(_zone.Id, _zone.Tick.Value, FlowPolicy.KeyframeMinIntervalTicks)
+        )
+        {
+            var cached = ledger.CachedKeyframeFor(_zone.Id);
+            return new KeyframeResponseResult(
+                true,
+                cached.Sequence,
+                cached.Payload,
+                KeyframeResponseErrorCode.None,
+                default,
+                string.Empty,
+                Replayed: true,
+                AlreadySentThisTick: true
+            );
+        }
+
+        // A request is answered between ticks, where entities can be added or removed without the revision
+        // moving, so nothing projected earlier is reused.
+        _sharedAt = (-1, 0);
+
+        _hint = ComputeHint(observer);
+        var draft = Compose(observer, ledger, keyframe: true, slow: _hint.SuggestedSlowClient, reliableKeyframe: true);
+
+        if (draft.Status == SnapshotBuildStatus.Invariant)
+        {
+            return KeyframeResponseResult.Fail(
+                KeyframeResponseErrorCode.Invariant,
+                draft.Result.Error.ToString(),
+                draft.Result.Error
+            );
+        }
+
+        if (draft.Result.Payload.Length > MaxKeyframeResponseBytes)
+        {
+            return KeyframeResponseResult.Fail(
+                KeyframeResponseErrorCode.OversizeKeyframe,
+                "The keyframe needs "
+                    + draft.Result.Payload.Length.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + " byte(s), exceeding the "
+                    + MaxKeyframeResponseBytes.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    + "-byte response limit."
+            );
+        }
+
+        var response = new KeyframeResponse(request.ZoneId, draft.Sequence, draft.Result.Payload);
+        if (!KeyframeFrame.TryEncode(response, out var payload))
+        {
+            return KeyframeResponseResult.Fail(
+                KeyframeResponseErrorCode.Invariant,
+                "The keyframe response could not be written."
+            );
+        }
+
+        Commit(observer, ledger, in draft);
+
+        // The pacing window starts only now: the payload exists, fits, and is about to be handed to the
+        // sender. A failed build above never reaches this point.
+        ledger.RecordKeyframeResponse(_zone.Id, _zone.Tick.Value, draft.Sequence, payload);
+
+        return new KeyframeResponseResult(
+            true,
+            draft.Sequence,
+            payload,
+            KeyframeResponseErrorCode.None,
+            default,
+            string.Empty
+        );
+    }
+
+    /// <summary>Returns the diagnostic state of one observer's ledger.</summary>
+    /// <param name="session">The session identity.</param>
+    /// <param name="ledger">The ledger when the observer has replicated at least once.</param>
+    /// <returns><see langword="true"/> when the session has a ledger.</returns>
+    public bool TryGetLedger(SessionId session, out ObserverReplicationLedger ledger) =>
+        _ledgers.TryGetValue(session, out ledger!);
+
+    /// <summary>Releases an observer when its session ends.</summary>
+    /// <param name="session">The session identity.</param>
+    /// <returns><see langword="true"/> when the observer had replication state.</returns>
+    public bool Release(SessionId session)
+    {
+        if (!_ledgers.Remove(session, out var ledger))
+        {
+            return false;
+        }
+
+        ledger.Clear();
+        return true;
+    }
+
+    /// <summary>Releases every observer of the zone.</summary>
+    public void Release()
+    {
+        foreach (var ledger in _ledgers.Values)
+        {
+            ledger.Clear();
+        }
+
+        _ledgers.Clear();
+    }
+
+    /// <summary>The flow hint of the build in progress; scratch state of the tick thread.</summary>
+    private SnapshotFlowHint _hint;
+
+    private SnapshotBuildResult BuildCore(ObserverInterest observer, bool forceKeyframe, bool reliableKeyframe = false)
+    {
+        ArgumentNullException.ThrowIfNull(observer);
+        ThrowIfForeignObserver(observer);
+        ThrowIfTickOpen();
+
+        var ledger = GetLedger(observer.Session);
+        var keyframe = ledger.Reconcile(observer) || forceKeyframe;
+
+        // An aborted tick left the world with changes the change table never heard of.
+        keyframe |= ledger.BaselineEpoch != _zone.Changes.Epoch;
+
+        if (
+            keyframe
+            && reliableKeyframe
+            && !forceKeyframe
+            && ledger.AwaitsKeyframe(observer, _zone.Tick.Value, FlowPolicy.KeyframeResendTicks)
+        )
+        {
+            _hint = ComputeHint(observer);
+            return Skipped(observer);
+        }
+
+        _hint = ComputeHint(observer);
+        var slow = _hint.SuggestedSlowClient;
+
+        if (!keyframe && slow && _zone.Tick.Value % FlowPolicy.SlowClientIntervalTicks != 0)
+        {
+            return Skipped(observer);
+        }
+
+        var draft = Compose(observer, ledger, keyframe, slow, reliableKeyframe);
+        if (draft.Status == SnapshotBuildStatus.Invariant)
+        {
+            return draft.Result;
+        }
+
+        Commit(observer, ledger, in draft);
+        return draft.Result;
+    }
+
+    private SnapshotBuildResult Skipped(ObserverInterest observer) =>
+        new(
+            SnapshotBuildStatus.Skipped,
+            0,
+            observer.LastAckedSnapshot,
+            (ulong)_zone.Tick.Value,
+            0,
+            0,
+            0,
+            0,
+            0,
+            ReadOnlyMemory<byte>.Empty,
+            default,
+            _hint
+        )
+        {
+            Zone = _zone.Id,
+        };
+
+    /// <summary>
+    /// Collects and encodes one snapshot without advancing the ledger.
+    /// </summary>
+    /// <param name="observer">The observer to encode for.</param>
+    /// <param name="ledger">The observer's ledger, read for freshness and quarantine.</param>
+    /// <param name="keyframe">Whether to encode a full keyframe.</param>
+    /// <param name="slow">Whether the reduced slow-client budget applies.</param>
+    /// <param name="reliableKeyframe">Whether a keyframe has its own reliable lane and is not cut.</param>
+    /// <returns>The encoded draft, or an invariant failure that must not be committed.</returns>
+    private SnapshotDraft Compose(
+        ObserverInterest observer,
+        ObserverReplicationLedger ledger,
+        bool keyframe,
+        bool slow,
+        bool reliableKeyframe
+    )
+    {
+        if (_sharedAt != (_zone.Tick.Value, _zone.World.Revision))
+        {
+            _sharedSpawns.Clear();
+            _sharedUpdates.Clear();
+            _sharedAt = (_zone.Tick.Value, _zone.World.Revision);
+        }
+
+        _records.Clear();
+        _spawnPairs.Clear();
+        _despawnPairs.Clear();
+        _despawnAliases.Clear();
+        _pendingAliases.Clear();
+        _encodedAliases.Clear();
+        _deferredAliases.Clear();
+        _spawned.Clear();
+
+        foreach (var alias in observer.AssignedAliases)
+        {
+            if (ledger.IsQuarantined(alias) || !observer.Aliases.TryResolve(alias, out var handle, out var key))
+            {
+                continue;
+            }
+
+            var isOwner = alias == observer.LocalPlayer;
+
+            if (!keyframe && ledger.KnownBinding.ContainsKey(alias))
+            {
+                var changed = _zone.Changes.ChangedSince(handle, ledger.FreshnessOf(alias));
+                if (changed.IsEmpty || !_zone.World.Entities.IsAlive(handle))
+                {
+                    continue;
+                }
+
+                AddUpdateRecord(alias, handle, changed, isOwner, isOwner ? ledger : null);
+                ledger.ClearInvariantFailures(alias);
+                continue;
+            }
+
+            if (!TryAddSpawnRecord(alias, handle, key, isOwner, out var spawnError))
+            {
+                if (!TryQuarantine(ledger, alias))
+                {
+                    return SnapshotDraft.Failed(Invariant(observer, spawnError));
+                }
+
+                continue;
+            }
+
+            ledger.ClearInvariantFailures(alias);
+        }
+
+        if (!keyframe)
+        {
+            // The possible set is the acknowledged live set plus aliases spawned by unacknowledged
+            // snapshots the client may already hold. An alias that no longer resolves to the same handle
+            // left the interest set, was destroyed, or was retired and reissued; a client that never
+            // received the spawn ignores the despawn, and one that did is never left with a ghost.
+            foreach (var pair in ledger.PossibleBinding)
+            {
+                if (observer.Aliases.TryResolve(pair.Key, out var resolved) && resolved == pair.Value)
+                {
+                    continue;
+                }
+
+                _despawnPairs.Add((pair.Value, pair.Key));
+            }
+        }
+
+        _despawnPairs.Sort(AliasPairOrder.Instance);
+
+        // The quarantine count is a post-build fact: a failure in this very build may have quarantined an
+        // alias, and the caller must see the state it will act on next.
+        _hint = _hint with { QuarantinedEntities = ledger.QuarantinedCount };
+        return Encode(observer, ledger, keyframe, slow, reliableKeyframe);
+    }
+
+    /// <summary>Registers one invariant failure and reports whether the alias is now quarantined.</summary>
+    /// <param name="ledger">The observer's ledger.</param>
+    /// <param name="alias">The alias that failed to encode.</param>
+    /// <returns>
+    /// <see langword="true"/> when the alias was quarantined and is skipped from now on;
+    /// <see langword="false"/> for a transient failure, which still fails this snapshot.
+    /// </returns>
+    /// <remarks>
+    /// Only a spawn can violate the wire contract: an update carries only the entries that were
+    /// actually written, so it can never reference a missing component. That is why the quarantine is
+    /// reached from the spawn path and a quarantined alias is always one the client never received.
+    /// </remarks>
+    private bool TryQuarantine(ObserverReplicationLedger ledger, WireEntityId alias) =>
+        ledger.RegisterInvariantFailure(alias, FlowPolicy.QuarantineAfterFailures);
+
+    private SnapshotDraft Encode(
+        ObserverInterest observer,
+        ObserverReplicationLedger ledger,
+        bool keyframe,
+        bool slow,
+        bool reliableKeyframe
+    )
+    {
+        var requestedBudget = slow ? observer.Budget.SlowClientBytes : observer.Budget.MaxSnapshotBytes;
+        var fixedBytes = SnapshotPrefixBytes + (_despawnPairs.Count * DespawnRecordBytes);
+        // A keyframe replaces the client's whole view, so one with a reliable lane of its own is never cut to a packet.
+        var budgetBytes = Math.Max(
+            0,
+            (
+                keyframe && reliableKeyframe
+                    ? CodecOptions.MaxSnapshotBytes
+                    : Math.Min(requestedBudget, CodecOptions.MaxSnapshotBytes)
+            ) - fixedBytes
+        );
+
+        SelectByBudget(observer, ledger, budgetBytes, out var deferred, out var bytesUsed);
+
+        var spawnCount = 0;
+        var updateCount = 0;
+        var despawnCount = 0;
+        SentValue[] sent = [];
+
+        for (var index = 0; index < _records.Count; index++)
+        {
+            var record = _records[index];
+            if (!_selected[index])
+            {
+                _deferredAliases.Add(record.Alias);
+                if (!record.IsSpawn)
+                {
+                    // A deferred update leaves the alias stale beyond this snapshot's tick.
+                    _pendingAliases.Add(record.Alias);
+                }
+
+                continue;
+            }
+
+            _encodedAliases.Add(record.Alias);
+            if (record.Alias == observer.LocalPlayer)
+            {
+                sent = record.Sent;
+            }
+
+            if (record.IsSpawn)
+            {
+                EnsureSpawnCapacity(spawnCount + 1);
+                _spawns[spawnCount++] = new EntitySpawnSnapshot(record.Alias, record.Key, record.Kind, record.Body);
+                _spawnPairs.Add((record.Handle, record.Alias));
+                _spawned.Add(record.Handle);
+            }
+            else
+            {
+                EnsureUpdateCapacity(updateCount + 1);
+                _updates[updateCount++] = new EntityUpdateSnapshot(record.Alias, record.Body);
+            }
+        }
+
+        _despawnAliases.Clear();
+        for (var index = 0; index < _despawnPairs.Count; index++)
+        {
+            EnsureDespawnCapacity(despawnCount + 1);
+            var alias = _despawnPairs[index].Alias;
+            _despawns[despawnCount++] = new EntityDespawnSnapshot(alias);
+            _despawnAliases.Add(alias);
+            _encodedAliases.Add(alias);
+        }
+
+        var sequence = ledger.AllocateSequence();
+        var baseline = observer.LastAckedSnapshot;
+        var header = new SnapshotHeader(
+            (ulong)_zone.Tick.Value,
+            sequence,
+            baseline,
+            LastProcessedMove(observer),
+            _zone.Id,
+            keyframe ? SnapshotFlags.Keyframe : SnapshotFlags.None,
+            observer.Position.Map
+        );
+
+        _payload.ResetWrittenCount();
+
+        try
+        {
+            SnapshotCodec.Write(
+                _payload,
+                header,
+                _spawns.AsSpan(0, spawnCount),
+                _updates.AsSpan(0, updateCount),
+                _despawns.AsSpan(0, despawnCount),
+                CodecOptions
+            );
+        }
+        catch (ArgumentException exception)
+        {
+            return SnapshotDraft.Failed(
+                new SnapshotBuildResult(
+                    SnapshotBuildStatus.Invariant,
+                    0,
+                    baseline,
+                    (ulong)_zone.Tick.Value,
+                    0,
+                    0,
+                    0,
+                    deferred,
+                    bytesUsed,
+                    ReadOnlyMemory<byte>.Empty,
+                    new SnapshotError(SnapshotErrorCode.OversizeSnapshot, exception.Message),
+                    _hint
+                )
+                {
+                    Zone = _zone.Id,
+                }
+            );
+        }
+
+        var result = new SnapshotBuildResult(
+            keyframe ? SnapshotBuildStatus.Keyframe : SnapshotBuildStatus.Delta,
+            sequence,
+            baseline,
+            (ulong)_zone.Tick.Value,
+            spawnCount,
+            updateCount,
+            despawnCount,
+            deferred,
+            bytesUsed,
+            _payload.WrittenMemory.ToArray(),
+            default,
+            _hint
+        )
+        {
+            Zone = _zone.Id,
+        };
+
+        return new SnapshotDraft(
+            result,
+            sequence,
+            _zone.Tick.Value,
+            keyframe,
+            reliableKeyframe,
+            _spawnPairs.Count == 0 ? [] : [.. _spawnPairs],
+            _pendingAliases.Count == 0 ? [] : [.. _pendingAliases],
+            _despawnAliases.Count == 0 ? [] : [.. _despawnAliases],
+            _spawned.Count == 0 ? [] : [.. _spawned],
+            _encodedAliases.Count == 0 ? [] : [.. _encodedAliases],
+            _deferredAliases.Count == 0 ? [] : [.. _deferredAliases],
+            sent
+        );
+    }
+
+    /// <summary>Gets the last move input the simulation processed for the observer's character.</summary>
+    private uint LastProcessedMove(ObserverInterest observer)
+    {
+        var self = observer.LocalPlayerHandle;
+        return
+            !self.IsNone
+            && _zone.World.Entities.IsAlive(self)
+            && _zone.World.Components.TryGet<MovementState>(out var movements)
+            && movements.Has(self)
+            ? movements.Read(self).Sequence
+            : observer.LastAckedInput;
+    }
+
+    /// <summary>Advances the per-observer state of one successfully produced snapshot.</summary>
+    /// <param name="observer">The observer the snapshot was built for.</param>
+    /// <param name="ledger">The observer's ledger.</param>
+    /// <param name="draft">The produced draft.</param>
+    private void Commit(ObserverInterest observer, ObserverReplicationLedger ledger, in SnapshotDraft draft)
+    {
+        ledger.Record(
+            draft.Sequence,
+            draft.Tick,
+            _zone.Changes.Epoch,
+            draft.Keyframe,
+            draft.Spawns,
+            draft.Pending,
+            draft.Despawns,
+            draft.ReliableKeyframe,
+            draft.Sent
+        );
+        ledger.UpdateWaiting(draft.Encoded, draft.Deferred);
+
+        // The interest layer owns the pending-spawn queue; encoding the spawn is the only report that
+        // removes it, and it must happen only once the payload exists.
+        for (var index = 0; index < draft.Spawned.Length; index++)
+        {
+            observer.MarkSpawned(draft.Spawned[index]);
+        }
+
+        if (draft.Keyframe)
+        {
+            // ADR-057: the replication step owns the one-shot keyframe flag and clears it after sending.
+            observer.ClearKeyframeRequirement();
+        }
+    }
+
+    private bool TryAddSpawnRecord(
+        WireEntityId alias,
+        EntityHandle handle,
+        EntityKey key,
+        bool isOwner,
+        out SnapshotError error
+    )
+    {
+        ProjectionResult projection;
+        if (isOwner)
+        {
+            projection = Projection.ProjectSpawn(_zone, handle, isOwner: true);
+        }
+        else if (!_sharedSpawns.TryGetValue(handle, out projection))
+        {
+            projection = Projection.ProjectSpawn(_zone, handle, isOwner: false);
+            _sharedSpawns.Add(handle, projection);
+        }
+
+        if (projection.Status == ProjectionStatus.Invariant)
+        {
+            error = projection.Error;
+            return false;
+        }
+
+        error = default;
+        if (projection.Status != ProjectionStatus.Encoded)
+        {
+            return true;
+        }
+
+        _records.Add(
+            new RecordCandidate(
+                alias,
+                handle,
+                key,
+                projection.Kind,
+                projection.Components,
+                projection.Written,
+                IsSpawn: true,
+                Cost: 7 + projection.Components.Length + 20
+            )
+            {
+                Sent = projection.Sent,
+            }
+        );
+        return true;
+    }
+
+    private void AddUpdateRecord(
+        WireEntityId alias,
+        EntityHandle handle,
+        BitSet256 changed,
+        bool isOwner,
+        ISentBaselines? baselines
+    )
+    {
+        ProjectionResult projection;
+        if (isOwner)
+        {
+            projection = ProjectUpdate(handle, changed, isOwner: true, baselines);
+        }
+        else if (!_sharedUpdates.TryGetValue((handle, changed), out projection))
+        {
+            projection = ProjectUpdate(handle, changed, isOwner: false, baselines: null);
+            _sharedUpdates.Add((handle, changed), projection);
+        }
+
+        if (projection.Status != ProjectionStatus.Encoded)
+        {
+            return;
+        }
+
+        _records.Add(
+            new RecordCandidate(
+                alias,
+                handle,
+                default,
+                projection.Kind,
+                projection.Components,
+                projection.Written,
+                IsSpawn: false,
+                Cost: 6 + projection.Components.Length
+            )
+            {
+                Sent = projection.Sent,
+            }
+        );
+    }
+
+    private ProjectionResult ProjectUpdate(
+        EntityHandle handle,
+        BitSet256 changed,
+        bool isOwner,
+        ISentBaselines? baselines
+    ) =>
+        Projection.TryClassify(_zone, handle, out var kind)
+            ? Projection.ProjectUpdate(_zone, handle, kind, changed, isOwner, baselines)
+            : default;
+
+    /// <summary>Applies the bandwidth budget and marks the selected records.</summary>
+    private void SelectByBudget(
+        ObserverInterest observer,
+        ObserverReplicationLedger ledger,
+        int budgetBytes,
+        out int deferred,
+        out int bytesUsed
+    )
+    {
+        deferred = 0;
+        bytesUsed = 0;
+
+        EnsureSelectionCapacity(_records.Count);
+        _candidates.Clear();
+
+        if (_records.Count == 0)
+        {
+            return;
+        }
+
+        (var combatTarget, var npcTarget) = TargetsOf(observer);
+        for (var index = 0; index < _records.Count; index++)
+        {
+            var record = _records[index];
+            var distance = observer.DistanceChunks(record.Alias);
+            var waited = ledger.DeferredCount(record.Alias);
+            var isTarget = !record.Handle.IsNone && (record.Handle == combatTarget || record.Handle == npcTarget);
+            _candidates.Add(
+                new SnapshotCandidate(
+                    record.Alias,
+                    PriorityOf(observer, record, isTarget, distance, waited),
+                    record.Cost,
+                    waited,
+                    distance
+                )
+            );
+        }
+
+        bytesUsed = SnapshotBandwidthPlanner.Select(
+            CollectionsMarshal.AsSpan(_candidates),
+            budgetBytes,
+            _keys,
+            _order,
+            _selected
+        );
+
+        for (var index = 0; index < _records.Count; index++)
+        {
+            if (!_selected[index])
+            {
+                deferred++;
+            }
+        }
+    }
+
+    /// <summary>Returns the replication priority of one record.</summary>
+    /// <remarks>
+    /// The base order is self, target, party, near, far. An entity whose updates were deferred raises its
+    /// priority one step per deferred snapshot, capped at the target tier, so a starved entity eventually
+    /// overtakes fresh lower-priority work without ever displacing the local player.
+    /// </remarks>
+    private static SnapshotPriority PriorityOf(
+        ObserverInterest observer,
+        in RecordCandidate record,
+        bool isTarget,
+        int distance,
+        int waited
+    )
+    {
+        if (record.Alias == observer.LocalPlayer)
+        {
+            return SnapshotPriority.LocalPlayer;
+        }
+
+        SnapshotPriority priority;
+        if (isTarget)
+        {
+            priority = SnapshotPriority.Target;
+        }
+        else if (observer.IsPartyMember(record.Handle))
+        {
+            priority = SnapshotPriority.Party;
+        }
+        else
+        {
+            priority = distance <= 1 ? SnapshotPriority.Nearby : SnapshotPriority.Normal;
+        }
+
+        var wait = Math.Min(waited, Math.Max(0, (int)priority - (int)SnapshotPriority.Target));
+        return (SnapshotPriority)((int)priority - wait);
+    }
+
+    private (EntityHandle Combat, EntityHandle Npc) TargetsOf(ObserverInterest observer)
+    {
+        (EntityHandle Combat, EntityHandle Npc) targets = (EntityHandle.None, EntityHandle.None);
+        var local = observer.LocalPlayerHandle;
+        if (local.IsNone || !_zone.World.Entities.IsAlive(local))
+        {
+            return targets;
+        }
+
+        if (_zone.World.Components.TryGet<AttackState>(out var combats) && combats.Has(local))
+        {
+            targets.Combat = combats.Read(local).Target;
+        }
+
+        if (_zone.World.Components.TryGet<NpcState>(out var npcs) && npcs.Has(local))
+        {
+            targets.Npc = npcs.Read(local).Target;
+        }
+
+        return targets;
+    }
+
+    private SnapshotBuildResult Invariant(ObserverInterest observer, SnapshotError error)
+    {
+        return new SnapshotBuildResult(
+            SnapshotBuildStatus.Invariant,
+            0,
+            observer.LastAckedSnapshot,
+            (ulong)_zone.Tick.Value,
+            0,
+            0,
+            0,
+            0,
+            0,
+            ReadOnlyMemory<byte>.Empty,
+            error,
+            _hint
+        )
+        {
+            Zone = _zone.Id,
+        };
+    }
+
+    private SnapshotFlowHint ComputeHint(ObserverInterest observer)
+    {
+        var backlog = 0;
+        if (_ledgers.TryGetValue(observer.Session, out var ledger))
+        {
+            backlog = ledger.Backlog;
+        }
+
+        var slow = observer.IsSlowClient || backlog >= FlowPolicy.SlowClientBacklogSnapshots;
+        var unaliased = observer.UnaliasedCount;
+        var aliasExhausted = unaliased > 0;
+        var reconnectRequired = aliasExhausted && observer.LocalPlayer.IsNone;
+
+        return new SnapshotFlowHint(
+            backlog,
+            ReducedBudget: slow,
+            SuggestedSlowClient: slow,
+            FlowPolicy.SuggestRadius(observer.Policy.RadiusChunks, slow),
+            unaliased,
+            aliasExhausted,
+            reconnectRequired,
+            ledger?.QuarantinedCount ?? 0
+        );
+    }
+
+    private ObserverReplicationLedger GetLedger(SessionId session)
+    {
+        if (_ledgers.TryGetValue(session, out var ledger))
+        {
+            return ledger;
+        }
+
+        ledger = new ObserverReplicationLedger();
+        _ledgers.Add(session, ledger);
+        return ledger;
+    }
+
+    private void ThrowIfForeignObserver(ObserverInterest observer)
+    {
+        if (observer.Zone != _zone.Id)
+        {
+            throw new ArgumentException(
+                "The observer observes zone " + observer.Zone + ", not " + _zone.Id + ".",
+                nameof(observer)
+            );
+        }
+    }
+
+    private void ThrowIfTickOpen()
+    {
+        if (_zone.IsTickOpen)
+        {
+            throw new InvalidOperationException(
+                "Snapshots are built after the tick's replication frame is committed; call ZoneState.EndTick first."
+            );
+        }
+    }
+
+    private void EnsureSelectionCapacity(int needed)
+    {
+        if (needed > _selected.Length)
+        {
+            var length = Math.Max(needed, _selected.Length * 2);
+            _selected = new bool[length];
+            _keys = new ulong[length];
+            _order = new int[length];
+        }
+    }
+
+    private void EnsureSpawnCapacity(int needed)
+    {
+        if (needed > _spawns.Length)
+        {
+            Array.Resize(ref _spawns, Math.Max(needed, _spawns.Length * 2));
+        }
+    }
+
+    private void EnsureUpdateCapacity(int needed)
+    {
+        if (needed > _updates.Length)
+        {
+            Array.Resize(ref _updates, Math.Max(needed, _updates.Length * 2));
+        }
+    }
+
+    private void EnsureDespawnCapacity(int needed)
+    {
+        if (needed > _despawns.Length)
+        {
+            Array.Resize(ref _despawns, Math.Max(needed, _despawns.Length * 2));
+        }
+    }
+
+    /// <summary>Orders despawn pairs by ascending alias so the despawn section is canonical.</summary>
+    private sealed class AliasPairOrder : IComparer<(EntityHandle Handle, WireEntityId Alias)>
+    {
+        /// <summary>The shared comparer.</summary>
+        public static AliasPairOrder Instance { get; } = new();
+
+        /// <inheritdoc />
+        public int Compare((EntityHandle Handle, WireEntityId Alias) x, (EntityHandle Handle, WireEntityId Alias) y) =>
+            x.Alias.CompareTo(y.Alias);
+    }
+
+    /// <summary>One entity record before it becomes a wire record.</summary>
+    /// <param name="Alias">Session-scoped alias.</param>
+    /// <param name="Handle">Process-local entity handle.</param>
+    /// <param name="Key">Durable entity key, used by a spawn record.</param>
+    /// <param name="Kind">Wire entity kind.</param>
+    /// <param name="Body">Encoded component set.</param>
+    /// <param name="Written">The component numbers of the encoded set.</param>
+    /// <param name="IsSpawn">Whether the record spawns or updates.</param>
+    /// <param name="Cost">Encoded bytes the record claims from the budget.</param>
+    private readonly record struct RecordCandidate(
+        WireEntityId Alias,
+        EntityHandle Handle,
+        EntityKey Key,
+        EntityKind Kind,
+        ReadOnlyMemory<byte> Body,
+        BitSet256 Written,
+        bool IsSpawn,
+        int Cost
+    )
+    {
+        /// <summary>The owner's values the body carries that may travel in parts.</summary>
+        public SentValue[] Sent { get; init; } = [];
+    }
+
+    /// <summary>
+    /// One encoded snapshot that has not advanced the per-observer state yet.
+    /// </summary>
+    /// <param name="Result">The result the caller receives.</param>
+    /// <param name="Sequence">The snapshot sequence.</param>
+    /// <param name="Tick">The simulation tick.</param>
+    /// <param name="Keyframe">Whether the snapshot is a keyframe.</param>
+    /// <param name="Spawns">The spawned handles and aliases.</param>
+    /// <param name="ReliableKeyframe">Whether a keyframe was built for the reliable channel.</param>
+    /// <param name="Pending">The aliases whose deferred change must keep an older freshness.</param>
+    /// <param name="Despawns">The despawned aliases.</param>
+    /// <param name="Spawned">The handles whose pending spawn is now reported.</param>
+    /// <param name="Encoded">The aliases the snapshot carried or retired.</param>
+    /// <param name="Deferred">The aliases the bandwidth budget postponed.</param>
+    /// <param name="Sent">The owner's values the snapshot carries that may travel in parts.</param>
+    private readonly record struct SnapshotDraft(
+        SnapshotBuildResult Result,
+        uint Sequence,
+        long Tick,
+        bool Keyframe,
+        bool ReliableKeyframe,
+        (EntityHandle Handle, WireEntityId Alias)[] Spawns,
+        WireEntityId[] Pending,
+        WireEntityId[] Despawns,
+        EntityHandle[] Spawned,
+        WireEntityId[] Encoded,
+        WireEntityId[] Deferred,
+        SentValue[] Sent
+    )
+    {
+        /// <summary>Gets the build status of the draft.</summary>
+        public SnapshotBuildStatus Status => Result.Status;
+
+        /// <summary>Creates a draft for a snapshot that must not advance the ledger.</summary>
+        /// <param name="result">The invariant failure.</param>
+        /// <returns>The failed draft.</returns>
+        public static SnapshotDraft Failed(SnapshotBuildResult result) =>
+            new(result, 0, 0, false, false, [], [], [], [], [], [], []);
+    }
+}

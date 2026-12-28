@@ -8,7 +8,7 @@ using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Registration;
-using CryBits.Server.Replication;
+using CryBits.Server.Replication.Snapshots;
 using CryBits.Simulation.Modules;
 
 namespace CryBits.Benchmarks.Micro;

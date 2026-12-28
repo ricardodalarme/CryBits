@@ -1,6 +1,6 @@
 using CryBits.Core.Results;
 using CryBits.Persistence.Models;
-using CryBits.Server.Accounts;
+using CryBits.Server.Accounts.Characters;
 
 namespace CryBits.Server.Saving;
 

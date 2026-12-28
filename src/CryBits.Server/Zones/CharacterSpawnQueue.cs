@@ -2,7 +2,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Networking.Abstractions;
-using CryBits.Server.Accounts;
+using CryBits.Server.Accounts.Characters;
 
 namespace CryBits.Server.Zones;
 

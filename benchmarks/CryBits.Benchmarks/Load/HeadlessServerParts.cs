@@ -3,6 +3,7 @@ using CryBits.Networking.Abstractions;
 using CryBits.Persistence.Models;
 using CryBits.Server.Saving;
 using CryBits.Server.Sessions;
+using CryBits.Server.Sessions.Drain;
 using CryBits.Server.Zones;
 
 namespace CryBits.Benchmarks.Load;

@@ -1,7 +1,7 @@
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Characters;
-using CryBits.Server.Accounts;
+using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Admin;
 using CryBits.Server.Sessions;
 using Microsoft.Extensions.Logging;

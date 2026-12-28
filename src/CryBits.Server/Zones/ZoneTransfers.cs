@@ -2,6 +2,7 @@ using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Networking.Abstractions;
 using CryBits.Server.Replication;
+using CryBits.Server.Replication.Events;
 using CryBits.Server.Sessions;
 using CryBits.Simulation.Game;
 using Microsoft.Extensions.Logging;

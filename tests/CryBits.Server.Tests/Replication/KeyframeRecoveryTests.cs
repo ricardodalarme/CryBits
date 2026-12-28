@@ -2,7 +2,7 @@ using System.Buffers;
 using CryBits.Core.Ids;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
-using CryBits.Server.Replication;
+using CryBits.Server.Replication.Snapshots;
 
 namespace CryBits.Server.Tests.Replication;
 

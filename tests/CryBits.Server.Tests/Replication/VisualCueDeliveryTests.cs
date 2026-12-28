@@ -7,7 +7,7 @@ using CryBits.Gameplay.Server.Effects;
 using CryBits.Gameplay.Server.Registration;
 using CryBits.Gameplay.Shared.Effects;
 using CryBits.Networking.Messages;
-using CryBits.Server.Replication;
+using CryBits.Server.Replication.Events;
 using CryBits.Simulation.Buffers;
 
 namespace CryBits.Server.Tests.Replication;

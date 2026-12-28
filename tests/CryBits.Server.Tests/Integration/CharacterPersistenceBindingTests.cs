@@ -1,7 +1,7 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Persistence.Models;
-using CryBits.Server.Accounts;
+using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Saving;
 
 namespace CryBits.Server.Tests.Integration;

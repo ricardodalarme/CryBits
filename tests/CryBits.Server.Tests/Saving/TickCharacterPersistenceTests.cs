@@ -5,7 +5,7 @@ using CryBits.Gameplay.Server.GroundItems;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Persistence.EntityFrameworkCore.Workers;
 using CryBits.Persistence.Models;
-using CryBits.Server.Accounts;
+using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Saving;
 
 namespace CryBits.Server.Tests.Saving;

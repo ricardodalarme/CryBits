@@ -1,6 +1,6 @@
 using System.Collections.Concurrent;
 using CryBits.Core.Ids;
-using CryBits.Server.Replication;
+using CryBits.Server.Replication.Snapshots;
 using CryBits.Simulation.Zones;
 
 namespace CryBits.Server.Zones;

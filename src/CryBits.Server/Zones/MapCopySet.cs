@@ -10,7 +10,7 @@ using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Maps;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Messages;
-using CryBits.Server.Accounts;
+using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Replication;
 using CryBits.Server.Sessions;
 using CryBits.Server.Setup;

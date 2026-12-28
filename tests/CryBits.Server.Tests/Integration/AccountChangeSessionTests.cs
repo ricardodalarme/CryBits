@@ -1,5 +1,5 @@
 using CryBits.Networking.Messages;
-using CryBits.Server.Accounts;
+using CryBits.Server.Accounts.Login;
 using CryBits.Server.Sessions;
 using CryBits.Server.Tests.Sessions;
 

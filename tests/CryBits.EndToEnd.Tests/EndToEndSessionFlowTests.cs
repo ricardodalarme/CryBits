@@ -23,7 +23,7 @@ using CryBits.Networking.Abstractions;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Networking.Snapshots;
-using CryBits.Server.Replication;
+using CryBits.Server.Replication.Snapshots;
 using CryBits.Server.Tests;
 using CryBits.Testing;
 

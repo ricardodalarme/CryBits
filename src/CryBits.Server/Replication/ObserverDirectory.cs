@@ -1,5 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
+using CryBits.Server.Replication.Events;
 
 namespace CryBits.Server.Replication;
 

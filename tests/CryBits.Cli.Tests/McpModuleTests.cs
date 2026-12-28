@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
 using CryBits.Cli.Mcp;
+using CryBits.Cli.Mcp.Content;
+using CryBits.Cli.Mcp.Play;
 using CryBits.Client.Events;
 using CryBits.Core.Ids;
 using Mining.Shared;

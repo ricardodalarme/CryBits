@@ -3,7 +3,7 @@ using CryBits.Contracts.Common;
 using CryBits.Contracts.Modules;
 using CryBits.Contracts.Modules.Wire;
 using CryBits.Core.Ids;
-using CryBits.Server.Sessions;
+using CryBits.Server.Sessions.Commands;
 using CryBits.Simulation.Buffers;
 
 namespace CryBits.Server.Replication;

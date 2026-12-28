@@ -4,6 +4,7 @@ using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Party;
 using CryBits.Networking.Abstractions;
+using CryBits.Server.Replication.Events;
 using CryBits.Server.Zones;
 using Microsoft.Extensions.Logging;
 

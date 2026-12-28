@@ -2,6 +2,7 @@ using System.Threading.Channels;
 using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Server.Sessions;
+using CryBits.Server.Sessions.Drain;
 
 namespace CryBits.Server.Tests.Sessions;
 

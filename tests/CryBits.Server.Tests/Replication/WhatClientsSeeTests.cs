@@ -11,6 +11,7 @@ using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Spells;
 using CryBits.Rendering.Views;
+using CryBits.Server.Replication.Snapshots;
 using CryBits.Simulation.Zones;
 
 namespace CryBits.Server.Tests.Replication;
@@ -269,7 +270,7 @@ public sealed class WhatClientsSeeTests
         private ReplicaEntity Of(EntityHandle handle) =>
             _replica.Entities.Single(entity => entity.Key == _harness.Zone.World.Entities.Key(handle));
 
-        private SnapshotBytes Apply(Server.Replication.SnapshotBuildResult built)
+        private SnapshotBytes Apply(SnapshotBuildResult built)
         {
             var decoded = ReplicationHarness.Decode(built);
             _replica.Apply(_mapper.Map(in decoded));

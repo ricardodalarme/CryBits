@@ -4,7 +4,7 @@ using CryBits.Gameplay.Server.GroundItems;
 using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Persistence.Models;
-using CryBits.Server.Accounts;
+using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Saving;
 using static CryBits.Server.Tests.Saving.PendingReturnKit;
 

@@ -6,7 +6,7 @@ using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Equipment;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Networking.Snapshots;
-using CryBits.Server.Replication;
+using CryBits.Server.Replication.Snapshots;
 
 namespace CryBits.Server.Tests.Replication;
 
