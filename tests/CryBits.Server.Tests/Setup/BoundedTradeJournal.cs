@@ -1,30 +1,15 @@
 using CryBits.Gameplay.Server.Trade;
 
-namespace CryBits.Server.Setup;
+namespace CryBits.Server.Tests.Setup;
 
 /// <summary>
-/// The bounded in-memory trade journal the composed server uses until the durable outbox is wired.
+/// The bounded in-memory trade journal tests use when they need a journal that refuses a commit instead of
+/// dropping it.
 /// </summary>
 /// <remarks>
-/// <para>
 /// <see cref="TradeRegistry"/> requires a journal because a committed trade is a durable fact: the inventory
-/// transfer and the record of it must not diverge. The durable outbox that owns that transaction is the W6
-/// persistence layer, which the composed tick does not drive yet, so the server buffers committed trades in a
-/// bounded, ordered queue for the outbox to drain.
-/// </para>
-/// <para>
-/// <b>Capacity is a refusal, not a silent drop.</b> The queue never blocks and never grows without bound; a
-/// commit that arrives when it is full is <b>refused</b> — <see cref="TryRecord"/> returns
-/// <see langword="false"/>, the trade commit fails and the inventory stays untouched, and
-/// <see cref="DroppedCount"/> records it. That is the honest outcome: a trade that cannot be journaled must
-/// not be applied, and the count tells an operator the journal is undersized instead of leaving a ledger
-/// entry that was never written.
-/// </para>
-/// <para>
-/// The drain owner is the W7-H persistence boundary: it reads <see cref="Drain"/> after the tick, writes the
-/// entries in one transaction with the inventory transfer, and then <see cref="Clear"/>s what it persisted.
-/// Nothing drains automatically here, and the tick never waits on that owner.
-/// </para>
+/// transfer and the record of it must not diverge. The composed server uses the durable outbox; a test uses
+/// this bounded queue when it wants the refusal path.
 /// </remarks>
 public sealed class BoundedTradeJournal : ITradeJournal
 {

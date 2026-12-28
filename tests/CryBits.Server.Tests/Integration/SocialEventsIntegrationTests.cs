@@ -12,6 +12,7 @@ using CryBits.Networking.Messages;
 using CryBits.Server.Sessions;
 using CryBits.Server.Setup;
 using CryBits.Server.Tests.Replication;
+using CryBits.Server.Tests.Setup;
 using CryBits.Testing;
 
 namespace CryBits.Server.Tests.Integration;
@@ -30,7 +31,13 @@ public sealed class SocialEventsIntegrationTests
     public async Task Party_invite_accept_roster_leave_and_decline_reach_their_members()
     {
         var parties = new PartyRegistry(PartyRules.Default);
-        var layout = new ProductionServerZoneLayout([TestData.Zone], new AcceptingSink(), partyRegistry: parties);
+        var layout = new ProductionServerZoneLayout(
+            [TestData.Zone],
+            new AcceptingSink(),
+            new BoundedTradeJournal(),
+            partyRegistry: parties,
+            itemCustody: new AcceptingItemCustody()
+        );
         using var harness = new RuntimeHarness(layout: layout, parties: parties);
 
         harness.Tick();
@@ -155,7 +162,13 @@ public sealed class SocialEventsIntegrationTests
     public async Task Trade_invite_offers_confirm_and_commit_reach_both_participants()
     {
         var parties = new PartyRegistry(PartyRules.Default);
-        var layout = new ProductionServerZoneLayout([TestData.Zone], new AcceptingSink(), partyRegistry: parties);
+        var layout = new ProductionServerZoneLayout(
+            [TestData.Zone],
+            new AcceptingSink(),
+            new BoundedTradeJournal(),
+            partyRegistry: parties,
+            itemCustody: new AcceptingItemCustody()
+        );
         using var harness = new RuntimeHarness(layout: layout, parties: parties);
 
         harness.Tick();
@@ -301,7 +314,13 @@ public sealed class SocialEventsIntegrationTests
     public async Task Bystanders_receive_no_party_or_trade_events()
     {
         var parties = new PartyRegistry(PartyRules.Default);
-        var layout = new ProductionServerZoneLayout([TestData.Zone], new AcceptingSink(), partyRegistry: parties);
+        var layout = new ProductionServerZoneLayout(
+            [TestData.Zone],
+            new AcceptingSink(),
+            new BoundedTradeJournal(),
+            partyRegistry: parties,
+            itemCustody: new AcceptingItemCustody()
+        );
         using var harness = new RuntimeHarness(layout: layout, parties: parties);
 
         harness.Tick();
@@ -425,7 +444,13 @@ public sealed class SocialEventsIntegrationTests
     public async Task Disconnect_cancels_open_trade_and_surviving_partner_receives_closed()
     {
         var parties = new PartyRegistry(PartyRules.Default);
-        var layout = new ProductionServerZoneLayout([TestData.Zone], new AcceptingSink(), partyRegistry: parties);
+        var layout = new ProductionServerZoneLayout(
+            [TestData.Zone],
+            new AcceptingSink(),
+            new BoundedTradeJournal(),
+            partyRegistry: parties,
+            itemCustody: new AcceptingItemCustody()
+        );
         using var harness = new RuntimeHarness(layout: layout, parties: parties);
 
         harness.Tick();
@@ -483,7 +508,13 @@ public sealed class SocialEventsIntegrationTests
     public async Task Zone_transfer_cancels_open_trade_and_surviving_partner_receives_closed()
     {
         var parties = new PartyRegistry(PartyRules.Default);
-        var layout = new ProductionServerZoneLayout([TestData.Zone], new AcceptingSink(), partyRegistry: parties);
+        var layout = new ProductionServerZoneLayout(
+            [TestData.Zone],
+            new AcceptingSink(),
+            new BoundedTradeJournal(),
+            partyRegistry: parties,
+            itemCustody: new AcceptingItemCustody()
+        );
         using var harness = new RuntimeHarness(layout: layout, parties: parties);
 
         harness.Tick();
@@ -535,7 +566,9 @@ public sealed class SocialEventsIntegrationTests
         var layout = new ProductionServerZoneLayout(
             [TestData.Zone, secondZone],
             new AcceptingSink(),
-            partyRegistry: parties
+            new BoundedTradeJournal(),
+            partyRegistry: parties,
+            itemCustody: new AcceptingItemCustody()
         );
         using var harness = new RuntimeHarness(layout: layout, parties: parties);
 

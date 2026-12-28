@@ -1,4 +1,5 @@
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Server.GroundItems;
 using CryBits.Networking.Abstractions;
 using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Admin;
@@ -9,6 +10,16 @@ using CryBits.Server.Sessions.Drain;
 using CryBits.Server.Zones;
 
 namespace CryBits.Server.Tests;
+
+/// <summary>Accepts every item-custody record; the durable pair is the persistence boundary's job in tests.</summary>
+internal sealed class AcceptingItemCustody : IItemCustodyJournal
+{
+    public bool TryRecordDrop(in ItemDropCustody drop) => true;
+
+    public bool TryRecordPickup(in ItemPickupCustody pickup) => true;
+
+    public void DiscardGround(ZoneId zone, EntityKey groundItem) { }
+}
 
 internal sealed class FakeServerClock : IServerClock
 {

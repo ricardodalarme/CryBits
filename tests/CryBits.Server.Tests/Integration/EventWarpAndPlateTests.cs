@@ -10,6 +10,7 @@ using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Maps;
 using CryBits.Server.Sessions;
 using CryBits.Server.Setup;
+using CryBits.Server.Tests.Setup;
 using CryBits.Simulation.Zones;
 
 namespace CryBits.Server.Tests.Integration;
@@ -233,7 +234,9 @@ public sealed class EventWarpAndPlateTests
             layout: new ProductionServerZoneLayout(
                 [TestData.Zone, SecondZone],
                 new AcceptingSink(),
-                variables: variables
+                new BoundedTradeJournal(),
+                variables: variables,
+                itemCustody: new AcceptingItemCustody()
             )
         );
     }

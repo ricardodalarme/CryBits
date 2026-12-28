@@ -92,11 +92,10 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
     /// snapshot would silently skip a required save.
     /// </param>
     /// <param name="worldSeed">The constant world seed of every zone.</param>
-    /// <param name="tradeJournal">The trade durability port, or <see langword="null"/> for a bounded in-memory one.</param>
+    /// <param name="tradeJournal">The trade durability port. Required: a committed trade is a durable fact.</param>
     /// <param name="itemCustody">
     /// The dropped-item custody port the ground-item system uses to hold stacks durably and pair pickups.
-    /// A host with a trade journal must supply it explicitly; a host without one gets a warning when the
-    /// layout has a logger, because dropped stacks are then not durable.
+    /// Required: a durable trade journal must be paired with durable dropped-item custody.
     /// </param>
     /// <param name="groundItemDespawnTicks">
     /// The ground-item lifetime, or <see cref="GroundItemSystem.DefaultDespawnTicks"/>.
@@ -131,14 +130,13 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
     /// <paramref name="zones"/> is empty, names an empty identity, or declares a zone twice.
     /// </exception>
     /// <exception cref="InvalidOperationException">
-    /// The production system graph does not validate, or a trade journal was supplied without an explicit
-    /// item custody port.
+    /// The production system graph does not validate, or an explicit item custody port was not supplied.
     /// </exception>
     public ProductionServerZoneLayout(
         IEnumerable<ZoneId> zones,
         ICharacterSaveSink saveSink,
+        ITradeJournal tradeJournal,
         ulong worldSeed = DefaultWorldSeed,
-        ITradeJournal? tradeJournal = null,
         IItemCustodyJournal? itemCustody = null,
         int groundItemDespawnTicks = GroundItemSystem.DefaultDespawnTicks,
         CharacterSaveOptions? saveOptions = null,
@@ -191,15 +189,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
 
         if (itemCustody is null)
         {
-            if (tradeJournal is not null)
-            {
-                throw new InvalidOperationException(
-                    "A production zone layout with a trade journal requires an explicit item custody port; casting the trade journal to IItemCustodyJournal silently disabled item custody."
-                );
-            }
-
-            logger?.LogWarning(
-                "The production zone layout has no item custody port; dropped ground stacks are not held durably and a pickup between two characters is not paired."
+            throw new InvalidOperationException(
+                "A production zone layout requires an explicit item custody port; a durable trade journal must be paired with durable dropped-item custody."
             );
         }
 
@@ -215,12 +206,7 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
             // exactly one zone. The party registry is world-scoped and shared across every definition.
             // The identity seed is derived from the zone and the world seed: two zones that both started at
             // the default seed would mint the same trade identities and collide in the journal.
-            var registry = new TradeRegistry(
-                TradeRules.Default,
-                zone,
-                tradeJournal ?? new BoundedTradeJournal(),
-                identitySeed
-            );
+            var registry = new TradeRegistry(TradeRules.Default, zone, tradeJournal, identitySeed);
 
             var descriptors = BuildDescriptors(
                 registry,
@@ -398,7 +384,7 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
     /// <summary>Builds the layout from the server configuration.</summary>
     /// <param name="options">The server options.</param>
     /// <param name="saveSink">The character snapshot sink.</param>
-    /// <param name="tradeJournal">The trade durability port, or <see langword="null"/> for a bounded in-memory one.</param>
+    /// <param name="tradeJournal">The trade durability port. Required: a committed trade is a durable fact.</param>
     /// <param name="loggerFactory">The logger factory, or <see langword="null"/> for none.</param>
     /// <param name="partyRegistry">The shared world-scoped party registry, or <see langword="null"/> for a fresh one.</param>
     /// <param name="content">The loaded game, whose maps name the zones when none are configured.</param>
@@ -407,8 +393,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
     /// <param name="modules">The frozen server part of the game's modules, or <see langword="null"/> for the engine alone.</param>
     /// <param name="services">The service provider module systems are built from, or <see langword="null"/>.</param>
     /// <param name="itemCustody">
-    /// The explicit item custody port, or <see langword="null"/>; when a trade journal is supplied without
-    /// it the layout refuses construction instead of silently disabling custody.
+    /// The explicit item custody port, or <see langword="null"/>; the layout refuses construction without it
+    /// instead of silently disabling custody.
     /// </param>
     /// <param name="itemHistory">The item and money history port, or <see langword="null"/> when history is off.</param>
     /// <param name="bankVaults">Where banks are kept, or <see langword="null"/> for memory only.</param>
@@ -426,7 +412,7 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
     public static ProductionServerZoneLayout Create(
         ServerOptions options,
         ICharacterSaveSink saveSink,
-        ITradeJournal? tradeJournal = null,
+        ITradeJournal tradeJournal,
         ILoggerFactory? loggerFactory = null,
         PartyRegistry? partyRegistry = null,
         ContentSnapshot? content = null,
@@ -483,8 +469,8 @@ public sealed class ProductionServerZoneLayout : IZoneLayout
         return new ProductionServerZoneLayout(
             zones,
             saveSink,
-            options.ZoneWorldSeed,
             tradeJournal,
+            options.ZoneWorldSeed,
             itemCustody: itemCustody,
             loggerFactory: loggerFactory,
             partyRegistry: partyRegistry,

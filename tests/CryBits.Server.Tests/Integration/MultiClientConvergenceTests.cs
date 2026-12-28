@@ -14,6 +14,7 @@ using CryBits.Networking.Snapshots;
 using CryBits.Server.Sessions;
 using CryBits.Server.Setup;
 using CryBits.Server.Tests.Replication;
+using CryBits.Server.Tests.Setup;
 using CryBits.Testing;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -39,7 +40,12 @@ public sealed class MultiClientConvergenceTests
     public async Task Two_clients_converge_through_commands_snapshots_and_events()
     {
         var sink = new AcceptingSnapshotSink();
-        ProductionServerZoneLayout layout = new([TestData.Zone], sink);
+        ProductionServerZoneLayout layout = new(
+            [TestData.Zone],
+            sink,
+            new BoundedTradeJournal(),
+            itemCustody: new AcceptingItemCustody()
+        );
         using var harness = new RuntimeHarness(
             layout: layout,
             budget: new SnapshotBandwidthPolicy(24 * 1024, 8 * 1024)
@@ -141,7 +147,12 @@ public sealed class MultiClientConvergenceTests
     [Fact]
     public async Task A_death_is_told_to_the_dead_player_and_the_observer()
     {
-        ProductionServerZoneLayout layout = new([TestData.Zone], new AcceptingSnapshotSink());
+        ProductionServerZoneLayout layout = new(
+            [TestData.Zone],
+            new AcceptingSnapshotSink(),
+            new BoundedTradeJournal(),
+            itemCustody: new AcceptingItemCustody()
+        );
         using var harness = new RuntimeHarness(layout: layout);
         harness.Tick();
         var first = harness.SpawnPlayer(10, 10, FirstKey);
@@ -186,7 +197,12 @@ public sealed class MultiClientConvergenceTests
     [Fact]
     public async Task A_refused_command_is_told_to_its_sender()
     {
-        ProductionServerZoneLayout layout = new([TestData.Zone], new AcceptingSnapshotSink());
+        ProductionServerZoneLayout layout = new(
+            [TestData.Zone],
+            new AcceptingSnapshotSink(),
+            new BoundedTradeJournal(),
+            itemCustody: new AcceptingItemCustody()
+        );
         using var harness = new RuntimeHarness(layout: layout);
         harness.Tick();
         var first = harness.SpawnPlayer(10, 10, FirstKey);
@@ -229,7 +245,12 @@ public sealed class MultiClientConvergenceTests
     [Fact]
     public async Task A_client_a_round_trip_behind_still_gets_deltas()
     {
-        ProductionServerZoneLayout layout = new([TestData.Zone], new AcceptingSnapshotSink());
+        ProductionServerZoneLayout layout = new(
+            [TestData.Zone],
+            new AcceptingSnapshotSink(),
+            new BoundedTradeJournal(),
+            itemCustody: new AcceptingItemCustody()
+        );
         using var harness = new RuntimeHarness(layout: layout);
         harness.Tick();
         _ = harness.SpawnPlayer(10, 10, FirstKey);
@@ -273,7 +294,12 @@ public sealed class MultiClientConvergenceTests
     [Fact]
     public async Task A_disconnect_releases_every_tick_side_fact()
     {
-        ProductionServerZoneLayout layout = new([TestData.Zone], new AcceptingSnapshotSink());
+        ProductionServerZoneLayout layout = new(
+            [TestData.Zone],
+            new AcceptingSnapshotSink(),
+            new BoundedTradeJournal(),
+            itemCustody: new AcceptingItemCustody()
+        );
         using var harness = new RuntimeHarness(layout: layout);
         harness.Tick();
 

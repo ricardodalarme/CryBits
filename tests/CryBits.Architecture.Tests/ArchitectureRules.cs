@@ -129,7 +129,6 @@ public sealed class ArchitectureRules
         "Setup/ServerChatRoutingQuery.cs",
         "Setup/ServerCompositionExtensions.cs",
         "Setup/ServerGameState.cs",
-        "Setup/BoundedTradeJournal.cs",
         "Setup/UtcGameDay.cs",
         "Ticking/TickLoop.cs",
         "Zones/MapCopySet.cs",

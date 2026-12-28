@@ -158,7 +158,12 @@ public sealed class ProductionZoneLayoutTests
     public void The_production_graph_ticks_movement_combat_and_regeneration()
     {
         var sink = new RecordingSnapshotSink();
-        var layout = new ProductionServerZoneLayout([TestData.Zone], sink);
+        var layout = new ProductionServerZoneLayout(
+            [TestData.Zone],
+            sink,
+            new BoundedTradeJournal(),
+            itemCustody: new AcceptingItemCustody()
+        );
         var content = WalkableContent();
         var zone = layout.Zones[0].Factory!(content);
         var plan = ZoneTickPlan.Create(zone, layout.Zones[0].ScheduledSystems, Captured());
@@ -227,7 +232,9 @@ public sealed class ProductionZoneLayoutTests
         var layout = new ProductionServerZoneLayout(
             [second, TestData.Zone],
             new RecordingSnapshotSink(),
-            worldSeed: 42
+            new BoundedTradeJournal(),
+            worldSeed: 42,
+            itemCustody: new AcceptingItemCustody()
         );
 
         Assert.Equal(2, layout.Zones.Count);
@@ -326,7 +333,9 @@ public sealed class ProductionZoneLayoutTests
         var layout = new ProductionServerZoneLayout(
             [TestData.Zone, second],
             new RecordingSnapshotSink(),
-            worldSeed: 42
+            new BoundedTradeJournal(),
+            worldSeed: 42,
+            itemCustody: new AcceptingItemCustody()
         );
 
         var original = layout.Zones[0];
@@ -373,7 +382,12 @@ public sealed class ProductionZoneLayoutTests
     [Fact]
     public void Rebuild_of_an_unknown_zone_is_refused_without_mutating_the_layout()
     {
-        var layout = new ProductionServerZoneLayout([TestData.Zone], new RecordingSnapshotSink());
+        var layout = new ProductionServerZoneLayout(
+            [TestData.Zone],
+            new RecordingSnapshotSink(),
+            new BoundedTradeJournal(),
+            itemCustody: new AcceptingItemCustody()
+        );
         var original = layout.Zones[0];
         var trades = layout.Trades[0];
         var unknown = ZoneDefinition.Create(new ZoneId(Guid.CreateVersion7()), 1, systems: null, _ =>
@@ -415,25 +429,17 @@ public sealed class ProductionZoneLayoutTests
         Assert.Contains("custody", exception.Message, StringComparison.OrdinalIgnoreCase);
     }
 
-    /// <summary>A layout with no custody port warns loudly instead of silently skipping durable drops.</summary>
-    [Fact]
-    public void A_layout_without_an_item_custody_port_logs_a_warning()
-    {
-        var loggerFactory = new ListLoggerFactory();
-
-        _ = new ProductionServerZoneLayout([TestData.Zone], new RecordingSnapshotSink(), loggerFactory: loggerFactory);
-
-        Assert.Contains(loggerFactory.Messages, message =>
-            message.Contains("item custody", StringComparison.OrdinalIgnoreCase)
-        );
-    }
-
     /// <summary>The explicit custody port reaches the ground-item system.</summary>
     [Fact]
     public void An_explicit_item_custody_port_is_wired_into_the_ground_item_system()
     {
         var custody = new RecordingCustody();
-        var layout = new ProductionServerZoneLayout([TestData.Zone], new RecordingSnapshotSink(), itemCustody: custody);
+        var layout = new ProductionServerZoneLayout(
+            [TestData.Zone],
+            new RecordingSnapshotSink(),
+            new BoundedTradeJournal(),
+            itemCustody: custody
+        );
         var content = ReplicationTestKit.NewContent();
         var zone = layout.Zones[0].Factory!(content);
         var ground = Assert.IsType<GroundItemSystem>(
@@ -471,7 +477,12 @@ public sealed class ProductionZoneLayoutTests
     [Fact]
     public void The_composed_chat_system_routes_party_and_trade_audiences()
     {
-        var layout = new ProductionServerZoneLayout([TestData.Zone], new RecordingSnapshotSink());
+        var layout = new ProductionServerZoneLayout(
+            [TestData.Zone],
+            new RecordingSnapshotSink(),
+            new BoundedTradeJournal(),
+            itemCustody: new AcceptingItemCustody()
+        );
         var content = ReplicationTestKit.NewContent();
         var zone = layout.Zones[0].Factory!(content);
         var chat = Assert.IsType<ChatSystem>(
@@ -556,7 +567,12 @@ public sealed class ProductionZoneLayoutTests
         // A later declaration that repeats an earlier zone fails construction: validation does not stop after
         // the first, valid entry.
         var duplicate = Assert.Throws<ArgumentException>(() =>
-            new ProductionServerZoneLayout([TestData.Zone, second, TestData.Zone], new RecordingSnapshotSink())
+            new ProductionServerZoneLayout(
+                [TestData.Zone, second, TestData.Zone],
+                new RecordingSnapshotSink(),
+                new BoundedTradeJournal(),
+                itemCustody: new AcceptingItemCustody()
+            )
         );
 
         Assert.Contains("declared more than once", duplicate.Message, StringComparison.Ordinal);
@@ -564,13 +580,23 @@ public sealed class ProductionZoneLayoutTests
 
         // An empty identity in a later position is refused for the same reason, not only when it is first.
         var empty = Assert.Throws<ArgumentException>(() =>
-            new ProductionServerZoneLayout([TestData.Zone, second, ZoneId.Empty], new RecordingSnapshotSink())
+            new ProductionServerZoneLayout(
+                [TestData.Zone, second, ZoneId.Empty],
+                new RecordingSnapshotSink(),
+                new BoundedTradeJournal(),
+                itemCustody: new AcceptingItemCustody()
+            )
         );
 
         Assert.Contains("name a zone identity", empty.Message, StringComparison.Ordinal);
 
         // The valid multi-zone case reports that every definition passed construction validation.
-        var layout = new ProductionServerZoneLayout([TestData.Zone, second, third], new RecordingSnapshotSink());
+        var layout = new ProductionServerZoneLayout(
+            [TestData.Zone, second, third],
+            new RecordingSnapshotSink(),
+            new BoundedTradeJournal(),
+            itemCustody: new AcceptingItemCustody()
+        );
 
         Assert.Equal(3, layout.Zones.Count);
         Assert.Equal(layout.Zones.Count, layout.ValidatedZoneCount);
@@ -633,7 +659,12 @@ public sealed class ProductionZoneLayoutTests
     public void A_production_zone_faults_during_persistence_and_restarts_without_the_half_applied_change()
     {
         var sink = new ThrowingSnapshotSink();
-        var layout = new ProductionServerZoneLayout([TestData.Zone], sink);
+        var layout = new ProductionServerZoneLayout(
+            [TestData.Zone],
+            sink,
+            new BoundedTradeJournal(),
+            itemCustody: new AcceptingItemCustody()
+        );
         using var harness = new RuntimeHarness(layout: layout);
 
         // The first tick creates the production zone; the sink only fails once a character exists.
@@ -680,7 +711,9 @@ public sealed class ProductionZoneLayoutTests
             var layout = new ProductionServerZoneLayout(
                 [TestData.Zone],
                 new RecordingSnapshotSink(),
-                itemHistory: journal
+                new BoundedTradeJournal(),
+                itemHistory: journal,
+                itemCustody: new AcceptingItemCustody()
             );
             var content = WalkableContent();
             var zone = layout.Zones[0].Factory!(content);
@@ -843,7 +876,12 @@ public sealed class ProductionZoneLayoutTests
             walkable.Localization
         );
         var sink = new LastSnapshotSink();
-        var layout = new ProductionServerZoneLayout([TestData.Zone], sink);
+        var layout = new ProductionServerZoneLayout(
+            [TestData.Zone],
+            sink,
+            new BoundedTradeJournal(),
+            itemCustody: new AcceptingItemCustody()
+        );
         var zone = layout.Zones[0].Factory!(content);
         var plan = ZoneTickPlan.Create(zone, layout.Zones[0].ScheduledSystems, Captured());
         var player = AddPlayer(zone, content, 20, 20, AttackerKey);
@@ -939,8 +977,10 @@ public sealed class ProductionZoneLayoutTests
         var layout = new ProductionServerZoneLayout(
             [TestData.Zone],
             new RecordingSnapshotSink(),
+            new BoundedTradeJournal(),
             effectHandlers: handlers,
-            registerComponents: world => world.Components.Register<Pulse>(200)
+            registerComponents: world => world.Components.Register<Pulse>(200),
+            itemCustody: new AcceptingItemCustody()
         );
         var definition = Assert.Single(layout.Zones);
         var effectDescriptor = Assert.Single(definition.ScheduledSystems, system =>
@@ -992,7 +1032,13 @@ public sealed class ProductionZoneLayoutTests
     }
 
     /// <summary>Creates the production layout over the shared test zone.</summary>
-    private static ProductionServerZoneLayout NewLayout() => new([TestData.Zone], new RecordingSnapshotSink());
+    private static ProductionServerZoneLayout NewLayout() =>
+        new(
+            [TestData.Zone],
+            new RecordingSnapshotSink(),
+            new BoundedTradeJournal(),
+            itemCustody: new AcceptingItemCustody()
+        );
 
     private sealed class ZoneService(int value)
     {
@@ -1026,8 +1072,10 @@ public sealed class ProductionZoneLayoutTests
         var layout = new ProductionServerZoneLayout(
             [TestData.Zone],
             new RecordingSnapshotSink(),
+            new BoundedTradeJournal(),
             modules: model.Server(),
-            services: new ServiceProvider(new ZoneService(4))
+            services: new ServiceProvider(new ZoneService(4)),
+            itemCustody: new AcceptingItemCustody()
         );
 
         var definition = Assert.Single(layout.Zones);

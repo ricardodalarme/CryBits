@@ -23,6 +23,7 @@ using CryBits.Server.Setup;
 using CryBits.Server.Tests.Integration;
 using CryBits.Server.Tests.Replication;
 using CryBits.Server.Tests.Sessions;
+using CryBits.Server.Tests.Setup;
 using CryBits.Simulation.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -853,7 +854,13 @@ public sealed class AdminCommandsTests
     )
     {
         using var services = new ServiceCollection().AddSingleton(moderation).BuildServiceProvider();
-        var layout = new ProductionServerZoneLayout([TestData.Zone], new NullSnapshotSink(), services: services);
+        var layout = new ProductionServerZoneLayout(
+            [TestData.Zone],
+            new NullSnapshotSink(),
+            new BoundedTradeJournal(),
+            services: services,
+            itemCustody: new AcceptingItemCustody()
+        );
         var zone = layout.Zones[0].Factory!(content);
         var chat = Assert.IsType<ChatSystem>(
             layout.Zones[0].ScheduledSystems.Single(system => system.SystemType == typeof(ChatSystem)).Instance

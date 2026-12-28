@@ -2,7 +2,6 @@ using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Shared.Inventory;
-using CryBits.Server.Setup;
 
 namespace CryBits.Server.Tests.Setup;
 

@@ -16,6 +16,7 @@ using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Saving;
 using CryBits.Server.Setup;
 using CryBits.Server.Tests.Integration;
+using CryBits.Server.Tests.Setup;
 using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Game;
@@ -64,7 +65,12 @@ public sealed class LevelRewardSaveTests
     public void Starting_over_runs_with_the_declared_writes_the_server_enforces()
     {
         var content = ContentWithTwoClasses(out var other);
-        var layout = new ProductionServerZoneLayout([TestData.Zone], new RecordingSink());
+        var layout = new ProductionServerZoneLayout(
+            [TestData.Zone],
+            new RecordingSink(),
+            new BoundedTradeJournal(),
+            itemCustody: new AcceptingItemCustody()
+        );
         var zone = layout.Zones[0].Factory!(content);
         var plan = ZoneTickPlan.Create(zone, layout.Zones[0].ScheduledSystems);
         var record = TestData.Character("Alice", characterId: Guid.Parse("d3000000-0000-4000-8000-0000000000b2"));

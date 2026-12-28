@@ -11,6 +11,7 @@ using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Saving;
 using CryBits.Server.Setup;
 using CryBits.Server.Tests.Integration;
+using CryBits.Server.Tests.Setup;
 using CryBits.Simulation.Game;
 using CryBits.Simulation.Scheduling;
 using CryBits.Simulation.Zones;
@@ -72,7 +73,12 @@ public sealed class DeathSaveTests
     private sealed class Server
     {
         private readonly ContentSnapshot _content;
-        private readonly ProductionServerZoneLayout _layout = new([TestData.Zone], new RecordingSink());
+        private readonly ProductionServerZoneLayout _layout = new(
+            [TestData.Zone],
+            new RecordingSink(),
+            new BoundedTradeJournal(),
+            itemCustody: new AcceptingItemCustody()
+        );
         private readonly ZoneState _zone;
         private readonly ZoneTickPlan _plan;
         private readonly EntityHandle _player;
