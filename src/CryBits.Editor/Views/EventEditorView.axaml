@@ -4,6 +4,7 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:def="using:CryBits.Editor.Panels.Definitions"
     xmlns:props="using:CryBits.Editor.Panels.Properties"
+    xmlns:graph="using:CryBits.Editor.Panels.Graph"
     x:DataType="def:EventEditorForm">
     <ScrollViewer HorizontalScrollBarVisibility="Disabled">
         <StackPanel Spacing="8" Margin="0,0,16,0" IsVisible="{Binding HasDefinition}">
@@ -37,8 +38,24 @@
             <CheckBox Content="The player stands still while it runs (a scene)" AutomationProperties.Name="Page holds player" IsChecked="{Binding HoldsPlayer, Mode=TwoWay}" />
             <props:RuleListView Title="Page condition" Columns="{Binding ConditionColumns}" Value="{Binding PageConditions}" />
 
-            <TextBlock Text="Commands. The effects of one command happen all together or not at all." FontWeight="SemiBold" />
+            <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+                <TextBlock Text="Commands. The effects of one command happen all together or not at all." FontWeight="SemiBold" TextWrapping="Wrap" VerticalAlignment="Center" />
+                <RadioButton Grid.Column="1" GroupName="CommandView" Content="List" AutomationProperties.Name="Command list view" IsChecked="{Binding IsListShown, Mode=TwoWay}" />
+                <RadioButton Grid.Column="2" GroupName="CommandView" Content="Graph" AutomationProperties.Name="Command graph view" IsChecked="{Binding IsGraphShown, Mode=TwoWay}" />
+            </Grid>
+            <StackPanel Spacing="6" IsVisible="{Binding IsGraphShown}">
+                <WrapPanel>
+                    <Button Margin="0,0,4,0" Content="-" AutomationProperties.Name="Zoom out commands" Click="OnZoomOut" />
+                    <Button Margin="0,0,4,0" Content="+" AutomationProperties.Name="Zoom in commands" Click="OnZoomIn" />
+                    <Button Margin="0,0,10,0" Content="Fit" AutomationProperties.Name="Fit commands" Click="OnFit" />
+                    <TextBlock Text="Click a command to change it below." VerticalAlignment="Center" Opacity="0.7" />
+                </WrapPanel>
+                <Border Height="460" CornerRadius="6" BorderThickness="1" BorderBrush="{DynamicResource PanelBorderBrush}" Background="{DynamicResource PanelBackground0}">
+                    <graph:GraphView x:Name="CommandGraph" AutomationProperties.Name="Command graph" CanLink="False" />
+                </Border>
+            </StackPanel>
             <ListBox
+                IsVisible="{Binding IsListShown}"
                 MinHeight="120"
                 MaxHeight="360"
                 FontFamily="Menlo,Consolas,monospace"

@@ -10,7 +10,8 @@ is in [Features](features.md). Last checked against the code on 2026-12-25.
   change maps. Private dungeon copies, bosses, factions, a minimap, day and night, weather,
   light, sound and music.
 - **Make:** edit maps, items, NPCs, classes, spells, shops, dialogue, quests, map events,
-  animations, effects, rules and languages, and press Play. Change the game's windows with Gum.
+  animations, effects, rules and languages, and press Play. See dialogue and events as a graph.
+  Change the game's windows with Gum.
 - **Extend:** add commands, components, effects and content with a C# module.
 - **Run:** one zone per map that restarts after a fault, encrypted traffic, safe trades and
   saves, item and money history, backup and restore, staff commands, health and measurements.

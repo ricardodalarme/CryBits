@@ -91,7 +91,8 @@ public sealed partial class ShellViewModel : ViewModelBase, IDisposable
         _definitionModule = new DefinitionEditorViewModel(
             _images.NameOf,
             assetThumbnail: id => _images.FileOf(id),
-            images: _images);
+            images: _images,
+            projectFolder: () => ProjectPath);
         _definitionModule.DiagnosticsChanged += OnModuleDiagnosticsChanged;
         _definitionModule.EditStaged += OnModuleEditStaged;
         _tilesetModule = new TilesetEditorViewModel(_images);

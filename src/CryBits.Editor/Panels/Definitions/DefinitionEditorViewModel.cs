@@ -80,11 +80,13 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     /// <param name="registry">The form registry; the editor default when <see langword="null"/>.</param>
     /// <param name="assetThumbnail">Maps an asset identity to an image file preview.</param>
     /// <param name="images">The pictures of the open game, for the effect preview.</param>
+    /// <param name="projectFolder">The open game folder, where graph places are kept.</param>
     public DefinitionEditorViewModel(
         Func<AssetId, string?>? assetName = null,
         DefinitionFormRegistry? registry = null,
         Func<AssetId, string?>? assetThumbnail = null,
-        EditorAssetImageSource? images = null)
+        EditorAssetImageSource? images = null,
+        Func<string?>? projectFolder = null)
         : base(
             "definitions",
             "Definitions",
@@ -108,6 +110,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         }
 
         DialogueForm = new DialogueEditorForm();
+        DialogueGraph = new DialogueGraph(DialogueForm, projectFolder ?? (static () => null));
         EventForm = new EventEditorForm(assetName);
         EventForm.EditStaged += OnFormEditStaged;
         foreach (var form in GeneratedForms)
@@ -280,6 +283,9 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
     /// <summary>The dialogue node and choice editor.</summary>
     public DialogueEditorForm DialogueForm { get; }
 
+    /// <summary>The same dialogue drawn as a graph.</summary>
+    public DialogueGraph DialogueGraph { get; }
+
     /// <summary>The generated property-grid adapter of the active definition, or <see langword="null"/>.</summary>
     public ImmutableRecordAdapter? ActiveAdapter => CurrentGeneratedForm?.Adapter;
 
@@ -386,6 +392,7 @@ public sealed class DefinitionEditorViewModel : EditorModuleViewModel, IDisposab
         }
         DialogueForm.AttachSession(null);
         DialogueForm.Clear();
+        DialogueGraph.Forget();
         EventForm.AttachSession(null);
         EventForm.Clear();
         _draft = null;

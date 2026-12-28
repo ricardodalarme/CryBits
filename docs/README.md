@@ -17,6 +17,7 @@
 | Keep items and money in a bank | [Banks](guides/bank.md) |
 | Let players make items | [Crafting](guides/crafting.md) |
 | Build a bridge to walk over and under | [Bridges](guides/bridges.md) |
+| See a conversation or an event as a graph | [Graph view](guides/graph-view.md) |
 
 Guides for making a game (first map, first item, first module) will be written once
 the steps work from start to finish.

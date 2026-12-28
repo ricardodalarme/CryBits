@@ -499,7 +499,10 @@ public sealed class DialogueEditorForm : ViewModelBase
         return row;
     }
 
-    private void AddNode()
+    private void AddNode() => AddNode(null);
+
+    /// <summary>Adds a node, and makes <paramref name="from"/> lead to it in the same edit.</summary>
+    internal void AddNode(DialogueChoiceRow? from)
     {
         if (_loading || _draft is null)
         {
@@ -514,12 +517,19 @@ public sealed class DialogueEditorForm : ViewModelBase
             number++;
         }
 
-        _nodes.Add(new DialogueNodeRow(this)
+        var row = new DialogueNodeRow(this)
         {
             Key = FormattableString.Invariant($"{name}_{number}"),
             ConditionQuest = ReferenceChoice.None,
-        });
+        };
+        _nodes.Add(row);
+        // The options come first: a picker shown for the choice drops a target it does not list yet.
         RefreshNextChoices();
+        if (from is not null)
+        {
+            from.Next = NextChoiceFor(row.Key);
+        }
+
         Commit();
     }
 
@@ -751,6 +761,14 @@ public sealed class DialogueEditorForm : ViewModelBase
             builder.Add(new DefinitionFormIssue(
                 DefinitionFormIssue.ChoiceWithoutEnd,
                 "Every choice continues to another node; add a choice that ends the conversation or a node with no choices."));
+        }
+
+        foreach (var node in DialogueReach.Unreachable(_nodes))
+        {
+            builder.Add(new DefinitionFormIssue(
+                DefinitionFormIssue.UnreachableLine,
+                FormattableString.Invariant(
+                    $"Line '{node.Key}' can never be reached. Make a choice lead to it, or remove it.")));
         }
 
         _issues = builder.ToImmutable();

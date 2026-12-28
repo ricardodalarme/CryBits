@@ -36,4 +36,7 @@ public sealed record DefinitionFormIssue(string Code, string Message)
 
     /// <summary>A dialogue can be entered but never reaches an ending.</summary>
     public const string ChoiceWithoutEnd = "definition.editor.dialogue-no-end";
+
+    /// <summary>No start and no choice leads to a dialogue line.</summary>
+    public const string UnreachableLine = "definition.editor.dialogue-unreachable";
 }
