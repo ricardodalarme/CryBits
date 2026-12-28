@@ -33,9 +33,7 @@ public sealed class RuntimeCompositionTests
         Assert.NotNull(provider.GetRequiredService<TickCharacterSessionPersistence>());
 
         // A bound decoder means a command frame is never silently rejected as an unknown message.
-        Assert.DoesNotContain(provider.GetServices<ICommandMessageDecoder>(), decoder =>
-            decoder is UnboundCommandMessageDecoder
-        );
+        Assert.NotEmpty(provider.GetServices<ICommandMessageDecoder>());
         Assert.True(provider.GetRequiredService<ServerRuntime>().Status.CommandDecoderBound);
 
         // Resolving the graph must not start a loop, create a zone, or bind a listener.
@@ -55,7 +53,6 @@ public sealed class RuntimeCompositionTests
             new FakeTransportFactory(),
             new FakeSessionManager(),
             new RecordingWorldRuntime(),
-            new RecordingSnapshotService(),
             new RecordingPersistenceWorker(),
             new FakeAdminService(),
             new ServerMetrics(),

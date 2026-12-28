@@ -2,7 +2,6 @@ using CryBits.Core.Ids;
 using CryBits.Networking.Abstractions;
 using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Admin;
-using CryBits.Server.Replication.Snapshots;
 using CryBits.Server.Saving;
 using CryBits.Server.Sessions;
 using CryBits.Server.Sessions.Commands;
@@ -247,31 +246,6 @@ internal sealed class FakeTransportFactory : Server.Setup.IServerTransportFactor
 
     public ValueTask<ITransportListener> CreateAsync(CancellationToken cancellationToken) =>
         ValueTask.FromResult<ITransportListener>(Listener);
-}
-
-internal sealed class RecordingSnapshotService : ISnapshotService
-{
-    private readonly List<string>? _order;
-
-    public RecordingSnapshotService(List<string>? order = null)
-    {
-        _order = order;
-    }
-
-    public List<string> Calls { get; } = [];
-
-    public bool HasBaseline(ZoneId zone) => true;
-
-    public void MarkBaseline(ZoneId zone) { }
-
-    public ValueTask DrainAsync(CancellationToken cancellationToken = default)
-    {
-        Calls.Add("snapshots");
-        _order?.Add("snapshots");
-        return ValueTask.CompletedTask;
-    }
-
-    public void Release(ZoneId zone) { }
 }
 
 internal sealed class RecordingWorldRuntime : IWorldRuntime

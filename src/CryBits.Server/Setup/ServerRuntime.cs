@@ -3,7 +3,6 @@ using CryBits.Networking.Abstractions;
 using CryBits.Server.Accounts.Login;
 using CryBits.Server.Admin;
 using CryBits.Server.Operations;
-using CryBits.Server.Replication.Snapshots;
 using CryBits.Server.Saving;
 using CryBits.Server.Sessions;
 using CryBits.Server.Sessions.Commands;
@@ -144,8 +143,8 @@ public sealed record ServerRuntimeStatus(
 /// </summary>
 /// <remarks>
 /// <para>
-/// The runtime owns the transport, sessions, world, snapshots, persistence worker, and admin service. It is the only component that starts and stops them, and it does so in the
-/// documented order: stop accepting, stop ingress and drain sessions, drain snapshots, stop zones, stop
+/// The runtime owns the transport, sessions, world, persistence worker, and admin service. It is the only component that starts and stops them, and it does so in the
+/// documented order: stop accepting, stop ingress and drain sessions, stop zones, stop
 /// transport, flush persistence.
 /// </para>
 /// <para>
@@ -158,7 +157,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     private readonly IServerTransportFactory _transportFactory;
     private readonly ISessionManager _sessions;
     private readonly IWorldRuntime _world;
-    private readonly ISnapshotService _snapshots;
     private readonly ICharacterPersistenceWorker _persistence;
     private readonly ServerMetrics _metrics;
     private readonly ILogger<ServerRuntime> _logger;
@@ -188,7 +186,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     /// <param name="transportFactory">The inbound transport factory.</param>
     /// <param name="sessions">The session manager.</param>
     /// <param name="world">The world runtime.</param>
-    /// <param name="snapshots">The snapshot service.</param>
     /// <param name="persistence">The character persistence worker.</param>
     /// <param name="admin">The admin command service.</param>
     /// <param name="metrics">The server metrics.</param>
@@ -233,7 +230,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         IServerTransportFactory transportFactory,
         ISessionManager sessions,
         IWorldRuntime world,
-        ISnapshotService snapshots,
         ICharacterPersistenceWorker persistence,
         IAdminService admin,
         ServerMetrics metrics,
@@ -253,7 +249,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         _transportFactory = transportFactory ?? throw new ArgumentNullException(nameof(transportFactory));
         _sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
         _world = world ?? throw new ArgumentNullException(nameof(world));
-        _snapshots = snapshots ?? throw new ArgumentNullException(nameof(snapshots));
         _persistence = persistence ?? throw new ArgumentNullException(nameof(persistence));
         Admin = admin ?? throw new ArgumentNullException(nameof(admin));
         _metrics = metrics ?? throw new ArgumentNullException(nameof(metrics));
@@ -269,8 +264,8 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         _loginEndpoint = loginEndpoint;
         _savedStates = savedStates;
 
-        // The unbound decoder is a placeholder, not a decoder: every command frame it sees is rejected.
-        _commandDecoderBound = _commandDecoders.Any(static decoder => decoder is not UnboundCommandMessageDecoder);
+        // A host must bind at least one decoder, or every command frame it sees is rejected.
+        _commandDecoderBound = _commandDecoders.Length > 0;
     }
 
     /// <summary>The admin command service.</summary>
@@ -383,7 +378,7 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         using var startActivity = _telemetry?.StartRuntimeActivity("start");
 
         // A host must not discover at the first client command that the command channel was never bound.
-        _commandDecoderBound = _commandDecoders.Any(static decoder => decoder is not UnboundCommandMessageDecoder);
+        _commandDecoderBound = _commandDecoders.Length > 0;
 
         if (!_commandDecoderBound)
         {
@@ -446,7 +441,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     /// <item><description>complete command ingress, so a late transport callback is refused, not queued;</description></item>
     /// <item><description>stop the authoritative tick loop, so no tick can observe a closing session;</description></item>
     /// <item><description>drain every session, then release its observer, builder ledger, and character binding;</description></item>
-    /// <item><description>drain the snapshot seam;</description></item>
     /// <item><description>flush character persistence and mark the runtime unhealthy when the flush is incomplete;</description></item>
     /// <item><description>stop the zones;</description></item>
     /// <item><description>dispose the transport.</description></item>
@@ -509,13 +503,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
                         await _tick.ReleaseSessionsAsync(CancellationToken.None).ConfigureAwait(false);
                     }
                 },
-                cancellationToken
-            )
-            .ConfigureAwait(false);
-
-        await RunStepAsync(
-                "drain snapshots",
-                () => _snapshots.DrainAsync(cancellationToken).AsTask(),
                 cancellationToken
             )
             .ConfigureAwait(false);

@@ -29,8 +29,5 @@ public sealed class SnapshotService : ISnapshotService
     }
 
     /// <inheritdoc />
-    public ValueTask DrainAsync(CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
-
-    /// <inheritdoc />
     public void Release(ZoneId zone) => _baselines.TryRemove(zone, out _);
 }

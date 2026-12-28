@@ -123,7 +123,6 @@ public sealed class ServerRuntimeShutdownTests
             new FakeTransportFactory(order),
             new FakeSessionManager(order),
             new RecordingWorldRuntime(order),
-            new RecordingSnapshotService(order),
             new RecordingPersistenceWorker(order),
             new FakeAdminService(),
             new Server.Operations.ServerMetrics(),
@@ -134,14 +133,14 @@ public sealed class ServerRuntimeShutdownTests
         await runtime.StartAsync(TestContext.Current.CancellationToken);
         await runtime.StopAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(["accepting", "ingress", "snapshots", "persistence", "zones", "transport"], order);
+        Assert.Equal(["accepting", "ingress", "persistence", "zones", "transport"], order);
     }
 
     [Fact]
     public async Task Shutdown_stops_the_tick_and_releases_sessions_before_the_flush()
     {
         // ADR-055 and the W7-H contract: stop accepting, complete ingress, stop the tick, drain the
-        // sessions and release their observers, then the snapshot seam, the persistence flush, the zones,
+        // sessions and release their observers, then the persistence flush, the zones,
         // and finally the transport.
         var order = new List<string>();
         var tick = new RecordingTickHost(order);
@@ -152,7 +151,6 @@ public sealed class ServerRuntimeShutdownTests
             new FakeTransportFactory(order),
             new FakeSessionManager(order),
             new RecordingWorldRuntime(order),
-            new RecordingSnapshotService(order),
             persistence,
             new FakeAdminService(),
             new Server.Operations.ServerMetrics(),
@@ -173,7 +171,6 @@ public sealed class ServerRuntimeShutdownTests
                 "tick-stop",
                 "ingress",
                 "tick-release",
-                "snapshots",
                 "persistence",
                 "zones",
                 "transport",
@@ -196,7 +193,6 @@ public sealed class ServerRuntimeShutdownTests
             new FakeTransportFactory(),
             new FakeSessionManager(),
             new RecordingWorldRuntime(),
-            new RecordingSnapshotService(),
             new RecordingPersistenceWorker(),
             new FakeAdminService(),
             metrics,
@@ -221,7 +217,6 @@ public sealed class ServerRuntimeShutdownTests
             new FakeTransportFactory(order),
             new FakeSessionManager(order),
             new RecordingWorldRuntime(order),
-            new RecordingSnapshotService(order),
             new RecordingPersistenceWorker(order),
             new FakeAdminService(),
             new Server.Operations.ServerMetrics(),
@@ -245,7 +240,6 @@ public sealed class ServerRuntimeShutdownTests
             new FakeTransportFactory(order),
             new FakeSessionManager(order),
             new RecordingWorldRuntime(order),
-            new RecordingSnapshotService(order),
             new RecordingPersistenceWorker(order),
             new FakeAdminService(),
             new Server.Operations.ServerMetrics(),
@@ -286,7 +280,6 @@ public sealed class ServerHostTests
             new FakeTransportFactory(),
             new FakeSessionManager(),
             new RecordingWorldRuntime(),
-            new RecordingSnapshotService(),
             persistence,
             new FakeAdminService(),
             metrics,
@@ -313,7 +306,6 @@ public sealed class ServerHostTests
             new FakeTransportFactory(),
             new FakeSessionManager(),
             new RecordingWorldRuntime(),
-            new RecordingSnapshotService(),
             persistence,
             new FakeAdminService(),
             metrics,
@@ -336,7 +328,6 @@ public sealed class ServerHostTests
             new ThrowingTransportFactory(),
             new FakeSessionManager(),
             new RecordingWorldRuntime(),
-            new RecordingSnapshotService(),
             new RecordingPersistenceWorker(),
             new FakeAdminService(),
             new Server.Operations.ServerMetrics(),

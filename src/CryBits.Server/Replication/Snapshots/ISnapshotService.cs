@@ -29,11 +29,6 @@ public interface ISnapshotService
     /// <param name="zone">The zone identity.</param>
     void MarkBaseline(ZoneId zone);
 
-    /// <summary>Waits for pending snapshot work to reach the transport.</summary>
-    /// <param name="cancellationToken">Cancels the drain.</param>
-    /// <returns>A task that completes when no snapshot work remains.</returns>
-    ValueTask DrainAsync(CancellationToken cancellationToken = default);
-
     /// <summary>Releases per-zone snapshot state.</summary>
     /// <param name="zone">The zone identity.</param>
     void Release(ZoneId zone);

@@ -1235,8 +1235,6 @@ public sealed class ServerTickPipelineTests
             Marked.Add(zone);
         }
 
-        public ValueTask DrainAsync(CancellationToken cancellationToken = default) => ValueTask.CompletedTask;
-
         public void Release(ZoneId zone) => Marked.Remove(zone);
     }
 

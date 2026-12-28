@@ -93,32 +93,6 @@ public interface ICommandMessageDecoder
 }
 
 /// <summary>
-/// The decoder a host uses when it has deliberately not bound the generated gameplay decoder.
-/// </summary>
-/// <remarks>
-/// <para>
-/// The gameplay schema now declares the command messages, so the composition root binds
-/// <c>GameplayCommandMessageDecoder</c> (ADR-056) and this type is <b>not</b> registered. It remains as the
-/// explicit "this host accepts no command" binding a test or a diagnostic host can select; it reports every
-/// frame as <see cref="CommandDecodeStatus.UnknownMessage"/> instead of pretending to decode it.
-/// </para>
-/// <para>
-/// Never compose it next to the real decoder with <c>TryAddEnumerable</c>: the last registration wins and a
-/// silently unbound placeholder would reject every command while the host reports the channel as bound
-/// (ADR-055).
-/// </para>
-/// </remarks>
-public sealed class UnboundCommandMessageDecoder : ICommandMessageDecoder
-{
-    /// <summary>The shared instance.</summary>
-    public static UnboundCommandMessageDecoder Instance { get; } = new();
-
-    /// <inheritdoc />
-    public CommandDecodeStatus Decode(in CommandFrame frame, CommandBuffer destination) =>
-        CommandDecodeStatus.UnknownMessage;
-}
-
-/// <summary>
 /// Receives the rejection facts ingress produces.
 /// </summary>
 /// <remarks>

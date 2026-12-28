@@ -1,7 +1,5 @@
-using CryBits.Core.Results;
 using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.EntityFrameworkCore.Workers;
-using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Saving;
 using Microsoft.Extensions.Logging;
 
@@ -122,52 +120,5 @@ public sealed class EfCharacterPersistenceWorker : ICharacterPersistenceWorker, 
     {
         var result = await _worker.FlushAsync(timeout, cancellationToken).ConfigureAwait(false);
         return result.IsComplete;
-    }
-}
-
-/// <summary>
-/// Enqueues a drained character snapshot on the persistence worker.
-/// </summary>
-/// <remarks>
-/// A disconnect snapshot is queued at disconnect priority so it is written before routine dirty ticks.
-/// The drain does not await the database; the worker's shutdown flush waits for the queue.
-/// </remarks>
-public sealed class CharacterSessionPersistence : ICharacterSessionPersistence
-{
-    private readonly ICharacterPersistenceWorker _worker;
-    private readonly TimeProvider _timeProvider;
-
-    /// <summary>Creates the sink.</summary>
-    /// <param name="worker">The persistence worker.</param>
-    /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
-    /// <exception cref="ArgumentNullException"><paramref name="worker"/> is <see langword="null"/>.</exception>
-    public CharacterSessionPersistence(ICharacterPersistenceWorker worker, TimeProvider? timeProvider = null)
-    {
-        _worker = worker ?? throw new ArgumentNullException(nameof(worker));
-        _timeProvider = timeProvider ?? TimeProvider.System;
-    }
-
-    /// <inheritdoc />
-    public ValueTask<Result> EnqueueAsync(SessionCharacter snapshot, CancellationToken cancellationToken = default)
-    {
-        ArgumentNullException.ThrowIfNull(snapshot);
-        cancellationToken.ThrowIfCancellationRequested();
-
-        var now = _timeProvider.GetUtcNow();
-        var record = snapshot.Record.WithState(snapshot.State, snapshot.Record.ContentRevision, now, now);
-
-        // The worker owns the queue; a rejected snapshot is reported instead of dropped silently.
-        if (!_worker.TryEnqueue(record, disconnectPriority: true))
-        {
-            return ValueTask.FromResult(
-                Result.Fail(
-                    Persistence.Models.PersistenceErrors.UnavailableError(
-                        "The character persistence queue is not accepting snapshots."
-                    )
-                )
-            );
-        }
-
-        return ValueTask.FromResult(Result.Ok());
     }
 }

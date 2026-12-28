@@ -294,7 +294,6 @@ public sealed class HostEndpointTests
             new FakeTransportFactory(),
             new FakeSessionManager { FaultedSessions = faultedSessions },
             new RecordingWorldRuntime(),
-            new RecordingSnapshotService(),
             new RecordingPersistenceWorker(),
             new FakeAdminService(),
             new Server.Operations.ServerMetrics(),
