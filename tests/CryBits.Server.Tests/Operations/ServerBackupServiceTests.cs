@@ -1,6 +1,7 @@
 using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.EntityFrameworkCore.Archive;
 using CryBits.Server.Operations;
+using CryBits.Server.Options;
 using CryBits.Server.Setup;
 
 namespace CryBits.Server.Tests.Operations;

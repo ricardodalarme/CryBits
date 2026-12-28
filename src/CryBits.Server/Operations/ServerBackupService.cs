@@ -1,7 +1,7 @@
 using CryBits.Core.Results;
 using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.EntityFrameworkCore.Archive;
-using CryBits.Server.Setup;
+using CryBits.Server.Options;
 using Microsoft.Data.Sqlite;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;

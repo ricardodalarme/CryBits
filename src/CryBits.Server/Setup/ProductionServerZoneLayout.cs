@@ -12,6 +12,8 @@ using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Server.Variables;
 using CryBits.Gameplay.Shared.Bank;
 using CryBits.Server.Admin;
+using CryBits.Server.Options;
+using CryBits.Server.Zones;
 using CryBits.Simulation.Ecs.Spatial;
 using CryBits.Simulation.Game;
 using CryBits.Simulation.Modules;

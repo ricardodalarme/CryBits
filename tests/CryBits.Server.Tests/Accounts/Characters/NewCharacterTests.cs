@@ -57,8 +57,10 @@ public sealed class NewCharacterTests
         var classWithoutLooks = content.Definitions.Classes.All[0] with { Looks = [] };
         var definitions = content.Definitions;
         var snapshot = content.WithDefinitions(
-            new Content.Catalogs.DefinitionSet(
-                new Content.Catalogs.DefinitionCatalog<Content.Definitions.ClassDefinition>([classWithoutLooks]),
+            new CryBits.Content.Catalogs.DefinitionSet(
+                new CryBits.Content.Catalogs.DefinitionCatalog<CryBits.Content.Definitions.ClassDefinition>([
+                    classWithoutLooks,
+                ]),
                 definitions.Items,
                 definitions.Npcs,
                 definitions.Shops,

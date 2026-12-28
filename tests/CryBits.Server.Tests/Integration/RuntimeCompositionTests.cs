@@ -1,4 +1,5 @@
-using CryBits.Server.Operations;
+using CryBits.Server.Metrics;
+using CryBits.Server.Options;
 using CryBits.Server.Replication;
 using CryBits.Server.Replication.Interest;
 using CryBits.Server.Saving;
@@ -8,7 +9,6 @@ using CryBits.Server.Tests.Setup;
 using CryBits.Server.Ticking;
 using CryBits.Simulation.Game;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Options;
 
 namespace CryBits.Server.Tests.Integration;
 
@@ -56,7 +56,7 @@ public sealed class RuntimeCompositionTests
             new RecordingPersistenceWorker(),
             new FakeAdminService(),
             new ServerMetrics(),
-            Options.Create(
+            Microsoft.Extensions.Options.Options.Create(
                 new ServerOptions
                 {
                     ConnectionString = "Data Source=:memory:",

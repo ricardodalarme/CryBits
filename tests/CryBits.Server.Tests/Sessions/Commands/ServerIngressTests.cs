@@ -2,6 +2,8 @@ using CryBits.Contracts.Common;
 using CryBits.Core.Time;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Messages;
+using CryBits.Server.Metrics;
+using CryBits.Server.Options;
 using CryBits.Server.Sessions;
 using CryBits.Server.Sessions.Commands;
 using CryBits.Server.Tests.Ticking;
@@ -160,7 +162,7 @@ public sealed class ServerIngressTests
             new RecordingDrainSteps(),
             blocking,
             new FakeEntryGate(),
-            new Server.Setup.SessionTimeoutOptions(),
+            new SessionTimeoutOptions(),
             8
         );
 
@@ -188,7 +190,7 @@ public sealed class ServerIngressTests
             new RecordingDrainSteps(),
             queue,
             new FakeEntryGate(),
-            new Server.Setup.SessionTimeoutOptions(),
+            new SessionTimeoutOptions(),
             8
         );
         queue.TryEnqueue(IngressTestKit.Command(actor.Id, 1));

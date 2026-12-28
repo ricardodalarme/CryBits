@@ -415,5 +415,3 @@ internal sealed class AdminPlayers
 
     public static Guid ParseTargetId(string value) => Guid.TryParse(value, out var parsed) ? parsed : Guid.Empty;
 }
-
-internal readonly record struct BanTarget(BanKind Kind, string Key);

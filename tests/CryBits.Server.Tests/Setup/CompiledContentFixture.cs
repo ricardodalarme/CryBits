@@ -10,7 +10,7 @@ namespace CryBits.Server.Tests.Setup;
 /// </summary>
 /// <remarks>
 /// The fixture authors only the mandatory rules document, so it compiles into a bundle with every
-/// section present and empty catalogs, and its rules equal <see cref="Content.Rules.GameRules.Default"/>.
+/// section present and empty catalogs, and its rules equal <see cref="CryBits.Content.Rules.GameRules.Default"/>.
 /// That is enough to prove the production decode path without duplicating a full content catalog in the
 /// server tests. The files live in a unique temporary directory that is deleted on dispose.
 /// </remarks>

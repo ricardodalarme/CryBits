@@ -2,7 +2,6 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Server.Accounts.Characters;
-using CryBits.Server.Admin;
 using CryBits.Server.Sessions;
 using Microsoft.Extensions.Logging;
 
@@ -89,7 +88,7 @@ internal sealed class StaffProfileRefresher
         }
     }
 
-    private static StaffRoleDefinition? FindRole(Content.Catalogs.ContentSnapshot content, Guid roleId)
+    private static StaffRoleDefinition? FindRole(CryBits.Content.Catalogs.ContentSnapshot content, Guid roleId)
     {
         foreach (var definition in content.Definitions.StaffRoles.All)
         {

@@ -5,7 +5,7 @@ using System.Security.Cryptography.X509Certificates;
 using System.Security.Principal;
 using CryBits.Networking.Security;
 using CryBits.Server.Accounts.Login;
-using CryBits.Server.Setup;
+using CryBits.Server.Options;
 using Microsoft.Extensions.Time.Testing;
 
 namespace CryBits.Server.Tests.Accounts.Login;

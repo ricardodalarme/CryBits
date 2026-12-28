@@ -110,7 +110,7 @@ public sealed class ArchitectureRules
 
     private static readonly string[] ServerFilesUsingGameplay =
     [
-        "Accounts/Characters/CharacterSpawner.cs",
+        "Zones/CharacterSpawner.cs",
         "Accounts/ISessionPresenceSink.cs",
         "Admin/ModerationCache.cs",
         "Replication/GameplayCommandMessageDecoder.cs",
@@ -130,7 +130,7 @@ public sealed class ArchitectureRules
         "Setup/ServerCompositionExtensions.cs",
         "Setup/ServerGameState.cs",
         "Setup/UtcGameDay.cs",
-        "Ticking/TickLoop.cs",
+        "Setup/TickLoop.cs",
         "Zones/MapCopySet.cs",
         "Zones/MapGuide.cs",
     ];

@@ -1,8 +1,8 @@
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Server.GroundItems;
 using CryBits.Networking.Abstractions;
-using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Admin;
+using CryBits.Server.Options;
 using CryBits.Server.Saving;
 using CryBits.Server.Sessions;
 using CryBits.Server.Sessions.Commands;
@@ -489,7 +489,7 @@ internal static class TestActorFactory
             drain ?? new RecordingDrainSteps(),
             commands ?? new RecordingCommandSink(),
             gate ?? new FakeEntryGate { Baselines = { ZoneA } },
-            new Server.Setup.SessionTimeoutOptions
+            new SessionTimeoutOptions
             {
                 AuthenticatingMilliseconds = authenticatingTimeout,
                 ActiveIdleMilliseconds = activeIdleTimeout,

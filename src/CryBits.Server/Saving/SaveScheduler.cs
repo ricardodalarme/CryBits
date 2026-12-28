@@ -1,6 +1,6 @@
 using CryBits.Core.Time;
 using CryBits.Persistence.Models;
-using CryBits.Server.Ticking;
+using CryBits.Server.Metrics;
 using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Saving;

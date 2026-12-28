@@ -12,7 +12,7 @@ using CryBits.Networking.Messages;
 using CryBits.Networking.Security;
 using CryBits.Networking.Versioning;
 using CryBits.Server.Admin;
-using CryBits.Server.Setup;
+using CryBits.Server.Options;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 

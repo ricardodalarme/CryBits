@@ -6,7 +6,6 @@ using CryBits.Core.Time;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Maps;
 using CryBits.Networking.Abstractions;
-using CryBits.Server.Admin;
 using CryBits.Server.Sessions;
 using CryBits.Simulation.Game;
 using Microsoft.Extensions.Logging;

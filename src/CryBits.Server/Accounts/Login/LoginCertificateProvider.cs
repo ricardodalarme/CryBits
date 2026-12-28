@@ -3,7 +3,7 @@ using System.Security.AccessControl;
 using System.Security.Cryptography.X509Certificates;
 using System.Security.Principal;
 using CryBits.Networking.Security;
-using CryBits.Server.Setup;
+using CryBits.Server.Options;
 using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Accounts.Login;

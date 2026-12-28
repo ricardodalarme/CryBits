@@ -1,5 +1,6 @@
 using CryBits.Networking.Security;
 using CryBits.Server.Accounts.Login;
+using CryBits.Server.Options;
 using Microsoft.Extensions.Options;
 
 namespace CryBits.Server.Setup;

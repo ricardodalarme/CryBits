@@ -1,5 +1,6 @@
 using CryBits.Networking.Udp;
 using CryBits.Server.Accounts.Login;
+using CryBits.Server.Options;
 using CryBits.Server.Setup;
 
 namespace CryBits.Server.Tests.Setup;

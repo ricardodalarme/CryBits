@@ -125,7 +125,7 @@ internal sealed class TestSessionActorFactory : ISessionActorFactory
         RecordingCommandSink? commands = null,
         int inboxCapacity = 8,
         int authenticatingTimeout = 10_000,
-        Zones.IWorldEntryGate? gate = null,
+        Server.Zones.IWorldEntryGate? gate = null,
         Func<int, ISessionDrainSteps>? drainFactory = null,
         AccountSessionGate? accountGate = null
     )
@@ -150,7 +150,7 @@ internal sealed class TestSessionActorFactory : ISessionActorFactory
 
     public int AuthenticatingTimeout { get; }
 
-    public Zones.IWorldEntryGate Gate { get; }
+    public Server.Zones.IWorldEntryGate Gate { get; }
 
     public Func<int, ISessionDrainSteps>? DrainFactory { get; }
 
@@ -167,7 +167,7 @@ internal sealed class TestSessionActorFactory : ISessionActorFactory
             DrainFactory?.Invoke(Created.Count) ?? Drain,
             Commands,
             Gate,
-            new Server.Setup.SessionTimeoutOptions { AuthenticatingMilliseconds = AuthenticatingTimeout },
+            new Options.SessionTimeoutOptions { AuthenticatingMilliseconds = AuthenticatingTimeout },
             InboxCapacity,
             accountGate: AccountGate
         );
@@ -212,7 +212,7 @@ internal sealed class CoordinatedDrainSteps : ISessionDrainSteps
         ValueTask.CompletedTask;
 }
 
-internal sealed class ThrowingEntryGate : Zones.IWorldEntryGate
+internal sealed class ThrowingEntryGate : Server.Zones.IWorldEntryGate
 {
     public bool IsContentReady => true;
 

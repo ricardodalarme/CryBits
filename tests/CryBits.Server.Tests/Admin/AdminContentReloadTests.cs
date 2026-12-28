@@ -1,5 +1,5 @@
 using CryBits.Server.Admin;
-using CryBits.Server.Setup;
+using CryBits.Server.Content;
 using CryBits.Server.Tests.Setup;
 
 namespace CryBits.Server.Tests.Admin;

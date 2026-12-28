@@ -2,6 +2,8 @@ using CryBits.Networking.Abstractions;
 using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Accounts.Login;
 using CryBits.Server.Admin;
+using CryBits.Server.Metrics;
+using CryBits.Server.Options;
 using CryBits.Server.Replication;
 using CryBits.Server.Replication.Interest;
 using CryBits.Server.Replication.Snapshots;
@@ -125,8 +127,8 @@ public sealed class ServerRuntimeShutdownTests
             new RecordingWorldRuntime(order),
             new RecordingPersistenceWorker(order),
             new FakeAdminService(),
-            new Server.Operations.ServerMetrics(),
-            Options.Create(ValidOptions()),
+            new ServerMetrics(),
+            Microsoft.Extensions.Options.Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance
         );
 
@@ -153,8 +155,8 @@ public sealed class ServerRuntimeShutdownTests
             new RecordingWorldRuntime(order),
             persistence,
             new FakeAdminService(),
-            new Server.Operations.ServerMetrics(),
-            Options.Create(ValidOptions()),
+            new ServerMetrics(),
+            Microsoft.Extensions.Options.Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance,
             tick: tick,
             commandIngress: ingress
@@ -187,7 +189,7 @@ public sealed class ServerRuntimeShutdownTests
     public async Task Incomplete_tick_flush_marks_the_runtime_unhealthy()
     {
         var tick = new RecordingTickHost([]) { FlushResult = false };
-        var metrics = new Server.Operations.ServerMetrics();
+        var metrics = new ServerMetrics();
 
         var runtime = new ServerRuntime(
             new FakeTransportFactory(),
@@ -196,7 +198,7 @@ public sealed class ServerRuntimeShutdownTests
             new RecordingPersistenceWorker(),
             new FakeAdminService(),
             metrics,
-            Options.Create(ValidOptions()),
+            Microsoft.Extensions.Options.Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance,
             tick: tick
         );
@@ -219,8 +221,8 @@ public sealed class ServerRuntimeShutdownTests
             new RecordingWorldRuntime(order),
             new RecordingPersistenceWorker(order),
             new FakeAdminService(),
-            new Server.Operations.ServerMetrics(),
-            Options.Create(ValidOptions()),
+            new ServerMetrics(),
+            Microsoft.Extensions.Options.Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance
         );
 
@@ -242,8 +244,8 @@ public sealed class ServerRuntimeShutdownTests
             new RecordingWorldRuntime(order),
             new RecordingPersistenceWorker(order),
             new FakeAdminService(),
-            new Server.Operations.ServerMetrics(),
-            Options.Create(ValidOptions()),
+            new ServerMetrics(),
+            Microsoft.Extensions.Options.Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance
         );
 
@@ -275,7 +277,7 @@ public sealed class ServerHostTests
     public async Task Failed_flush_marks_the_runtime_unhealthy_and_counts_the_failure()
     {
         var persistence = new RecordingPersistenceWorker { FlushResult = false };
-        var metrics = new Server.Operations.ServerMetrics();
+        var metrics = new ServerMetrics();
         var runtime = new ServerRuntime(
             new FakeTransportFactory(),
             new FakeSessionManager(),
@@ -283,7 +285,7 @@ public sealed class ServerHostTests
             persistence,
             new FakeAdminService(),
             metrics,
-            Options.Create(ValidOptions()),
+            Microsoft.Extensions.Options.Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance
         );
 
@@ -301,7 +303,7 @@ public sealed class ServerHostTests
     public async Task Flush_exception_marks_the_runtime_unhealthy_and_counts_the_failure()
     {
         var persistence = new RecordingPersistenceWorker { ThrowOnFlush = true };
-        var metrics = new Server.Operations.ServerMetrics();
+        var metrics = new ServerMetrics();
         var runtime = new ServerRuntime(
             new FakeTransportFactory(),
             new FakeSessionManager(),
@@ -309,7 +311,7 @@ public sealed class ServerHostTests
             persistence,
             new FakeAdminService(),
             metrics,
-            Options.Create(ValidOptions()),
+            Microsoft.Extensions.Options.Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance
         );
 
@@ -330,8 +332,8 @@ public sealed class ServerHostTests
             new RecordingWorldRuntime(),
             new RecordingPersistenceWorker(),
             new FakeAdminService(),
-            new Server.Operations.ServerMetrics(),
-            Options.Create(ValidOptions()),
+            new ServerMetrics(),
+            Microsoft.Extensions.Options.Options.Create(ValidOptions()),
             NullLogger<ServerRuntime>.Instance
         );
 

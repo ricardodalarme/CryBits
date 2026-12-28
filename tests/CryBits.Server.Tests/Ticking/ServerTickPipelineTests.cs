@@ -10,7 +10,7 @@ using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Gameplay.Shared.Progression;
 using CryBits.Gameplay.Shared.Quests;
 using CryBits.Persistence.Models;
-using CryBits.Server.Accounts.Characters;
+using CryBits.Server.Replication;
 using CryBits.Server.Replication.Events;
 using CryBits.Server.Replication.Snapshots;
 using CryBits.Server.Saving;

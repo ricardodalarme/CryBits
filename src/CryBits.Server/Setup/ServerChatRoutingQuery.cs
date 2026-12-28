@@ -4,6 +4,7 @@ using CryBits.Gameplay.Server.Chat;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Shared.Chat;
+using CryBits.Server.Zones;
 
 namespace CryBits.Server.Setup;
 

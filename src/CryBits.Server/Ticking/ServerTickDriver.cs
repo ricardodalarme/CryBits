@@ -1,4 +1,5 @@
 using CryBits.Core.Time;
+using CryBits.Server.Metrics;
 using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Ticking;

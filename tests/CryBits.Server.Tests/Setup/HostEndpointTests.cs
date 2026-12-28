@@ -1,4 +1,5 @@
 using CryBits.Server.App;
+using CryBits.Server.Options;
 using CryBits.Server.Setup;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
@@ -296,7 +297,7 @@ public sealed class HostEndpointTests
             new RecordingWorldRuntime(),
             new RecordingPersistenceWorker(),
             new FakeAdminService(),
-            new Server.Operations.ServerMetrics(),
+            new Server.Metrics.ServerMetrics(),
             Microsoft.Extensions.Options.Options.Create(
                 new ServerOptions
                 {

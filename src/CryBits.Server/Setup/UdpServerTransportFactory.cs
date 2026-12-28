@@ -1,6 +1,7 @@
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Security;
 using CryBits.Networking.Udp;
+using CryBits.Server.Options;
 
 namespace CryBits.Server.Setup;
 

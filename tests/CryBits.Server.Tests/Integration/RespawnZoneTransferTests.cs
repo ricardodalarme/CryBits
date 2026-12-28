@@ -32,7 +32,7 @@ namespace CryBits.Server.Tests.Integration;
 public sealed class RespawnZoneTransferTests
 {
     // The harness server ticks at 30 Hz.
-    private const int RespawnDelayTicks = Content.Rules.DeathRules.DefaultRespawnSeconds * 30;
+    private const int RespawnDelayTicks = CryBits.Content.Rules.DeathRules.DefaultRespawnSeconds * 30;
 
     private static readonly ZoneId SecondZone = new(Guid.Parse("12121212-1212-1212-1212-121212121212"));
     private static readonly ZoneId MissingZone = new(Guid.Parse("13131313-1313-1313-1313-131313131313"));
@@ -292,7 +292,7 @@ public sealed class RespawnZoneTransferTests
         }
 
         // The corpse stays for the respawn delay, then travels.
-        for (var tick = 0; tick < (Content.Rules.DeathRules.DefaultRespawnSeconds * 30) + 8; tick++)
+        for (var tick = 0; tick < (CryBits.Content.Rules.DeathRules.DefaultRespawnSeconds * 30) + 8; tick++)
         {
             harness.Tick();
         }

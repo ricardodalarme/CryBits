@@ -1,5 +1,5 @@
 using CryBits.Networking.Errors;
-using CryBits.Server.Setup;
+using CryBits.Server.Options;
 
 namespace CryBits.Server.Sessions;
 

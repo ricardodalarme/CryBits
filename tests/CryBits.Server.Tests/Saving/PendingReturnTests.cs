@@ -4,7 +4,6 @@ using CryBits.Gameplay.Server.GroundItems;
 using CryBits.Gameplay.Server.Trade;
 using CryBits.Gameplay.Shared.Inventory;
 using CryBits.Persistence.Models;
-using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Saving;
 using static CryBits.Server.Tests.Saving.PendingReturnKit;
 
@@ -230,7 +229,7 @@ public sealed class PendingReturnTests
     {
         Drop();
         var saved = Save(_owner);
-        var filler = new ContentId<Content.Definitions.ItemDefinition>(Guid.CreateVersion7());
+        var filler = new ContentId<CryBits.Content.Definitions.ItemDefinition>(Guid.CreateVersion7());
         var full = saved with
         {
             State = saved.State with

@@ -16,7 +16,7 @@ using CryBits.Networking.Messages;
 using CryBits.Networking.Security;
 using CryBits.Networking.Versioning;
 using CryBits.Server.Accounts.Login;
-using CryBits.Server.Setup;
+using CryBits.Server.Options;
 using CryBits.Server.Tests.Integration;
 
 namespace CryBits.Server.Tests.Accounts.Login;

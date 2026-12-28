@@ -13,6 +13,7 @@ using CryBits.Core.Hashing;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Rendering.Views;
+using CryBits.Server.Content;
 using CryBits.Server.Setup;
 using CryBits.Simulation.Game;
 

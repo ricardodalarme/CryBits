@@ -1,7 +1,7 @@
 using System.Security.Cryptography;
 using System.Text.Json;
+using CryBits.Server.Content;
 using CryBits.Server.Operations;
-using CryBits.Server.Setup;
 
 namespace CryBits.Cli.Replay;
 

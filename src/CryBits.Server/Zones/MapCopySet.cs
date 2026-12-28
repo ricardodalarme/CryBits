@@ -10,10 +10,10 @@ using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Maps;
 using CryBits.Networking.Abstractions;
 using CryBits.Networking.Messages;
-using CryBits.Server.Accounts.Characters;
+using CryBits.Server.Options;
 using CryBits.Server.Replication;
+using CryBits.Server.Saving;
 using CryBits.Server.Sessions;
-using CryBits.Server.Setup;
 using CryBits.Simulation.Game;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
@@ -84,7 +84,7 @@ public sealed class MapCopySet
     private static bool TryFindWayOut(
         ContentSnapshot content,
         MapId map,
-        ContentId<Content.Definitions.ClassDefinition> characterClass,
+        ContentId<CryBits.Content.Definitions.ClassDefinition> characterClass,
         out MapId target,
         out TilePosition tile
     )

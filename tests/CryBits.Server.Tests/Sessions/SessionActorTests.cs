@@ -4,6 +4,7 @@ using CryBits.Networking.Abstractions;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
+using CryBits.Server.Options;
 using CryBits.Server.Sessions;
 
 namespace CryBits.Server.Tests.Sessions;

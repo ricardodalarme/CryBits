@@ -1,4 +1,4 @@
-using CryBits.Server.Setup;
+using CryBits.Server.Options;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;

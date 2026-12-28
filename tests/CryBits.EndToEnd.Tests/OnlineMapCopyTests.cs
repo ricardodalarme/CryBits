@@ -4,7 +4,7 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Pipeline;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
-using CryBits.Server.Setup;
+using CryBits.Server.Content;
 
 namespace CryBits.EndToEnd.Tests;
 

@@ -49,6 +49,7 @@ using CryBits.Persistence.EntityFrameworkCore;
 using CryBits.Persistence.EntityFrameworkCore.History;
 using CryBits.Persistence.Models;
 using CryBits.Server.Accounts;
+using CryBits.Server.Options;
 using CryBits.Server.Replication.Events;
 using CryBits.Server.Saving;
 using CryBits.Server.Sessions;

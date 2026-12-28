@@ -1,6 +1,7 @@
+using CryBits.Server.Options;
 using CryBits.Server.Replication.Interest;
 using CryBits.Server.Replication.Snapshots;
-using CryBits.Server.Sessions;
+using CryBits.Server.Setup;
 using CryBits.Simulation.Buffers;
 
 namespace CryBits.Server.Ticking;

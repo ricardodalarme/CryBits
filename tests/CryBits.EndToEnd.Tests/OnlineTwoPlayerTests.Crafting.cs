@@ -7,7 +7,7 @@ using CryBits.Content.Pipeline;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Professions;
-using CryBits.Server.Setup;
+using CryBits.Server.Content;
 
 namespace CryBits.EndToEnd.Tests;
 
