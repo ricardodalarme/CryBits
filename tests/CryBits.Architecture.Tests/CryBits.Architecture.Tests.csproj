@@ -78,7 +78,7 @@
       ReferenceOutputAssembly="false"
     />
     <ProjectReference
-      Include="../../src/CryBits.Testing/CryBits.Testing.csproj"
+      Include="../CryBits.Testing/CryBits.Testing.csproj"
       ReferenceOutputAssembly="false"
     />
   </ItemGroup>

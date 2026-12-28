@@ -13,7 +13,7 @@
     <Project Path="src/CryBits.Client.Desktop/CryBits.Client.Desktop.csproj" />
     <Project Path="src/CryBits.Client/CryBits.Client.csproj" />
     <Project Path="src/CryBits.Server.App/CryBits.Server.App.csproj" />
-    <Project Path="src/CryBits.Testing/CryBits.Testing.csproj" />
+    <Project Path="tests/CryBits.Testing/CryBits.Testing.csproj" />
     <Project Path="src/CryBits.Contracts/CryBits.Contracts.csproj" />
     <Project Path="src/CryBits.Content.Pipeline/CryBits.Content.Pipeline.csproj" />
     <Project Path="src/CryBits.Core/CryBits.Core.csproj" />

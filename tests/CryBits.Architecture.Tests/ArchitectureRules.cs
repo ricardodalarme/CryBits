@@ -291,7 +291,11 @@ public sealed class ArchitectureRules
         var root = FindRepositoryRoot();
         var declarations = new Dictionary<string, List<string>>(StringComparer.Ordinal);
 
-        foreach (var file in Directory.EnumerateFiles(Path.Combine(root, "src"), "*.cs", SearchOption.AllDirectories))
+        var sources = new[] { Path.Combine(root, "src"), Path.Combine(root, "tests", "CryBits.Testing") }.SelectMany(
+            directory => Directory.EnumerateFiles(directory, "*.cs", SearchOption.AllDirectories)
+        );
+
+        foreach (var file in sources)
         {
             if (
                 file.Contains(
@@ -516,7 +520,7 @@ public sealed class ArchitectureRules
     // The files of a project whose code, comments aside, names a namespace.
     private static string[] FilesNaming(string root, string project, string name)
     {
-        var directory = Path.Combine(root, "src", project);
+        var directory = Path.GetDirectoryName(Project(root, project))!;
         return
         [
             .. SourceFiles(Project(root, project))
@@ -607,7 +611,10 @@ public sealed class ArchitectureRules
     }
 
     internal static string[] TargetProjects(string root) =>
-        Directory.GetFiles(Path.Combine(root, "src"), "*.csproj", SearchOption.AllDirectories);
+        [
+            .. Directory.GetFiles(Path.Combine(root, "src"), "*.csproj", SearchOption.AllDirectories),
+            Path.Combine(root, "tests", "CryBits.Testing", "CryBits.Testing.csproj"),
+        ];
 
     private static string Project(string root, string name) =>
         TargetProjects(root).Single(path => Path.GetFileNameWithoutExtension(path) == name);

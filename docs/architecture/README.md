@@ -157,8 +157,9 @@ The editor never loads MonoGame and never reaches networking, the server or the 
 ```text
 src/       Core  Content  Content.Pipeline  Contracts  Simulation  Gameplay.Shared
            Gameplay.Server  Networking  Persistence  Server  Rendering  Client  Editor
-           CodeGen  Testing  Server.App  Client.Desktop  Cli
-tests/     17 test projects: 15 per area, plus EndToEnd and Architecture
+           CodeGen  Server.App  Client.Desktop  Cli
+tests/     17 test projects: 15 per area, plus EndToEnd and Architecture; Testing is the
+           shared test library, not a test project
 benchmarks/ load and micro benchmarks
 samples/   a small demo game with its example module
 ```

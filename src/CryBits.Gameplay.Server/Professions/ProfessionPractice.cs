@@ -4,7 +4,6 @@ using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Professions;
 using CryBits.Simulation.Ecs;
-using CryBits.Simulation.Modules;
 using CryBits.Simulation.Scheduling;
 
 namespace CryBits.Gameplay.Server.Professions;
@@ -74,19 +73,5 @@ internal static class ProfessionPractice
         {
             context.Events?.Emit(new ProfessionLevelEvent(actor, id, level, context.Tick.Tick));
         }
-    }
-}
-
-/// <summary>The server part of this feature's wire: who is told what happened.</summary>
-public sealed class ProfessionServer : IServerModule
-{
-    /// <inheritdoc />
-    public void Configure(ServerBuilder server)
-    {
-        ArgumentNullException.ThrowIfNull(server);
-        server.SendEvent(
-            static (in ProfessionLevelEvent f, IEventViewer viewer) =>
-                f.Entity == viewer.Player && viewer.Sees(f.Entity)
-        );
     }
 }

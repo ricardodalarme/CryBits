@@ -10,7 +10,7 @@
     <ProjectReference Include="../../src/CryBits.Content.Pipeline/CryBits.Content.Pipeline.csproj" />
     <ProjectReference Include="../../src/CryBits.Contracts/CryBits.Contracts.csproj" />
     <ProjectReference Include="../../src/CryBits.Simulation/CryBits.Simulation.csproj" />
-    <ProjectReference Include="../../src/CryBits.Testing/CryBits.Testing.csproj" />
+    <ProjectReference Include="../CryBits.Testing/CryBits.Testing.csproj" />
   </ItemGroup>
 
   <ItemGroup>
