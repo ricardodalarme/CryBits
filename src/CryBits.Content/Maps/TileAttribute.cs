@@ -13,8 +13,8 @@ namespace CryBits.Content.Maps;
 /// attribute table.
 /// </para>
 /// <para>
-/// The attribute combines the classic blocked, warp, spawn, light, and trigger markers of the legacy
-/// model into a single immutable record. Collision for movement lives in
+/// The attribute combines the classic blocked, warp, spawn, light, and trigger markers
+///  into a single immutable record. Collision for movement lives in
 /// <see cref="CollisionMask"/>; <see cref="Blocked"/> is the authoring marker that the compiler
 /// folds into that mask.
 /// </para>

@@ -406,14 +406,14 @@ public sealed class CharacterAnimationTests
         Assert.Equal(FrameRect(0, 0), Frame(Entity(Direction.Up), tick: 0));
     }
 
-    /// <summary>A legacy 3x4 sheet without a definition keeps its idle row and nearest direction fallback.</summary>
+    /// <summary>A plain 3x4 sheet without a definition keeps its idle row and nearest direction fallback.</summary>
     [Fact]
-    public void Legacy_sheet_falls_back_to_idle_and_nearest_direction()
+    public void Plain_sheet_falls_back_to_idle_and_nearest_direction()
     {
-        var legacy = new AssetDescriptor(
+        var plain = new AssetDescriptor(
             SpriteId,
             AssetKind.SpriteSheet,
-            ContentHash.FromUtf8("legacy-sheet"),
+            ContentHash.FromUtf8("plain-sheet"),
             48,
             64,
             0,
@@ -425,7 +425,7 @@ public sealed class CharacterAnimationTests
 
         var frame = CharacterAnimationPlayer.ResolveFrame(
             entity,
-            legacy,
+            plain,
             null,
             tick: 17,
             new WorldPosition(0, 0),
@@ -538,16 +538,16 @@ public sealed class CharacterAnimationTests
         }
     }
 
-    /// <summary>The legacy two-step cycle also advances by travelled distance in every direction.</summary>
+    /// <summary>The plain-sheet two-step cycle also advances by travelled distance in every direction.</summary>
     [Theory]
     [InlineData(45, -45, 57, 1)]
     [InlineData(-64, 0, 33, 3)]
-    public void Legacy_sheet_phase_follows_travelled_distance(int deltaX, int deltaY, byte heading, int row)
+    public void Plain_sheet_phase_follows_travelled_distance(int deltaX, int deltaY, byte heading, int row)
     {
-        var legacy = new AssetDescriptor(
+        var plain = new AssetDescriptor(
             SpriteId,
             AssetKind.SpriteSheet,
-            ContentHash.FromUtf8("legacy-sheet"),
+            ContentHash.FromUtf8("plain-sheet"),
             48,
             64,
             0,
@@ -567,7 +567,7 @@ public sealed class CharacterAnimationTests
 
         var frame = CharacterAnimationPlayer.ResolveFrame(
             replica.Entities.Single(),
-            legacy,
+            plain,
             null,
             tick: 0,
             shown,

@@ -284,13 +284,13 @@ public static class CharacterAnimationSelector
 /// <remarks>
 /// Walk and run cycles advance by the distance covered, not by wall time, so the feet keep pace with
 /// the movement speed from the game rules. Idle, attack, cast, hurt and death use the shared tick
-/// clock and each clip's authored frame durations. Legacy 3×4 sheets without a definition keep the
-/// original facing row and idle/step fallback.
+/// clock and each clip's authored frame durations. Plain 3×4 sheets without a definition use a
+/// facing row and idle/step fallback.
 /// </remarks>
 public static class CharacterAnimationPlayer
 {
-    private const int LegacyColumns = 3;
-    private const int LegacyRows = 4;
+    private const int PlainSheetColumns = 3;
+    private const int PlainSheetRows = 4;
 
     /// <summary>Resolves the source rectangle of an entity's current animation frame.</summary>
     /// <param name="entity">The entity to animate.</param>
@@ -343,7 +343,7 @@ public static class CharacterAnimationPlayer
 
         if (asset.SpriteSheet is not { } sheet)
         {
-            return LegacyFrame(entity, asset, shown, worldUnitsPerPixel);
+            return PlainSheetFrame(entity, asset, shown, worldUnitsPerPixel);
         }
 
         if (CharacterAnimationSelector.Playing(entity, asset, cue, tick) is not { } playing)
@@ -521,26 +521,30 @@ public static class CharacterAnimationPlayer
         return framesPerDirection - 1;
     }
 
-    private static RectF? LegacyFrame(
+    private static RectF? PlainSheetFrame(
         ReplicaEntity entity,
         AssetDescriptor asset,
         WorldPosition shown,
         int worldUnitsPerPixel
     )
     {
-        if (asset.Kind != AssetKind.SpriteSheet || asset.Width % LegacyColumns != 0 || asset.Height % LegacyRows != 0)
+        if (
+            asset.Kind != AssetKind.SpriteSheet
+            || asset.Width % PlainSheetColumns != 0
+            || asset.Height % PlainSheetRows != 0
+        )
         {
             return null;
         }
 
-        var width = asset.Width / LegacyColumns;
-        var height = asset.Height / LegacyRows;
+        var width = asset.Width / PlainSheetColumns;
+        var height = asset.Height / PlainSheetRows;
         var row = DirectionIndex(SpriteSheetDirections.Four, entity);
         var animation = CharacterAnimationSelector.BaseState(entity);
         var column = 0;
         if (animation is CharacterAnimation.Walk or CharacterAnimation.Run)
         {
-            // Keep the original two-step legacy cycle while new sheets use named clips.
+            // A plain sheet has a two-step cycle; sheets with a definition use named clips.
             var stepUnits = Math.Max(1, width * worldUnitsPerPixel / 2);
             var distance = entity.TravelDistanceAt(shown);
             column = 1 + (int)((distance / stepUnits) & 1);

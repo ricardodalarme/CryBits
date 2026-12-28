@@ -319,8 +319,7 @@ internal static class InventoryOperations
     /// <see langword="true"/> when exactly one <see cref="ItemKind.Currency"/> definition exists.
     /// </returns>
     /// <remarks>
-    /// The W3-A content model has no currency field on <see cref="ShopDefinition"/>; the legacy engine
-    /// carried a <c>Shop.CurrencyId</c>. Until content adds that field, the documented rule is that the
+    /// <see cref="ShopDefinition"/> has no currency field. Until content adds one, the documented rule is that the
     /// catalog holds exactly one <see cref="ItemKind.Currency"/> item and that item is the medium of
     /// exchange. Zero or several currency items is a content gap: a purchase or sale is rejected instead of
     /// guessing a currency, and no new content type is invented here.

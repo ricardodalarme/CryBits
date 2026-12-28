@@ -204,7 +204,7 @@ public sealed record ClassDefinition : Definition<ClassDefinition>
     /// The looks this class offers to a new character, in authored order.
     /// </summary>
     /// <remarks>
-    /// An empty list keeps the legacy single-sprite avatar from <see cref="Sprite"/>. When a look is
+    /// An empty list keeps the single-sprite avatar from <see cref="Sprite"/>. When a look is
     /// offered, <see cref="Sprite"/> remains the fallback for saves and clients that cannot resolve it.
     /// </remarks>
     [Form("Looks", "The looks this class offers when creating a character.", Group = "Appearance")]

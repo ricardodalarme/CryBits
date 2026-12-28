@@ -28,7 +28,7 @@ public sealed record AssetDescriptor
     /// must fit inside the sheet when <paramref name="width"/> and <paramref name="height"/> are known.
     /// </param>
     /// <param name="spriteSheet">
-    /// The named animation definition of a sprite sheet, or <see langword="null"/> for a legacy sheet.
+    /// The named animation definition of a sprite sheet, or <see langword="null"/> for a plain sheet.
     /// </param>
     /// <exception cref="ArgumentException">
     /// <paramref name="id"/> is empty, <paramref name="contentHash"/> is
@@ -121,7 +121,7 @@ public sealed record AssetDescriptor
     public ImmutableArray<AnimationFrame> Frames { get; }
 
     /// <summary>
-    /// The named animation definition of a sprite sheet, or <see langword="null"/> for a legacy sheet.
+    /// The named animation definition of a sprite sheet, or <see langword="null"/> for a plain sheet.
     /// </summary>
     public SpriteSheetDefinition? SpriteSheet { get; }
 

@@ -29,7 +29,7 @@ public sealed class AssetSectionCodecTests
 
     /// <summary>A version 1 assets section with old no-sheet bytes is rejected as an unsupported version.</summary>
     [Fact]
-    public void Legacy_version_1_section_is_unsupported()
+    public void Old_version_1_section_is_unsupported()
     {
         var bytes = AssetSectionCodec.Write(Section(sheet: null));
         BinaryPrimitives.WriteUInt16LittleEndian(bytes.AsSpan(4), 1);
@@ -129,7 +129,7 @@ public sealed class AssetSectionCodecTests
         var descriptor = new AssetDescriptor(
             id,
             AssetKind.SpriteSheet,
-            ContentHash.FromUtf8(sheet is null ? "legacy-sheet" : "named-sheet"),
+            ContentHash.FromUtf8(sheet is null ? "plain-sheet" : "named-sheet"),
             32,
             32,
             0,

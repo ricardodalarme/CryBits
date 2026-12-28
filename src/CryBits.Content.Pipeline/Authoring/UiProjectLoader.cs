@@ -133,7 +133,7 @@ internal static class UiProjectLoader
         );
         if (!hasGumFiles)
         {
-            // Only legacy JSON UI documents; those are compiled by UiDocumentLoader.
+            // Only JSON UI documents; those are compiled by UiDocumentLoader.
             return [];
         }
 

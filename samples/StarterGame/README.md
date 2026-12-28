@@ -81,7 +81,7 @@ master; `pivotX` and `pivotY` in `assets.json` put the middle of the body on its
 The `sheet` block in `assets.json` names the animations (`idle`, `walk`, `run`, `attack`, `cast`,
 `hurt`, `death`) with 4 directions, direction-major frame indices, frame times and looping. The
 demo art reuses its three columns for those clips; the engine falls back to `idle` and the nearest
-direction when a clip or direction is missing, and legacy sheets without a `sheet` block still
+direction when a clip or direction is missing, and plain sheets without a `sheet` block still
 draw.
 
 ## Tilesets

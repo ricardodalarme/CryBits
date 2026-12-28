@@ -25,8 +25,7 @@ public readonly record struct PartyRules
     /// The default party size limit: the leader plus two members.
     /// </summary>
     /// <remarks>
-    /// The legacy host's <c>MaxPartyMembers</c> defaulted to three total members; the target default keeps
-    /// that gameplay value so the migration does not silently widen parties. The limit is a rule, not a
+    /// The default is three total members. The limit is a rule, not a
     /// host configuration, and content may author any value from two up to
     /// <see cref="PartyRegistry.MaxMembers"/>. Changing the default is a deliberate gameplay change and
     /// belongs in the content package, not in this domain type.

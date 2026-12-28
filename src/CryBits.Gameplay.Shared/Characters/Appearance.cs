@@ -12,7 +12,7 @@ namespace CryBits.Gameplay.Shared.Characters;
 /// The renderable avatar description of an entity.
 /// </summary>
 /// <remarks>
-/// The component is pure presentation data: it carries the legacy sprite asset plus the palette and body
+/// The component is pure presentation data: it carries the sprite asset plus the palette and body
 /// lookups a client needs to draw the entity, and the chosen look identity. When <see cref="Look"/> is
 /// set the client composes the look's layers and any visible equipment from content; <see cref="Sprite"/>
 /// remains the fallback for saves, NPCs and clients that cannot resolve the look. A default value is a

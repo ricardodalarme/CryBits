@@ -222,9 +222,9 @@ public sealed class ContentBundleSnapshotReaderTests
         Assert.Empty(decoded.UiDocuments);
     }
 
-    /// <summary>A bundle with the legacy definitions section layout reports the unsupported version.</summary>
+    /// <summary>A bundle with an old definitions section layout reports the unsupported version.</summary>
     [Fact]
-    public void Read_rejects_the_legacy_definitions_section_version()
+    public void Read_rejects_the_old_definitions_section_version()
     {
         using var workspace = CompilerTestWorkspace.Create();
         var (bytes, result) = workspace.CompileToBytes();

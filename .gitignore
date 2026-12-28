@@ -37,6 +37,3 @@ server-data/
 
 # Local tickets, research and notes (never committed)
 /.work/
-
-# Output of the old engine, still on some machines
-/Build/

@@ -682,9 +682,9 @@ public sealed class PartyRegistryTests
         Assert.True(registry.Revision > cleared);
     }
 
-    /// <summary>The default party size keeps the legacy three-member limit.</summary>
+    /// <summary>The default party size is three members.</summary>
     [Fact]
-    public void Default_size_matches_the_legacy_default()
+    public void Default_size_is_three()
     {
         Assert.Equal(3, PartyRules.Default.SizeLimit);
 

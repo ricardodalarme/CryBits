@@ -197,8 +197,7 @@ public sealed record SpriteSheetAnimation
 /// Named animations of one sprite sheet asset.
 /// </summary>
 /// <remarks>
-/// The definition is pure metadata carried by an <see cref="AssetDescriptor"/>. Legacy sheets that
-/// predate the definition simply have no <see cref="AssetDescriptor.SpriteSheet"/>, and renderers
+/// The definition is pure metadata carried by an <see cref="AssetDescriptor"/>. A plain sheet has no <see cref="AssetDescriptor.SpriteSheet"/>, and renderers
 /// fall back to their idle frame and nearest direction.
 /// </remarks>
 public sealed record SpriteSheetDefinition
