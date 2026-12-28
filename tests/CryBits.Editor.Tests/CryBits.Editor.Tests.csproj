@@ -1,15 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <IsTestProject>true</IsTestProject>
-    <RootNamespace>CryBits.Editor.Tests</RootNamespace>
-    <AssemblyName>CryBits.Editor.Tests</AssemblyName>
-  </PropertyGroup>
-
   <ItemGroup>
-    <PackageReference Include="xunit.v3" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" />
     <PackageReference Include="Avalonia.Headless" />
   </ItemGroup>
 

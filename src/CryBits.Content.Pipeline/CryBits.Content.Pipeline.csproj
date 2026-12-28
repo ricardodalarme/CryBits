@@ -1,10 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <RootNamespace>CryBits.Content.Pipeline</RootNamespace>
-    <AssemblyName>CryBits.Content.Pipeline</AssemblyName>
-  </PropertyGroup>
-
   <ItemGroup>
     <PackageReference Include="SkiaSharp" />
     <PackageReference Include="HarfBuzzSharp" />

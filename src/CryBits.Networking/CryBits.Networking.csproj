@@ -2,8 +2,6 @@
   <PropertyGroup>
     <!-- The wire generator must load fresh in each worktree, so this project skips the shared compiler. -->
     <UseSharedCompilation>false</UseSharedCompilation>
-    <RootNamespace>CryBits.Networking</RootNamespace>
-    <AssemblyName>CryBits.Networking</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>

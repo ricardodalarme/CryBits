@@ -1,10 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <RootNamespace>CryBits.Rendering</RootNamespace>
-    <AssemblyName>CryBits.Rendering</AssemblyName>
-  </PropertyGroup>
-
   <ItemGroup>
     <ProjectReference Include="../CryBits.Gameplay.Shared/CryBits.Gameplay.Shared.csproj" />
     <ProjectReference Include="../CryBits.Content/CryBits.Content.csproj" />

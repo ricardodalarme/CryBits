@@ -1,8 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <RootNamespace>CryBits.Content</RootNamespace>
-    <AssemblyName>CryBits.Content</AssemblyName>
+    <IsAuthoritative>true</IsAuthoritative>
   </PropertyGroup>
 
   <ItemGroup>

@@ -2,8 +2,6 @@
   <PropertyGroup>
     <TargetFramework>netstandard2.0</TargetFramework>
     <LangVersion>15.0</LangVersion>
-    <RootNamespace>CryBits.CodeGen</RootNamespace>
-    <AssemblyName>CryBits.CodeGen</AssemblyName>
     <IsRoslynComponent>true</IsRoslynComponent>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
   </PropertyGroup>

@@ -106,6 +106,62 @@ dotnet_naming_style.begins_with_i.required_prefix = I
 dotnet_naming_style.begins_with_i.required_suffix = 
 dotnet_naming_style.begins_with_i.word_separator = 
 dotnet_naming_style.begins_with_i.capitalization = pascal_case
+
+#### Code analysis ####
+
+# The build runs the SDK's recommended rules as errors. The ones below do not suit this code.
+[*.cs]
+# Names that clash with a keyword or type of another language, or end in a word such as Queue.
+dotnet_diagnostic.CA1711.severity = none
+dotnet_diagnostic.CA1716.severity = none
+dotnet_diagnostic.CA1720.severity = none
+# Static members on generic types: ContentId<T>.New() and Result<T>.Ok() are the intended calls.
+dotnet_diagnostic.CA1000.severity = none
+# Ids sort for a stable order, and one is never "less than" another. Equals is enough for books.
+dotnet_diagnostic.CA1036.severity = none
+dotnet_diagnostic.CA2231.severity = none
+# Logging here is not on a hot path.
+dotnet_diagnostic.CA1848.severity = none
+dotnet_diagnostic.CA1873.severity = none
+# Searches of names the player reads follow the player's language.
+dotnet_diagnostic.CA1309.severity = none
+# Wrong inside a database query, which must stay translatable to SQL.
+dotnet_diagnostic.CA1862.severity = none
+# Wants a character set even when each string says how it is marshalled.
+dotnet_diagnostic.CA2101.severity = none
+# Good hints, not worth failing a build.
+dotnet_diagnostic.CA1001.severity = suggestion
+dotnet_diagnostic.CA1068.severity = suggestion
+dotnet_diagnostic.CA1725.severity = suggestion
+dotnet_diagnostic.CA1805.severity = suggestion
+dotnet_diagnostic.CA1822.severity = suggestion
+dotnet_diagnostic.CA1826.severity = suggestion
+dotnet_diagnostic.CA1859.severity = suggestion
+dotnet_diagnostic.CA1861.severity = suggestion
+dotnet_diagnostic.CA2208.severity = suggestion
+dotnet_diagnostic.CA2254.severity = suggestion
+
+# Test names read as sentences, and test servers have test certificates. Culture, spare allocations and
+# loosely handled tasks do not matter there.
+[{tests,benchmarks}/**.cs]
+dotnet_diagnostic.CA1305.severity = none
+dotnet_diagnostic.CA1510.severity = none
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1806.severity = none
+dotnet_diagnostic.CA1827.severity = none
+dotnet_diagnostic.CA1829.severity = none
+dotnet_diagnostic.CA1832.severity = none
+dotnet_diagnostic.CA1861.severity = none
+dotnet_diagnostic.CA2012.severity = none
+dotnet_diagnostic.CA2016.severity = none
+dotnet_diagnostic.CA2263.severity = none
+dotnet_diagnostic.CA5359.severity = none
+
+# Written by the Entity Framework tool.
+[src/CryBits.Persistence/EntityFrameworkCore/Migrations/**.cs]
+dotnet_diagnostic.CA1707.severity = none
+dotnet_diagnostic.CA1861.severity = none
+
 # Rules that found real mistakes in product code. Tests hand objects around too freely for them.
 [src/**.cs]
 # A ValueTask must be awaited or turned into a Task.

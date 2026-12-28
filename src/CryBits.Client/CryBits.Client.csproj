@@ -1,10 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <RootNamespace>CryBits.Client</RootNamespace>
-    <AssemblyName>CryBits.Client</AssemblyName>
-  </PropertyGroup>
-
   <ItemGroup>
     <PackageReference Include="Gum.MonoGame" />
     <PackageReference Include="MonoGame.Framework.DesktopGL" />

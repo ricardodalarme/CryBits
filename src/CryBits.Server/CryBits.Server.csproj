@@ -3,8 +3,6 @@
   <PropertyGroup>
     <!-- The snapshot codec generator must load fresh in each worktree, so this project skips the shared compiler. -->
     <UseSharedCompilation>false</UseSharedCompilation>
-    <RootNamespace>CryBits.Server</RootNamespace>
-    <AssemblyName>CryBits.Server</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>

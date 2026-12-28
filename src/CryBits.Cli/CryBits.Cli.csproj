@@ -2,7 +2,6 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <RootNamespace>CryBits.Cli</RootNamespace>
     <AssemblyName>crybits</AssemblyName>
   </PropertyGroup>
 

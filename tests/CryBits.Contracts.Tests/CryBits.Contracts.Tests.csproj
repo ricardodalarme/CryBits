@@ -1,18 +1,9 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <OutputType>Exe</OutputType>
-    <IsTestProject>true</IsTestProject>
-    <RootNamespace>CryBits.Contracts.Tests</RootNamespace>
-    <AssemblyName>CryBits.Contracts.Tests</AssemblyName>
     <!-- The wire generator must load fresh in each worktree, so this project skips the shared compiler. -->
     <UseSharedCompilation>false</UseSharedCompilation>
   </PropertyGroup>
-
-  <ItemGroup>
-    <PackageReference Include="xunit.v3" />
-    <PackageReference Include="Microsoft.NET.Test.Sdk" />
-  </ItemGroup>
 
   <ItemGroup>
     <ProjectReference Include="../../src/CryBits.Gameplay.Shared/CryBits.Gameplay.Shared.csproj" />

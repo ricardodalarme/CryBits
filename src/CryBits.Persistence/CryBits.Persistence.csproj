@@ -3,8 +3,6 @@
   <PropertyGroup>
       <PrivateAssets>all</PrivateAssets>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
-    <RootNamespace>CryBits.Persistence</RootNamespace>
-    <AssemblyName>CryBits.Persistence</AssemblyName>
   </PropertyGroup>
 
   <ItemGroup>

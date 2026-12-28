@@ -1,10 +1,5 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
-  <PropertyGroup>
-    <RootNamespace>CryBits.Testing</RootNamespace>
-    <AssemblyName>CryBits.Testing</AssemblyName>
-  </PropertyGroup>
-
   <ItemGroup>
     <ProjectReference Include="../CryBits.Gameplay.Server/CryBits.Gameplay.Server.csproj" />
     <ProjectReference Include="../CryBits.Gameplay.Shared/CryBits.Gameplay.Shared.csproj" />

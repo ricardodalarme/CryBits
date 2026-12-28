@@ -1,36 +1,49 @@
 <Project>
-  <PropertyGroup>
+  <PropertyGroup Label="Language">
     <TargetFramework>net11.0</TargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
-    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <Features>$(Features);strict</Features>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Product">
     <Company>Ricardo Dalarme</Company>
     <Copyright>Copyright (c) 2026 Ricardo Dalarme</Copyright>
     <Description>ORPG Game Engine</Description>
-
-    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <AnalysisLevel>latest</AnalysisLevel>
-    <EnableNETAnalyzers>true</EnableNETAnalyzers>
-    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
-    <GenerateDocumentationFile>true</GenerateDocumentationFile>
-    <NoWarn>$(NoWarn);CS1591</NoWarn>
     <IsPackable>false</IsPackable>
-
-    <Deterministic>true</Deterministic>
-    <ContinuousIntegrationBuild Condition="'$(CI)' == 'true'">true</ContinuousIntegrationBuild>
-    <RestoreLockedMode Condition="'$(CI)' == 'true'">true</RestoreLockedMode>
-
-    <UseArtifactsOutput>true</UseArtifactsOutput>
-    <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts/</ArtifactsPath>
   </PropertyGroup>
 
-  <PropertyGroup Condition="'$(Configuration)' == 'Debug'">
+  <!-- Rules that do not suit this code are turned off, with the reason, in .editorconfig. -->
+  <PropertyGroup Label="Code quality">
+    <AnalysisLevel>latest-recommended</AnalysisLevel>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <!-- Checks the XML comments that exist; CS1591 would demand one on every public member. -->
+    <GenerateDocumentationFile>true</GenerateDocumentationFile>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Restore">
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <!-- The SDK already does this for net11.0; the netstandard2.0 generator needs it said. -->
+    <NuGetAuditMode>all</NuGetAuditMode>
+  </PropertyGroup>
+
+  <PropertyGroup Label="Output">
+    <UseArtifactsOutput>true</UseArtifactsOutput>
+    <!-- The default is beside the nearest Directory.Build.props, which for a test is the one in tests/. -->
+    <ArtifactsPath>$(MSBuildThisFileDirectory)artifacts/</ArtifactsPath>
+    <!-- Not conditional on Configuration, which has no value yet when this file is read. -->
     <DebugType>embedded</DebugType>
   </PropertyGroup>
 
-  <!-- Authoritative code is replayed, so the calls that would break a replay do not compile in it. -->
-  <ItemGroup Condition="'$(MSBuildProjectName)' == 'CryBits.Content' Or '$(MSBuildProjectName)' == 'CryBits.Contracts' Or '$(MSBuildProjectName)' == 'CryBits.Simulation' Or '$(MSBuildProjectName)' == 'CryBits.Gameplay.Shared' Or '$(MSBuildProjectName)' == 'CryBits.Gameplay.Server'">
-    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
-    <AdditionalFiles Include="$(MSBuildThisFileDirectory)src/BannedSymbols.txt" />
-  </ItemGroup>
+  <PropertyGroup Label="CI" Condition="'$(CI)' == 'true'">
+    <ContinuousIntegrationBuild>true</ContinuousIntegrationBuild>
+    <RestoreLockedMode>true</RestoreLockedMode>
+  </PropertyGroup>
+
+  <!-- A new advisory, or no network to ask for one, warns on a developer's machine and fails in CI. -->
+  <PropertyGroup Label="Local" Condition="'$(CI)' != 'true'">
+    <WarningsNotAsErrors>$(WarningsNotAsErrors);NU1900;NU1901;NU1902;NU1903;NU1904</WarningsNotAsErrors>
+  </PropertyGroup>
 </Project>

@@ -1,6 +1,2 @@
 <Project Sdk="Microsoft.NET.Sdk">
-  <PropertyGroup>
-    <RootNamespace>CryBits.Core</RootNamespace>
-    <AssemblyName>CryBits.Core</AssemblyName>
-  </PropertyGroup>
 </Project>

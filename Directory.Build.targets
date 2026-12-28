@@ -1,0 +1,8 @@
+<Project>
+  <!-- Authoritative code is replayed, so the calls that would break a replay do not compile in it.
+       A project opts in with <IsAuthoritative>; this file is read after the project, so it can see that. -->
+  <ItemGroup Condition="'$(IsAuthoritative)' == 'true'">
+    <PackageReference Include="Microsoft.CodeAnalysis.BannedApiAnalyzers" PrivateAssets="all" />
+    <AdditionalFiles Include="$(MSBuildThisFileDirectory)src/BannedSymbols.txt" />
+  </ItemGroup>
+</Project>

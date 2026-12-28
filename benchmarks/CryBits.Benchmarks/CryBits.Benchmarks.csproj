@@ -2,9 +2,6 @@
 
   <PropertyGroup>
     <OutputType>Exe</OutputType>
-    <RootNamespace>CryBits.Benchmarks</RootNamespace>
-    <AssemblyName>CryBits.Benchmarks</AssemblyName>
-    <IsPackable>false</IsPackable>
   </PropertyGroup>
 
   <ItemGroup>
