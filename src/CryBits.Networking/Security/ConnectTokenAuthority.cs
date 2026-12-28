@@ -21,18 +21,16 @@ public sealed class ConnectTokenAuthority : IDisposable
     /// <param name="historyCapacity">The token history capacity.</param>
     /// <param name="maxPendingPerAccount">The maximum pending tokens per account.</param>
     /// <param name="random">The random source, or <see langword="null"/> for the system generator.</param>
-    /// <param name="monotonicMilliseconds">The monotonic clock, or <see langword="null"/> for the system clock.</param>
     public ConnectTokenAuthority(
         long serverStartUtcMs,
         long lifetimeMilliseconds = ConnectTokenKeyRing.DefaultMaxLifetimeMilliseconds,
         int historyCapacity = ConnectTokenHistory.DefaultCapacity,
         int maxPendingPerAccount = ConnectTokenHistory.DefaultMaxPendingPerAccount,
-        ISecureRandomSource? random = null,
-        Func<long>? monotonicMilliseconds = null
+        ISecureRandomSource? random = null
     )
     {
         ServerStartUtcMs = serverStartUtcMs;
-        Keys = new ConnectTokenKeyRing(random, monotonicMilliseconds, lifetimeMilliseconds);
+        Keys = new ConnectTokenKeyRing(random, lifetimeMilliseconds);
         _issuer = new ConnectTokenIssuer(Keys, random, lifetimeMilliseconds);
         History = new ConnectTokenHistory(
             historyCapacity,

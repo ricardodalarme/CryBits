@@ -21,9 +21,6 @@ public sealed class ConnectTokenKeyRing : IDisposable
     public const long DefaultMaxLifetimeMilliseconds = 60_000;
 
     private readonly ISecureRandomSource _random;
-#pragma warning disable IDE0052 // Injected retention clock is not read; suspected wiring bug, kept for a separate ticket.
-    private readonly Func<long> _monotonicMilliseconds;
-#pragma warning restore IDE0052
     private readonly long _maxLifetimeMilliseconds;
     private readonly Lock _gate = new();
 
@@ -34,22 +31,16 @@ public sealed class ConnectTokenKeyRing : IDisposable
 
     /// <summary>Creates a ring with a fresh random current key and no previous key.</summary>
     /// <param name="random">The random source, or <see langword="null"/> for the system generator.</param>
-    /// <param name="monotonicMilliseconds">
-    /// The monotonic clock used for previous-key retention, or <see langword="null"/> for
-    /// a monotonic system timestamp.
-    /// </param>
     /// <param name="maxLifetimeMilliseconds">The token lifetime that bounds previous-key retention.</param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="maxLifetimeMilliseconds"/> is not positive.</exception>
     public ConnectTokenKeyRing(
         ISecureRandomSource? random = null,
-        Func<long>? monotonicMilliseconds = null,
         long maxLifetimeMilliseconds = DefaultMaxLifetimeMilliseconds
     )
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(maxLifetimeMilliseconds);
 
         _random = random ?? SystemSecureRandomSource.Instance;
-        _monotonicMilliseconds = monotonicMilliseconds ?? MonotonicClock.NowMilliseconds;
         _maxLifetimeMilliseconds = maxLifetimeMilliseconds;
 
         var bytes = new byte[32];

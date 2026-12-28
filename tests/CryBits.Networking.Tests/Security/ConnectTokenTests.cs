@@ -48,7 +48,7 @@ public sealed class ConnectTokenTests
     public void Issued_tokens_have_exact_layout_and_open_with_the_same_key()
     {
         var random = new CountingRandomSource(0x11);
-        var ring = new ConnectTokenKeyRing(random, () => 0);
+        var ring = new ConnectTokenKeyRing(random);
         var issuer = new ConnectTokenIssuer(ring, random);
         var issuedAt = 1_700_000_000_000;
         var accountId = Guid.Parse("00112233-4455-6677-8899-aabbccddeeff");
@@ -114,7 +114,7 @@ public sealed class ConnectTokenTests
     public void Ipv6_tokens_are_151_bytes_and_carry_the_64_bit_prefix()
     {
         var random = new CountingRandomSource(0x21);
-        var ring = new ConnectTokenKeyRing(random, () => 0);
+        var ring = new ConnectTokenKeyRing(random);
         var issuer = new ConnectTokenIssuer(ring, random);
         using var issued = issuer.Issue(Guid.Parse("00112233-4455-6677-8899-aabbccddeeff"), 7, IpV6, 1000);
 
@@ -161,7 +161,7 @@ public sealed class ConnectTokenTests
     public void Altered_header_or_ciphertext_or_wrong_key_is_refused()
     {
         var random = new CountingRandomSource(0x31);
-        var ring = new ConnectTokenKeyRing(random, () => 0);
+        var ring = new ConnectTokenKeyRing(random);
         var issuer = new ConnectTokenIssuer(ring, random);
         using var issued = issuer.Issue(Guid.Parse("00112233-4455-6677-8899-aabbccddeeff"), 1, IpV4, 10);
         Span<byte> key = stackalloc byte[32];
@@ -183,7 +183,7 @@ public sealed class ConnectTokenTests
     public void Contents_dispose_zeroes_root_keys()
     {
         var random = new CountingRandomSource(0x41);
-        var ring = new ConnectTokenKeyRing(random, () => 0);
+        var ring = new ConnectTokenKeyRing(random);
         var issuer = new ConnectTokenIssuer(ring, random);
         using var issued = issuer.Issue(Guid.NewGuid(), 1, IpV4, 10);
         Span<byte> key = stackalloc byte[32];
@@ -200,8 +200,8 @@ public sealed class ConnectTokenTests
     [Fact]
     public void Token_key_ring_restart_uses_a_fresh_key_and_refuses_old_tokens()
     {
-        var firstRing = new ConnectTokenKeyRing(new CountingRandomSource(0x05), () => 0);
-        var secondRing = new ConnectTokenKeyRing(new CountingRandomSource(0x90), () => 0);
+        var firstRing = new ConnectTokenKeyRing(new CountingRandomSource(0x05));
+        var secondRing = new ConnectTokenKeyRing(new CountingRandomSource(0x90));
 
         Span<byte> firstKey = stackalloc byte[32];
         Span<byte> secondKey = stackalloc byte[32];
@@ -223,7 +223,7 @@ public sealed class ConnectTokenTests
     public void Rotation_retains_the_previous_key_only_for_the_lifetime_and_second_rotation_drops_it()
     {
         long now = 1_000;
-        var ring = new ConnectTokenKeyRing(new CountingRandomSource(0x01), () => now);
+        var ring = new ConnectTokenKeyRing(new CountingRandomSource(0x01));
         Span<byte> first = stackalloc byte[32];
         Assert.True(ring.TryCopyCurrent(out var firstId, first));
         Assert.Equal((byte)1, firstId);
@@ -242,6 +242,21 @@ public sealed class ConnectTokenTests
 
         ring.Dispose();
         Assert.False(ring.TryResolve(3, 0, first));
+    }
+
+    [Fact]
+    public void A_backwards_timestamp_drops_the_previous_key_and_cannot_extend_it()
+    {
+        var ring = new ConnectTokenKeyRing(new CountingRandomSource(0x01));
+        Span<byte> first = stackalloc byte[32];
+        Assert.True(ring.TryCopyCurrent(out _, first));
+        ring.Rotate(1_000);
+
+        // A caller clock earlier than the rotation fails closed instead of keeping the old key alive.
+        Assert.False(ring.TryResolve(1, 999, first));
+        Assert.False(ring.HasRetainedPreviousKey(999));
+        Assert.True(ring.TryResolve(2, 999, first));
+        ring.Dispose();
     }
 
     [Fact]

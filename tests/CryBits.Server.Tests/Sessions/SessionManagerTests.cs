@@ -11,7 +11,7 @@ public sealed class SessionManagerTests
     {
         var clock = new FakeServerClock();
         var factory = new TestSessionActorFactory(clock);
-        var manager = new SessionManager(factory, 4, clock, pollInterval: TimeSpan.FromMilliseconds(20));
+        var manager = new SessionManager(factory, 4, pollInterval: TimeSpan.FromMilliseconds(20));
         var listener = new ScriptedTransportListener();
         var channel = new FakeSessionChannel();
 
@@ -44,7 +44,7 @@ public sealed class SessionManagerTests
     {
         var clock = new FakeServerClock();
         var factory = new TestSessionActorFactory(clock);
-        var manager = new SessionManager(factory, 1, clock, pollInterval: TimeSpan.FromMilliseconds(20));
+        var manager = new SessionManager(factory, 1, pollInterval: TimeSpan.FromMilliseconds(20));
         var listener = new ScriptedTransportListener();
         var first = new FakeSessionChannel();
         var second = new FakeSessionChannel();
@@ -73,7 +73,7 @@ public sealed class SessionManagerTests
     {
         var clock = new FakeServerClock();
         var factory = new TestSessionActorFactory(clock);
-        var manager = new SessionManager(factory, 4, clock, pollInterval: TimeSpan.FromMilliseconds(20));
+        var manager = new SessionManager(factory, 4, pollInterval: TimeSpan.FromMilliseconds(20));
         var listener = new ScriptedTransportListener();
         var id = new SessionId(Guid.CreateVersion7());
         var first = new FakeSessionChannel(id);
@@ -103,7 +103,7 @@ public sealed class SessionManagerTests
         var clock = new FakeServerClock();
         var drain = new RecordingDrainSteps();
         var factory = new TestSessionActorFactory(clock, drain);
-        var manager = new SessionManager(factory, 4, clock, pollInterval: TimeSpan.FromMilliseconds(20));
+        var manager = new SessionManager(factory, 4, pollInterval: TimeSpan.FromMilliseconds(20));
         var listener = new ScriptedTransportListener();
         var channel = new FakeSessionChannel();
 
@@ -136,7 +136,7 @@ public sealed class SessionManagerTests
     {
         var clock = new FakeServerClock();
         var factory = new TestSessionActorFactory(clock);
-        var manager = new SessionManager(factory, 4, clock, pollInterval: TimeSpan.FromMilliseconds(20));
+        var manager = new SessionManager(factory, 4, pollInterval: TimeSpan.FromMilliseconds(20));
         var listener = new ScriptedTransportListener();
         var channel = new FakeSessionChannel();
 
@@ -167,7 +167,7 @@ public sealed class SessionManagerTests
         var clock = new FakeServerClock();
         var drain = new RecordingDrainSteps();
         var factory = new TestSessionActorFactory(clock, drain, authenticatingTimeout: 1_000);
-        var manager = new SessionManager(factory, 4, clock, pollInterval: TimeSpan.FromMilliseconds(20));
+        var manager = new SessionManager(factory, 4, pollInterval: TimeSpan.FromMilliseconds(20));
         var listener = new ScriptedTransportListener();
         var channel = new FakeSessionChannel();
 
@@ -201,7 +201,7 @@ public sealed class SessionManagerTests
         var clock = new FakeServerClock();
         var drain = new BlockingDrainSteps();
         var factory = new TestSessionActorFactory(clock, drain, authenticatingTimeout: 1_000);
-        var manager = new SessionManager(factory, 4, clock, pollInterval: TimeSpan.FromMilliseconds(20));
+        var manager = new SessionManager(factory, 4, pollInterval: TimeSpan.FromMilliseconds(20));
         var listener = new ScriptedTransportListener();
         var channel = new FakeSessionChannel();
 
@@ -248,7 +248,7 @@ public sealed class SessionManagerTests
         var clock = new FakeServerClock();
         var drain = new BlockingDrainSteps();
         var factory = new TestSessionActorFactory(clock, drain);
-        var manager = new SessionManager(factory, 4, clock, pollInterval: TimeSpan.FromMilliseconds(20));
+        var manager = new SessionManager(factory, 4, pollInterval: TimeSpan.FromMilliseconds(20));
         var listener = new ScriptedTransportListener();
         var channel = new FakeSessionChannel();
 
@@ -283,7 +283,7 @@ public sealed class SessionManagerTests
         var clock = new FakeServerClock();
         var drain = new RecordingDrainSteps();
         var factory = new TestSessionActorFactory(clock, drain, gate: new ThrowingEntryGate());
-        var manager = new SessionManager(factory, 4, clock, pollInterval: TimeSpan.FromMilliseconds(20));
+        var manager = new SessionManager(factory, 4, pollInterval: TimeSpan.FromMilliseconds(20));
         var listener = new ScriptedTransportListener();
         var channel = new FakeSessionChannel();
 
@@ -334,7 +334,7 @@ public sealed class SessionManagerTests
             drains.Add(drain);
             return drain;
         });
-        var manager = new SessionManager(factory, 4, clock, pollInterval: TimeSpan.FromHours(1));
+        var manager = new SessionManager(factory, 4, pollInterval: TimeSpan.FromHours(1));
         var listener = new ScriptedTransportListener();
 
         try
@@ -370,7 +370,7 @@ public sealed class SessionManagerTests
     {
         var clock = new FakeServerClock();
         var factory = new TestSessionActorFactory(clock);
-        var manager = new SessionManager(factory, 4, clock, pollInterval: TimeSpan.FromMilliseconds(20));
+        var manager = new SessionManager(factory, 4, pollInterval: TimeSpan.FromMilliseconds(20));
         var listener = new ScriptedTransportListener();
 
         listener.Fault(TransportException.Closed(TransportCloseReason.Normal));

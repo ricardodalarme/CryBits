@@ -66,9 +66,7 @@ public sealed class MovementSystem : ISystem
     /// <summary>How many ticks the last input is repeated when none arrives.</summary>
     public const int MaxCoastTicks = 4;
 
-#pragma warning disable IDE0052 // Injected game day is not read; suspected wiring bug, kept for a separate ticket.
     private readonly IGameDay? _day;
-#pragma warning restore IDE0052
     private readonly HashSet<EntityHandle> _fed = [];
     private readonly EventWalls _eventWalls = new();
 
@@ -441,7 +439,8 @@ public sealed class MovementSystem : ISystem
                 _parties,
                 ConditionRandom.For(context, handle, 0),
                 handle,
-                next
+                next,
+                _day
             );
         }
 

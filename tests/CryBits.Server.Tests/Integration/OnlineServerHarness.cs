@@ -332,7 +332,6 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
         Manager = new SessionManager(
             new DelegateSessionActorFactory(CreateActor),
             _options.MaxSessions,
-            Clock,
             NullLogger<SessionManager>.Instance,
             TimeSpan.FromMilliseconds(10),
             Metrics,

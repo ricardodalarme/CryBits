@@ -56,8 +56,7 @@ public sealed class LoginEndpointTests
                 serverStartUtcMs: now - 10_000,
                 lifetimeMilliseconds: Network.ConnectTokenLifetimeSeconds * 1000L,
                 historyCapacity: Network.MaxTokenHistory,
-                maxPendingPerAccount: Network.MaxPendingTokensPerAccount,
-                monotonicMilliseconds: () => 0
+                maxPendingPerAccount: Network.MaxPendingTokensPerAccount
             );
             _authentication = new CountingAuthentication(authentication ?? Harness.Authentication);
             Registration = new RegistrationService(Harness.StoreFactory, Harness.PasswordHasher, true, Time);
@@ -70,8 +69,7 @@ public sealed class LoginEndpointTests
                 Recovery,
                 bans: null,
                 game: null,
-                Time,
-                Harness.Clock
+                Time
             );
         }
 

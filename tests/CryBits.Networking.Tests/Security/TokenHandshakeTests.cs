@@ -19,8 +19,7 @@ public sealed class TokenHandshakeTests
             Authority = new ConnectTokenAuthority(
                 serverStartUtcMs: 1_000_000,
                 lifetimeMilliseconds: 60_000,
-                random: random,
-                monotonicMilliseconds: () => Monotonic
+                random: random
             );
             Issued = Authority.Issue(AccountId, 7, ClientAddress, 1_000_001);
             Client = new ClientTokenHandshake(

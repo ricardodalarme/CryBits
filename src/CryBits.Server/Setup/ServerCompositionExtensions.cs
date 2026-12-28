@@ -204,15 +204,13 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton(provider =>
         {
             var options = provider.GetRequiredService<IOptions<ServerOptions>>().Value;
-            var clock = provider.GetRequiredService<IServerClock>();
             var timeProvider = provider.GetRequiredService<TimeProvider>();
             var startUtcMs = timeProvider.GetUtcNow().ToUnixTimeMilliseconds();
             return new ConnectTokenAuthority(
                 startUtcMs,
                 options.Network.ConnectTokenLifetimeSeconds * 1000L,
                 options.Network.MaxTokenHistory,
-                options.Network.MaxPendingTokensPerAccount,
-                monotonicMilliseconds: () => clock.NowMilliseconds
+                options.Network.MaxPendingTokensPerAccount
             );
         });
         services.TryAddSingleton<IServerTransportFactory>(provider =>
@@ -236,7 +234,6 @@ public static class ServerCompositionExtensions
             provider.GetService<IBanService>(),
             provider.GetRequiredService<GameModel>(),
             provider.GetRequiredService<TimeProvider>(),
-            provider.GetRequiredService<IServerClock>(),
             provider.GetService<Microsoft.Extensions.Logging.ILogger<LoginEndpoint>>()
         ));
         services.TryAddSingleton<IServerLoginEndpoint>(provider => provider.GetRequiredService<LoginEndpoint>());
@@ -273,7 +270,6 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton(provider => new SessionManager(
             provider.GetRequiredService<ISessionActorFactory>(),
             provider.GetRequiredService<IOptions<ServerOptions>>().Value.MaxSessions,
-            provider.GetRequiredService<IServerClock>(),
             provider.GetRequiredService<Microsoft.Extensions.Logging.ILogger<SessionManager>>(),
             metrics: provider.GetRequiredService<ServerMetrics>(),
             accountGate: provider.GetRequiredService<AccountSessionGate>()

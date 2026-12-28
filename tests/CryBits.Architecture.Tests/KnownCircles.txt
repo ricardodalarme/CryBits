@@ -156,7 +156,6 @@ CryBits.Rendering: Map -> Scenes
 CryBits.Rendering: Scenes -> Map
 CryBits.Server: Accounts -> Admin
 CryBits.Server: Accounts -> Saving
-CryBits.Server: Accounts -> Sessions
 CryBits.Server: Accounts -> Setup
 CryBits.Server: Admin -> Accounts
 CryBits.Server: Admin -> Operations

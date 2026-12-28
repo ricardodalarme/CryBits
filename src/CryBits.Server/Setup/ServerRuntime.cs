@@ -193,7 +193,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
     /// <param name="metrics">The server metrics.</param>
     /// <param name="options">The server options.</param>
     /// <param name="logger">The logger.</param>
-    /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
     /// <param name="tickHealth">
     /// The registered tick loops, or <see langword="null"/> when the host runs no authoritative tick. The
     /// hosted service reads them directly; the container resolves an empty sequence when nothing is
@@ -239,7 +238,6 @@ public sealed class ServerRuntime : IHostedService, IAsyncDisposable
         ServerMetrics metrics,
         IOptions<ServerOptions> options,
         ILogger<ServerRuntime> logger,
-        TimeProvider? timeProvider = null,
         IEnumerable<ITickHealth>? tickHealth = null,
         IEnumerable<ICommandMessageDecoder>? commandDecoders = null,
         IServerTickHost? tick = null,

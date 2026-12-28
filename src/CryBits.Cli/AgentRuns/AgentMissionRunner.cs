@@ -250,7 +250,6 @@ public sealed class AgentMissionRunner(Repository repository)
             ? RunNewGameMakerAsync(mission, budget, options, cancellationToken)
             : RunGameplayMissionAsync(mission, budget, options, cancellationToken);
 
-#pragma warning disable IDE0060 // Budget is not enforced on this path; suspected bug, kept for a separate ticket.
     private Task<(AgentMissionOutcome Outcome, IReadOnlyList<AgentProblem> Problems)> RunNewGameMakerAsync(
         AgentMission mission,
         AgentMissionBudget budget,
@@ -259,20 +258,27 @@ public sealed class AgentMissionRunner(Repository repository)
     )
     {
         var watch = Stopwatch.StartNew();
+        using var budgetCts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        budgetCts.CancelAfter(budget.TimeLimit);
         var steps = new List<string>();
         var problems = new List<AgentProblem>();
+        var budgetExceeded = false;
+        string? budgetReason = null;
         var source = ResolveGamePath(options.Game);
         var copy = Directory.CreateTempSubdirectory("crybits-agent-maker-").FullName;
         var buildOut = Directory.CreateTempSubdirectory("crybits-agent-maker-build-").FullName;
         try
         {
+            CheckBudget(watch, budget, steps.Count, 0m);
             steps.Add("Copy sample project into throwaway folder");
             CopyProject(source, copy);
-            cancellationToken.ThrowIfCancellationRequested();
+            budgetCts.Token.ThrowIfCancellationRequested();
+            CheckTime(watch, budget);
 
+            CheckBudget(watch, budget, steps.Count, 0m);
             steps.Add("Open project and check initial validation");
             var project = ContentProject.Open(copy);
-            var initialCheck = project.Validate(cancellationToken);
+            var initialCheck = project.Validate(budgetCts.Token);
             if (initialCheck.HasErrors)
             {
                 var summary = string.Join("; ", initialCheck.Diagnostics.Select(static d => d.Message));
@@ -291,6 +297,7 @@ public sealed class AgentMissionRunner(Repository repository)
                 );
             }
 
+            CheckBudget(watch, budget, steps.Count, 0m);
             steps.Add("Build game bundle from project");
             var built = new ContentBuildService().Build(
                 copy,
@@ -298,6 +305,8 @@ public sealed class AgentMissionRunner(Repository repository)
                 buildOut,
                 ContentRevision.New()
             );
+            budgetCts.Token.ThrowIfCancellationRequested();
+            CheckTime(watch, budget);
             if (!built.Success)
             {
                 var summary = string.Join("; ", built.Diagnostics.Select(static d => d.Message));
@@ -315,6 +324,16 @@ public sealed class AgentMissionRunner(Repository repository)
                     )
                 );
             }
+        }
+        catch (BudgetExceededException exception)
+        {
+            budgetExceeded = true;
+            budgetReason = exception.Message;
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            budgetExceeded = true;
+            budgetReason = FormattableString.Invariant($"time limit ({budget.TimeLimit.TotalSeconds:0.#}s)");
         }
         catch (Exception exception) when (exception is not OperationCanceledException)
         {
@@ -341,9 +360,9 @@ public sealed class AgentMissionRunner(Repository repository)
         var outcome = new AgentMissionOutcome(
             MissionId: mission.Id,
             Name: mission.Name,
-            Succeeded: problems.Count == 0,
-            BudgetExceeded: false,
-            BudgetReason: null,
+            Succeeded: problems.Count == 0 && !budgetExceeded,
+            BudgetExceeded: budgetExceeded,
+            BudgetReason: budgetReason,
             StepsExecuted: steps.Count,
             DurationMs: watch.ElapsedMilliseconds,
             CostUsd: 0m,
@@ -352,7 +371,30 @@ public sealed class AgentMissionRunner(Repository repository)
         );
         return Task.FromResult<(AgentMissionOutcome, IReadOnlyList<AgentProblem>)>((outcome, problems));
     }
-#pragma warning restore IDE0060
+
+    private static void CheckBudget(Stopwatch watch, AgentMissionBudget budget, int steps, decimal costUsd)
+    {
+        CheckTime(watch, budget);
+        if (steps >= budget.MaxSteps)
+        {
+            throw new BudgetExceededException($"step limit ({budget.MaxSteps})");
+        }
+
+        if (costUsd > budget.MaxCostUsd)
+        {
+            throw new BudgetExceededException(FormattableString.Invariant($"cost limit (${budget.MaxCostUsd:0.00})"));
+        }
+    }
+
+    private static void CheckTime(Stopwatch watch, AgentMissionBudget budget)
+    {
+        if (watch.Elapsed >= budget.TimeLimit)
+        {
+            throw new BudgetExceededException(
+                FormattableString.Invariant($"time limit ({budget.TimeLimit.TotalSeconds:0.#}s)")
+            );
+        }
+    }
 
     private async Task<(AgentMissionOutcome Outcome, IReadOnlyList<AgentProblem> Problems)> RunGameplayMissionAsync(
         AgentMission mission,

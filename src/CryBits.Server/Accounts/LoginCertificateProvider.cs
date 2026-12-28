@@ -1,5 +1,7 @@
 using System.Net;
+using System.Security.AccessControl;
 using System.Security.Cryptography.X509Certificates;
+using System.Security.Principal;
 using CryBits.Networking.Security;
 using CryBits.Server.Setup;
 using Microsoft.Extensions.Logging;
@@ -275,7 +277,19 @@ public static class LoginCertificateProvider
     {
         if (OperatingSystem.IsWindows())
         {
-            Directory.CreateDirectory(directory);
+            var info = new DirectoryInfo(directory);
+            if (info.Exists)
+            {
+                // An existing directory (such as the single-player temp folder) keeps its permissions.
+                return;
+            }
+
+            if (info.Parent is { Exists: false } parent)
+            {
+                Directory.CreateDirectory(parent.FullName);
+            }
+
+            info.Create(OwnerOnlyDirectorySecurity());
             return;
         }
 
@@ -307,6 +321,7 @@ public static class LoginCertificateProvider
     {
         if (OperatingSystem.IsWindows())
         {
+            RestrictFileToCurrentUser(path);
             return;
         }
 
@@ -326,20 +341,32 @@ public static class LoginCertificateProvider
         }
     }
 
-#pragma warning disable IDE0060 // Directory is not used here; suspected missing ownership validation, kept for a separate ticket.
     private static void WriteOwnerOnlyNew(string directory, string path, string contents)
     {
+        EnsureOwnerOnlyDirectory(directory);
+        if (OperatingSystem.IsWindows())
+        {
+            using var stream = new FileInfo(path).Create(
+                FileMode.CreateNew,
+                FileSystemRights.Write,
+                FileShare.None,
+                4096,
+                FileOptions.None,
+                OwnerOnlyFileSecurity()
+            );
+            using var writer = new StreamWriter(stream);
+            writer.Write(contents);
+            writer.Flush();
+            return;
+        }
+
         var options = new FileStreamOptions
         {
             Mode = FileMode.CreateNew,
             Access = FileAccess.Write,
             Share = FileShare.None,
+            UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite,
         };
-        if (!OperatingSystem.IsWindows())
-        {
-            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
-        }
-
         using (var stream = new FileStream(path, options))
         using (var writer = new StreamWriter(stream))
         {
@@ -347,10 +374,43 @@ public static class LoginCertificateProvider
             writer.Flush();
         }
 
-        if (!OperatingSystem.IsWindows())
-        {
-            File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
-        }
+        File.SetUnixFileMode(path, UnixFileMode.UserRead | UnixFileMode.UserWrite);
     }
-#pragma warning restore IDE0060
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static DirectorySecurity OwnerOnlyDirectorySecurity()
+    {
+        var security = new DirectorySecurity();
+        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        security.AddAccessRule(
+            new FileSystemAccessRule(
+                CurrentUserSid(),
+                FileSystemRights.FullControl,
+                InheritanceFlags.ContainerInherit | InheritanceFlags.ObjectInherit,
+                PropagationFlags.None,
+                AccessControlType.Allow
+            )
+        );
+        return security;
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static FileSecurity OwnerOnlyFileSecurity()
+    {
+        var security = new FileSecurity();
+        security.SetAccessRuleProtection(isProtected: true, preserveInheritance: false);
+        security.AddAccessRule(
+            new FileSystemAccessRule(CurrentUserSid(), FileSystemRights.FullControl, AccessControlType.Allow)
+        );
+        return security;
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void RestrictFileToCurrentUser(string path) =>
+        new FileInfo(path).SetAccessControl(OwnerOnlyFileSecurity());
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static SecurityIdentifier CurrentUserSid() =>
+        WindowsIdentity.GetCurrent().User
+        ?? throw new InvalidOperationException("The current Windows identity has no user SID.");
 }

@@ -129,6 +129,116 @@ public sealed class ItemHistoryWriterTests
     }
 
     [Fact]
+    public async Task Two_players_trading_the_same_item_keep_each_sides_trace()
+    {
+        using var workspace = new Workspace();
+        await MigrateAsync(workspace.Options);
+        var journal = new ServerItemHistoryJournal();
+        var writer = new ItemHistoryWriter(
+            journal,
+            EfPersistenceStoreFactory.FromOptions(workspace.Options),
+            coalesceTicks: 0
+        );
+
+        Assert.True(
+            journal.TryRecord(
+                Fact(ItemHistoryKind.Created, ItemHistoryReason.Shop, false, CharacterA, default, Item, 1, 0, 1, 10)
+            )
+        );
+        Assert.True(
+            journal.TryRecord(
+                Fact(ItemHistoryKind.Created, ItemHistoryReason.Shop, false, CharacterB, default, Item, 1, 0, 1, 10)
+            )
+        );
+        Assert.True(
+            journal.TryRecord(
+                Fact(
+                    ItemHistoryKind.Moved,
+                    ItemHistoryReason.Trade,
+                    false,
+                    CharacterA,
+                    CharacterB,
+                    Item,
+                    1,
+                    1,
+                    0,
+                    11,
+                    reference: 9
+                )
+            )
+        );
+        Assert.True(
+            journal.TryRecord(
+                Fact(
+                    ItemHistoryKind.Moved,
+                    ItemHistoryReason.Trade,
+                    false,
+                    CharacterB,
+                    CharacterA,
+                    Item,
+                    1,
+                    1,
+                    2,
+                    11,
+                    reference: 9
+                )
+            )
+        );
+        Assert.True(
+            journal.TryRecord(
+                Fact(
+                    ItemHistoryKind.Moved,
+                    ItemHistoryReason.Trade,
+                    false,
+                    CharacterB,
+                    CharacterA,
+                    Item,
+                    1,
+                    2,
+                    1,
+                    11,
+                    reference: 9
+                )
+            )
+        );
+        Assert.True(
+            journal.TryRecord(
+                Fact(
+                    ItemHistoryKind.Moved,
+                    ItemHistoryReason.Trade,
+                    false,
+                    CharacterA,
+                    CharacterB,
+                    Item,
+                    1,
+                    0,
+                    1,
+                    11,
+                    reference: 9
+                )
+            )
+        );
+
+        Assert.Equal(6, await writer.DrainOnceAsync(TestContext.Current.CancellationToken));
+
+        await using var store = EfPersistenceStore.CreateSqlite(workspace.Connection);
+        var rows = (await store.History.ListAllAsync(null, null, TestContext.Current.CancellationToken)).Value;
+        var createdA = rows.Single(row => row.Kind == ItemHistoryKind.Created && row.CharacterId == CharacterA.Value);
+        var createdB = rows.Single(row => row.Kind == ItemHistoryKind.Created && row.CharacterId == CharacterB.Value);
+        var movedA = rows.Where(row => row.Kind == ItemHistoryKind.Moved && row.CharacterId == CharacterA.Value)
+            .ToArray();
+        var movedB = rows.Where(row => row.Kind == ItemHistoryKind.Moved && row.CharacterId == CharacterB.Value)
+            .ToArray();
+
+        Assert.Equal(2, movedA.Length);
+        Assert.Equal(2, movedB.Length);
+        Assert.Equal(createdA.TraceId, movedA.Single(row => row.Before > row.After).TraceId);
+        Assert.Equal(createdB.TraceId, movedA.Single(row => row.After > row.Before).TraceId);
+        Assert.Equal(createdB.TraceId, movedB.Single(row => row.Before > row.After).TraceId);
+        Assert.Equal(createdA.TraceId, movedB.Single(row => row.After > row.Before).TraceId);
+    }
+
+    [Fact]
     public void A_trade_reference_is_stable_in_one_run_and_differs_after_a_restart()
     {
         using var workspace = new Workspace();

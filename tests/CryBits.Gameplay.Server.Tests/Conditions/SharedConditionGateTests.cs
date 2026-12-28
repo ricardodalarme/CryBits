@@ -8,6 +8,7 @@ using CryBits.Contracts.Movement.Free;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Server.Conditions;
+using CryBits.Gameplay.Server.Formulas;
 using CryBits.Gameplay.Server.Movement;
 using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Server.Shops;
@@ -101,6 +102,51 @@ public sealed class SharedConditionGateTests
 
         zone.AddCommand(new MoveCommand(player, 3, Heading.FromVector(1, 0).Value, MovementMode.Walk));
         zone.RunPhase(SystemPhase.Simulation, 3);
+        Assert.Equal(DestMapId, zone.World.Read<Position>(player).Map);
+        Assert.Equal(new TilePosition(5, 5), zone.World.Read<Position>(player).Tile);
+    }
+
+    /// <summary>A warp condition that reads the game day receives the system's day provider.</summary>
+    [Fact]
+    public void Warp_conditions_see_the_movement_systems_game_day()
+    {
+        var baseContent = CoreSystemTestKit.NewContent(
+            CoreSystemTestKit.Rules(movement: new Content.Rules.MovementRules(1024, 1024, 3, 2))
+        );
+        var sourceMap = baseContent.Maps.Items[0];
+        var destDef = sourceMap.Definition with
+        {
+            Id = DestMapId,
+            Name = new LocalizationKey("map.day_dest.name"),
+            Warps = [],
+            Areas = [],
+        };
+        var destMap = new MapContent(destDef, sourceMap.Chunks);
+        var gatedSource = new MapContent(
+            sourceMap.Definition with
+            {
+                Warps =
+                [
+                    new WarpEdge(
+                        new TilePosition(3, 2),
+                        new WarpTarget(DestMapId, new TilePosition(5, 5), Direction.Down),
+                        [new FormulaCondition("day == 2")]
+                    ),
+                ],
+            },
+            sourceMap.Chunks
+        );
+        var content = WithExtraDefinitions(baseContent, [gatedSource, destMap]);
+        var zone = new CoreZone(
+            content,
+            withSystems: false,
+            additional: [new MovementSystem(day: new TestDay { Today = 2 })]
+        );
+        var player = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(2, 2));
+
+        zone.AddCommand(new MoveCommand(player, 1, Heading.FromVector(1, 0).Value, MovementMode.Walk));
+        zone.RunPhase(SystemPhase.Simulation, 1);
+
         Assert.Equal(DestMapId, zone.World.Read<Position>(player).Map);
         Assert.Equal(new TilePosition(5, 5), zone.World.Read<Position>(player).Tile);
     }
@@ -279,5 +325,10 @@ public sealed class SharedConditionGateTests
             baseContent.Rules,
             baseContent.Localization
         );
+    }
+
+    private sealed class TestDay : IGameDay
+    {
+        public int Today { get; init; }
     }
 }

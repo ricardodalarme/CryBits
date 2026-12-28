@@ -1,6 +1,8 @@
 using System.Net;
+using System.Security.AccessControl;
 using System.Security.Cryptography;
 using System.Security.Cryptography.X509Certificates;
+using System.Security.Principal;
 using CryBits.Networking.Security;
 using CryBits.Server.Accounts;
 using CryBits.Server.Setup;
@@ -140,6 +142,102 @@ public sealed class LoginCertificateProfileTests
         {
             directory.Delete(recursive: true);
         }
+    }
+
+    [Fact]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public void Generated_certificate_files_are_restricted_to_the_current_user_on_windows()
+    {
+        Assert.SkipWhen(!OperatingSystem.IsWindows(), "Windows ACL test.");
+
+        var directory = Directory.CreateTempSubdirectory("crybits-cert-acl-");
+        try
+        {
+            var network = new ServerNetworkOptions
+            {
+                ListenHost = "127.0.0.1",
+                LoginHost = "127.0.0.1",
+                LoginTls = new ServerLoginTlsOptions
+                {
+                    DataDirectory = Path.Combine(directory.FullName, "server-data"),
+                },
+            };
+            var user = WindowsIdentity.GetCurrent().User
+                ?? throw new InvalidOperationException("The current Windows identity has no user SID.");
+
+            using var material = LoginCertificateProvider.Resolve(
+                network,
+                gameIsLoopback: true,
+                new FakeTimeProvider(Now)
+            );
+
+            AssertRestricted(new DirectoryInfo(network.LoginTls.DataDirectory).GetAccessControl(), user);
+            AssertRestricted(
+                new FileInfo(Path.Combine(network.LoginTls.DataDirectory, "login-key.pem")).GetAccessControl(),
+                user
+            );
+        }
+        finally
+        {
+            directory.Delete(recursive: true);
+        }
+    }
+
+    [Fact]
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    public void Existing_certificate_directory_keeps_its_permissions_on_windows()
+    {
+        Assert.SkipWhen(!OperatingSystem.IsWindows(), "Windows ACL test.");
+        var parent = Directory.CreateTempSubdirectory("crybits-cert-existing-");
+        try
+        {
+            var existing = Path.Combine(parent.FullName, "server-data");
+            Directory.CreateDirectory(existing);
+            var before = SecurityDescriptor(existing);
+            var network = new ServerNetworkOptions
+            {
+                ListenHost = "127.0.0.1",
+                LoginHost = "127.0.0.1",
+                LoginTls = new ServerLoginTlsOptions { DataDirectory = existing },
+            };
+
+            using var material = LoginCertificateProvider.Resolve(
+                network,
+                gameIsLoopback: true,
+                new FakeTimeProvider(Now)
+            );
+
+            Assert.Equal(before, SecurityDescriptor(existing));
+            AssertRestricted(
+                new FileInfo(Path.Combine(existing, "login-key.pem")).GetAccessControl(),
+                CurrentUserSid()
+            );
+        }
+        finally
+        {
+            parent.Delete(recursive: true);
+        }
+    }
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static string SecurityDescriptor(string directory) =>
+        new DirectoryInfo(directory).GetAccessControl().GetSecurityDescriptorSddlForm(AccessControlSections.Access);
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static SecurityIdentifier CurrentUserSid() =>
+        WindowsIdentity.GetCurrent().User
+        ?? throw new InvalidOperationException("The current Windows identity has no user SID.");
+
+    [System.Runtime.Versioning.SupportedOSPlatform("windows")]
+    private static void AssertRestricted(FileSystemSecurity security, SecurityIdentifier user)
+    {
+        Assert.True(security.AreAccessRulesProtected);
+        FileSystemAccessRule[] rules =
+        [
+            .. security.GetAccessRules(true, true, typeof(SecurityIdentifier)).Cast<FileSystemAccessRule>(),
+        ];
+        Assert.NotEmpty(rules);
+        Assert.All(rules, rule => Assert.Equal(user, rule.IdentityReference));
     }
 
     [Fact]

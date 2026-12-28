@@ -12,7 +12,6 @@ using CryBits.Networking.Messages;
 using CryBits.Networking.Security;
 using CryBits.Networking.Versioning;
 using CryBits.Server.Admin;
-using CryBits.Server.Sessions;
 using CryBits.Server.Setup;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -62,9 +61,6 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
     private readonly IBanService? _bans;
     private readonly GameModel? _game;
     private readonly TimeProvider _timeProvider;
-#pragma warning disable IDE0052 // Injected server clock is not read; suspected wiring bug, kept for a separate ticket.
-    private readonly IServerClock _clock;
-#pragma warning restore IDE0052
     private readonly ILogger<LoginEndpoint> _logger;
     private readonly SemaphoreSlim _connectionBudget;
     private readonly AttemptLimiter _connectionsPerAddress;
@@ -90,7 +86,6 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
         IBanService? bans,
         GameModel? game,
         TimeProvider timeProvider,
-        IServerClock clock,
         ILogger<LoginEndpoint>? logger = null
     )
     {
@@ -102,7 +97,6 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
         _bans = bans;
         _game = game;
         _timeProvider = timeProvider ?? throw new ArgumentNullException(nameof(timeProvider));
-        _clock = clock ?? throw new ArgumentNullException(nameof(clock));
         _logger = logger ?? NullLogger<LoginEndpoint>.Instance;
 
         var network = options.Network;
@@ -472,7 +466,7 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
         {
             LoginPurpose.SignIn => await ProcessSignInAsync(connection, canonicalAddress, addressKey, ct)
                 .ConfigureAwait(false),
-            LoginPurpose.AccountAction => await ProcessAccountActionAsync(connection, canonicalAddress, addressKey, ct)
+            LoginPurpose.AccountAction => await ProcessAccountActionAsync(connection, addressKey, ct)
                 .ConfigureAwait(false),
             LoginPurpose.Recovery => await ProcessRecoveryAsync(connection, addressKey, ct).ConfigureAwait(false),
             _ => await RefusePurposeAsync(connection, ct).ConfigureAwait(false),
@@ -591,10 +585,8 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
         await connection.WriteAsync(MessageIds.LoginResult, failure, ct).ConfigureAwait(false);
     }
 
-#pragma warning disable IDE0060 // Canonical address is not used on this path; suspected missing binding, kept for a separate ticket.
     private async Task<string> ProcessAccountActionAsync(
         LoginFrameConnection connection,
-        CanonicalClientAddress canonicalAddress,
         string addressKey,
         CancellationToken ct
     )
@@ -695,7 +687,6 @@ public sealed class LoginEndpoint : IServerLoginEndpoint
             .ConfigureAwait(false);
         return "completed";
     }
-#pragma warning restore IDE0060
 
     private async Task<AccountError> ChangePasswordAsync(
         Guid accountId,

@@ -295,11 +295,7 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
         lock (_stateGate)
         {
             BuildQueuedRowsLocked(int.MaxValue);
-            var now = _timeProvider.GetUtcNow();
-            foreach (var fact in facts)
-            {
-                AppendFactRowLocked(fact, now, rows);
-            }
+            AppendFactsLocked(facts, _timeProvider.GetUtcNow(), rows);
         }
 
         return [.. rows];
@@ -330,14 +326,77 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
             return;
         }
 
-        var now = _timeProvider.GetUtcNow();
-        foreach (var fact in facts)
+        AppendFactsLocked(facts, _timeProvider.GetUtcNow(), _built);
+    }
+
+    private void AppendFactsLocked(
+        IReadOnlyList<ItemHistoryFact> facts,
+        DateTimeOffset now,
+        List<ItemHistoryRecord> rows
+    )
+    {
+        HashSet<TransferKey>? outgoingKeys = null;
+        for (var index = 0; index < facts.Count; index++)
         {
-            AppendFactRowLocked(fact, now, _built);
+            var fact = facts[index];
+            if (
+                fact.Kind is ItemHistoryKind.Created or ItemHistoryKind.Destroyed
+                || fact.Character.IsEmpty
+                || fact.Item.IsEmpty
+                || fact.Amount <= 0
+                || fact.After >= fact.Before
+            )
+            {
+                continue;
+            }
+
+            var other = fact.Other.IsEmpty ? (Guid?)null : fact.Other.Value;
+            var ground = fact.GroundKey.IsEmpty ? Guid.Empty : fact.GroundKey.Value;
+            if (other is null && ground == Guid.Empty)
+            {
+                continue;
+            }
+
+            outgoingKeys ??= [];
+            outgoingKeys.Add(
+                new TransferKey(TradeReferenceOf(fact.Reference), ground, fact.Item.Value, fact.Character.Value)
+            );
+        }
+
+        Dictionary<TransferKey, Guid>? priorTraces = null;
+        for (var index = 0; index < facts.Count; index++)
+        {
+            var fact = facts[index];
+            if (
+                outgoingKeys is not null
+                && fact.Kind is not (ItemHistoryKind.Created or ItemHistoryKind.Destroyed)
+                && !fact.Character.IsEmpty
+                && !fact.Item.IsEmpty
+                && fact.Amount > 0
+                && fact.After > fact.Before
+            )
+            {
+                var character = fact.Character.Value;
+                var item = fact.Item.Value;
+                var ground = fact.GroundKey.IsEmpty ? Guid.Empty : fact.GroundKey.Value;
+                var key = new TransferKey(TradeReferenceOf(fact.Reference), ground, item, character);
+                if (outgoingKeys.Contains(key) && _latestTrace.TryGetValue((character, item), out var prior))
+                {
+                    priorTraces ??= [];
+                    priorTraces.TryAdd(key, prior);
+                }
+            }
+
+            AppendFactRowLocked(fact, now, rows, priorTraces);
         }
     }
 
-    private void AppendFactRowLocked(ItemHistoryFact fact, DateTimeOffset now, List<ItemHistoryRecord> rows)
+    private void AppendFactRowLocked(
+        ItemHistoryFact fact,
+        DateTimeOffset now,
+        List<ItemHistoryRecord> rows,
+        Dictionary<TransferKey, Guid>? priorTraces
+    )
     {
         if (fact.Character.IsEmpty || fact.Item.IsEmpty || fact.Amount <= 0)
         {
@@ -351,6 +410,7 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
         var reference = TradeReferenceOf(fact.Reference);
 
         Guid trace;
+        var keptPrior = false;
         switch (fact.Kind)
         {
             case ItemHistoryKind.Created:
@@ -362,11 +422,23 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
                 break;
 
             default:
-                trace = ResolveMovedTraceLocked(fact, ref reference, character, item, other, ground);
+                trace = ResolveMovedTraceLocked(
+                    fact,
+                    reference,
+                    character,
+                    item,
+                    other,
+                    ground,
+                    priorTraces,
+                    out keptPrior
+                );
                 break;
         }
 
-        _latestTrace[(character, item)] = trace;
+        if (!keptPrior)
+        {
+            _latestTrace[(character, item)] = trace;
+        }
 
         var row = new ItemHistoryRecord(
             Guid.CreateVersion7(),
@@ -419,17 +491,21 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
         return Math.Max(1, BinaryPrimitives.ReadInt64LittleEndian(hash) & long.MaxValue);
     }
 
-#pragma warning disable IDE0060 // Fact is not used when resolving the moved trace; suspected gap, kept for a separate ticket.
     private Guid ResolveMovedTraceLocked(
         in ItemHistoryFact fact,
-        ref long reference,
+        long reference,
         Guid character,
         Guid item,
         Guid? other,
-        Guid ground
+        Guid ground,
+        Dictionary<TransferKey, Guid>? priorTraces,
+        out bool keptPrior
     )
     {
-        if (other is { } source)
+        keptPrior = false;
+        var incoming = fact.After > fact.Before;
+        var outgoing = fact.After < fact.Before;
+        if (incoming && other is { } source)
         {
             var incomingKey = new TransferKey(reference, ground, item, source);
             if (_pendingTransfers.Remove(incomingKey, out var incomingTrace))
@@ -438,11 +514,27 @@ public sealed class ItemHistoryWriter : IHostedService, IAsyncDisposable
             }
         }
 
-        var trace = _latestTrace.TryGetValue((character, item), out var known) ? known : Guid.CreateVersion7();
-        _pendingTransfers[new TransferKey(reference, ground, item, character)] = trace;
+        var outgoingKey = new TransferKey(reference, ground, item, character);
+        Guid trace;
+        if (outgoing && priorTraces is not null && priorTraces.TryGetValue(outgoingKey, out var prior))
+        {
+            // The same character gave and received this item in one trade; the outgoing row keeps the
+            // lot it gave, while the incoming lot stays the latest trace.
+            trace = prior;
+            keptPrior = true;
+        }
+        else
+        {
+            trace = _latestTrace.TryGetValue((character, item), out var known) ? known : Guid.CreateVersion7();
+        }
+
+        if (outgoing && (other is not null || ground != Guid.Empty))
+        {
+            _pendingTransfers[outgoingKey] = trace;
+        }
+
         return trace;
     }
-#pragma warning restore IDE0060
 
     private bool CanJoin(ItemHistoryRecord last, ItemHistoryRecord row, out ItemHistoryRecord joined)
     {

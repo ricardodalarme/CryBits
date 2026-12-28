@@ -47,7 +47,6 @@ public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
     /// <summary>Creates the manager.</summary>
     /// <param name="factory">The actor factory.</param>
     /// <param name="maxSessions">The maximum number of accepted sessions.</param>
-    /// <param name="clock">The monotonic clock used to poll session timeouts.</param>
     /// <param name="logger">The logger, or <see langword="null"/> for a null logger.</param>
     /// <param name="pollInterval">The timeout poll interval, or <see langword="null"/> for the default.</param>
     /// <param name="metrics">The metrics recorder, or <see langword="null"/> when none is configured.</param>
@@ -60,7 +59,6 @@ public sealed class SessionManager : ISessionManager, IAccountSessionTerminator
     public SessionManager(
         ISessionActorFactory factory,
         int maxSessions,
-        IServerClock? clock = null,
         ILogger<SessionManager>? logger = null,
         TimeSpan? pollInterval = null,
         ServerMetrics? metrics = null,

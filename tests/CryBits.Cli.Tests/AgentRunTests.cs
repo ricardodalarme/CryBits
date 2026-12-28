@@ -125,6 +125,42 @@ public sealed class AgentRunTests
     }
 
     [Fact]
+    public async Task New_game_maker_mission_stops_when_step_budget_is_exceeded()
+    {
+        var output = Directory.CreateTempSubdirectory("crybits-agent-maker-budget-").FullName;
+        try
+        {
+            var repository = new Repository(ContentTestClient.FindRoot());
+            var runner = new AgentMissionRunner(repository);
+            var tiny = AgentMissionCatalog.Find("new-game-maker")! with
+            {
+                Budget = new AgentMissionBudget(NoTimeLimit, 0.75m, MaxSteps: 1),
+            };
+
+            var report = await runner.RunAsync(
+                new AgentRunOptions
+                {
+                    Game = Path.Combine("samples", "StarterGame"),
+                    Seed = 7,
+                    OutputDirectory = output,
+                    Missions = [tiny],
+                },
+                TestContext.Current.CancellationToken
+            );
+
+            var outcome = Assert.Single(report.Missions);
+            Assert.True(outcome.BudgetExceeded);
+            Assert.Contains("step limit", outcome.BudgetReason ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(1, outcome.StepsExecuted);
+            Assert.False(outcome.Succeeded);
+        }
+        finally
+        {
+            Directory.Delete(output, recursive: true);
+        }
+    }
+
+    [Fact]
     public async Task Mission_stops_cleanly_when_step_budget_is_exceeded()
     {
         var output = Directory.CreateTempSubdirectory("crybits-agent-budget-").FullName;
