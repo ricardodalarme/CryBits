@@ -2,7 +2,7 @@ using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 
-namespace CryBits.Client.Inventory;
+namespace CryBits.Client.Items;
 
 /// <summary>Which item category one grid shows.</summary>
 public sealed class CategoryFilter(ScreenContext context)

@@ -2,7 +2,7 @@ using System.Globalization;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Localization;
 
-namespace CryBits.Client.Screens.Shared;
+namespace CryBits.Client.Screens;
 
 /// <summary>The game's texts in the player's language.</summary>
 public sealed class ScreenTexts(Func<ContentSnapshot> content)

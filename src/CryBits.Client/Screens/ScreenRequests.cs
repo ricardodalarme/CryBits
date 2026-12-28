@@ -1,7 +1,7 @@
 using System.Collections.Concurrent;
 using CryBits.Client.Session;
 
-namespace CryBits.Client.Screens.Shared;
+namespace CryBits.Client.Screens;
 
 /// <summary>
 /// Keeps screen state on the game thread. A request completes on whatever thread the network used, so

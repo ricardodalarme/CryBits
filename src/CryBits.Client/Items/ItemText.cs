@@ -5,7 +5,7 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 
-namespace CryBits.Client.Inventory;
+namespace CryBits.Client.Items;
 
 /// <summary>How items, their slots and their effects are put into words.</summary>
 public static class ItemText

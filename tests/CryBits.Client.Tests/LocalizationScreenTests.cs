@@ -5,7 +5,7 @@ using CryBits.Client.Input;
 using CryBits.Client.Menus;
 using CryBits.Client.Quests;
 using CryBits.Client.Replication;
-using CryBits.Client.Screens.Shared;
+using CryBits.Client.Screens;
 using CryBits.Client.Session;
 using CryBits.Client.Startup;
 using CryBits.Content.Catalogs;

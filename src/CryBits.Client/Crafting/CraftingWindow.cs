@@ -1,5 +1,6 @@
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
+using CryBits.Client.Items;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -9,7 +10,7 @@ using CryBits.Gameplay.Shared.Inventory;
 using Gum.Forms.Controls;
 using Microsoft.Xna.Framework.Input;
 
-namespace CryBits.Client.Inventory;
+namespace CryBits.Client.Crafting;
 
 /// <summary>The recipes of the open crafting place, what the chosen one needs, and making it.</summary>
 public sealed class CraftingWindow : ClientWindow

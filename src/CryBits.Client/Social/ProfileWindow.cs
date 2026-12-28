@@ -1,14 +1,14 @@
 using CryBits.Client.Events;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
-using CryBits.Client.Inventory;
+using CryBits.Client.Items;
 using CryBits.Client.Screens;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Social;
 using Gum.Forms.Controls;
 using Microsoft.Xna.Framework.Input;
 
-namespace CryBits.Client.Progression;
+namespace CryBits.Client.Social;
 
 /// <summary>What the profile asks of the selected target, so it names no other feature.</summary>
 public interface ITargetedPlayer

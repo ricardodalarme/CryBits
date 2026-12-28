@@ -1,12 +1,13 @@
 using System.Globalization;
 using CryBits.Client.Interface;
+using CryBits.Client.Items;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 using CryBits.Gameplay.Shared.Bank;
 using Gum.Forms.Controls;
 using Microsoft.Xna.Framework.Input;
 
-namespace CryBits.Client.Inventory;
+namespace CryBits.Client.Bank;
 
 /// <summary>The open bank: one part of it, a tab at a time or what a search finds.</summary>
 public sealed class BankWindow : ClientWindow
@@ -27,6 +28,7 @@ public sealed class BankWindow : ClientWindow
         : base(context)
     {
         _grids = ItemGrids.Of(context);
+        _grids.Watch(() => State.Current);
         _grids.Take(ItemGridNames.Inventory, BankGrid, DepositByDrop);
         _grids.Take(BankGrid, ItemGridNames.Inventory, WithdrawByDrop);
         _grids.Take(BankGrid, BankGrid, MoveByDrop);

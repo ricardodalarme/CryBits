@@ -2,7 +2,7 @@ using CryBits.Client.Interface;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 
-namespace CryBits.Client.Inventory;
+namespace CryBits.Client.Items;
 
 /// <summary>How an item's square looks, wherever it is shown.</summary>
 public static class ItemLooks

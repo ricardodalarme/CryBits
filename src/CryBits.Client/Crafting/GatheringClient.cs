@@ -2,7 +2,7 @@ using CryBits.Client.Events;
 using CryBits.Client.Modules;
 using CryBits.Gameplay.Shared.Gathering;
 
-namespace CryBits.Client.Inventory;
+namespace CryBits.Client.Crafting;
 
 /// <summary>Turns this feature's events into what the screens read.</summary>
 public sealed class GatheringClient : IClientModule

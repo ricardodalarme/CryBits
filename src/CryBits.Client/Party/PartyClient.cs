@@ -1,6 +1,6 @@
 using CryBits.Client.Events;
 using CryBits.Client.Modules;
-using CryBits.Client.Screens.Shared;
+using CryBits.Client.Social;
 using CryBits.Gameplay.Shared.Party;
 
 namespace CryBits.Client.Party;

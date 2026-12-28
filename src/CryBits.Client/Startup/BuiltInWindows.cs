@@ -1,4 +1,6 @@
+using CryBits.Client.Bank;
 using CryBits.Client.Combat;
+using CryBits.Client.Crafting;
 using CryBits.Client.Cutscenes;
 using CryBits.Client.Dialogues;
 using CryBits.Client.Events;
@@ -15,6 +17,7 @@ using CryBits.Client.Screens;
 using CryBits.Client.Screens.KeyBindings;
 using CryBits.Client.Screens.Settings;
 using CryBits.Client.Shops;
+using CryBits.Client.Social;
 using CryBits.Client.Spells;
 using CryBits.Client.Statuses;
 using CryBits.Client.Trade;

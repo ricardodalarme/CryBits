@@ -1,8 +1,8 @@
 using CryBits.Client.Chat;
 using CryBits.Client.Events;
 using CryBits.Client.Screens;
-using CryBits.Client.Screens.Shared;
 using CryBits.Client.Session;
+using CryBits.Client.Social;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Party;
 

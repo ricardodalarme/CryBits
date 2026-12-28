@@ -1,7 +1,8 @@
+using CryBits.Client.Screens;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 
-namespace CryBits.Client.Screens.Shared;
+namespace CryBits.Client.Social;
 
 /// <summary>The other players around, and the names remembered for those met before.</summary>
 public sealed class PlayerNames(ScreenContext context)

@@ -1,12 +1,14 @@
 using System.Collections.Immutable;
 using CryBits.Client.Events;
 using CryBits.Client.Interface;
+using CryBits.Client.Inventory;
+using CryBits.Client.Items;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Bank;
 
-namespace CryBits.Client.Inventory;
+namespace CryBits.Client.Bank;
 
 /// <summary>The part of an open bank the player looks at, as the server last sent it.</summary>
 /// <param name="Bank">The bank.</param>

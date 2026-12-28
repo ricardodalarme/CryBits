@@ -3,6 +3,7 @@ using CryBits.Client.Content;
 using CryBits.Client.Hotbar;
 using CryBits.Client.Interface;
 using CryBits.Client.Inventory;
+using CryBits.Client.Items;
 using CryBits.Client.Progression;
 using CryBits.Client.Replication;
 using CryBits.Client.Session;

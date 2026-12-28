@@ -1,7 +1,8 @@
 using System.ComponentModel;
 using System.Globalization;
+using CryBits.Client.Bank;
+using CryBits.Client.Crafting;
 using CryBits.Client.Dialogues;
-using CryBits.Client.Inventory;
 using CryBits.Client.Shops;
 using CryBits.Client.Trade;
 using CryBits.Content.Definitions;

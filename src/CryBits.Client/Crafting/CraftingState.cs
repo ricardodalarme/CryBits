@@ -7,7 +7,7 @@ using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Crafting;
 using CryBits.Gameplay.Shared.Professions;
 
-namespace CryBits.Client.Inventory;
+namespace CryBits.Client.Crafting;
 
 /// <summary>The crafting place the player has open, and what they are making.</summary>
 public sealed class CraftingState(ScreenContext context) : ScreenPart(context)

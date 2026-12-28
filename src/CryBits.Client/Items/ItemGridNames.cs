@@ -1,4 +1,4 @@
-namespace CryBits.Client.Inventory;
+namespace CryBits.Client.Items;
 
 /// <summary>The list names of the item grids, which a drag between two of them names.</summary>
 public static class ItemGridNames

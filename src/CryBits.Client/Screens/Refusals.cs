@@ -1,7 +1,7 @@
 using System.Text.Json;
 using CryBits.Contracts.Common;
 
-namespace CryBits.Client.Screens.Shared;
+namespace CryBits.Client.Screens;
 
 /// <summary>What the player is told when the server refuses a request.</summary>
 public static class Refusals

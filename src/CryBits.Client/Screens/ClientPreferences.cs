@@ -1,7 +1,7 @@
 using CryBits.Client.Session;
 using CryBits.Client.Settings;
 
-namespace CryBits.Client.Screens.Shared;
+namespace CryBits.Client.Screens;
 
 /// <summary>The player's options, their file, and remembered window positions.</summary>
 public sealed class ClientPreferences

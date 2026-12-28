@@ -1,4 +1,4 @@
-using CryBits.Client.Inventory;
+using CryBits.Client.Items;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Core.Ids;

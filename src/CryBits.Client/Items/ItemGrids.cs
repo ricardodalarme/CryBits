@@ -4,7 +4,7 @@ using CryBits.Client.Screens;
 using CryBits.Client.Session;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Client.Inventory;
+namespace CryBits.Client.Items;
 
 /// <summary>
 /// The item grids as one: only one request changes them at a time, each shows why it waits or what went
@@ -14,6 +14,7 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context), IGri
 {
     private readonly Dictionary<ItemGridKind, GridState> _gridStates = [];
     private readonly Dictionary<(string From, string To), Func<ItemGridDrop, bool>> _moves = [];
+    private readonly List<Func<object?>> _watched = [];
 
     /// <summary>The one of this window list.</summary>
     public static ItemGrids Of(ScreenContext context) => context.Shared(static c => new ItemGrids(c));
@@ -26,6 +27,14 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context), IGri
 
     /// <summary>Raised when a request ended, one way or the other.</summary>
     public event Action? Settled;
+
+    /// <summary>Watches something of a grid's owner that changes when the server answers a request.</summary>
+    /// <param name="stamp">The owner's value whose change ends the wait.</param>
+    public void Watch(Func<object?> stamp)
+    {
+        ArgumentNullException.ThrowIfNull(stamp);
+        _watched.Add(stamp);
+    }
 
     /// <summary>Says who takes an item dragged from one grid to another.</summary>
     /// <param name="from">The list name of the grid the drag starts in.</param>
@@ -206,7 +215,7 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context), IGri
                 continue;
             }
 
-            if (!Equals(state.Stamp, stamp))
+            if (!SameStamp(state.Stamp, stamp))
             {
                 state.Waiting = false;
                 state.Pending = string.Empty;
@@ -275,8 +284,10 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context), IGri
     }
 
     // What the server may change in answer: a request is over when one of these is new.
-    private (object? Inventory, object? Equipment, object? Hotbar, object? Bank) Stamp() =>
-        (Context.Self?.Inventory, Context.Self?.Equipment, Context.Self?.Hotbar, Context.State<BankState>().Current);
+    private object?[] Stamp() =>
+        [Context.Self?.Inventory, Context.Self?.Equipment, Context.Self?.Hotbar, .. _watched.Select(stamp => stamp())];
+
+    private static bool SameStamp(object?[] left, object?[] right) => left.SequenceEqual(right);
 
     private GridState State(ItemGridKind grid)
     {
@@ -295,6 +306,6 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context), IGri
         public string Pending = string.Empty;
         public string Message = string.Empty;
         public long Since;
-        public (object? Inventory, object? Equipment, object? Hotbar, object? Bank) Stamp;
+        public object?[] Stamp = [];
     }
 }

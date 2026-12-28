@@ -1,9 +1,8 @@
 using CryBits.Client.Events;
 using CryBits.Client.Modules;
-using CryBits.Client.Screens.Shared;
 using CryBits.Gameplay.Shared.Social;
 
-namespace CryBits.Client.Progression;
+namespace CryBits.Client.Social;
 
 /// <summary>Turns this feature's events into what the screens read.</summary>
 public sealed class SocialClient : IClientModule

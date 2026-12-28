@@ -3,7 +3,7 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
-namespace CryBits.Client.Screens.Shared;
+namespace CryBits.Client.Screens;
 
 /// <summary>What to call an item or a character.</summary>
 public sealed class EntityNames(ReplicaWorld world, Func<ContentSnapshot> content, ScreenTexts texts)

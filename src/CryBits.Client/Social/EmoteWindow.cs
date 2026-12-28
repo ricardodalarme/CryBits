@@ -5,7 +5,7 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using Microsoft.Xna.Framework.Input;
 
-namespace CryBits.Client.Progression;
+namespace CryBits.Client.Social;
 
 /// <summary>The list of gestures: click one, or choose with the arrows or the d-pad and confirm.</summary>
 public sealed class EmoteWindow(ScreenContext context) : ClientWindow(context)

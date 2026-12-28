@@ -1,7 +1,7 @@
 using System.Globalization;
 using CryBits.Client.Events;
 using CryBits.Client.Interface;
-using CryBits.Client.Inventory;
+using CryBits.Client.Items;
 using CryBits.Client.Screens;
 using CryBits.Client.Session;
 using CryBits.Client.Spells;

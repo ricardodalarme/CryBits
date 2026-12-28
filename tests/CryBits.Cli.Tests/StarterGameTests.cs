@@ -1,5 +1,5 @@
 using CryBits.Cli.Services;
-using CryBits.Client.Screens.Shared;
+using CryBits.Client.Screens;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Reading;

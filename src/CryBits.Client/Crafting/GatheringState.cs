@@ -3,7 +3,7 @@ using CryBits.Client.Events;
 using CryBits.Client.Screens;
 using CryBits.Gameplay.Shared.Gathering;
 
-namespace CryBits.Client.Inventory;
+namespace CryBits.Client.Crafting;
 
 /// <summary>Says in words what gathering gave.</summary>
 public sealed class GatheringState(ScreenContext context) : ScreenPart(context)
