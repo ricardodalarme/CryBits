@@ -140,7 +140,7 @@ public sealed class DevServer : IDisposable
             }
             finally
             {
-                Directory.Delete(staging, recursive: true);
+                DeleteStaging(staging);
             }
         }
 
@@ -452,6 +452,19 @@ public sealed class DevServer : IDisposable
         finally
         {
             _console.Release();
+        }
+    }
+
+    // Windows keeps a module's assembly locked while this process has it loaded.
+    private static void DeleteStaging(string staging)
+    {
+        try
+        {
+            Directory.Delete(staging, recursive: true);
+        }
+        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
+        {
+            // The system clears its temporary folder.
         }
     }
 
