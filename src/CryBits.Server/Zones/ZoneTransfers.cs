@@ -1,9 +1,6 @@
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Networking.Abstractions;
-using CryBits.Server.Replication;
-using CryBits.Server.Replication.Events;
-using CryBits.Server.Sessions;
 using CryBits.Simulation.Game;
 using Microsoft.Extensions.Logging;
 
@@ -14,37 +11,34 @@ namespace CryBits.Server.Zones;
 /// </summary>
 internal sealed class ZoneTransfers
 {
-    private readonly ISessionManager _sessions;
+    private readonly IZonePlayers _players;
     private readonly IWorldRuntime _world;
     private readonly IContentReadiness _content;
     private readonly CharacterLocations _locations;
     private readonly MapCopySet _copies;
-    private readonly Replicator _replicator;
-    private readonly EventRouter _router;
+    private readonly IZoneReplication _replication;
     private readonly IZoneTravel _rules;
     private readonly ZoneTransit _transit;
     private readonly ILogger _logger;
 
     internal ZoneTransfers(
-        ISessionManager sessions,
+        IZonePlayers players,
         IWorldRuntime world,
         IContentReadiness content,
         CharacterLocations locations,
         MapCopySet copies,
-        Replicator replicator,
-        EventRouter router,
+        IZoneReplication replication,
         IZoneTravel rules,
         ZoneTransit transit,
         ILogger logger
     )
     {
-        _sessions = sessions;
+        _players = players;
         _world = world;
         _content = content;
         _locations = locations;
         _copies = copies;
-        _replicator = replicator;
-        _router = router;
+        _replication = replication;
         _rules = rules;
         _transit = transit;
         _logger = logger;
@@ -134,8 +128,7 @@ internal sealed class ZoneTransfers
             return;
         }
 
-        SessionActor? actor = null;
-        if (session is { } owner && !_sessions.TryGet(owner, out actor))
+        if (session is { } owner && !_players.Exists(owner))
         {
             _rules.Clear(source, spawned.Handle);
             _logger.LogWarning(
@@ -175,7 +168,12 @@ internal sealed class ZoneTransfers
                 );
                 if (session is { } refused)
                 {
-                    _copies.Notify(refused, content, "rpg.copy.full", "That place is full right now. Try again soon.");
+                    _replication.Notify(
+                        refused,
+                        content,
+                        "rpg.copy.full",
+                        "That place is full right now. Try again soon."
+                    );
                 }
 
                 return;
@@ -192,18 +190,14 @@ internal sealed class ZoneTransfers
         _locations.UnavailableTransferWarnings.Remove(spawned.Key);
         var target = travel.Target!;
         var moved = new SpawnedCharacter(target.Id, spawned.Key, travel.Handle);
-        if (session is not { } id || actor is null)
+        if (session is not { } id)
         {
             Lingering[spawned.Key] = moved;
             return;
         }
 
         Spawned[id] = moved;
-        _router.Arriving(target.Id, travel.Handle, travel.Destination, tick);
-
-        // The observer leaves with its aliases; replication registers it again in the new zone and the
-        // client gets a full snapshot. The persistence binding stays: it is the same character.
-        _replicator.MoveOut(id);
-        actor.Observer.EnterZone(target.Id);
+        _replication.Moved(id, target.Id, travel.Handle, travel.Destination, tick);
+        _players.EnterZone(id, target.Id);
     }
 }

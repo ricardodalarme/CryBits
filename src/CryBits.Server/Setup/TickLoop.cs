@@ -243,22 +243,21 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
             sends,
             logger
         );
+        var zonePlayers = new ZonePlayers(sessions);
+        var zoneReplication = new ZoneReplication(Replicator, Observers, interest, snapshots, router, sessions, sends);
         Directory = new ZoneDirectory(
             world,
             content,
             layout,
-            interest,
             persistence,
-            snapshots,
-            Replicator,
-            moduleEvents,
+            zoneReplication,
+            moduleEvents.RegisterCaptures,
             _options,
             eventBatch,
             logger
         );
         var locations = new CharacterLocations();
         Copies = new MapCopySet(
-            sessions,
             world,
             content,
             layout,
@@ -266,29 +265,28 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
             locations,
             parties,
             _options,
-            sends,
+            zoneReplication,
             logger
         );
         var travel = new ZoneTravelRules(rate);
         var transit = new ZoneTransit(travel, Copies.OpenCopies, world.FindZone);
         var transfers = new ZoneTransfers(
-            sessions,
+            zonePlayers,
             world,
             content,
             locations,
             Copies,
-            Replicator,
-            router,
+            zoneReplication,
             travel,
             transit,
             logger
         );
-        var teleporter = new AdminTeleporter(sessions, world, content, adminTeleports, locations, travel, logger);
+        var teleporter = new AdminTeleporter(zonePlayers, world, content, adminTeleports, locations, travel, logger);
         var profileRefresher = staffProfiles is null
             ? null
-            : new StaffProfileRefresher(sessions, world, content, staffProfiles, logger);
+            : new StaffProfileRefresher(zonePlayers, world, content, staffProfiles, logger);
         Placement = new PlayerPlacement(
-            sessions,
+            zonePlayers,
             world,
             content,
             spawnRequests,
@@ -302,9 +300,7 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
             locations,
             transfers,
             teleporter,
-            Observers,
-            Replicator,
-            router,
+            zoneReplication,
             _options,
             GetLastTick,
             logger,

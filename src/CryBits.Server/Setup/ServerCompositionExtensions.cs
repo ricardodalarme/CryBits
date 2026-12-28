@@ -206,6 +206,7 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton(provider => provider.GetRequiredService<ServerGameState>().Model);
         services.TryAddSingleton<IContentReadiness>(provider => provider.GetRequiredService<ContentHost>());
         services.TryAddSingleton<ISnapshotService, SnapshotService>();
+        services.TryAddSingleton<IZoneBaselines>(provider => provider.GetRequiredService<ISnapshotService>());
         services.TryAddSingleton<UtcGameDay>();
         services.TryAddSingleton<IGameDay>(provider => provider.GetRequiredService<UtcGameDay>());
         services.TryAddSingleton<WorldRuntime>();

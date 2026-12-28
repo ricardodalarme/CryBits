@@ -2,11 +2,8 @@ using CryBits.Content.Catalogs;
 using CryBits.Core.Ids;
 using CryBits.Core.Time;
 using CryBits.Server.Options;
-using CryBits.Server.Replication;
-using CryBits.Server.Replication.Events;
-using CryBits.Server.Replication.Interest;
-using CryBits.Server.Replication.Snapshots;
 using CryBits.Server.Saving;
+using CryBits.Simulation.Buffers;
 using CryBits.Simulation.Game;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
@@ -20,21 +17,17 @@ public sealed class ZoneDirectory : IZoneTickSource, IZoneHost
 {
     private readonly IWorldRuntime _world;
     private readonly IContentReadiness _content;
-    private readonly InterestManager _interest;
     private readonly TickCharacterPersistence _persistence;
-    private readonly ISnapshotService _snapshots;
-    private readonly Replicator _replicator;
+    private readonly IZoneReplication _replication;
     private readonly ILogger _logger;
 
     internal ZoneDirectory(
         IWorldRuntime world,
         IContentReadiness content,
         IZoneLayout layout,
-        InterestManager interest,
         TickCharacterPersistence persistence,
-        ISnapshotService snapshots,
-        Replicator replicator,
-        ModuleEventDispatcher moduleEvents,
+        IZoneReplication replication,
+        Action<TickEventAccumulator> registerCaptures,
         ServerOptions options,
         int eventBatchCapacity,
         ILogger logger
@@ -42,18 +35,10 @@ public sealed class ZoneDirectory : IZoneTickSource, IZoneHost
     {
         _world = world;
         _content = content;
-        _interest = interest;
         _persistence = persistence;
-        _snapshots = snapshots;
-        _replicator = replicator;
+        _replication = replication;
         _logger = logger;
-        Game = new GameWorld(
-            layout,
-            new TickRate(options.TickRate),
-            this,
-            moduleEvents.RegisterCaptures,
-            eventBatchCapacity
-        );
+        Game = new GameWorld(layout, new TickRate(options.TickRate), this, registerCaptures, eventBatchCapacity);
     }
 
     internal GameWorld Game { get; }
@@ -107,8 +92,7 @@ public sealed class ZoneDirectory : IZoneTickSource, IZoneHost
     void IZoneHost.Opened(ZoneState zone)
     {
         _ = _world.AdoptZone(zone);
-        _replicator.AddZone(zone);
-        _interest.RegisterZone(zone);
+        _replication.Open(zone);
     }
 
     void IZoneHost.Closing(ZoneId id)
@@ -116,9 +100,7 @@ public sealed class ZoneDirectory : IZoneTickSource, IZoneHost
         // The zone world owns its ground entities, so its stacks cannot stay on the ground: they become
         // released custody overlays that keep the items durable until the next load consumes them.
         _persistence.Ledger.ForgetZoneGround(id);
-        _ = _interest.UnregisterZone(id);
         _world.DiscardZone(id);
-        _replicator.RemoveZone(id);
-        _snapshots.Release(id);
+        _replication.Close(id);
     }
 }

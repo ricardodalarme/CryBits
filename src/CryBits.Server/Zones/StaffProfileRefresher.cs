@@ -2,7 +2,6 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Server.Accounts.Characters;
-using CryBits.Server.Sessions;
 using Microsoft.Extensions.Logging;
 
 namespace CryBits.Server.Zones;
@@ -12,21 +11,22 @@ namespace CryBits.Server.Zones;
 /// </summary>
 internal sealed class StaffProfileRefresher
 {
-    private readonly ISessionManager _sessions;
+    private readonly IZonePlayers _players;
     private readonly IWorldRuntime _world;
     private readonly IContentReadiness _content;
     private readonly StaffProfileRefreshQueue _queue;
     private readonly ILogger _logger;
+    private readonly List<(ZoneId Zone, EntityHandle Handle)> _playingScratch = [];
 
     internal StaffProfileRefresher(
-        ISessionManager sessions,
+        IZonePlayers players,
         IWorldRuntime world,
         IContentReadiness content,
         StaffProfileRefreshQueue queue,
         ILogger logger
     )
     {
-        _sessions = sessions;
+        _players = players;
         _world = world;
         _content = content;
         _queue = queue;
@@ -60,29 +60,27 @@ internal sealed class StaffProfileRefresher
                 }
             }
 
-            foreach (var actor in _sessions.Sessions)
+            _playingScratch.Clear();
+            _players.CollectPlaying(request.AccountId, _playingScratch);
+            foreach (var (zoneId, handle) in _playingScratch)
             {
                 if (
-                    actor.AccountId != request.AccountId
-                    || actor.HasDisconnected
-                    || actor.State != SessionState.Active
-                    || actor.SpawnHandle == EntityHandle.None
-                    || _world.FindZone(actor.Observer.Zone) is not { } zone
-                    || !zone.World.Entities.IsAlive(actor.SpawnHandle)
-                    || !zone.World.Has<PlayerProfile>(actor.SpawnHandle)
+                    _world.FindZone(zoneId) is not { } zone
+                    || !zone.World.Entities.IsAlive(handle)
+                    || !zone.World.Has<PlayerProfile>(handle)
                 )
                 {
                     continue;
                 }
 
-                var current = zone.World.Read<PlayerProfile>(actor.SpawnHandle);
+                var current = zone.World.Read<PlayerProfile>(handle);
                 var next = StaffRoleProfile.Apply(current, role);
                 if (next == current)
                 {
                     continue;
                 }
 
-                using var write = zone.World.Write<PlayerProfile>(actor.SpawnHandle);
+                using var write = zone.World.Write<PlayerProfile>(handle);
                 write.Value = next;
             }
         }

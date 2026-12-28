@@ -9,11 +9,7 @@ using CryBits.Server.Accounts;
 using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Operations;
 using CryBits.Server.Options;
-using CryBits.Server.Replication;
-using CryBits.Server.Replication.Events;
 using CryBits.Server.Saving;
-using CryBits.Server.Sessions;
-using CryBits.Server.Sessions.Drain;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
 
@@ -25,7 +21,7 @@ namespace CryBits.Server.Zones;
 /// </summary>
 public sealed class PlayerPlacement : ICharacterSpawnTickStep
 {
-    private readonly ISessionManager _sessions;
+    private readonly IZonePlayers _players;
     private readonly IWorldRuntime _world;
     private readonly IContentReadiness _content;
     private readonly CharacterSpawnQueue _spawnRequests;
@@ -40,15 +36,13 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
     private readonly ZoneTransfers _transfers;
     private readonly AdminTeleporter _teleporter;
     private readonly StaffProfileRefresher? _staffProfiles;
-    private readonly ObserverDirectory _observers;
-    private readonly Replicator _replicator;
-    private readonly EventRouter _router;
+    private readonly IZoneReplication _replication;
     private readonly ServerOptions _options;
     private readonly Func<Tick> _lastTick;
     private readonly ILogger _logger;
 
     internal PlayerPlacement(
-        ISessionManager sessions,
+        IZonePlayers players,
         IWorldRuntime world,
         IContentReadiness content,
         CharacterSpawnQueue spawnRequests,
@@ -62,16 +56,14 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
         CharacterLocations locations,
         ZoneTransfers transfers,
         AdminTeleporter teleporter,
-        ObserverDirectory observers,
-        Replicator replicator,
-        EventRouter router,
+        IZoneReplication replication,
         ServerOptions options,
         Func<Tick> lastTick,
         ILogger logger,
         StaffProfileRefresher? staffProfiles = null
     )
     {
-        _sessions = sessions;
+        _players = players;
         _world = world;
         _content = content;
         _spawnRequests = spawnRequests;
@@ -86,9 +78,7 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
         _transfers = transfers;
         _teleporter = teleporter;
         _staffProfiles = staffProfiles;
-        _observers = observers;
-        _replicator = replicator;
-        _router = router;
+        _replication = replication;
         _options = options;
         _lastTick = lastTick;
         _logger = logger;
@@ -99,7 +89,7 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
     private Dictionary<EntityKey, SpawnedCharacter> Lingering => _locations.Lingering;
 
     private readonly List<SessionId> _releaseScratch = [];
-    private readonly List<SessionActor> _evictScratch = [];
+    private readonly List<(SessionId Session, ZoneId Watching)> _evictScratch = [];
     private readonly List<CharacterSpawnTicket> _spawnTickets = [];
     private readonly List<SessionId> _spawnScratch = [];
     private readonly List<EntityKey> _lingeringScratch = [];
@@ -134,28 +124,15 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
     /// <summary>Releases every observer whose session is gone or no longer simulates.</summary>
     internal void PruneClosedSessions()
     {
-        if (_observers.Count == 0)
-        {
-            return;
-        }
-
         _releaseScratch.Clear();
-
-        foreach (var session in _observers.Sessions)
-        {
-            if (
-                !_sessions.TryGet(session, out var actor)
-                || actor.HasDisconnected
-                || actor.State is SessionState.Draining or SessionState.Closed
-            )
-            {
-                _releaseScratch.Add(session);
-            }
-        }
+        _replication.CollectWatchers(_releaseScratch);
 
         for (var index = 0; index < _releaseScratch.Count; index++)
         {
-            ReleaseObserver(_releaseScratch[index]);
+            if (!_players.IsConnected(_releaseScratch[index]))
+            {
+                ReleaseObserver(_releaseScratch[index]);
+            }
         }
 
         _releaseScratch.Clear();
@@ -164,24 +141,18 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
     /// <summary>Releases every observer and every character. Idempotent.</summary>
     internal void ReleaseAll()
     {
-        if (_observers.Count > 0)
+        _releaseScratch.Clear();
+        _replication.CollectWatchers(_releaseScratch);
+
+        for (var index = 0; index < _releaseScratch.Count; index++)
         {
-            _releaseScratch.Clear();
-            foreach (var session in _observers.Sessions)
-            {
-                _releaseScratch.Add(session);
-            }
-
-            for (var index = 0; index < _releaseScratch.Count; index++)
-            {
-                ReleaseObserver(_releaseScratch[index]);
-            }
-
-            _releaseScratch.Clear();
+            ReleaseObserver(_releaseScratch[index]);
         }
 
+        _releaseScratch.Clear();
+
         // A request for a session that never registered an observer still has to be dropped.
-        _replicator.DropKeyframeRequests();
+        _replication.DropKeyframeRequests();
         ReleaseAllSpawns();
     }
 
@@ -194,38 +165,30 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
         // Visit sessions in ascending identity order so two hosts disconnect the same players in the same
         // order, and skip a session that is already aborting or gone.
         _evictScratch.Clear();
-        foreach (var actor in _sessions.Sessions)
-        {
-            if (actor.AbortReason == SessionCloseReason.None && !actor.HasDisconnected)
-            {
-                _evictScratch.Add(actor);
-            }
-        }
-
-        _evictScratch.Sort(TickSessions.SessionActorOrder.Instance);
+        _players.CollectRemaining(_evictScratch);
 
         for (var index = 0; index < _evictScratch.Count; index++)
         {
-            var actor = _evictScratch[index];
-            var spawnedHere = Spawned.TryGetValue(actor.Id, out var spawned) && spawned.Zone == id;
-            if (!spawnedHere && actor.Observer.Zone != id)
+            var (session, watching) = _evictScratch[index];
+            var spawnedHere = Spawned.TryGetValue(session, out var spawned) && spawned.Zone == id;
+            if (!spawnedHere && watching != id)
             {
                 continue;
             }
 
-            _router.Reject(
-                actor.Id,
+            _replication.Reject(
+                session,
                 ProtocolErrorCode.Internal,
                 "This area had an error and restarted. Please log in again."
             );
-            actor.RequestAbort(SessionCloseReason.InternalError);
+            _players.Abort(session);
 
             if (spawnedHere)
             {
-                DespawnSpawned(actor.Id, spawned.Zone, spawned.Key, spawned.Handle, tick);
+                DespawnSpawned(session, spawned.Zone, spawned.Key, spawned.Handle, tick);
             }
 
-            ReleaseObserver(actor.Id);
+            ReleaseObserver(session);
         }
 
         _evictScratch.Clear();
@@ -257,34 +220,29 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
     /// <summary>Retires every tick-side fact of a session.</summary>
     private void ReleaseObserver(SessionId session)
     {
-        if (_replicator.TryRemoveObserver(session, out var entry))
+        if (_replication.TryForget(session, out var character))
         {
             // A character that stays in the world keeps its binding and its place in its party.
-            if (KeepsCharacter(session, entry.CharacterKey))
+            if (KeepsCharacter(session, character))
             {
-                _replicator.Release(session);
+                _replication.Release(session);
                 return;
             }
 
-            _persistence.Roster.UnbindCharacter(entry.CharacterKey);
+            _persistence.Roster.UnbindCharacter(character);
 
             // The character leaves the world: the presence seam tells the world-scoped aggregates (the party
             // registry today) that its durable member is offline, so a disconnected player cannot stay
             // "online" in a registry no tick can repair.
-            _presence?.SessionReleased(entry.CharacterKey, _lastTick());
+            _presence?.SessionReleased(character, _lastTick());
         }
 
-        _replicator.Release(session);
+        _replication.Release(session);
     }
 
     private void SpawnOne(CharacterSpawnTicket ticket, Tick tick)
     {
-        if (
-            !_sessions.TryGet(ticket.SessionId, out var actor)
-            || actor.HasDisconnected
-            || actor.State is SessionState.Draining or SessionState.Closed
-            || actor.State != SessionState.EnteringZone
-        )
+        if (!_players.IsEntering(ticket.SessionId))
         {
             return;
         }
@@ -322,11 +280,7 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
                 _recorder?.Joined(ticket.SessionId, ticket.Spawn.Record);
                 _spawner.Returned(live, ticket.Spawn);
 
-                if (
-                    !actor.TryEnqueue(
-                        new SessionMessage.CharacterSpawned(lingering.Zone, lingering.Handle, lingering.Key)
-                    )
-                )
+                if (!_players.TryDeliverSpawn(ticket.SessionId, lingering.Zone, lingering.Handle, lingering.Key))
                 {
                     Spawned.Remove(ticket.SessionId);
                     _recorder?.Left(ticket.SessionId);
@@ -372,7 +326,7 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
         Spawned[ticket.SessionId] = new SpawnedCharacter(zone.Id, ticket.Spawn.Key, handle);
         _recorder?.Joined(ticket.SessionId, ticket.Spawn.Record);
 
-        if (!actor.TryEnqueue(new SessionMessage.CharacterSpawned(zone.Id, handle, ticket.Spawn.Key)))
+        if (!_players.TryDeliverSpawn(ticket.SessionId, zone.Id, handle, ticket.Spawn.Key))
         {
             DespawnSpawned(ticket.SessionId, zone.Id, ticket.Spawn.Key, handle, tick);
             _logger.LogWarning(
@@ -399,16 +353,12 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
 
     private void DeliverSpawnFailure(CharacterSpawnTicket ticket, string code, string detail)
     {
-        if (
-            !_sessions.TryGet(ticket.SessionId, out var actor)
-            || actor.State is SessionState.Draining or SessionState.Closed
-            || actor.HasDisconnected
-        )
+        if (!_players.IsConnected(ticket.SessionId))
         {
             return;
         }
 
-        if (!actor.TryEnqueue(new SessionMessage.CharacterSpawnFailed(ticket.Zone, code, detail)))
+        if (!_players.TryDeliverSpawnFailure(ticket.SessionId, ticket.Zone, code, detail))
         {
             _logger.LogWarning(
                 "Session {SessionId} could not receive its character spawn failure {ErrorCode}.",
@@ -444,12 +394,7 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
             _spawnScratch.Clear();
             foreach (var pair in Spawned)
             {
-                if (
-                    !_sessions.TryGet(pair.Key, out var actor)
-                    || actor.HasDisconnected
-                    || actor.State is SessionState.Draining or SessionState.Closed
-                    || actor.AbortReason != SessionCloseReason.None
-                )
+                if (!_players.IsConnected(pair.Key) || _players.IsAborting(pair.Key))
                 {
                     _spawnScratch.Add(pair.Key);
                 }

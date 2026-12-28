@@ -1,6 +1,4 @@
-using System.Buffers;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -9,11 +7,8 @@ using CryBits.Gameplay.Server.Party;
 using CryBits.Gameplay.Shared.Characters;
 using CryBits.Gameplay.Shared.Maps;
 using CryBits.Networking.Abstractions;
-using CryBits.Networking.Messages;
 using CryBits.Server.Options;
-using CryBits.Server.Replication;
 using CryBits.Server.Saving;
-using CryBits.Server.Sessions;
 using CryBits.Simulation.Game;
 using CryBits.Simulation.Zones;
 using Microsoft.Extensions.Logging;
@@ -28,16 +23,14 @@ namespace CryBits.Server.Zones;
 /// </summary>
 public sealed class MapCopySet
 {
-    private readonly ISessionManager _sessions;
     private readonly IWorldRuntime _world;
     private readonly IContentReadiness _content;
     private readonly CharacterLocations _locations;
     private readonly PartyRegistry? _parties;
-    private readonly OutboundSends _sends;
+    private readonly IZoneReplication _replication;
     private readonly ILogger _logger;
 
     internal MapCopySet(
-        ISessionManager sessions,
         IWorldRuntime world,
         IContentReadiness content,
         IZoneLayout layout,
@@ -45,11 +38,10 @@ public sealed class MapCopySet
         CharacterLocations locations,
         PartyRegistry? parties,
         ServerOptions options,
-        OutboundSends sends,
+        IZoneReplication replication,
         ILogger logger
     )
     {
-        _sessions = sessions;
         _world = world;
         _content = content;
         _locations = locations;
@@ -62,7 +54,7 @@ public sealed class MapCopySet
             new TickRate(options.TickRate),
             options.MaxMapCopies
         );
-        _sends = sends;
+        _replication = replication;
         _logger = logger;
     }
 
@@ -151,11 +143,21 @@ public sealed class MapCopySet
                 // A party of one breaks up, so whoever stayed did not leave it.
                 if (_parties.TryGetParty(new PartyId(OpenCopies.GroupOfCopy(pair.Value.Zone)), out _))
                 {
-                    Notify(pair.Key, content, "rpg.copy.left_party", "You left the party, so you were sent outside.");
+                    _replication.Notify(
+                        pair.Key,
+                        content,
+                        "rpg.copy.left_party",
+                        "You left the party, so you were sent outside."
+                    );
                 }
                 else
                 {
-                    Notify(pair.Key, content, "rpg.copy.party_ended", "Your party broke up, so you were sent outside.");
+                    _replication.Notify(
+                        pair.Key,
+                        content,
+                        "rpg.copy.party_ended",
+                        "Your party broke up, so you were sent outside."
+                    );
                 }
             }
         }
@@ -241,28 +243,6 @@ public sealed class MapCopySet
 
     private void LogClosed(ZoneId id, MapId map) =>
         _logger.LogInformation("Closed copy {ZoneId} of map {MapId}; {Count} open.", id, map, OpenCopies.Count);
-
-    /// <summary>Tells one player something, in the chat, in the game's language when the key is translated.</summary>
-    internal void Notify(SessionId session, ContentSnapshot content, string key, string fallback)
-    {
-        if (!_sessions.TryGetFrames(session, out var frames))
-        {
-            return;
-        }
-
-        var text = content.Localization.TryGet(new LocalizationKey(key), out var localized) ? localized : fallback;
-        var payload = new ArrayBufferWriter<byte>(128);
-        if (!MessageRegistry.TryWrite(MessageIds.ServerNotice, new ServerNotice(text), payload))
-        {
-            return;
-        }
-
-        var send = frames.SendAsync(MessageIds.ServerNotice, MessageChannel.Control, payload.WrittenMemory);
-        if (!send.IsCompletedSuccessfully)
-        {
-            _ = _sends.ObserveAsync(send.AsTask(), session);
-        }
-    }
 
     private readonly record struct CopyKey(MapId Map, PartyId Party, EntityKey Player);
 

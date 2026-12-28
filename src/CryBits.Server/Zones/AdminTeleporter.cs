@@ -6,7 +6,6 @@ using CryBits.Core.Time;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Maps;
 using CryBits.Networking.Abstractions;
-using CryBits.Server.Sessions;
 using CryBits.Simulation.Game;
 using Microsoft.Extensions.Logging;
 
@@ -17,7 +16,7 @@ namespace CryBits.Server.Zones;
 /// </summary>
 internal sealed class AdminTeleporter
 {
-    private readonly ISessionManager _sessions;
+    private readonly IZonePlayers _players;
     private readonly IWorldRuntime _world;
     private readonly IContentReadiness _content;
     private readonly AdminTeleportQueue _adminTeleports;
@@ -26,7 +25,7 @@ internal sealed class AdminTeleporter
     private readonly ILogger _logger;
 
     internal AdminTeleporter(
-        ISessionManager sessions,
+        IZonePlayers players,
         IWorldRuntime world,
         IContentReadiness content,
         AdminTeleportQueue adminTeleports,
@@ -36,7 +35,7 @@ internal sealed class AdminTeleporter
     )
     {
         _rules = rules;
-        _sessions = sessions;
+        _players = players;
         _world = world;
         _content = content;
         _adminTeleports = adminTeleports;
@@ -80,13 +79,7 @@ internal sealed class AdminTeleporter
             var spawned = default(SpawnedCharacter);
             foreach (var pair in Spawned)
             {
-                if (
-                    !_sessions.TryGet(pair.Key, out var actor)
-                    || actor.HasDisconnected
-                    || actor.State != SessionState.Active
-                    || actor.CharacterId != request.CharacterId
-                    || actor.AccountId != request.AccountId
-                )
+                if (!_players.IsPlaying(pair.Key, request.AccountId, request.CharacterId))
                 {
                     continue;
                 }

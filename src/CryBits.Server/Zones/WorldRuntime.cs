@@ -1,6 +1,5 @@
 using System.Collections.Concurrent;
 using CryBits.Core.Ids;
-using CryBits.Server.Replication.Snapshots;
 using CryBits.Simulation.Zones;
 
 namespace CryBits.Server.Zones;
@@ -17,13 +16,13 @@ public sealed class WorldRuntime : IWorldRuntime, IWorldEntryGate
 {
     private readonly ConcurrentDictionary<ZoneId, ZoneState> _zones = new();
     private readonly IContentReadiness _content;
-    private readonly ISnapshotService _snapshots;
+    private readonly IZoneBaselines _snapshots;
 
     /// <summary>Creates the runtime.</summary>
     /// <param name="content">The live content readiness source.</param>
-    /// <param name="snapshots">The snapshot baseline service.</param>
+    /// <param name="snapshots">Which zones have a snapshot baseline.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
-    public WorldRuntime(IContentReadiness content, ISnapshotService snapshots)
+    public WorldRuntime(IContentReadiness content, IZoneBaselines snapshots)
     {
         _content = content ?? throw new ArgumentNullException(nameof(content));
         _snapshots = snapshots ?? throw new ArgumentNullException(nameof(snapshots));
