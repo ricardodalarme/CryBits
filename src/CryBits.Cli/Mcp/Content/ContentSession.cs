@@ -128,7 +128,7 @@ public sealed class ContentSession
         var folder = ContentPaths.ResolveInsideProject(root, ModuleFolder.Name);
         if (!Directory.Exists(folder))
         {
-            return ContentModules.BuiltIn;
+            return new ContentModules(new GameBuilder().Add<RpgShared>().Build().Effects, []);
         }
 
         foreach (var file in Directory.EnumerateFiles(folder, "*.dll"))

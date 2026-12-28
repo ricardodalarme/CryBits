@@ -57,7 +57,7 @@ public sealed class InputActionMap
             actions.Add(action);
         }
 
-        actions.Sort(static (left, right) => ((byte)left).CompareTo((byte)right));
+        actions.Sort(static (left, right) => StringComparer.Ordinal.Compare(left.Name, right.Name));
         _boundActions = [.. actions];
         BoundActions = new ReadOnlyCollection<InputAction>(_boundActions);
     }
@@ -151,9 +151,31 @@ public sealed class InputActionMap
     /// Adds the default bindings newer than a saved map, leaving out any control the map already uses.
     /// </summary>
     /// <returns>A new map, or this one when nothing was missing.</returns>
-    public InputActionMap WithNewDefaults()
+    public InputActionMap WithNewDefaults() => WithNewDefaults(Default);
+
+    /// <summary>
+    /// Adds the default bindings newer than a saved map, including the game's own named actions,
+    /// leaving out any control the map already uses.
+    /// </summary>
+    /// <param name="defaults">The full default map of the game.</param>
+    /// <returns>A new map, or this one when nothing was missing.</returns>
+    public InputActionMap WithNewDefaults(InputActionMap defaults)
     {
+        ArgumentNullException.ThrowIfNull(defaults);
         var map = this;
+        foreach (var action in defaults.BoundActions)
+        {
+            if (InputActions.All.Contains(action) || map.IsBound(action))
+            {
+                continue;
+            }
+
+            foreach (var binding in defaults[action])
+            {
+                map = map.WithBinding(action, binding.Control);
+            }
+        }
+
         foreach (
             var action in (ReadOnlySpan<InputAction>)
                 [
@@ -168,7 +190,7 @@ public sealed class InputActionMap
         {
             if (!map.IsBound(action))
             {
-                foreach (var binding in Default[action])
+                foreach (var binding in defaults[action])
                 {
                     map = map.WithUnused(action, binding.Control);
                 }
@@ -194,7 +216,7 @@ public sealed class InputActionMap
     /// <exception cref="ArgumentException">The action or control is <c>None</c>, or the binding exists.</exception>
     public InputActionMap WithBinding(InputAction action, InputControl control)
     {
-        if (action == InputAction.None)
+        if (action.IsNone)
         {
             throw new ArgumentException("A binding needs a real action.", nameof(action));
         }
@@ -228,7 +250,7 @@ public sealed class InputActionMap
     /// <exception cref="ArgumentException">The action or control is <c>None</c>.</exception>
     public InputActionMap ReplaceBinding(InputAction action, InputControl control)
     {
-        if (action == InputAction.None)
+        if (action.IsNone)
         {
             throw new ArgumentException("A binding needs a real action.", nameof(action));
         }
@@ -268,7 +290,7 @@ public sealed class InputActionMap
 
         foreach (var action in _boundActions)
         {
-            text.Append(action.ToString()).Append(" = ");
+            text.Append(action.Name).Append(" = ");
 
             var bindings = _bindings[action];
             for (var i = 0; i < bindings.Length; i++)
@@ -289,14 +311,15 @@ public sealed class InputActionMap
 
     /// <summary>Parses binding-file text.</summary>
     /// <param name="text">The text to parse.</param>
+    /// <param name="known">The game's registered actions, or <see langword="null"/>.</param>
     /// <returns>The parsed map.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.</exception>
     /// <exception cref="FormatException">A line is malformed or names an unknown action or control.</exception>
-    public static InputActionMap Parse(string text)
+    public static InputActionMap Parse(string text, IEnumerable<InputAction>? known = null)
     {
         ArgumentNullException.ThrowIfNull(text);
 
-        if (!TryParse(text, out var map, out var error))
+        if (!TryParse(text, known, out var map, out var error))
         {
             throw new FormatException(error);
         }
@@ -311,6 +334,19 @@ public sealed class InputActionMap
     /// <returns><see langword="true"/> when the text parsed.</returns>
     public static bool TryParse(
         string? text,
+        [NotNullWhen(true)] out InputActionMap? map,
+        [NotNullWhen(false)] out string? error
+    ) => TryParse(text, null, out map, out error);
+
+    /// <summary>Attempts to parse binding-file text, accepting the given game actions too.</summary>
+    /// <param name="text">The text to parse.</param>
+    /// <param name="known">The game's registered actions, or <see langword="null"/>.</param>
+    /// <param name="map">The parsed map, or <see langword="null"/> on failure.</param>
+    /// <param name="error">A line-numbered explanation on failure, otherwise <see langword="null"/>.</param>
+    /// <returns><see langword="true"/> when the text parsed.</returns>
+    public static bool TryParse(
+        string? text,
+        IEnumerable<InputAction>? known,
         [NotNullWhen(true)] out InputActionMap? map,
         [NotNullWhen(false)] out string? error
     )
@@ -376,7 +412,7 @@ public sealed class InputActionMap
                 name.Length == 0
                 || char.IsAsciiDigit(name[0])
                 || name[0] is '-' or '+'
-                || !TryParseAction(name, out var action)
+                || !TryParseAction(name, known, out var action)
             )
             {
                 error = LineError(i, $"'{name}' is not a known action.");
@@ -420,15 +456,27 @@ public sealed class InputActionMap
     private static string LineError(int index, string message) =>
         string.Create(CultureInfo.InvariantCulture, $"Line {index + 1}: {message}");
 
-    private static bool TryParseAction(string name, out InputAction action)
+    private static bool TryParseAction(string name, IEnumerable<InputAction>? known, out InputAction action)
     {
-        // Exact member-name matching rejects numeric values and combined comma-separated names.
+        // Exact name matching rejects numeric values and combined comma-separated names.
         foreach (var candidate in InputActions.All)
         {
-            if (string.Equals(candidate.ToString(), name, StringComparison.OrdinalIgnoreCase))
+            if (string.Equals(candidate.Name, name, StringComparison.OrdinalIgnoreCase))
             {
                 action = candidate;
                 return true;
+            }
+        }
+
+        if (known is not null)
+        {
+            foreach (var candidate in known)
+            {
+                if (!candidate.IsNone && string.Equals(candidate.Name, name, StringComparison.OrdinalIgnoreCase))
+                {
+                    action = candidate;
+                    return true;
+                }
             }
         }
 

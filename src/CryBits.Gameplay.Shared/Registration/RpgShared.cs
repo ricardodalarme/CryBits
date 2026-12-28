@@ -40,6 +40,7 @@ public sealed class RpgShared : IGameModule
     public void Configure(GameBuilder game)
     {
         ArgumentNullException.ThrowIfNull(game);
+        RpgWindowNames.Add(game);
         game.AddComponent<Position>("rpg.position", ComponentId.Position);
         game.AddComponent<MovementState>("rpg.movement", ComponentId.Movement);
         game.AddComponent<Appearance>("rpg.appearance", AppearanceNumber);

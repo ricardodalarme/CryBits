@@ -3,139 +3,146 @@ using System.Collections.Immutable;
 namespace CryBits.Client.Input;
 
 /// <summary>
-/// A gameplay intent the player can express, independent of the device that expressed it.
+/// A named gameplay intent the player can express, independent of the device that expressed it.
 /// </summary>
 /// <remarks>
-/// The numeric values are part of the binding-file contract and must never be renumbered. A binding
-/// file names these values, so a saved configuration keeps working across releases.
+/// The name is what a binding file and the settings screen show. The engine's own actions are the
+/// static values below; a game adds its own names through its client module, with a default key.
 /// </remarks>
-public enum InputAction : byte
+/// <param name="Name">The action's name.</param>
+public readonly record struct InputAction(string Name)
 {
     /// <summary>No action. A binding file never names this value.</summary>
-    None = 0,
+    public static InputAction None { get; } = new(string.Empty);
 
     /// <summary>Hold to move up.</summary>
-    MoveUp = 1,
+    public static InputAction MoveUp { get; } = new(nameof(MoveUp));
 
     /// <summary>Hold to move down.</summary>
-    MoveDown = 2,
+    public static InputAction MoveDown { get; } = new(nameof(MoveDown));
 
     /// <summary>Hold to move left.</summary>
-    MoveLeft = 3,
+    public static InputAction MoveLeft { get; } = new(nameof(MoveLeft));
 
     /// <summary>Hold to move right.</summary>
-    MoveRight = 4,
+    public static InputAction MoveRight { get; } = new(nameof(MoveRight));
 
     /// <summary>Hold to move at the run pace.</summary>
-    Run = 5,
+    public static InputAction Run { get; } = new(nameof(Run));
 
     /// <summary>Press to attack the current target.</summary>
-    Attack = 6,
+    public static InputAction Attack { get; } = new(nameof(Attack));
 
     /// <summary>Press to interact with the tile in front of the character.</summary>
-    Interact = 7,
+    public static InputAction Interact { get; } = new(nameof(Interact));
 
     /// <summary>Press to cycle the current target.</summary>
-    TargetNext = 8,
+    public static InputAction TargetNext { get; } = new(nameof(TargetNext));
 
     /// <summary>Press to open the inventory.</summary>
-    Inventory = 9,
+    public static InputAction Inventory { get; } = new(nameof(Inventory));
 
     /// <summary>Press to open the chat input.</summary>
-    Chat = 10,
+    public static InputAction Chat { get; } = new(nameof(Chat));
 
     /// <summary>Press to open the game menu.</summary>
-    Menu = 11,
+    public static InputAction Menu { get; } = new(nameof(Menu));
 
     /// <summary>Press to toggle the debug overlay.</summary>
-    ToggleDebug = 12,
+    public static InputAction ToggleDebug { get; } = new(nameof(ToggleDebug));
 
     /// <summary>Press the first hotbar binding.</summary>
-    Hotbar1 = 13,
+    public static InputAction Hotbar1 { get; } = new(nameof(Hotbar1));
 
     /// <summary>Press the second hotbar binding.</summary>
-    Hotbar2 = 14,
+    public static InputAction Hotbar2 { get; } = new(nameof(Hotbar2));
 
     /// <summary>Press the third hotbar binding.</summary>
-    Hotbar3 = 15,
+    public static InputAction Hotbar3 { get; } = new(nameof(Hotbar3));
 
     /// <summary>Press the fourth hotbar binding.</summary>
-    Hotbar4 = 16,
+    public static InputAction Hotbar4 { get; } = new(nameof(Hotbar4));
 
     /// <summary>Press the fifth hotbar binding.</summary>
-    Hotbar5 = 17,
+    public static InputAction Hotbar5 { get; } = new(nameof(Hotbar5));
 
     /// <summary>Press the sixth hotbar binding.</summary>
-    Hotbar6 = 18,
+    public static InputAction Hotbar6 { get; } = new(nameof(Hotbar6));
 
     /// <summary>Press the seventh hotbar binding.</summary>
-    Hotbar7 = 19,
+    public static InputAction Hotbar7 { get; } = new(nameof(Hotbar7));
 
     /// <summary>Press the eighth hotbar binding.</summary>
-    Hotbar8 = 20,
+    public static InputAction Hotbar8 { get; } = new(nameof(Hotbar8));
 
     /// <summary>Press the ninth hotbar binding.</summary>
-    Hotbar9 = 21,
+    public static InputAction Hotbar9 { get; } = new(nameof(Hotbar9));
 
     /// <summary>Press the tenth hotbar binding, on the zero key.</summary>
-    Hotbar0 = 22,
+    public static InputAction Hotbar0 { get; } = new(nameof(Hotbar0));
 
     /// <summary>Press to open or close the party window.</summary>
-    Party = 23,
+    public static InputAction Party { get; } = new(nameof(Party));
 
     /// <summary>Press to open or close the trade window.</summary>
-    Trade = 24,
+    public static InputAction Trade { get; } = new(nameof(Trade));
 
     /// <summary>Press to open or close the settings window.</summary>
-    Settings = 25,
+    public static InputAction Settings { get; } = new(nameof(Settings));
 
     /// <summary>Press to open or close the character window.</summary>
-    Character = 28,
+    public static InputAction Character { get; } = new(nameof(Character));
 
     /// <summary>Press to open or close the quest log.</summary>
-    Quests = 29,
+    public static InputAction Quests { get; } = new(nameof(Quests));
 
     /// <summary>Press to silence or restore sound.</summary>
-    Mute = 30,
+    public static InputAction Mute { get; } = new(nameof(Mute));
 
     /// <summary>Press to pick up a ground item.</summary>
-    Pickup = 31,
+    public static InputAction Pickup { get; } = new(nameof(Pickup));
 
     /// <summary>Press to drop one item from the selected inventory slot.</summary>
-    DropItem = 32,
+    public static InputAction DropItem { get; } = new(nameof(DropItem));
 
     /// <summary>Press to open or close the combat log.</summary>
-    CombatLog = 33,
+    public static InputAction CombatLog { get; } = new(nameof(CombatLog));
 
     /// <summary>Press to open or close the spell book.</summary>
-    Spells = 34,
+    public static InputAction Spells { get; } = new(nameof(Spells));
 
     /// <summary>Press to cycle the current target through the party, or the players near.</summary>
-    TargetAlly = 35,
+    public static InputAction TargetAlly { get; } = new(nameof(TargetAlly));
 
     /// <summary>Press to forget the current target.</summary>
-    TargetClear = 36,
+    public static InputAction TargetClear { get; } = new(nameof(TargetClear));
 
     /// <summary>Press to open or close the map.</summary>
-    Map = 37,
+    public static InputAction Map { get; } = new(nameof(Map));
 
     /// <summary>Press to open or close the list of gestures.</summary>
-    Emotes = 38,
+    public static InputAction Emotes { get; } = new(nameof(Emotes));
 
     /// <summary>Press to look at the targeted player, or at one's own card.</summary>
-    Profile = 39,
+    public static InputAction Profile { get; } = new(nameof(Profile));
 
     /// <summary>Press to put a link to the item under the pointer in the chat box.</summary>
-    LinkItem = 40,
+    public static InputAction LinkItem { get; } = new(nameof(LinkItem));
 
     /// <summary>Press to open or close the recipes that need no crafting place.</summary>
-    Crafting = 41,
+    public static InputAction Crafting { get; } = new(nameof(Crafting));
+
+    /// <summary>Whether this is <see cref="None"/>.</summary>
+    public bool IsNone => Name.Length == 0;
+
+    /// <summary>The action's name in binding files and settings.</summary>
+    public override string ToString() => Name;
 }
 
-/// <summary>Stable groupings of <see cref="InputAction"/> values.</summary>
+/// <summary>Stable groupings of the engine's <see cref="InputAction"/> values.</summary>
 public static class InputActions
 {
-    /// <summary>Every defined action except <see cref="InputAction.None"/>, in enum order.</summary>
+    /// <summary>Every built-in action except <see cref="InputAction.None"/>, in their original order.</summary>
     public static ImmutableArray<InputAction> All { get; } =
     [
         InputAction.MoveUp,

@@ -30,8 +30,7 @@ public sealed class KeyBindingsWindow(ScreenContext context) : ClientWindow(cont
     public int BindingPage { get; private set; }
 
     /// <summary>The number of pages of binding rows.</summary>
-    public int BindingPageCount =>
-        Math.Max(1, (InputActions.All.Length + KeyBindingsPageSize - 1) / KeyBindingsPageSize);
+    public int BindingPageCount => Math.Max(1, (Context.Actions.Count + KeyBindingsPageSize - 1) / KeyBindingsPageSize);
 
     /// <summary>Starts capturing a new control for one action.</summary>
     /// <param name="action">The action to rebind; must not be <see cref="InputAction.None"/>.</param>
@@ -112,7 +111,7 @@ public sealed class KeyBindingsWindow(ScreenContext context) : ClientWindow(cont
     public void ResetBindings()
     {
         BindingCaptureAction = null;
-        Context.Options.Apply(Context.Options.Current with { Bindings = InputActionMap.Default }, messageKey: null);
+        Context.Options.Apply(Context.Options.Current with { Bindings = Context.DefaultBindings }, messageKey: null);
         _bindingsMessage = Context.Texts.Local("ui.keys.reset", "Bindings reset to defaults.");
     }
 
@@ -150,11 +149,11 @@ public sealed class KeyBindingsWindow(ScreenContext context) : ClientWindow(cont
     {
         var page = Math.Clamp(BindingPage, 0, BindingPageCount - 1);
         var start = page * KeyBindingsPageSize;
-        var count = Math.Min(KeyBindingsPageSize, InputActions.All.Length - start);
+        var count = Math.Min(KeyBindingsPageSize, Context.Actions.Count - start);
         var rows = new List<ListEntry>(count);
         for (var index = 0; index < count; index++)
         {
-            var action = InputActions.All[start + index];
+            var action = Context.Actions[start + index];
             var at = action;
             var marker = BindingCaptureAction == action ? "> " : "  ";
             rows.Add(

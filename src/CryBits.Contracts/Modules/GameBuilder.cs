@@ -170,19 +170,32 @@ public sealed class GameBuilder
     /// Lets screen files show a value the client part adds with <c>AddValue</c> under the same name.
     /// </summary>
     /// <param name="name">The <c>ValueName</c> screen files write.</param>
-    public GameBuilder AddWindowValue(string name) => AddWindowName("ValueName", name);
+    public GameBuilder AddWindowValue(string name) => AddWindowName("values", "ValueName", name);
+
+    /// <summary>Lets screen files show a percent the client part adds under the same name.</summary>
+    /// <param name="name">The <c>ValueName</c> screen files write, filled from 0 to 100.</param>
+    public GameBuilder AddWindowPercent(string name) => AddWindowName("percents", "ValueName", name);
+
+    /// <summary>Lets screen files read a visibility flag the client part adds under the same name.</summary>
+    /// <param name="name">The <c>VisibleName</c> screen files write.</param>
+    public GameBuilder AddWindowFlag(string name) => AddWindowName("visible", "VisibleName", name);
 
     /// <summary>
     /// Lets screen files run an action the client part adds with <c>BindCommand</c> under the same name.
     /// </summary>
     /// <param name="name">The <c>ActionName</c> screen files write.</param>
-    public GameBuilder AddWindowAction(string name) => AddWindowName("ActionName", name);
+    public GameBuilder AddWindowAction(string name) => AddWindowName("actions", "ActionName", name);
 
-    private GameBuilder AddWindowName(string variable, string name)
+    /// <summary>Lets screen files fill a list the client part's window adds under the same name.</summary>
+    /// <param name="name">The <c>ListName</c> screen files write.</param>
+    public GameBuilder AddWindowList(string name) => AddWindowName("lists", "ListName", name);
+
+    private GameBuilder AddWindowName(string kind, string variable, string name)
     {
         ThrowIfBuilt();
         ModuleNames.Check("window name", name, CurrentModule);
-        _vocabulary = _vocabulary.WithWindowName(variable, name);
+        _ = variable;
+        _vocabulary = _vocabulary.WithWindowName(kind, name);
         return this;
     }
 

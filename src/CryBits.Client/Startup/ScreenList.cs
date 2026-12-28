@@ -51,11 +51,28 @@ public sealed class ScreenList
     {
         ArgumentNullException.ThrowIfNull(runtime);
         var model = modules ?? BuiltInWindows.Alone();
+        var defaultBindings = InputActionMap.Default;
+        var actions = new List<InputAction>(InputActions.All);
+        foreach (var binding in model.Bindings)
+        {
+            var action = new InputAction(binding.Name);
+            if (actions.Contains(action))
+            {
+                continue;
+            }
+
+            actions.Add(action);
+            if (!defaultBindings.IsBound(action))
+            {
+                defaultBindings = defaultBindings.WithBinding(action, binding.Key);
+            }
+        }
+
         _session = session;
         _commands = new ModuleCommandSink(session.Commands);
         _events = runtime.Events.Subscribe();
         _stateFactories = model.States;
-        Context = new ScreenContext(session, world, player, content, options, Bindings, Add);
+        Context = new ScreenContext(session, world, player, content, options, defaultBindings, actions, Bindings, Add);
         Context.StatesChanged += StartOver;
         _hud = new HudWatch(Context);
         CreateStates();

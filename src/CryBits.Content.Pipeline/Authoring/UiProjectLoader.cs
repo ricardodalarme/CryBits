@@ -2,7 +2,6 @@ using System.Collections.Immutable;
 using System.Text;
 using System.Text.Json;
 using CryBits.Content.Definitions;
-using CryBits.Content.Interface;
 using CryBits.Content.Pipeline.Diagnostics;
 
 namespace CryBits.Content.Pipeline.Authoring;
@@ -317,7 +316,6 @@ internal static class UiProjectLoader
                     if (
                         value.Length > 0
                         && variable is "ValueName" or "ActionName" or "VisibleName" or "ListName"
-                        && !InterfaceBindingNames.Knows(variable, value)
                         && !vocabulary.KnowsWindowName(variable, value)
                         && reported.Add("binding\u0000" + variable + "\u0000" + value)
                     )

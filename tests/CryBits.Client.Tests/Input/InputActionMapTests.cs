@@ -283,4 +283,18 @@ public sealed class InputActionMapTests
         Assert.True(map.IsActive(InputAction.Attack, sample));
         Assert.False(map.IsActive(InputAction.Interact, sample));
     }
+
+    [Fact]
+    public void WithNewDefaults_AddsMissingModuleActionEvenWhenDefaultControlIsShared()
+    {
+        var mine = new InputAction("mygame.mine");
+        var saved = InputActionMap.Default;
+        var defaults = InputActionMap.Default.WithBinding(mine, InputControl.E);
+
+        var merged = saved.WithNewDefaults(defaults);
+
+        Assert.True(merged.IsBound(mine));
+        Assert.Equal(InputControl.E, merged[mine][0].Control);
+        Assert.Equal(InputControl.E, merged[InputAction.Interact][0].Control);
+    }
 }

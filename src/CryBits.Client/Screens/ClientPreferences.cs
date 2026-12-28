@@ -1,3 +1,4 @@
+using CryBits.Client.Input;
 using CryBits.Client.Session;
 using CryBits.Client.Settings;
 
@@ -10,12 +11,17 @@ public sealed class ClientPreferences
     private readonly ScreenTexts _texts;
     private readonly ClientUiLocalPlayer _player;
 
-    internal ClientPreferences(ClientOptionsStore? store, ScreenTexts texts, ClientUiLocalPlayer player)
+    internal ClientPreferences(
+        ClientOptionsStore? store,
+        ScreenTexts texts,
+        ClientUiLocalPlayer player,
+        InputActionMap defaults
+    )
     {
         _store = store;
         _texts = texts;
         _player = player;
-        Current = store?.Load() ?? ClientOptions.Default;
+        Current = store?.Load(defaults) ?? ClientOptions.Default with { Bindings = defaults };
     }
 
     /// <summary>The options in effect.</summary>

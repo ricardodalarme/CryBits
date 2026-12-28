@@ -1,6 +1,5 @@
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
-using CryBits.Content.Interface;
 using CryBits.Content.Pipeline;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Diagnostics;
@@ -193,7 +192,7 @@ public sealed class ContentBuildService
             {
                 File.WriteAllText(
                     Path.Combine(outputDirectory, "interface-bindings.json"),
-                    InterfaceBindingNames.ToJson()
+                    effects.WindowBindingsJson()
                 );
             }
             catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
@@ -261,14 +260,11 @@ public sealed class ContentBuildService
         effects = ContentVocabulary.BuiltIn;
         definitionTypes = [];
         failure = default;
-        if (modulesDirectory is null)
-        {
-            return true;
-        }
-
         try
         {
-            var content = ModuleFolder.LoadContentFrom(modulesDirectory, new RpgShared());
+            var content = modulesDirectory is null
+                ? new ContentModules(new GameBuilder().Add<RpgShared>().Build().Effects, [])
+                : ModuleFolder.LoadContentFrom(modulesDirectory, new RpgShared());
             effects = content.Effects;
             definitionTypes = content.DefinitionTypes;
             return true;

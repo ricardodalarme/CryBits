@@ -4,8 +4,8 @@ using CryBits.Client.Replication;
 using CryBits.Client.Session;
 using CryBits.Client.Startup;
 using CryBits.Content.Catalogs;
-using CryBits.Content.Interface;
 using CryBits.Core.Ids;
+using CryBits.Gameplay.Shared.Registration;
 using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Tests;
@@ -104,15 +104,16 @@ public sealed class InterfaceRefreshTests
             () => ContentSnapshot.Empty
         );
 
+        var vocabulary = RpgShared.Model.Effects;
         Assert.Equal(
-            InterfaceBindingNames.Values,
+            vocabulary.WindowNames("values").Concat(vocabulary.WindowNames("percents")).Order(StringComparer.Ordinal),
             screens.Bindings.Values.Keys.Concat(screens.Bindings.Percents.Keys).Order(StringComparer.Ordinal)
         );
-        Assert.Equal(InterfaceBindingNames.Percents, screens.Bindings.Percents.Keys.Order(StringComparer.Ordinal));
-        Assert.Equal(InterfaceBindingNames.VisibleFlags, screens.Bindings.Flags.Keys.Order(StringComparer.Ordinal));
-        Assert.Equal(InterfaceBindingNames.Actions, screens.Bindings.Actions.Keys.Order(StringComparer.Ordinal));
-        Assert.Equal(InterfaceBindingNames.Lists, screens.Bindings.Lists.Keys.Order(StringComparer.Ordinal));
-        Assert.Contains("player.gold", InterfaceBindingNames.ToJson(), StringComparison.Ordinal);
+        Assert.Equal(vocabulary.WindowNames("percents"), screens.Bindings.Percents.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(vocabulary.WindowNames("visible"), screens.Bindings.Flags.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(vocabulary.WindowNames("actions"), screens.Bindings.Actions.Keys.Order(StringComparer.Ordinal));
+        Assert.Equal(vocabulary.WindowNames("lists"), screens.Bindings.Lists.Keys.Order(StringComparer.Ordinal));
+        Assert.Contains("player.gold", vocabulary.WindowBindingsJson(), StringComparison.Ordinal);
     }
 
     [Fact]

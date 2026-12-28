@@ -20,8 +20,8 @@ namespace CryBits.Client.Input;
 /// </remarks>
 public sealed class InputState
 {
-    private ulong _down;
-    private ulong _previous;
+    private readonly HashSet<InputAction> _down = [];
+    private readonly HashSet<InputAction> _previous = [];
     private bool _hasSample;
 
     /// <summary>Creates state over an action map.</summary>
@@ -60,10 +60,17 @@ public sealed class InputState
     /// </remarks>
     public void Sample(in InputSample sample)
     {
-        var next = Resolve(Map, sample);
+        _previous.Clear();
+        if (_hasSample)
+        {
+            foreach (var action in _down)
+            {
+                _previous.Add(action);
+            }
+        }
 
-        _previous = _hasSample ? _down : 0UL;
-        _down = next;
+        _down.Clear();
+        Resolve(Map, sample, _down);
         Current = sample;
         _hasSample = true;
         SampleCount++;
@@ -71,15 +78,15 @@ public sealed class InputState
 
     /// <summary>Returns whether an action is held in the current sample.</summary>
     /// <param name="action">The action to query.</param>
-    public bool IsDown(InputAction action) => IsSet(_down, action);
+    public bool IsDown(InputAction action) => _down.Contains(action);
 
     /// <summary>Returns whether an action became held since the previous sample.</summary>
     /// <param name="action">The action to query.</param>
-    public bool WasPressed(InputAction action) => IsSet(_down & ~_previous, action);
+    public bool WasPressed(InputAction action) => _down.Contains(action) && !_previous.Contains(action);
 
     /// <summary>Returns whether an action stopped being held since the previous sample.</summary>
     /// <param name="action">The action to query.</param>
-    public bool WasReleased(InputAction action) => IsSet(_previous & ~_down, action);
+    public bool WasReleased(InputAction action) => _previous.Contains(action) && !_down.Contains(action);
 
     /// <summary>Swaps the action map without ending the current hold.</summary>
     /// <param name="map">The new map; must not be <see langword="null"/>.</param>
@@ -94,29 +101,23 @@ public sealed class InputState
         ArgumentNullException.ThrowIfNull(map);
 
         Map = map;
-        var resolved = Resolve(map, Current);
-        _down = resolved;
-        _previous = resolved;
+        _down.Clear();
+        Resolve(map, Current, _down);
+        _previous.Clear();
+        foreach (var action in _down)
+        {
+            _previous.Add(action);
+        }
     }
 
-    private static ulong Resolve(InputActionMap map, in InputSample sample)
+    private static void Resolve(InputActionMap map, in InputSample sample, HashSet<InputAction> into)
     {
-        ulong bits = 0;
-
-        foreach (var action in InputActions.All)
+        foreach (var action in map.BoundActions)
         {
             if (map.IsActive(action, sample))
             {
-                bits |= 1UL << (int)action;
+                into.Add(action);
             }
         }
-
-        return bits;
-    }
-
-    private static bool IsSet(ulong bits, InputAction action)
-    {
-        var index = (int)action;
-        return index is > 0 and < 64 && (bits & (1UL << index)) != 0;
     }
 }

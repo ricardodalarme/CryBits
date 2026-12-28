@@ -45,21 +45,22 @@ public sealed class ClientOptionsStore
     }
 
     /// <summary>Loads the options, or returns <see cref="ClientOptions.Default"/> when no file exists.</summary>
+    /// <param name="defaults">The full default map of the game, or <see langword="null"/> for the engine's alone.</param>
     /// <returns>The normalized options.</returns>
-    public ClientOptions Load()
+    public ClientOptions Load(InputActionMap? defaults = null)
     {
         if (!File.Exists(Path))
         {
-            return ClientOptions.Default;
+            return defaults is null ? ClientOptions.Default : ClientOptions.Default with { Bindings = defaults };
         }
 
         try
         {
-            return Parse(File.ReadAllText(Path));
+            return Parse(File.ReadAllText(Path), defaults);
         }
         catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
         {
-            return ClientOptions.Default;
+            return defaults is null ? ClientOptions.Default : ClientOptions.Default with { Bindings = defaults };
         }
     }
 
@@ -119,9 +120,10 @@ public sealed class ClientOptionsStore
 
     /// <summary>Parses options-file text, falling back per field when a line is malformed.</summary>
     /// <param name="text">The text to parse.</param>
+    /// <param name="defaults">The full default map of the game, or <see langword="null"/> for the engine's alone.</param>
     /// <returns>The normalized options.</returns>
     /// <exception cref="ArgumentNullException"><paramref name="text"/> is <see langword="null"/>.</exception>
-    public static ClientOptions Parse(string text)
+    public static ClientOptions Parse(string text, InputActionMap? defaults = null)
     {
         ArgumentNullException.ThrowIfNull(text);
         var master = ClientOptions.DefaultMasterVolume;
@@ -256,10 +258,14 @@ public sealed class ClientOptionsStore
             }
         }
 
-        var bindings = InputActionMap.Default;
-        if (bindingLines.Count > 0 && InputActionMap.TryParse(string.Join('\n', bindingLines), out var parsed, out _))
+        var defaultsMap = defaults ?? InputActionMap.Default;
+        var bindings = defaultsMap;
+        if (
+            bindingLines.Count > 0
+            && InputActionMap.TryParse(string.Join('\n', bindingLines), defaults?.BoundActions, out var parsed, out _)
+        )
         {
-            bindings = parsed.WithNewDefaults();
+            bindings = parsed.WithNewDefaults(defaultsMap);
         }
 
         return new ClientOptions

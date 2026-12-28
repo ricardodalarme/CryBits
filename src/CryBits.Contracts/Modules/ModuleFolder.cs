@@ -151,10 +151,13 @@ public static class ModuleFolder
     /// <param name="builtIn">The shared part of the built-in gameplay, which game modules build on.</param>
     /// <returns>The registered content; the built-in vocabulary and no types when there are no modules.</returns>
     /// <exception cref="ModuleException">A module file or registration is wrong.</exception>
+<<<<<<< HEAD
     public static ContentModules LoadContentFrom(string modulesFolder, IGameModule builtIn)
     {
         var shared = LoadSharedFrom(modulesFolder, builtIn);
-        return shared is null ? ContentModules.BuiltIn : new ContentModules(shared.Effects, shared.Definitions.Types);
+        return shared is null
+            ? new ContentModules(new GameBuilder().Add(builtIn).Build().Effects, [])
+            : new ContentModules(shared.Effects, shared.Definitions.Types);
     }
 
     /// <summary>

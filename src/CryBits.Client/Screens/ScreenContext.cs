@@ -1,3 +1,4 @@
+using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Session;
 using CryBits.Client.Settings;
@@ -23,6 +24,8 @@ public sealed class ScreenContext
         ClientUiLocalPlayer player,
         Func<ContentSnapshot> content,
         ClientOptionsStore? options,
+        InputActionMap defaultBindings,
+        IReadOnlyList<InputAction> actions,
         InterfaceBindings bindings,
         Action<ScreenPart> added
     )
@@ -34,7 +37,9 @@ public sealed class ScreenContext
         _added = added;
         Bindings = bindings;
         Texts = new ScreenTexts(content);
-        Options = new ClientPreferences(options, Texts, player);
+        DefaultBindings = defaultBindings;
+        Actions = actions;
+        Options = new ClientPreferences(options, Texts, player, defaultBindings);
         Names = new EntityNames(world, content, Texts);
         Requests = new ScreenRequests(State<IScreenMessages>, Changed);
     }
@@ -116,6 +121,12 @@ public sealed class ScreenContext
 
     /// <summary>The player's own options.</summary>
     public ClientPreferences Options { get; }
+
+    /// <summary>The bindings a new player starts with, including the game's named actions.</summary>
+    public InputActionMap DefaultBindings { get; }
+
+    /// <summary>The actions the settings screen can rebind, engine and game together.</summary>
+    public IReadOnlyList<InputAction> Actions { get; }
 
     /// <summary>The game's texts.</summary>
     public ScreenTexts Texts { get; }

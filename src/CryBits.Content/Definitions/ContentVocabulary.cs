@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using System.Diagnostics.CodeAnalysis;
 using System.Text;
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using CryBits.Core.Collections;
 
@@ -14,12 +15,12 @@ public sealed partial class ContentVocabulary
 {
     private readonly ImmutableDictionary<(Type Kind, string Name), Type> _byName;
     private readonly ImmutableDictionary<Type, string> _byType;
-    private readonly ImmutableHashSet<(string Variable, string Name)> _windowNames;
+    private readonly ImmutableDictionary<string, ImmutableHashSet<string>> _windowNames;
 
     private ContentVocabulary(
         ImmutableDictionary<(Type Kind, string Name), Type> byName,
         ImmutableDictionary<Type, string> byType,
-        ImmutableHashSet<(string Variable, string Name)> windowNames
+        ImmutableDictionary<string, ImmutableHashSet<string>> windowNames
     )
     {
         _windowNames = windowNames;
@@ -64,22 +65,84 @@ public sealed partial class ContentVocabulary
             .OrderBy(entry => entry.Name, StringComparer.Ordinal);
 
     /// <summary>Adds a name a game's screen files may use, which its client part binds.</summary>
-    /// <param name="variable">The screen variable: <c>ValueName</c> or <c>ActionName</c>.</param>
+    /// <param name="kind">The binding kind, or the Gum variable it fills.</param>
     /// <param name="name">The name.</param>
-    public ContentVocabulary WithWindowName(string variable, string name) =>
-        new(_byName, _byType, _windowNames.Add((variable, name)));
+    public ContentVocabulary WithWindowName(string kind, string name)
+    {
+        kind = WindowKind(kind);
+        var group = _windowNames.GetValueOrDefault(kind) ?? [];
+        return new(_byName, _byType, _windowNames.SetItem(kind, group.Add(name)));
+    }
 
     /// <summary>Whether a game added a name for its screen files.</summary>
     /// <param name="variable">The screen variable.</param>
     /// <param name="name">The name.</param>
-    public bool KnowsWindowName(string variable, string name) => _windowNames.Contains((variable, name));
+    public bool KnowsWindowName(string variable, string name) =>
+        variable switch
+        {
+            "ValueName" => KnowsWindowKind("values", name) || KnowsWindowKind("percents", name),
+            "VisibleName" => KnowsWindowKind("visible", name),
+            "ActionName" => KnowsWindowKind("actions", name),
+            "ListName" => KnowsWindowKind("lists", name),
+            _ => false,
+        };
+
+    private bool KnowsWindowKind(string kind, string name) =>
+        _windowNames.TryGetValue(kind, out var names) && names.Contains(name);
+
+    /// <summary>The names a game added for one kind of binding, in ordinal order.</summary>
+    /// <param name="kind">The binding kind: <c>values</c>, <c>percents</c>, <c>visible</c>, <c>actions</c> or <c>lists</c>.</param>
+    public ImmutableArray<string> WindowNames(string kind) =>
+        _windowNames.TryGetValue(kind, out var names) ? [.. names.Order(StringComparer.Ordinal)] : [];
+
+    /// <summary>The exported interface-bindings document the tools and content check read.</summary>
+    public string WindowBindingsJson()
+    {
+        var values = WindowNames("values")
+            .Concat(WindowNames("percents"))
+            .Distinct(StringComparer.Ordinal)
+            .Order(StringComparer.Ordinal);
+        using var stream = new MemoryStream();
+        using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
+        {
+            writer.WriteStartObject();
+            WriteNames(writer, "values", values);
+            WriteNames(writer, "percents", WindowNames("percents"));
+            WriteNames(writer, "visible", WindowNames("visible"));
+            WriteNames(writer, "actions", WindowNames("actions"));
+            WriteNames(writer, "lists", WindowNames("lists"));
+            writer.WriteEndObject();
+        }
+
+        return Encoding.UTF8.GetString(stream.ToArray()) + "\n";
+    }
+
+    private static void WriteNames(Utf8JsonWriter writer, string name, IEnumerable<string> items)
+    {
+        writer.WriteStartArray(name);
+        foreach (var item in items)
+        {
+            writer.WriteStringValue(item);
+        }
+
+        writer.WriteEndArray();
+    }
+
+    private static string WindowKind(string variable) =>
+        variable switch
+        {
+            "ValueName" => "values",
+            "VisibleName" => "visible",
+            "ActionName" => "actions",
+            "ListName" => "lists",
+            _ => variable,
+        };
 
     /// <summary>One line for every kind a game added, the same in equal builds.</summary>
     public IEnumerable<string> Added() =>
         _byName
             .Where(entry => !BuiltIn._byName.ContainsKey(entry.Key))
             .Select(entry => (Kind: Word(entry.Key.Kind).Replace(' ', '-'), entry.Key.Name))
-            .Concat(_windowNames.Select(entry => (Kind: "window", Name: $"{entry.Variable}:{entry.Name}")))
             .OrderBy(entry => entry.Kind, StringComparer.Ordinal)
             .ThenBy(entry => entry.Name, StringComparer.Ordinal)
             .Select((entry, number) => $"{entry.Kind} {number} {entry.Name}");
@@ -155,8 +218,9 @@ public sealed partial class ContentVocabulary
         : kind == typeof(EventCommand) ? "event command"
         : "cutscene step";
 
-    private static ContentVocabulary CreateBuiltIn() =>
-        CreateEmpty()
+    private static ContentVocabulary CreateBuiltIn()
+    {
+        var vocabulary = CreateEmpty()
             .Register<DamageEffect>(EffectTypes.Damage)
             .Register<HealEffect>(EffectTypes.Heal)
             .Register<ChangeVitalEffect>(EffectTypes.ChangeVital)
@@ -238,6 +302,33 @@ public sealed partial class ContentVocabulary
             .Register<MusicStep>("music")
             .Register<SoundStep>("sound")
             .Register<DialogueStep>("dialogue");
+        foreach (var name in BuiltInWindowNames.Values)
+        {
+            vocabulary = vocabulary.WithWindowName("values", name);
+        }
+
+        foreach (var name in BuiltInWindowNames.Percents)
+        {
+            vocabulary = vocabulary.WithWindowName("percents", name);
+        }
+
+        foreach (var name in BuiltInWindowNames.VisibleFlags)
+        {
+            vocabulary = vocabulary.WithWindowName("visible", name);
+        }
+
+        foreach (var name in BuiltInWindowNames.Actions)
+        {
+            vocabulary = vocabulary.WithWindowName("actions", name);
+        }
+
+        foreach (var name in BuiltInWindowNames.Lists)
+        {
+            vocabulary = vocabulary.WithWindowName("lists", name);
+        }
+
+        return vocabulary;
+    }
 
     [GeneratedRegex(@"^[a-z0-9_]+(\.[a-z0-9_]+)*$")]
     private static partial Regex NamePattern();

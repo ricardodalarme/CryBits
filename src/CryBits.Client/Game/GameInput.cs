@@ -175,7 +175,7 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
             _screens.Context.Requests.Send(() => _graph.Session.Commands.PickUpAsync(loot.Key));
         }
 
-        var interactConsumed = RunModuleBindings();
+        var interactConsumed = RunModuleActions();
         if (_keys.WasPressed(InputAction.Interact) && !interactConsumed)
         {
             Talk();
@@ -288,7 +288,7 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
         }
     }
 
-    private bool RunModuleBindings()
+    private bool RunModuleActions()
     {
         var bindings = _graph.Modules.Client.Bindings;
         if (bindings.Length == 0)
@@ -302,49 +302,19 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
             target?.Kind,
             target?.Npc
         );
+        var interactPressed = _keys.WasPressed(InputAction.Interact);
         var consumedInteract = false;
 
         foreach (var binding in bindings)
         {
-            if (TryKey(binding.Key, out var key) && _keys.Pressed(key) && binding.TryRun(in context, _commands))
+            var action = new InputAction(binding.Name);
+            if (_keys.WasPressed(action) && binding.TryRun(in context, _commands))
             {
-                consumedInteract |= key == Keys.E;
+                consumedInteract |= interactPressed;
             }
         }
 
         return consumedInteract;
-    }
-
-    private static bool TryKey(InputControl control, out Keys key)
-    {
-        if (control is >= InputControl.A and <= InputControl.Z)
-        {
-            key = (Keys)('A' + ((int)control - (int)InputControl.A));
-            return true;
-        }
-
-        if (control is >= InputControl.Digit0 and <= InputControl.Digit9)
-        {
-            key = (Keys)('0' + ((int)control - (int)InputControl.Digit0));
-            return true;
-        }
-
-        key = control switch
-        {
-            InputControl.Space => Keys.Space,
-            InputControl.Enter => Keys.Enter,
-            InputControl.Escape => Keys.Escape,
-            InputControl.Tab => Keys.Tab,
-            InputControl.Shift => Keys.LeftShift,
-            InputControl.Control => Keys.LeftControl,
-            InputControl.Alt => Keys.LeftAlt,
-            InputControl.ArrowUp => Keys.Up,
-            InputControl.ArrowDown => Keys.Down,
-            InputControl.ArrowLeft => Keys.Left,
-            InputControl.ArrowRight => Keys.Right,
-            _ => Keys.None,
-        };
-        return key != Keys.None;
     }
 
     private long DistanceSquared(ReplicaEntity entity)

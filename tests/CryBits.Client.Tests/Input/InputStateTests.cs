@@ -168,8 +168,8 @@ public sealed class InputStateTests
         var state = new InputState(InputActionMap.Empty);
         state.Sample(new InputSample([InputControl.W]));
 
-        Assert.False(state.IsDown((InputAction)200));
-        Assert.False(state.WasPressed((InputAction)200));
-        Assert.False(state.WasReleased((InputAction)200));
+        Assert.False(state.IsDown(new InputAction("Unknown")));
+        Assert.False(state.WasPressed(new InputAction("Unknown")));
+        Assert.False(state.WasReleased(new InputAction("Unknown")));
     }
 }

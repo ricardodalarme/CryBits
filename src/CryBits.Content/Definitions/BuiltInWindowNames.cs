@@ -1,21 +1,10 @@
-using System.Collections.Immutable;
-using System.Text;
-using System.Text.Json;
+namespace CryBits.Content.Definitions;
 
-namespace CryBits.Content.Interface;
-
-/// <summary>
-/// The built-in names a Gum widget may bind to.
-/// </summary>
-/// <remarks>
-/// This is the shared exported vocabulary the content check uses and tools read. The client registers
-/// implementations of these names; a test keeps the two lists equal. Modules may add names at run time,
-/// and the client's own registry remains the authority for what is actually bound.
-/// </remarks>
-public static class InterfaceBindingNames
+/// <summary>The built-in interface names the shared modules declare for the engine's screens.</summary>
+public static class BuiltInWindowNames
 {
-    /// <summary>The built-in ValueName text names.</summary>
-    public static readonly ImmutableArray<string> Values =
+    /// <summary>The built-in Values names.</summary>
+    public static readonly string[] Values =
     [
         "bank.account",
         "bank.amount",
@@ -29,11 +18,9 @@ public static class InterfaceBindingNames
         "bank.tab",
         "bank.withdraw",
         "boss.health",
-        "boss.health_percent",
         "boss.name",
         "boss.phase",
         "casting.label",
-        "casting.percent",
         "character.summary",
         "chat.log",
         "client.class_info",
@@ -117,13 +104,10 @@ public static class InterfaceBindingNames
         "player.combat_seconds",
         "player.endurance",
         "player.experience",
-        "player.experience_percent",
         "player.gold",
         "player.health",
-        "player.health_percent",
         "player.intelligence",
         "player.mana",
-        "player.mana_percent",
         "player.stat_points",
         "player.strength",
         "player.title",
@@ -196,7 +180,6 @@ public static class InterfaceBindingNames
         "spells.hint",
         "spells.title",
         "target.health",
-        "target.health_percent",
         "target.level",
         "target.name",
         "trade.bag_title",
@@ -207,8 +190,8 @@ public static class InterfaceBindingNames
         "trade.your_title",
     ];
 
-    /// <summary>The built-in ValueName progress-bar names, from 0 to 100.</summary>
-    public static readonly ImmutableArray<string> Percents =
+    /// <summary>The built-in Percents names.</summary>
+    public static readonly string[] Percents =
     [
         "boss.health_percent",
         "casting.percent",
@@ -218,8 +201,8 @@ public static class InterfaceBindingNames
         "target.health_percent",
     ];
 
-    /// <summary>The built-in VisibleName flag names.</summary>
-    public static readonly ImmutableArray<string> VisibleFlags =
+    /// <summary>The built-in VisibleFlags names.</summary>
+    public static readonly string[] VisibleFlags =
     [
         "bank.buy.visible",
         "bank.mine.open",
@@ -271,8 +254,8 @@ public static class InterfaceBindingNames
         "window.trade",
     ];
 
-    /// <summary>The built-in ActionName names.</summary>
-    public static readonly ImmutableArray<string> Actions =
+    /// <summary>The built-in Actions names.</summary>
+    public static readonly string[] Actions =
     [
         "client.change_password",
         "client.create_character",
@@ -376,8 +359,8 @@ public static class InterfaceBindingNames
         "rpg.trade_invite",
     ];
 
-    /// <summary>The built-in ListName names.</summary>
-    public static readonly ImmutableArray<string> Lists =
+    /// <summary>The built-in Lists names.</summary>
+    public static readonly string[] Lists =
     [
         "bank.items",
         "bank.tab_icon",
@@ -409,80 +392,4 @@ public static class InterfaceBindingNames
         "trade.their_offers",
         "trade.your_offers",
     ];
-
-    /// <summary>Whether a binding variable kind recognizes a name.</summary>
-    /// <param name="variable">The Gum variable name, such as <c>ValueName</c> or <c>ActionName</c>.</param>
-    /// <param name="name">The name used by the screen.</param>
-    /// <returns><see langword="true"/> when the built-in vocabulary knows it for that variable.</returns>
-    public static bool Knows(string variable, string name) =>
-        variable switch
-        {
-            "ValueName" => Values.Contains(name, StringComparer.Ordinal)
-                || Percents.Contains(name, StringComparer.Ordinal)
-                || IsDynamicName(name, "value")
-                || IsDynamicName(name, "percent"),
-            "ActionName" => Actions.Contains(name, StringComparer.Ordinal) || IsDynamicAction(name),
-            "VisibleName" => VisibleFlags.Contains(name, StringComparer.Ordinal) || IsDynamicName(name, "visible"),
-            "ListName" => Lists.Contains(name, StringComparer.Ordinal),
-            _ => false,
-        };
-
-    /// <summary>Returns whether a name is a content-defined vital binding such as <c>vital.stamina.percent</c>.</summary>
-    /// <param name="name">The name used by the screen.</param>
-    /// <param name="suffix">The binding suffix, such as <c>value</c>, <c>percent</c> or <c>visible</c>.</param>
-    /// <returns><see langword="true"/> when the name has the shape <c>vital.&lt;key&gt;.&lt;suffix&gt;</c>.</returns>
-    internal static bool IsDynamicName(string name, string suffix)
-    {
-        const string Prefix = "vital.";
-        if (
-            !name.StartsWith(Prefix, StringComparison.Ordinal) || !name.EndsWith("." + suffix, StringComparison.Ordinal)
-        )
-        {
-            return false;
-        }
-
-        var key = name[Prefix.Length..^(suffix.Length + 1)];
-        return key.Length is > 0 and <= 32
-            && key.All(static c => char.IsAsciiLetterLower(c) || char.IsAsciiDigit(c) || c == '_');
-    }
-
-    /// <summary>Returns whether a name is a content-defined filter action such as <c>rpg.filter_next</c>.</summary>
-    /// <param name="name">The name used by the screen.</param>
-    /// <returns><see langword="true"/> when the name is a dynamic action this client knows.</returns>
-    internal static bool IsDynamicAction(string name) =>
-        name
-            is "rpg.inventory_filter_next"
-                or "rpg.inventory_filter_prev"
-                or "rpg.shop_filter_next"
-                or "rpg.shop_filter_prev";
-
-    /// <summary>Writes the exported vocabulary as deterministic JSON for documentation and tools.</summary>
-    /// <returns>The JSON text.</returns>
-    public static string ToJson()
-    {
-        using var stream = new MemoryStream();
-        using (var writer = new Utf8JsonWriter(stream, new JsonWriterOptions { Indented = true }))
-        {
-            writer.WriteStartObject();
-            Write(writer, "values", Values);
-            Write(writer, "percents", Percents);
-            Write(writer, "visible", VisibleFlags);
-            Write(writer, "actions", Actions);
-            Write(writer, "lists", Lists);
-            writer.WriteEndObject();
-        }
-
-        return Encoding.UTF8.GetString(stream.ToArray()) + "\n";
-    }
-
-    private static void Write(Utf8JsonWriter writer, string name, ImmutableArray<string> items)
-    {
-        writer.WriteStartArray(name);
-        foreach (var item in items)
-        {
-            writer.WriteStringValue(item);
-        }
-
-        writer.WriteEndArray();
-    }
 }
