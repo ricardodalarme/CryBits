@@ -1,5 +1,7 @@
 using System.Text.Json;
+using CryBits.Client.Combat;
 using CryBits.Client.Events;
+using CryBits.Client.Party;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
 using CryBits.Client.Screens.Menus;
@@ -123,7 +125,7 @@ public sealed class TargetHudTests
         screens.Update();
 
         Assert.True(screens.Bindings.Flags["target.visible"]());
-        Assert.Equal(FirstNpc, screens.Game.Target.Key);
+        Assert.Equal(FirstNpc, screens.State<PlayerTarget>().Key);
         Assert.Equal("Forest spider", screens.Bindings.Values["target.name"]());
         Assert.Equal("Health 40/40", screens.Bindings.Values["target.health"]());
         Assert.Equal(100d, screens.Bindings.Percents["target.health_percent"]());
@@ -163,7 +165,7 @@ public sealed class TargetHudTests
         screens.Update();
 
         Assert.False(screens.Bindings.Flags["target.visible"]());
-        Assert.Equal(EntityKey.Empty, screens.Game.Target.Key);
+        Assert.Equal(EntityKey.Empty, screens.State<PlayerTarget>().Key);
         Assert.Equal(string.Empty, screens.Bindings.Values["target.name"]());
         Assert.Equal(string.Empty, screens.Bindings.Values["target.health"]());
         Assert.Equal(0d, screens.Bindings.Percents["target.health_percent"]());
@@ -199,12 +201,12 @@ public sealed class TargetHudTests
         );
         screens.Update();
 
-        Assert.True(screens.Game.Target.Cycle());
-        Assert.Equal(FirstNpc, screens.Game.Target.Key);
-        Assert.True(screens.Game.Target.Cycle());
-        Assert.Equal(SecondNpc, screens.Game.Target.Key);
-        Assert.True(screens.Game.Target.Select(FirstNpc));
-        Assert.Equal(FirstNpc, screens.Game.Target.Key);
+        Assert.True(screens.State<PlayerTarget>().Cycle());
+        Assert.Equal(FirstNpc, screens.State<PlayerTarget>().Key);
+        Assert.True(screens.State<PlayerTarget>().Cycle());
+        Assert.Equal(SecondNpc, screens.State<PlayerTarget>().Key);
+        Assert.True(screens.State<PlayerTarget>().Select(FirstNpc));
+        Assert.Equal(FirstNpc, screens.State<PlayerTarget>().Key);
 
         // The target moves beyond the HUD's range: the next frame hides and forgets it.
         Assert.True(
@@ -234,7 +236,7 @@ public sealed class TargetHudTests
         screens.Update();
 
         Assert.False(screens.Bindings.Flags["target.visible"]());
-        Assert.Equal(EntityKey.Empty, screens.Game.Target.Key);
+        Assert.Equal(EntityKey.Empty, screens.State<PlayerTarget>().Key);
         Assert.Equal(string.Empty, screens.Bindings.Values["target.name"]());
     }
 
@@ -269,12 +271,12 @@ public sealed class TargetHudTests
         screens.Update();
 
         // Tab-select FirstNpc, then SecondNpc (2 tiles away, still within 2-tile attack reach).
-        Assert.True(screens.Game.Target.Cycle());
-        Assert.Equal(FirstNpc, screens.Game.Target.Key);
-        Assert.True(screens.Game.Target.Cycle());
-        Assert.Equal(SecondNpc, screens.Game.Target.Key);
+        Assert.True(screens.State<PlayerTarget>().Cycle());
+        Assert.Equal(FirstNpc, screens.State<PlayerTarget>().Key);
+        Assert.True(screens.State<PlayerTarget>().Cycle());
+        Assert.Equal(SecondNpc, screens.State<PlayerTarget>().Key);
 
-        var chosen = screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile, WeaponShape.Arc);
+        var chosen = screens.State<PlayerTarget>().ResolveAttack(2 * WorldUnits.PerTile, WeaponShape.Arc);
         Assert.NotNull(chosen);
         Assert.Equal(SecondNpc, chosen.Key);
 
@@ -305,8 +307,8 @@ public sealed class TargetHudTests
         );
         screens.Update();
 
-        Assert.Equal(SecondNpc, screens.Game.Target.Key);
-        var fallback = screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile, WeaponShape.Arc);
+        Assert.Equal(SecondNpc, screens.State<PlayerTarget>().Key);
+        var fallback = screens.State<PlayerTarget>().ResolveAttack(2 * WorldUnits.PerTile, WeaponShape.Arc);
         Assert.NotNull(fallback);
         Assert.Equal(FirstNpc, fallback.Key);
     }
@@ -342,10 +344,13 @@ public sealed class TargetHudTests
         );
         screens.Update();
 
-        Assert.Equal(FirstNpc, screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile, shape: WeaponShape.Arc)?.Key);
+        Assert.Equal(
+            FirstNpc,
+            screens.State<PlayerTarget>().ResolveAttack(2 * WorldUnits.PerTile, shape: WeaponShape.Arc)?.Key
+        );
         Assert.Equal(
             SecondNpc,
-            screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile, shape: WeaponShape.Line)?.Key
+            screens.State<PlayerTarget>().ResolveAttack(2 * WorldUnits.PerTile, shape: WeaponShape.Line)?.Key
         );
     }
 
@@ -373,7 +378,7 @@ public sealed class TargetHudTests
                 ).Applied
             );
             screens.Update();
-            return screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile, WeaponShape.Arc);
+            return screens.State<PlayerTarget>().ResolveAttack(2 * WorldUnits.PerTile, WeaponShape.Arc);
         }
 
         Assert.NotNull(Choose(ClientContentFixture.StorySnapshot()));
@@ -410,15 +415,15 @@ public sealed class TargetHudTests
         );
         screens.Update();
 
-        Assert.True(screens.Game.Target.Select(SecondNpc));
+        Assert.True(screens.State<PlayerTarget>().Select(SecondNpc));
         runtime.Publish(ClientEvent.Damage(101, FirstNpc, Local, 5, critical: false));
         screens.Update();
-        Assert.Equal(SecondNpc, screens.Game.Target.Key);
+        Assert.Equal(SecondNpc, screens.State<PlayerTarget>().Key);
 
-        screens.Game.Target.Clear();
+        screens.State<PlayerTarget>().Clear();
         runtime.Publish(ClientEvent.Damage(102, FirstNpc, Local, 5, critical: false));
         screens.Update();
-        Assert.Equal(FirstNpc, screens.Game.Target.Key);
+        Assert.Equal(FirstNpc, screens.State<PlayerTarget>().Key);
     }
 
     [Fact]
@@ -451,7 +456,7 @@ public sealed class TargetHudTests
                 )
             ).Applied
         );
-        var target = screens.Game.Target;
+        var target = screens.State<PlayerTarget>();
         runtime.Publish(
             ClientEvent.PartyRoster(
                 100,
@@ -500,7 +505,7 @@ public sealed class TargetHudTests
         var runtime = new ClientRuntime(sync);
         var session = HostTestKit.Session(HostTestKit.OnlineOptions());
         var screens = new ScreenList(session, runtime, world, player, () => content);
-        var party = screens.Game.Roster;
+        var party = screens.State<PartyRoster>();
         runtime.Publish(
             ClientEvent.PartyRoster(
                 100,
@@ -516,7 +521,7 @@ public sealed class TargetHudTests
 
         screens.Get<MenusWindow>().LogIn("hero", "password");
         screens.Update();
-        Assert.Empty(screens.Game.Roster.Others);
+        Assert.Empty(screens.State<PartyRoster>().Others);
     }
 
     [Fact]
@@ -542,7 +547,7 @@ public sealed class TargetHudTests
             ).Applied
         );
         screens.Update();
-        var target = screens.Game.Target;
+        var target = screens.State<PlayerTarget>();
 
         Assert.True(target.CycleAlly());
         Assert.Equal(Stranger, target.Key);
@@ -577,7 +582,7 @@ public sealed class TargetHudTests
         );
         screens.Update();
 
-        Assert.Null(screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile, WeaponShape.Arc));
+        Assert.Null(screens.State<PlayerTarget>().ResolveAttack(2 * WorldUnits.PerTile, WeaponShape.Arc));
     }
 
     private static EntitySpawnSnapshot PlayerSpawn(uint alias, EntityKey key, int tileX, int tileY) =>

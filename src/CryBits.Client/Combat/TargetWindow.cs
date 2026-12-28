@@ -8,7 +8,7 @@ namespace CryBits.Client.Combat;
 /// <summary>The current target the HUD shows: the NPC or player targeted or fought, with its live health.</summary>
 public sealed class TargetWindow(ScreenContext context) : ClientWindow(context)
 {
-    private PlayerTarget Target => Context.Game.Target;
+    private PlayerTarget Target => Context.State<PlayerTarget>();
 
     /// <inheritdoc />
     public override void Bind(InterfaceBindings bindings)

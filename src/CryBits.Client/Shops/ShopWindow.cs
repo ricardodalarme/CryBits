@@ -14,7 +14,7 @@ public sealed class ShopWindow : ClientWindow
     public const string ShopGrid = ItemGridNames.Shop;
 
     private readonly ItemGrids _grids;
-    private ShopSession OpenShop => Context.Game.Shop;
+    private ShopSession OpenShop => Context.State<ShopSession>();
     private readonly CategoryFilter _filter;
 
     /// <summary>Creates the window.</summary>

@@ -90,7 +90,7 @@ public sealed class MinimapWindow(ScreenContext context) : ClientWindow(context)
     }
 
     /// <summary>The marks of the current map.</summary>
-    public MapMarkBook Marks => Context.Game.Marks;
+    public MapMarkBook Marks => Context.State<MapMarkBook>();
 
     /// <summary>Writes a note where the minimap was chosen, or takes the note there away.</summary>
     /// <param name="across">How far across the minimap, from 0 at the left to 1 at the right.</param>

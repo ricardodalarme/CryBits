@@ -10,7 +10,7 @@ public sealed class ChatInput(ScreenContext context) : ScreenPart(context)
 {
     private const int Remembered = 20;
 
-    private ChatMemory Memory => Context.Game.Chat;
+    private ChatMemory Memory => Context.State<ChatMemory>();
 
     /// <summary>Whether something waits to be put in the chat box.</summary>
     public bool Pending => Memory.Pending.Length > 0;

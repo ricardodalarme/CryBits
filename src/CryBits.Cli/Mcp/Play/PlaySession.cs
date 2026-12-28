@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Diagnostics;
 using System.Globalization;
 using System.Text;
+using CryBits.Client.Dialogues;
 using CryBits.Client.Events;
 using CryBits.Client.Inventory;
 using CryBits.Client.Quests;
@@ -368,25 +369,25 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     {
         var text = new StringBuilder();
         var screens = player.Screens;
-        if (screens.Game.Dialogue.IsOpen)
+        if (screens.State<DialogueState>().IsOpen)
         {
             text.AppendLine(
                 CultureInfo.InvariantCulture,
-                $"dialogue: {screens.Game.Dialogue.Speaker}: {screens.Game.Dialogue.Text}"
+                $"dialogue: {screens.State<DialogueState>().Speaker}: {screens.State<DialogueState>().Text}"
             );
-            if (screens.Game.Dialogue.SingleLine)
+            if (screens.State<DialogueState>().SingleLine)
             {
                 text.AppendLine("  (single line; no choices)");
             }
-            else if (screens.Game.Dialogue.Choices.Count == 0)
+            else if (screens.State<DialogueState>().Choices.Count == 0)
             {
                 text.AppendLine("  (no choices)");
             }
             else
             {
-                for (var index = 0; index < screens.Game.Dialogue.Choices.Count; index++)
+                for (var index = 0; index < screens.State<DialogueState>().Choices.Count; index++)
                 {
-                    var choice = screens.Game.Dialogue.Choices[index];
+                    var choice = screens.State<DialogueState>().Choices[index];
                     text.AppendLine(
                         CultureInfo.InvariantCulture,
                         $"  {index + 1}. {choice.Text} (choice {choice.Choice}){(choice.Locked ? " [locked]" : string.Empty)}"
@@ -404,7 +405,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
             text.AppendLine(CultureInfo.InvariantCulture, $"shop: {ShopName(shop)}");
         }
 
-        if (screens.Game.Bank.Current is { } bank)
+        if (screens.State<BankState>().Current is { } bank)
         {
             var held = bank.Items.Select(stack =>
                 string.Create(CultureInfo.InvariantCulture, $"{ItemName(stack.Item)} x{stack.Amount}")
@@ -415,7 +416,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
             );
         }
 
-        if (screens.Game.Crafting.Current is { } station)
+        if (screens.State<CraftingState>().Current is { } station)
         {
             var name = Content.Definitions.CraftingStations.TryGet(station, out var place)
                 ? Text(place.Name)
@@ -430,7 +431,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
             text.AppendLine(CultureInfo.InvariantCulture, $"crafting at {name}: {string.Join("; ", recipes)}");
         }
 
-        var job = screens.Game.Crafting.Job;
+        var job = screens.State<CraftingState>().Job;
         if (job.IsWorking && Content.Definitions.Recipes.TryGet(job.Recipe, out var making))
         {
             text.AppendLine(CultureInfo.InvariantCulture, $"making {Text(making.Name)}: {job.Remaining} left");
@@ -438,7 +439,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
 
         foreach (var profession in Content.Definitions.Professions.All)
         {
-            var (level, into, step) = player.Screens.Game.Crafting.Practice(profession);
+            var (level, into, step) = player.Screens.State<CraftingState>().Practice(profession);
             if (level > 1 || into > 0)
             {
                 text.AppendLine(CultureInfo.InvariantCulture, $"{Text(profession.Name)}: level {level}, {into}/{step}");
@@ -446,7 +447,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         }
 
         if (
-            player.Screens.Game.Gathering.Job is { IsWorking: true } gathering
+            player.Screens.State<GatheringState>().Job is { IsWorking: true } gathering
             && Content.Definitions.GatheringSpots.TryGet(gathering.Spot, out var spot)
         )
         {
@@ -459,7 +460,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     /// <summary>A recipe the player can work on here whose name contains the text.</summary>
     public RecipeDefinition Recipe(Player player, string name)
     {
-        var station = player.Screens.Game.Crafting.Current;
+        var station = player.Screens.State<CraftingState>().Current;
         var recipes = Recipes(player, station).ToList();
         return recipes.FirstOrDefault(recipe => Text(recipe.Name).Equals(name, StringComparison.OrdinalIgnoreCase))
             ?? recipes.FirstOrDefault(recipe => Text(recipe.Name).Contains(name, StringComparison.OrdinalIgnoreCase))
@@ -470,7 +471,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
 
     private IEnumerable<RecipeDefinition> Recipes(Player player, ContentId<CraftingStationDefinition>? station) =>
         Content.Definitions.Recipes.Items.Where(recipe =>
-            (recipe.Station is null || recipe.Station == station) && player.Screens.Game.Crafting.Knows(recipe)
+            (recipe.Station is null || recipe.Station == station) && player.Screens.State<CraftingState>().Knows(recipe)
         );
 
     private string MaterialName(RecipeMaterial material) =>
@@ -484,32 +485,35 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
     {
         var screens = player.Screens;
         if (
-            !screens.Game.Trade.IsOpen
-            && screens.Game.Trade.Partner.IsEmpty
-            && screens.Game.Trade.Offers.Count == 0
-            && screens.Game.Trade.PartnerOffers.Count == 0
+            !screens.State<TradeState>().IsOpen
+            && screens.State<TradeState>().Partner.IsEmpty
+            && screens.State<TradeState>().Offers.Count == 0
+            && screens.State<TradeState>().PartnerOffers.Count == 0
         )
         {
             return "trade: (none)";
         }
 
         var partner =
-            screens.Game.Trade.Partner.IsEmpty ? "(none)"
-            : player.World.TryGet(screens.Game.Trade.Partner, out var other) ? Label(other)
-            : screens.Game.Trade.Partner.ToString();
+            screens.State<TradeState>().Partner.IsEmpty ? "(none)"
+            : player.World.TryGet(screens.State<TradeState>().Partner, out var other) ? Label(other)
+            : screens.State<TradeState>().Partner.ToString();
         var text = new StringBuilder();
         text.AppendLine(
             CultureInfo.InvariantCulture,
-            $"trade: {(screens.Game.Trade.IsOpen ? "open" : "closed")} with {partner}"
+            $"trade: {(screens.State<TradeState>().IsOpen ? "open" : "closed")} with {partner}"
         );
-        text.AppendLine(CultureInfo.InvariantCulture, $"  your offers: {TradeOffers(screens.Game.Trade.Offers)}");
         text.AppendLine(
             CultureInfo.InvariantCulture,
-            $"  their offers: {TradeOffers(screens.Game.Trade.PartnerOffers)}"
+            $"  your offers: {TradeOffers(screens.State<TradeState>().Offers)}"
+        );
+        text.AppendLine(
+            CultureInfo.InvariantCulture,
+            $"  their offers: {TradeOffers(screens.State<TradeState>().PartnerOffers)}"
         );
         text.Append(
             CultureInfo.InvariantCulture,
-            $"  confirmed: you {screens.Game.Trade.OwnConfirmed}, them {screens.Game.Trade.PartnerConfirmed}"
+            $"  confirmed: you {screens.State<TradeState>().OwnConfirmed}, them {screens.State<TradeState>().PartnerConfirmed}"
         );
         return text.ToString();
     }
@@ -568,7 +572,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         }
 
         var node = dialogue.Nodes[player.DialogueNode];
-        foreach (var choice in player.Screens.Game.Dialogue.Choices)
+        foreach (var choice in player.Screens.State<DialogueState>().Choices)
         {
             if (
                 !choice.Locked
@@ -796,7 +800,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
 
     /// <summary>The bank a player has open.</summary>
     public BankContents OpenBank(Player player) =>
-        player.Screens.Game.Bank.Current
+        player.Screens.State<BankState>().Current
         ?? throw new InvalidOperationException($"{player.Name} has no bank open. Talk to a banker first.");
 
     /// <summary>A stack in the open bank whose item name contains the text.</summary>

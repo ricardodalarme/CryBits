@@ -32,7 +32,7 @@ public sealed class BankWindow : ClientWindow
         _grids.Take(BankGrid, BankGrid, MoveByDrop);
     }
 
-    private BankState State => Context.Game.Bank;
+    private BankState State => Context.State<BankState>();
 
     private BankContents? Current => State.Current;
 

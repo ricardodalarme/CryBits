@@ -1,5 +1,6 @@
 using System.Collections.Immutable;
 using CryBits.Client.Events;
+using CryBits.Client.Interface;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -24,7 +25,7 @@ public sealed record BankContents(
 );
 
 /// <summary>The bank the player has open, and how they look at it.</summary>
-public sealed class BankState(ScreenContext context) : ScreenPart(context)
+public sealed class BankState(ScreenContext context) : ScreenPart(context), InventoryWindow.IBank
 {
     // Zero stands for everything.
     private static readonly int[] Steps = [0, 1000, 100, 10, 1];
@@ -41,6 +42,25 @@ public sealed class BankState(ScreenContext context) : ScreenPart(context)
             field = value;
             Context.Changed();
         }
+    }
+
+    /// <inheritdoc />
+    public ContentId<BankDefinition>? Open => Current?.Bank;
+
+    /// <inheritdoc />
+    public bool Deposit(ItemGrids grids, int inventorySlot, int amount)
+    {
+        ArgumentNullException.ThrowIfNull(grids);
+        if (Current is not { } bank)
+        {
+            return false;
+        }
+
+        return grids.Send([ItemGridKind.Inventory, ItemGridKind.Bank], () =>
+            Context.Session.Commands.SendModuleCommandAsync(
+                new MoveBankItem(BankPlace.Bag, inventorySlot, bank.Place, MoveBankItem.AnySlot, Take(amount), Tab)
+            )
+        );
     }
 
     /// <summary>The tab looked at, from zero.</summary>

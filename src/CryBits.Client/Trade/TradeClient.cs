@@ -1,6 +1,7 @@
 using System.Collections.Immutable;
 using CryBits.Client.Events;
 using CryBits.Client.Modules;
+using CryBits.Client.Screens.Shared;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Trade;
@@ -13,6 +14,7 @@ public sealed class TradeClient : IClientModule
     /// <inheritdoc />
     public void Configure(ClientBuilder client) =>
         client
+            .AddState<TradeState>(context => new TradeState(context, context.State<PlayerNames>()))
             // The server puts the receiver first.
             .HandleEvent<TradeUpdatedEvent>(
                 static (trade, events) =>

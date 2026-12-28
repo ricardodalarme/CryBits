@@ -10,6 +10,7 @@ public sealed class CraftingClient : IClientModule
     /// <inheritdoc />
     public void Configure(ClientBuilder client) =>
         client
+            .AddState<CraftingState>(context => new CraftingState(context))
             .HandleEvent<CraftingOpenedEvent>(
                 static (opened, events) =>
                     events.Publish(

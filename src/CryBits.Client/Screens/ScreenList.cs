@@ -21,6 +21,8 @@ namespace CryBits.Client.Screens;
 public sealed class ScreenList
 {
     private readonly List<ScreenPart> _windowParts = [];
+    private readonly IReadOnlyList<ModuleState> _stateFactories;
+    private readonly List<ScreenPart> _stateParts = [];
 
     // The parts of the current game, then the windows: what is fed each frame.
     private ScreenPart[] _parts = [];
@@ -47,12 +49,15 @@ public sealed class ScreenList
     )
     {
         ArgumentNullException.ThrowIfNull(runtime);
+        var model = modules ?? BuiltInWindows.Alone();
         _session = session;
         _events = runtime.Events.Subscribe();
+        _stateFactories = model.States;
         Context = new ScreenContext(session, world, player, content, options, Bindings, Add);
-        Context.GameChanged += StartOver;
+        Context.StatesChanged += StartOver;
         _hud = new HudWatch(Context);
-        foreach (var window in (modules ?? BuiltInWindows.Alone()).Windows)
+        CreateStates();
+        foreach (var window in model.Windows)
         {
             Add(window.Create(Context));
         }
@@ -77,8 +82,10 @@ public sealed class ScreenList
     /// <summary>Where the player is.</summary>
     public ClientScreen Screen => Context.Screen;
 
-    /// <summary>What is known about the world the player is in. Read it again after entering or leaving.</summary>
-    public GameSession Game => Context.Game;
+    /// <summary>The per-world state of one feature. Read it again after entering or leaving.</summary>
+    /// <typeparam name="T">The state's class.</typeparam>
+    public T State<T>()
+        where T : class => Context.State<T>();
 
     /// <summary>One window, or one of the small classes windows share.</summary>
     /// <typeparam name="T">Its class.</typeparam>
@@ -91,11 +98,27 @@ public sealed class ScreenList
         Gather();
     }
 
-    private void Gather() => _parts = [.. Context.Game.Parts, .. _windowParts];
+    private void CreateStates()
+    {
+        _stateParts.Clear();
+        Context.ClearStates();
+        foreach (var factory in _stateFactories)
+        {
+            var state = factory.Create(Context);
+            Context.AddState(factory.StateType, state);
+            if (state is ScreenPart part)
+            {
+                _stateParts.Add(part);
+            }
+        }
+    }
+
+    private void Gather() => _parts = [.. _stateParts, .. _windowParts];
 
     // The windows outlive the game they showed, so another character must not find what they kept.
     private void StartOver()
     {
+        CreateStates();
         Gather();
         foreach (var window in _windowParts.OfType<ClientWindow>())
         {

@@ -63,10 +63,26 @@ public sealed class ModuleWindowTests
         );
     }
 
+    [Fact]
+    public void A_module_window_reads_its_own_state()
+    {
+        var screens = Screens(Model(new DiceModule()));
+        var window = screens.Get<DiceWindow>();
+
+        window.Roll();
+
+        Assert.Equal(1, screens.State<DiceState>().Rolls);
+    }
+
     private sealed class DiceModule : IClientModule
     {
         public void Configure(ClientBuilder client) =>
-            client.AddWindow("mygame.dice", context => new DiceWindow(context));
+            client.AddWindow("mygame.dice", context => new DiceWindow(context)).AddState(static () => new DiceState());
+    }
+
+    private sealed class DiceState
+    {
+        public int Rolls { get; set; }
     }
 
     private sealed class SecondDiceModule : IClientModule
@@ -78,6 +94,8 @@ public sealed class ModuleWindowTests
     private sealed class DiceWindow(ScreenContext context) : ClientWindow(context)
     {
         public override WindowKind Kind => WindowKind.Panel;
+
+        public void Roll() => Context.State<DiceState>().Rolls++;
 
         public override void Bind(InterfaceBindings bindings)
         {

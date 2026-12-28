@@ -10,14 +10,22 @@ using Microsoft.Xna.Framework.Input;
 
 namespace CryBits.Client.Progression;
 
+/// <summary>What the profile asks of the selected target, so it names no other feature.</summary>
+public interface ITargetedPlayer
+{
+    /// <summary>The selected player, or <see cref="EntityKey.Empty"/> when the target is not a player.</summary>
+    EntityKey Key { get; }
+}
+
 /// <summary>
 /// What a player leaves open: their picture, class, title, level, worn items and words about themself. The
 /// local player's own card also changes what others see.
 /// </summary>
-public sealed class ProfileWindow(ScreenContext context) : ClientWindow(context)
+public sealed class ProfileWindow(ScreenContext context, ITargetedPlayer target) : ClientWindow(context)
 {
     private const int FaceSize = 20;
 
+    private readonly ITargetedPlayer _target = target;
     private InspectionNotice? _seen;
     private EntityKey _asked;
     private TextBox? _about;
@@ -43,7 +51,7 @@ public sealed class ProfileWindow(ScreenContext context) : ClientWindow(context)
             return;
         }
 
-        Look(Context.Game.TargetedPlayer is { IsEmpty: false } target ? target : Context.Player.Key);
+        Look(_target.Key is { IsEmpty: false } target ? target : Context.Player.Key);
     }
 
     /// <summary>Asks the server what a player leaves open; the card opens with the answer.</summary>
@@ -87,7 +95,7 @@ public sealed class ProfileWindow(ScreenContext context) : ClientWindow(context)
     {
         bindings.Flags["window.profile"] = () => IsOpen;
         bindings.Flags["profile.own"] = () => IsOpen && Own;
-        bindings.Flags["target.is_player"] = () => !Context.Game.TargetedPlayer.IsEmpty;
+        bindings.Flags["target.is_player"] = () => !_target.Key.IsEmpty;
         bindings.Actions["rpg.toggle_profile"] = Toggle;
         bindings.Actions["rpg.close_profile"] = () => IsOpen = false;
         bindings.Actions["rpg.profile_level"] = () => Change(!_hideLevel, _hideEquipment);

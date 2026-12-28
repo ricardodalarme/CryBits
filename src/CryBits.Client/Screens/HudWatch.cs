@@ -1,4 +1,5 @@
 using System.Collections.Immutable;
+using CryBits.Client.Combat;
 using CryBits.Contracts.Modules;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Hotbar;
@@ -38,7 +39,7 @@ internal sealed class HudWatch(ScreenContext context)
     private HudStamp Capture(bool nearby)
     {
         var self = context.Self;
-        var target = context.Game.Target.Entity;
+        var target = context.State<PlayerTarget>().Entity;
         var nearbyHash = 0;
         if (nearby)
         {

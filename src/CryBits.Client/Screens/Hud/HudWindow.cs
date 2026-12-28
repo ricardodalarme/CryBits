@@ -22,9 +22,9 @@ namespace CryBits.Client.Screens.Hud;
 /// </summary>
 public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
 {
-    private CombatState Combat => Context.Game.Combat;
+    private CombatState Combat => Context.State<CombatState>();
     private bool _inDanger;
-    private GameSession? _typing;
+    private ChatMemory? _typing;
     private int? _minute;
 
     private ChatInput Input => Context.Shared(static context => new ChatInput(context));
@@ -37,9 +37,9 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
     {
         var chat = keys.Ui.TextBox("ChatBox");
         // The box outlives the character: what was left unsent in it is not the next one's.
-        if (_typing != Context.Game)
+        if (_typing != Context.State<ChatMemory>())
         {
-            _typing = Context.Game;
+            _typing = Context.State<ChatMemory>();
             chat.Text = string.Empty;
             chat.IsFocused = false;
         }
@@ -145,7 +145,7 @@ public sealed class HudWindow(ScreenContext context) : ClientWindow(context)
             );
             if (raised.Channel == ChatChannel.Private)
             {
-                var chat = Context.Game.Chat;
+                var chat = Context.State<ChatMemory>();
                 if (mine)
                 {
                     chat.Partner = raised.ToName;

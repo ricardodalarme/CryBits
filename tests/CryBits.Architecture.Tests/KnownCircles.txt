@@ -27,7 +27,6 @@ CryBits.Client: Inventory -> Chat
 CryBits.Client: Inventory -> Modules
 CryBits.Client: Inventory -> Screens
 CryBits.Client: Inventory -> Session
-CryBits.Client: Inventory -> Shops
 CryBits.Client: Login -> Startup
 CryBits.Client: Maps -> Chat
 CryBits.Client: Maps -> Screens

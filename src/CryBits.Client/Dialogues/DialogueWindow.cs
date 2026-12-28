@@ -8,7 +8,7 @@ namespace CryBits.Client.Dialogues;
 /// <summary>The dialogue panel. What it shows is <see cref="DialogueState"/>.</summary>
 public sealed class DialogueWindow(ScreenContext context) : ClientWindow(context)
 {
-    private DialogueState Dialogue => Context.Game.Dialogue;
+    private DialogueState Dialogue => Context.State<DialogueState>();
 
     /// <summary>Whether a conversation or a single NPC line is on screen. Setting it false ends it here.</summary>
     public override bool IsOpen

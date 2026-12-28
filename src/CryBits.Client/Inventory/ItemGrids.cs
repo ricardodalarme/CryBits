@@ -269,7 +269,7 @@ public sealed class ItemGrids(ScreenContext context) : ScreenPart(context)
 
     // What the server may change in answer: a request is over when one of these is new.
     private (object? Inventory, object? Equipment, object? Hotbar, object? Bank) Stamp() =>
-        (Context.Self?.Inventory, Context.Self?.Equipment, Context.Self?.Hotbar, Context.Game.Bank.Current);
+        (Context.Self?.Inventory, Context.Self?.Equipment, Context.Self?.Hotbar, Context.State<BankState>().Current);
 
     private GridState State(ItemGridKind grid)
     {

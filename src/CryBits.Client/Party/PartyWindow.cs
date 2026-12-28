@@ -10,9 +10,9 @@ namespace CryBits.Client.Party;
 /// <summary>The party window: members, nearby players, invites and leaving. What it shows is <see cref="PartyState"/>.</summary>
 public sealed class PartyWindow(ScreenContext context) : ClientWindow(context)
 {
-    private PlayerNames Names => Context.Game.Names;
+    private PlayerNames Names => Context.State<PlayerNames>();
 
-    private PartyState Party => Context.Game.Party;
+    private PartyState Party => Context.State<PartyState>();
 
     /// <inheritdoc />
     public override WindowKind Kind => WindowKind.Modal;

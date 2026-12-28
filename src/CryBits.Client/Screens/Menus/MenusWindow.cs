@@ -11,7 +11,7 @@ namespace CryBits.Client.Screens.Menus;
 /// <summary>The sign-in, sign-up, recovery, account and character screens.</summary>
 public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
 {
-    private CombatState Combat => Context.Game.Combat;
+    private CombatState Combat => Context.State<CombatState>();
 
     private readonly ClassPicker _picker = context.Shared(static c => new ClassPicker(c));
     private Func<Task>? _pending;

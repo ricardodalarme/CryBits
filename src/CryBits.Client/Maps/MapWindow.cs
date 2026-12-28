@@ -2,6 +2,7 @@ using System.Globalization;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens;
+using CryBits.Client.Screens.Shared;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
@@ -85,7 +86,7 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
     internal Func<ContentId<NpcDefinition>, string>? QuestMark { get; set; }
 
     /// <summary>The marks of the current map.</summary>
-    public MapMarkBook Marks => Context.Game.Marks;
+    public MapMarkBook Marks => Context.State<MapMarkBook>();
 
     /// <summary>The place the player picked, on the map or in the list.</summary>
     public WorldPosition? Chosen { get; private set; }
@@ -136,7 +137,7 @@ public sealed class MapWindow(ScreenContext context) : ClientWindow(context)
                 case MapMarkKind.Party:
                     places.Add(
                         new MapPlace(
-                            Context.Game.Names.Name(new EntityKey(mark.Subject)),
+                            Context.State<PlayerNames>().Name(new EntityKey(mark.Subject)),
                             texts.Local("ui.map.party", "Party"),
                             at
                         )

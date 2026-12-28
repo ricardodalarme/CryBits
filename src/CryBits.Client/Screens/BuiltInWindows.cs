@@ -40,11 +40,17 @@ public sealed class BuiltInWindows : IClientModule
     /// <inheritdoc />
     public void Configure(ClientBuilder client)
     {
-        client.Game.AddClient(new Chat.ChatClient());
+        // Social first: the names players are known by are read when the party and trade states are made.
+        client.Game.AddClient(new SocialClient());
+        client.Game.AddClient(new PartyClient());
         client.Game.AddClient(new CombatClient());
+        // Maps has no client module of its own: one in Maps would add a folder circle through Modules.
+        // The fog count outlives the world, so a picture of it always sees a new number.
+        var fog = new FogVersion();
+        client.AddState<MapMarkBook>(context => new MapMarkBook(context, fog));
+        client.Game.AddClient(new Chat.ChatClient());
         client.Game.AddClient(new DialoguesClient());
         client.Game.AddClient(new InventoryClient());
-        client.Game.AddClient(new PartyClient());
         client.Game.AddClient(new ProgressionClient());
         client.Game.AddClient(new ShopsClient());
         client.Game.AddClient(new BankClient());
@@ -52,7 +58,6 @@ public sealed class BuiltInWindows : IClientModule
         client.Game.AddClient(new CraftingClient());
         client.Game.AddClient(new GatheringClient());
         client.Game.AddClient(new ProfessionClient());
-        client.Game.AddClient(new SocialClient());
         client
             // Prediction reads a refusal before any handler; the screens show nothing for it.
             .HandleEvent<CommandRejectedEvent>(static (_, _) => { })
@@ -110,7 +115,7 @@ public sealed class BuiltInWindows : IClientModule
             .AddWindow("rpg.dialogue", context => new DialogueWindow(context))
             .AddWindow("rpg.key_bindings", context => new KeyBindingsWindow(context))
             // Before the heads-up display, so Enter in the profile's box does not open the chat.
-            .AddWindow("rpg.profile", context => new ProfileWindow(context))
+            .AddWindow("rpg.profile", context => new ProfileWindow(context, new ProfileTarget(context)))
             .AddWindow("rpg.emotes", context => new EmoteWindow(context))
             // Before the heads-up display, so Enter in the map's boxes does not open the chat.
             .AddWindow("rpg.map", context => new MapWindow(context))
@@ -128,5 +133,14 @@ public sealed class BuiltInWindows : IClientModule
             .AddWindow("rpg.shop", context => new ShopWindow(context))
             .AddWindow("rpg.hotbar", context => new HotbarWindow(context))
             .AddWindow("rpg.minimap", context => new MinimapWindow(context));
+    }
+
+    // The profile asks only for the targeted player's key, so it never names the combat feature.
+    private sealed class ProfileTarget(ScreenContext context) : ITargetedPlayer
+    {
+        public EntityKey Key =>
+            context.State<PlayerTarget>() is { Entity: { Kind: EntityKind.Player } target }
+                ? target.Key
+                : EntityKey.Empty;
     }
 }

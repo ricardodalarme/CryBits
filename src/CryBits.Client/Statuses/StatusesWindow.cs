@@ -16,7 +16,7 @@ namespace CryBits.Client.Statuses;
 /// </summary>
 public sealed class StatusesWindow(ScreenContext context) : ClientWindow(context)
 {
-    private PlayerTarget Target => Context.Game.Target;
+    private PlayerTarget Target => Context.State<PlayerTarget>();
 
     /// <inheritdoc />
     public override void Bind(InterfaceBindings bindings)

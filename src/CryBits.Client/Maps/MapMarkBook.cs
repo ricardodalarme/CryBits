@@ -13,17 +13,18 @@ namespace CryBits.Client.Maps;
 /// The marks of the map the player stands on: what the server told, the player's notes among them, and what
 /// the player's own screen shows, and how much of the map is still under fog.
 /// </summary>
-public sealed class MapMarkBook(ScreenContext context, int fogVersion = 0) : ScreenPart(context)
+public sealed class MapMarkBook(ScreenContext context, FogVersion fog) : ScreenPart(context)
 {
     private readonly List<MinimapMark> _marks = [];
     private readonly Dictionary<(int X, int Y), string> _explored = [];
+    private readonly FogVersion _fog = fog;
     private MapId _exploredMap;
     private ImmutableArray<MapMark> _told = [];
     private MapId _toldMap;
     private EntityKey _owner;
 
     /// <summary>Changes whenever what is explored changes, so a picture of the fog knows to redraw.</summary>
-    public int FogVersion { get; private set; } = fogVersion;
+    public int FogVersion => _fog.Value;
 
     /// <summary>Whether the current map covers places the character has not been to.</summary>
     public bool HasFog =>
@@ -202,7 +203,7 @@ public sealed class MapMarkBook(ScreenContext context, int fogVersion = 0) : Scr
                 _explored[(chunk.X, chunk.Y)] = chunk.Cells;
             }
 
-            FogVersion++;
+            _fog.Next();
             Context.Changed();
         }
     }
@@ -217,7 +218,7 @@ public sealed class MapMarkBook(ScreenContext context, int fogVersion = 0) : Scr
             _owner = Context.Player.Key;
             _told = [];
             _explored.Clear();
-            FogVersion++;
+            _fog.Next();
         }
     }
 

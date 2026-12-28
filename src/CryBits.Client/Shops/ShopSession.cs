@@ -1,4 +1,5 @@
 using CryBits.Client.Events;
+using CryBits.Client.Inventory;
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
@@ -6,7 +7,7 @@ using CryBits.Core.Ids;
 namespace CryBits.Client.Shops;
 
 /// <summary>The shop the player is trading with, which both the shop and the bag need to know.</summary>
-public sealed class ShopSession(ScreenContext context) : ScreenPart(context)
+public sealed class ShopSession(ScreenContext context) : ScreenPart(context), InventoryWindow.IShop
 {
     /// <summary>The open shop, if any.</summary>
     public ContentId<ShopDefinition>? Current

@@ -22,10 +22,10 @@ public sealed class ChatScreenTests
             screens.Context.Log.Text().Replace('\n', ' '),
             StringComparison.Ordinal
         );
-        Assert.Empty(screens.Game.Chat.Partner);
+        Assert.Empty(screens.State<ChatMemory>().Partner);
 
         // The partner stays the one written to, even when a third player writes.
-        screens.Game.Chat.Partner = "Friend";
+        screens.State<ChatMemory>().Partner = "Friend";
         fixture.Runtime.Publish(
             new ChatRaised
             {
@@ -44,7 +44,7 @@ public sealed class ChatScreenTests
 
         var sent = ModuleFrames.ReadCommand<SendChat>((await fixture.SingleSentAsync<SendChat>()).Payload);
         Assert.Equal(new SendChat(ChatChannel.Private, "my secret", "Friend"), sent);
-        Assert.Equal("Carl", screens.Game.Chat.LastWhisperer);
+        Assert.Equal("Carl", screens.State<ChatMemory>().LastWhisperer);
     }
 
     [Fact]
@@ -52,15 +52,15 @@ public sealed class ChatScreenTests
     {
         await using var fixture = await SocialScreenFixture.StartAsync();
         var screens = fixture.Screens;
-        screens.Game.Chat.LastWhisperer = "Friend";
-        screens.Game.Chat.Partner = "Friend";
+        screens.State<ChatMemory>().LastWhisperer = "Friend";
+        screens.State<ChatMemory>().Partner = "Friend";
         screens.Get<HudWindow>().Say("/g hello");
-        var before = screens.Game.Chat;
+        var before = screens.State<ChatMemory>();
 
         screens.Bindings.Actions["client.logout"]();
-        await fixture.PumpUntilAsync(() => screens.Game.Chat != before, "the game was never started over");
+        await fixture.PumpUntilAsync(() => screens.State<ChatMemory>() != before, "the game was never started over");
 
-        Assert.Empty(screens.Game.Chat.LastWhisperer);
-        Assert.Empty(screens.Game.Chat.Partner);
+        Assert.Empty(screens.State<ChatMemory>().LastWhisperer);
+        Assert.Empty(screens.State<ChatMemory>().Partner);
     }
 }

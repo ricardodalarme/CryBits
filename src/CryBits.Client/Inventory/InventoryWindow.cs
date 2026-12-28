@@ -4,9 +4,8 @@ using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Screens;
 using CryBits.Client.Screens.Shared;
-using CryBits.Client.Shops;
 using CryBits.Content.Definitions;
-using CryBits.Gameplay.Shared.Bank;
+using CryBits.Core.Ids;
 using CryBits.Rendering.Views;
 
 namespace CryBits.Client.Inventory;
@@ -18,8 +17,34 @@ public sealed class InventoryWindow : ClientWindow
     public const string InventoryGrid = ItemGridNames.Inventory;
 
     private readonly ItemGrids _grids;
-    private ShopSession OpenShop => Context.Game.Shop;
+    private IShop OpenShop => Context.State<IShop>();
+    private IBank Bank => Context.State<IBank>();
     private readonly CategoryFilter _filter;
+
+    /// <summary>What the bag needs of an open shop, so the bag never names the shop feature.</summary>
+    public interface IShop
+    {
+        /// <summary>The open shop, or <see langword="null"/> when none is.</summary>
+        ContentId<ShopDefinition>? Current { get; }
+    }
+
+    /// <summary>What the bag needs of an open bank, so the bag never names the bank feature.</summary>
+    public interface IBank
+    {
+        /// <summary>The open bank, or <see langword="null"/> when none is.</summary>
+        ContentId<BankDefinition>? Open { get; }
+
+        /// <summary>Whether an item's name is what the player searches for.</summary>
+        /// <param name="name">The item's name.</param>
+        bool Matches(string name);
+
+        /// <summary>Puts a stack from the bag into the open bank.</summary>
+        /// <param name="grids">The grids that wait for the answer.</param>
+        /// <param name="inventorySlot">The zero-based bag slot.</param>
+        /// <param name="amount">How many items to put in.</param>
+        /// <returns><see langword="true"/> when the request was started.</returns>
+        bool Deposit(ItemGrids grids, int inventorySlot, int amount);
+    }
 
     /// <summary>Creates the window.</summary>
     /// <param name="context">What every window can see.</param>
@@ -119,7 +144,7 @@ public sealed class InventoryWindow : ClientWindow
                 slot.IsEmpty
                 || !Context.Content.Definitions.Items.TryGet(slot.Item, out var item)
                 || !_filter.Fits(item)
-                || !Context.Game.Bank.Matches(Context.Texts.Text(item.Name))
+                || !Bank.Matches(Context.Texts.Text(item.Name))
             )
             {
                 rows.Add(new ListEntry(string.Empty, () => { }, new ItemSlot(null, IsEmpty: true)));
@@ -127,7 +152,7 @@ public sealed class InventoryWindow : ClientWindow
             }
 
             var hint =
-                Context.Game.Bank.Current is not null ? DepositHint()
+                Bank.Open is not null ? DepositHint()
                 : OpenShop.Current is not null ? Context.Texts.Local("ui.inventory.hint_sell_one", "Click to sell one")
                 : item.EquipSlot is not null || item.EquipSlotId is not null
                     ? Context.Texts.Local("ui.inventory.hint_equip", "Click to equip")
@@ -157,29 +182,15 @@ public sealed class InventoryWindow : ClientWindow
     }
 
     private string DepositHint() =>
-        Context.Game.Bank.Current is { } open
-        && Context.Content.Definitions.Banks.TryGet(open.Bank, out var bank)
-        && bank.Fee > 0
+        Bank.Open is { } open && Context.Content.Definitions.Banks.TryGet(open, out var bank) && bank.Fee > 0
             ? Context.Texts.Format("ui.inventory.hint_deposit_fee", "Click to put it in the bank ({0} gold)", bank.Fee)
             : Context.Texts.Local("ui.inventory.hint_deposit", "Click to put it in the bank");
 
     private void UseSlot(int index, InventorySlotView slot)
     {
-        if (Context.Game.Bank.Current is { } bank)
+        if (Bank.Open is not null)
         {
-            var bankState = Context.Game.Bank;
-            _grids.Send([ItemGridKind.Inventory, ItemGridKind.Bank], () =>
-                Context.Session.Commands.SendModuleCommandAsync(
-                    new MoveBankItem(
-                        BankPlace.Bag,
-                        index,
-                        bank.Place,
-                        MoveBankItem.AnySlot,
-                        bankState.Take(slot.Amount),
-                        bankState.Tab
-                    )
-                )
-            );
+            Bank.Deposit(_grids, index, slot.Amount);
         }
         else if (OpenShop.Current is { } shop)
         {

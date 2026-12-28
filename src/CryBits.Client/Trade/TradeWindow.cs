@@ -14,9 +14,9 @@ namespace CryBits.Client.Trade;
 /// <summary>The trade window: invite, offers from both sides, confirm and cancel. What it shows is <see cref="TradeState"/>.</summary>
 public sealed class TradeWindow(ScreenContext context) : ClientWindow(context)
 {
-    private PlayerNames Names => Context.Game.Names;
+    private PlayerNames Names => Context.State<PlayerNames>();
 
-    private TradeState Trade => Context.Game.Trade;
+    private TradeState Trade => Context.State<TradeState>();
 
     /// <inheritdoc />
     public override bool IsOpen

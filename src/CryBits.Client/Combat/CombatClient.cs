@@ -1,5 +1,6 @@
 using CryBits.Client.Events;
 using CryBits.Client.Modules;
+using CryBits.Client.Party;
 using CryBits.Core.Ids;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Gameplay.Shared.Death;
@@ -13,6 +14,8 @@ public sealed class CombatClient : IClientModule
     /// <inheritdoc />
     public void Configure(ClientBuilder client) =>
         client
+            .AddState<PlayerTarget>(context => new PlayerTarget(context, context.State<PartyRoster>()))
+            .AddState<CombatState>(context => new CombatState(context))
             .HandleEvent<DamageDealtEvent>(
                 static (hit, events) =>
                     events.Publish(

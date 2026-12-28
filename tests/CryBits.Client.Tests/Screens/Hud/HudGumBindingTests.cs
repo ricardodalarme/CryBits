@@ -165,7 +165,7 @@ public sealed class HudGumBindingTests
         }
 
         Assert.True(screens.Get<PartyWindow>().IsOpen);
-        Assert.True(screens.Game.Trade.IsOpen);
+        Assert.True(screens.State<TradeState>().IsOpen);
         Assert.True(screens.Get<SettingsWindow>().IsOpen);
         Assert.True(screens.Get<KeyBindingsWindow>().IsOpen);
         Assert.True(screens.Bindings.Flags["window.party"]());
@@ -226,7 +226,7 @@ public sealed class HudGumBindingTests
         screens.Bindings.Actions["rpg.close_key_bindings"]();
         Assert.False(
             screens.Get<PartyWindow>().IsOpen
-                || screens.Game.Trade.IsOpen
+                || screens.State<TradeState>().IsOpen
                 || screens.Get<SettingsWindow>().IsOpen
                 || screens.Get<KeyBindingsWindow>().IsOpen
         );

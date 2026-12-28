@@ -18,7 +18,8 @@ public sealed class ClientModel
         ImmutableArray<ModuleEventHandler> eventHandlers,
         ImmutableArray<EntityVisual> visuals = default,
         ImmutableArray<ModuleEventSound> eventSounds = default,
-        ImmutableArray<ModuleWindow> windows = default
+        ImmutableArray<ModuleWindow> windows = default,
+        ImmutableArray<ModuleState> states = default
     )
     {
         Values = values.IsDefault ? [] : values;
@@ -28,6 +29,7 @@ public sealed class ClientModel
         EventSounds = eventSounds.IsDefault ? [] : eventSounds;
 
         Windows = windows.IsDefault ? [] : windows;
+        States = states.IsDefault ? [] : states;
 
         _values = Values.ToDictionary(v => v.Name, StringComparer.Ordinal);
         _bindings = Bindings.ToDictionary(b => b.Name, StringComparer.Ordinal);
@@ -55,6 +57,9 @@ public sealed class ClientModel
 
     /// <summary>Every window: the engine's first, then the modules', each in registration order.</summary>
     public ImmutableArray<ModuleWindow> Windows { get; }
+
+    /// <summary>Every per-world state, in registration order.</summary>
+    public ImmutableArray<ModuleState> States { get; }
 
     /// <summary>The value with a name, or <see langword="null"/>.</summary>
     public NamedValue? Value(string name) => _values.GetValueOrDefault(name);

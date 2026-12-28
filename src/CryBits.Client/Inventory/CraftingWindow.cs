@@ -34,7 +34,7 @@ public sealed class CraftingWindow : ClientWindow
         _grids = ItemGrids.Of(context);
     }
 
-    private CraftingState State => Context.Game.Crafting;
+    private CraftingState State => Context.State<CraftingState>();
 
     /// <inheritdoc />
     public override bool IsOpen

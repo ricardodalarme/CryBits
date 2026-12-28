@@ -15,6 +15,7 @@ namespace CryBits.Client.Screens;
 public sealed class ScreenContext
 {
     private readonly Dictionary<Type, object> _shared = [];
+    private readonly Dictionary<Type, object> _states = [];
     private readonly Func<ContentSnapshot> _content;
     private readonly Action<ScreenPart> _added;
 
@@ -39,25 +40,67 @@ public sealed class ScreenContext
         Options = new ClientPreferences(options, Texts, player);
         Names = new EntityNames(world, content, Texts);
         Requests = new ScreenRequests(Log, Changed);
-        Game = new GameSession(this);
     }
 
     /// <summary>Where the player is: a menu, the character choice or the world.</summary>
     public ClientScreen Screen { get; internal set; } = ClientScreen.Login;
 
-    /// <summary>What is known about the world the player is in.</summary>
-    public GameSession Game { get; private set; }
+    /// <summary>Raised when the world states were replaced.</summary>
+    internal event Action? StatesChanged;
 
-    /// <summary>Raised when <see cref="Game"/> was replaced.</summary>
-    internal event Action? GameChanged;
-
-    // Entering and leaving the world both start from nothing; this is the only clean-up of the screens.
+    // Entering and leaving the world both start from nothing; the window list recreates the states.
     internal void NewGame()
     {
-        Game = new GameSession(this, Game.Marks.FogVersion + 1);
         Log.Clear();
-        GameChanged?.Invoke();
+        StatesChanged?.Invoke();
         Changed();
+    }
+
+    /// <summary>Starts a fresh set of world states, before each is added with <see cref="AddState"/>.</summary>
+    internal void ClearStates() => _states.Clear();
+
+    /// <summary>Adds one fresh world state, reachable with <see cref="State{TState}"/> from later states and windows.</summary>
+    /// <param name="type">The registered type of the state.</param>
+    /// <param name="state">The fresh instance.</param>
+    internal void AddState(Type type, object state)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        _states.Add(type, state);
+    }
+
+    /// <summary>
+    /// The per-world state of one feature, made by its module with <c>AddState</c>, or the single state
+    /// that implements a small interface a window owns.
+    /// </summary>
+    /// <typeparam name="TState">The state's class or an interface it implements.</typeparam>
+    /// <returns>The current world's state.</returns>
+    /// <exception cref="KeyNotFoundException">No module registered a state usable as <typeparamref name="TState"/>.</exception>
+    /// <exception cref="InvalidOperationException">More than one registered state is usable as <typeparamref name="TState"/>.</exception>
+    public TState State<TState>()
+        where TState : class
+    {
+        if (_states.TryGetValue(typeof(TState), out var exact))
+        {
+            return (TState)exact;
+        }
+
+        TState? found = null;
+        foreach (var state in _states.Values)
+        {
+            if (state is not TState match)
+            {
+                continue;
+            }
+
+            if (found is not null)
+            {
+                throw new InvalidOperationException($"More than one state is a {typeof(TState).Name}.");
+            }
+
+            found = match;
+        }
+
+        return found ?? throw new KeyNotFoundException($"No state of type {typeof(TState).Name} was added.");
     }
 
     /// <summary>The session requests are sent with.</summary>

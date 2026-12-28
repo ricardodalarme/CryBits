@@ -239,6 +239,7 @@ public sealed class ClientBuilder : GamePartBuilder
     private readonly Dictionary<string, ModuleEventSound> _eventSounds = [with(StringComparer.Ordinal)];
     private readonly List<ModuleEventHandler> _eventHandlers = [];
     private readonly List<ModuleWindow> _windows = [];
+    private readonly List<ModuleState> _states = [];
 
     private string Module => Game.CurrentModule?.Name ?? "(program)";
 
@@ -345,6 +346,40 @@ public sealed class ClientBuilder : GamePartBuilder
         return this;
     }
 
+    /// <summary>
+    /// Adds a state the feature's windows read: a <see cref="ScreenPart"/> or plain class made fresh on entering
+    /// the world and thrown away on leaving, so nothing has to be cleared by hand. A window reaches it with
+    /// <see cref="ScreenContext.State{TState}"/>.
+    /// </summary>
+    /// <typeparam name="TState">The state's class.</typeparam>
+    /// <param name="create">Makes the state for one client and world.</param>
+    public ClientBuilder AddState<TState>(Func<ScreenContext, TState> create)
+        where TState : class
+    {
+        ArgumentNullException.ThrowIfNull(create);
+        if (_states.Find(state => state.StateType == typeof(TState)) is { } existing)
+        {
+            throw new ModuleException(
+                $"{Module}: state '{typeof(TState).Name}' is already added by {existing.Module}."
+            );
+        }
+
+        _states.Add(new ModuleState(typeof(TState), Module, context => create(context)));
+        return this;
+    }
+
+    /// <summary>
+    /// Adds a state made fresh on entering the world, for a state that needs nothing of the client.
+    /// </summary>
+    /// <typeparam name="TState">The state's class.</typeparam>
+    /// <param name="create">Makes the state for one client and world.</param>
+    public ClientBuilder AddState<TState>(Func<TState> create)
+        where TState : class
+    {
+        ArgumentNullException.ThrowIfNull(create);
+        return AddState<TState>(_ => create());
+    }
+
     /// <inheritdoc />
     public override object Complete(GameModel model)
     {
@@ -355,7 +390,8 @@ public sealed class ClientBuilder : GamePartBuilder
             [.. _eventHandlers],
             [.. _visuals.Values.OrderBy(v => v.Name, StringComparer.Ordinal)],
             [.. _eventSounds.Values.OrderBy(s => s.Name, StringComparer.Ordinal)],
-            [.. _windows.OrderByDescending(w => w.BuiltIn)]
+            [.. _windows.OrderByDescending(w => w.BuiltIn)],
+            [.. _states]
         );
 
         foreach (var value in client.Values)

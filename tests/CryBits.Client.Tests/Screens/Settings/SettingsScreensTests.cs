@@ -1,5 +1,6 @@
 using CryBits.Client.Game;
 using CryBits.Client.Input;
+using CryBits.Client.Party;
 using CryBits.Client.Replication;
 using CryBits.Client.Screens;
 using CryBits.Client.Screens.Hud;
@@ -168,7 +169,7 @@ public sealed class SettingsScreensTests
         Assert.True(screens.Get<KeyBindingsWindow>().BindingWaiting);
         Assert.True(screens.Bindings.Flags["keybindings.waiting"]());
         Assert.Contains("Party", screens.Bindings.Values["keybindings.status"](), StringComparison.Ordinal);
-        Assert.False(screens.Game.Party.Invite(Local));
+        Assert.False(screens.State<PartyState>().Invite(Local));
 
         Assert.True(screens.Get<KeyBindingsWindow>().CaptureBinding(InputControl.G));
         Assert.False(screens.Get<KeyBindingsWindow>().BindingWaiting);

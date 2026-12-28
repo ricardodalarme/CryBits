@@ -1,5 +1,6 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
+using CryBits.Client.Combat;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Maps;
@@ -119,7 +120,7 @@ internal sealed partial class CryBitsGame : Microsoft.Xna.Framework.Game
         )
         {
             Modules = _graph.Modules.Bridge,
-            Target = () => (_screens.Game.Target.Key, _screens.Game.Target.Friendly),
+            Target = () => (_screens.State<PlayerTarget>().Key, _screens.State<PlayerTarget>().Friendly),
             QuestMark = _screens.Get<QuestsWindow>().MarkFor,
         };
         StartSound();

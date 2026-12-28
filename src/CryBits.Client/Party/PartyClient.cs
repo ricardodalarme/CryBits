@@ -1,5 +1,6 @@
 using CryBits.Client.Events;
 using CryBits.Client.Modules;
+using CryBits.Client.Screens.Shared;
 using CryBits.Gameplay.Shared.Party;
 
 namespace CryBits.Client.Party;
@@ -10,6 +11,8 @@ public sealed class PartyClient : IClientModule
     /// <inheritdoc />
     public void Configure(ClientBuilder client) =>
         client
+            .AddState<PartyRoster>(context => new PartyRoster(context))
+            .AddState<PartyState>(context => new PartyState(context, context.State<PlayerNames>()))
             .HandleEvent<PartyChangedEvent>(
                 static (change, events) =>
                     events.Publish(
