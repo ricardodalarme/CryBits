@@ -7,6 +7,19 @@
     <RunWorkingDirectory>$(MSBuildStartupDirectory)</RunWorkingDirectory>
   </PropertyGroup>
 
+  <!-- macOS kills a program named "*.App", so a download calls the executable CryBits.Server.
+       EngineProgram knows the same rule. -->
+  <Target
+    Name="RenameServerExecutable"
+    AfterTargets="Publish"
+    Condition="'$(SelfContained)' == 'true'"
+  >
+    <Move
+      SourceFiles="$(PublishDir)$(AssemblyName)$(_NativeExecutableExtension)"
+      DestinationFiles="$(PublishDir)CryBits.Server$(_NativeExecutableExtension)"
+    />
+  </Target>
+
   <ItemGroup>
     <ProjectReference Include="../CryBits.Server/CryBits.Server.csproj" />
   </ItemGroup>

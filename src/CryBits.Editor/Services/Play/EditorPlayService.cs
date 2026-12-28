@@ -3,6 +3,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using CryBits.Core.Ids;
+using CryBits.Core.Processes;
 
 namespace CryBits.Editor.Services.Play;
 
@@ -198,10 +199,9 @@ public sealed class EditorPlayService : IEditorPlayService
             AddLine(FormattableString.Invariant($"[editor] Starting the server on 127.0.0.1:{port}…"));
             var server = Track(
                 _processes.Start(
-                    new PlayProcessSpec(
-                        _options.DotnetExecutable,
+                    Run(
+                        serverProgram,
                         [
-                            serverProgram,
                             "--game",
                             build.GameFolder,
                             "--listen",
@@ -235,10 +235,9 @@ public sealed class EditorPlayService : IEditorPlayService
             AddLine("[editor] Creating the test account and character…");
             var setup = Track(
                 _processes.Start(
-                    new PlayProcessSpec(
-                        _options.DotnetExecutable,
+                    Run(
+                        clientProgram,
                         [
-                            clientProgram,
                             "--game",
                             build.GameFolder,
                             "--server",
@@ -290,10 +289,9 @@ public sealed class EditorPlayService : IEditorPlayService
             AddLine(FormattableString.Invariant($"[editor] Opening the game window on {mapLabel}…"));
             var client = Track(
                 _processes.Start(
-                    new PlayProcessSpec(
-                        _options.DotnetExecutable,
+                    Run(
+                        clientProgram,
                         [
-                            clientProgram,
                             "--game",
                             build.GameFolder,
                             "--server",
@@ -394,6 +392,12 @@ public sealed class EditorPlayService : IEditorPlayService
             return configured;
         }
 
+        var beside = Path.Combine(_options.ProgramDirectory, project + ".dll");
+        if (File.Exists(beside))
+        {
+            return beside;
+        }
+
         var root = PlayPaths.FindRepositoryRoot(_options.RepositoryRoot);
         var program = Path.Combine(root, "artifacts", "bin", project, "debug", project + ".dll");
         if (!_options.BuildPrograms)
@@ -424,6 +428,12 @@ public sealed class EditorPlayService : IEditorPlayService
         }
 
         return program;
+    }
+
+    private PlayProcessSpec Run(string program, IReadOnlyList<string> arguments, string workingDirectory)
+    {
+        var (file, leading) = EngineProgram.Command(program, _options.DotnetExecutable);
+        return new PlayProcessSpec(file, [.. leading, .. arguments], workingDirectory);
     }
 
     private async Task WaitForServerAsync(IPlayProcess server, TaskCompletionSource ready, CancellationToken token)

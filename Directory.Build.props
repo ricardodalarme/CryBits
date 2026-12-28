@@ -7,6 +7,8 @@
   </PropertyGroup>
 
   <PropertyGroup Label="Product">
+    <!-- A release builds with the version of its tag. -->
+    <Version>0.8.0</Version>
     <Company>Ricardo Dalarme</Company>
     <Copyright>Copyright (c) 2026 Ricardo Dalarme</Copyright>
     <Description>ORPG Game Engine</Description>

@@ -18,6 +18,9 @@ public sealed class EditorPlayOptions
     /// <summary>The built client program, or <see langword="null"/> to build and locate it.</summary>
     public string? ClientProgram { get; init; }
 
+    /// <summary>Where a download keeps the server and client, beside the editor.</summary>
+    public string ProgramDirectory { get; init; } = AppContext.BaseDirectory;
+
     /// <summary>The <c>dotnet</c> program used to build and run the engine programs.</summary>
     public string DotnetExecutable { get; init; } = "dotnet";
 

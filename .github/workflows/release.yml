@@ -1,0 +1,126 @@
+name: Release
+
+# A version tag such as 0.8.0 builds the downloads and drafts a release. Nothing is public until
+# someone publishes the draft. A manual run builds the same files without a release.
+on:
+  push:
+    tags:
+      - "[0-9]+.[0-9]+.[0-9]+*"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    uses: ./.github/workflows/build.yml
+
+  package:
+    name: package (${{ matrix.rid }})
+    needs: test
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      id-token: write
+      attestations: write
+    strategy:
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+          - os: macos-latest
+            rid: osx-arm64
+          - os: ubuntu-latest
+            rid: linux-x64
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup .NET
+        uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      # One folder holds every program, .NET itself and the sample game.
+      - name: Package
+        shell: bash
+        env:
+          RID: ${{ matrix.rid }}
+        run: |
+          set -euo pipefail
+          version="$GITHUB_REF_NAME"
+          [[ "$GITHUB_REF_TYPE" == "tag" ]] || version="0.0.0-dev"
+          output=dist
+          name="CryBits-$version-$RID"
+          folder="$output/$name"
+          rm -rf "$folder"
+          mkdir -p "$folder"
+
+          for project in Editor Client.Desktop Server.App Cli; do
+            # MonoGame advises both off for a game: tiered compilation makes a game stutter while it warms up.
+            extra=()
+            [[ "$project" == Client.Desktop ]] && extra=(-p:TieredCompilation=false -p:PublishReadyToRun=false)
+            # Locked mode is off: the lock files do not list the runtime packs of each platform.
+            dotnet publish "src/CryBits.$project" -c Release -r "$RID" --self-contained -o "$folder" --nologo \
+              -p:Version="$version" -p:RestoreLockedMode=false -p:DebugType=none ${extra[@]+"${extra[@]}"}
+          done
+
+          dotnet run --project src/CryBits.Cli -c Release -p:RestoreLockedMode=false -- \
+            build samples/StarterGame --output "$folder/game"
+          git archive --format=tar HEAD:samples/StarterGame | (mkdir -p "$folder/StarterGame" && tar -x -C "$folder/StarterGame")
+          cp LICENSE "$folder/"
+          cp docs/guides/download.md "$folder/README.md"
+
+          rm -f "$folder"/CryBits.*.xml "$folder"/crybits.xml
+          # Some native libraries arrive unsigned. An ad-hoc signature is no certificate, and costs nothing.
+          if [[ "$RID" == osx-* ]]; then
+            codesign --force --sign - "$folder"/*.dylib
+          fi
+
+          cd "$output"
+          case "$RID" in
+            win-*) 7z a -bso0 -bsp0 "$name.zip" "$name" ;;
+            *) tar -czf "$name.tar.gz" "$name" ;;
+          esac
+
+      # Lets anyone check that a download was built here, from this commit.
+      - uses: actions/attest@v4
+        if: github.ref_type == 'tag'
+        with:
+          subject-path: |
+            dist/*.zip
+            dist/*.tar.gz
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ matrix.rid }}
+          path: |
+            dist/*.zip
+            dist/*.tar.gz
+          if-no-files-found: error
+
+  release:
+    name: draft the release
+    needs: package
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Draft the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          (cd dist && sha256sum -- * > ../SHA256SUMS)
+          gh release create "$GITHUB_REF_NAME" dist/* SHA256SUMS \
+            --draft --prerelease --verify-tag --generate-notes --title "CryBits $GITHUB_REF_NAME"

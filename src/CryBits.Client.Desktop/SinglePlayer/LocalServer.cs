@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Net;
 using System.Net.Sockets;
 using CryBits.Client.Startup;
+using CryBits.Core.Processes;
 
 namespace CryBits.Client.Desktop.SinglePlayer;
 
@@ -126,7 +127,8 @@ public sealed class LocalServer : IAsyncDisposable
         var loginPort = FreeTcpPort();
         var certificate = Directory.CreateTempSubdirectory("crybits-login-");
 
-        var start = new ProcessStartInfo("dotnet")
+        var (file, leading) = EngineProgram.Command(program);
+        var start = new ProcessStartInfo(file)
         {
             WorkingDirectory = game,
             RedirectStandardInput = true,
@@ -136,7 +138,7 @@ public sealed class LocalServer : IAsyncDisposable
         foreach (
             var argument in (string[])
                 [
-                    program,
+                    .. leading,
                     "--game",
                     game,
                     "--listen",

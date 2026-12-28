@@ -22,7 +22,7 @@ is in [Features](features.md). Last checked against the code on 2026-12-25.
 
 - A player cannot type a server's fingerprint on the login screen; they start the client with `--pin`.
 - Crowds are too slow: see the table in [Server](architecture/server.md).
-- There is no download without .NET and no update for the players' program.
+- Downloads are not signed, there is no installer and nothing updates itself.
 - Saves are not yet proven to survive every content change.
 
 ## Order

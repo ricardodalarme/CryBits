@@ -65,7 +65,7 @@ public sealed class ArchitectureRules
             "CryBits.Networking",
             "CryBits.Rendering",
         ],
-        ["CryBits.Client.Desktop"] = ["CryBits.Client"],
+        ["CryBits.Client.Desktop"] = ["CryBits.Core", "CryBits.Client"],
         ["CryBits.Editor"] =
         [
             "CryBits.Core",

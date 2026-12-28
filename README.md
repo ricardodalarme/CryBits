@@ -15,7 +15,13 @@ CryBits is an open source engine for making your own 2D online RPG, written in C
   <img src="docs/images/game.png" alt="The sample village in the game window" width="800">
 </p>
 
-## Try the sample game
+## Download
+
+Get the editor, the game, the server and the sample for Windows, macOS (Apple silicon) or Linux from
+[Releases](https://github.com/ricardodalarme/CryBits/releases). Nothing else needs to be installed;
+[the first start](docs/guides/download.md) has the steps. 0.8.0 is a rewrite: nothing from 0.7.1 carries over.
+
+## Try the sample game from source
 
 You need the [.NET 11 SDK](https://dotnet.microsoft.com/download) and Git. From the repository root:
 

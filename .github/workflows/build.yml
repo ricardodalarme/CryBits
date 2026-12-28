@@ -19,6 +19,7 @@ on:
       - reopened
       - ready_for_review
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read

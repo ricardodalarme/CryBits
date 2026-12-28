@@ -62,6 +62,21 @@ public sealed record LaunchOptions
         + "[--single-player [--database <file>] [--server-program <dll>]] "
         + "[--user <name> --password <text> [--character <name>]] [--screenshot <file.png> [--after <seconds>] [--open <window>]] [--script <file>] [--agent stdio] [--volume 0..1]";
 
+    /// <summary>Reads the command line, or plays the game that comes with a download when there is none.</summary>
+    /// <param name="args">The arguments.</param>
+    /// <param name="programDirectory">The folder of the client program.</param>
+    /// <returns>The options.</returns>
+    /// <exception cref="ArgumentException">An argument is unknown or malformed.</exception>
+    public static LaunchOptions ForProgram(IReadOnlyList<string> args, string programDirectory)
+    {
+        ArgumentNullException.ThrowIfNull(args);
+
+        var bundled = Path.Combine(programDirectory, "game");
+        return args.Count == 0 && Directory.Exists(bundled)
+            ? new LaunchOptions { Game = bundled, SinglePlayer = true }
+            : Parse(args);
+    }
+
     /// <summary>Reads the command line.</summary>
     /// <param name="args">The arguments.</param>
     /// <returns>The options.</returns>

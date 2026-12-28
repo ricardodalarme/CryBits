@@ -53,4 +53,25 @@ public sealed class LaunchOptionsTests
         Assert.Contains("Unknown option", error.Message, StringComparison.Ordinal);
         Assert.Contains("--single-player", error.Message, StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void A_download_started_without_arguments_plays_its_own_game_alone()
+    {
+        var folder = Directory.CreateTempSubdirectory("crybits-launch-").FullName;
+        try
+        {
+            Assert.False(LaunchOptions.ForProgram([], folder).SinglePlayer);
+
+            var game = Directory.CreateDirectory(Path.Combine(folder, "game")).FullName;
+            var options = LaunchOptions.ForProgram([], folder);
+
+            Assert.True(options.SinglePlayer);
+            Assert.Equal(game, options.Game);
+            Assert.False(LaunchOptions.ForProgram(["--server", "example.test"], folder).SinglePlayer);
+        }
+        finally
+        {
+            Directory.Delete(folder, recursive: true);
+        }
+    }
 }

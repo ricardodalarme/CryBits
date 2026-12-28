@@ -4,7 +4,7 @@ using CryBits.Client.Startup;
 
 try
 {
-    var options = LaunchOptions.Parse(args);
+    var options = LaunchOptions.ForProgram(args, AppContext.BaseDirectory);
     await using var desktop = DesktopClient.Create(options);
     return ClientProgram.Run(desktop.Client, options.Play, new DesktopWindow(options.Size.Width, options.Size.Height));
 }
