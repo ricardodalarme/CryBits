@@ -4,12 +4,12 @@ using CryBits.Networking.Abstractions;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
+using CryBits.Server.Admin;
 using CryBits.Server.Metrics;
 using CryBits.Server.Options;
-using CryBits.Server.Sessions;
 using Microsoft.Extensions.Logging;
 
-namespace CryBits.Server.Admin;
+namespace CryBits.Server.Sessions;
 
 /// <summary>
 /// The administrative commands of one session: their frame budget, sequence guard and results.
