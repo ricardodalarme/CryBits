@@ -61,6 +61,11 @@ jobs:
       - name: Build
         run: dotnet build CryBits.slnx -c Debug --no-restore --nologo
 
+      # The build does not report some style rules, such as IDE0001. The result is the same on every system.
+      - name: Check style
+        if: matrix.os == 'ubuntu-latest'
+        run: dotnet format style CryBits.slnx --verify-no-changes --no-restore
+
       - name: Test
         run: dotnet test CryBits.slnx -c Debug --no-build --nologo
 

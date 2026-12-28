@@ -17,6 +17,8 @@ $work/eng/gates.sh                       # everything, including formatting; lan
 `--no-build` tests the last build: build first. Tests use xUnit v3 on
 Microsoft.Testing.Platform. `dotnet test --help` starts a build here and can hang.
 Gates run `dotnet csharpier check .`; fix layout with `dotnet csharpier format .`.
+The full gate also runs `dotnet format style CryBits.slnx --verify-no-changes`, because the build does
+not report some style rules. Fix those by hand or with `dotnet format style`, then run CSharpier.
 
 ## How often
 
