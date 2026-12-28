@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 using System.Text;
 using CryBits.Core.Ids;
 using CryBits.Core.Results;
+using CryBits.Networking.Messages;
 using CryBits.Persistence.Models;
 using CryBits.Server.Accounts.Login;
 using CryBits.Server.Admin.Commands;
@@ -254,13 +255,21 @@ public sealed class HostAdminAuthorization : IAdminAuthorization
 /// session manager, the tick-boundary teleport queue, and the persistence boundary, never by a direct
 /// world write from a network callback.
 /// </remarks>
-public interface IAdminService
+public interface IAdminService : IStaffCommands
 {
     /// <summary>Executes one command.</summary>
     /// <param name="command">The command.</param>
     /// <param name="cancellationToken">Cancels the command.</param>
     /// <returns>The result, or a stable failure.</returns>
     Task<Result<AdminResult>> ExecuteAsync(AdminCommand command, CancellationToken cancellationToken = default);
+
+    Task<StaffReply> IStaffCommands.ExecuteAsync(
+        AdminCommandRequest request,
+        string requestedBy,
+        Guid accountId,
+        byte accessLevel,
+        CancellationToken cancellationToken
+    ) => StaffCommandWire.ExecuteAsync(this, request, requestedBy, accountId, accessLevel, cancellationToken);
 }
 
 /// <summary>

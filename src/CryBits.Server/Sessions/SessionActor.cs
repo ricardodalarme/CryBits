@@ -4,7 +4,6 @@ using CryBits.Networking.Abstractions;
 using CryBits.Networking.Errors;
 using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
-using CryBits.Server.Admin;
 using CryBits.Server.Metrics;
 using CryBits.Server.Options;
 using CryBits.Server.Saving;
@@ -113,7 +112,7 @@ public sealed class SessionActor : IAsyncDisposable
     /// when the actor is driven directly without a session manager.
     /// </param>
     /// <param name="remoteAddress">The normalized peer address, or <see langword="null"/> when unknown.</param>
-    /// <param name="adminCommands">The administrative command service, or <see langword="null"/> when unavailable.</param>
+    /// <param name="adminCommands">What runs staff commands, or <see langword="null"/> when unavailable.</param>
     /// <param name="ingressOptions">
     /// The per-session ingress budget the administrative frame guard applies, or <see langword="null"/> for
     /// the same defaults <see cref="ServerIngress"/> uses.
@@ -136,7 +135,7 @@ public sealed class SessionActor : IAsyncDisposable
         ICharacterSpawnRequestSink? spawnRequests = null,
         AccountSessionGate? accountGate = null,
         string? remoteAddress = null,
-        IAdminService? adminCommands = null,
+        IStaffCommands? adminCommands = null,
         ServerIngressOptions? ingressOptions = null
     )
     {

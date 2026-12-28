@@ -1,18 +1,20 @@
 using CryBits.Core.Results;
 using CryBits.Persistence.Models;
+using CryBits.Server.Sessions;
 
 namespace CryBits.Server.Admin;
 
 /// <summary>Persistent ban checks and mutations owned by the server.</summary>
-public interface IBanService
+public interface IBanService : ISessionBans
 {
+    // The three checks are declared again, so that who calls them here does not depend on Sessions.
     /// <summary>Returns whether a peer address is banned.</summary>
     /// <param name="address">The peer address, or <see langword="null"/> when unknown.</param>
     /// <param name="cancellationToken">Cancels the database call.</param>
     /// <returns>
     /// <see langword="true"/> when banned or when storage cannot prove the subject is not banned.
     /// </returns>
-    Task<bool> IsAddressBannedAsync(string? address, CancellationToken cancellationToken = default);
+    new Task<bool> IsAddressBannedAsync(string? address, CancellationToken cancellationToken = default);
 
     /// <summary>Returns whether an account is banned.</summary>
     /// <param name="accountId">The account identity.</param>
@@ -20,7 +22,7 @@ public interface IBanService
     /// <returns>
     /// <see langword="true"/> when banned or when storage cannot prove the subject is not banned.
     /// </returns>
-    Task<bool> IsAccountBannedAsync(Guid accountId, CancellationToken cancellationToken = default);
+    new Task<bool> IsAccountBannedAsync(Guid accountId, CancellationToken cancellationToken = default);
 
     /// <summary>Returns whether a character is banned.</summary>
     /// <param name="characterId">The character identity.</param>
@@ -28,7 +30,7 @@ public interface IBanService
     /// <returns>
     /// <see langword="true"/> when banned or when storage cannot prove the subject is not banned.
     /// </returns>
-    Task<bool> IsCharacterBannedAsync(Guid characterId, CancellationToken cancellationToken = default);
+    new Task<bool> IsCharacterBannedAsync(Guid characterId, CancellationToken cancellationToken = default);
 
     /// <summary>Stores a ban, keeping an existing ban for the same subject.</summary>
     /// <param name="kind">The ban kind.</param>

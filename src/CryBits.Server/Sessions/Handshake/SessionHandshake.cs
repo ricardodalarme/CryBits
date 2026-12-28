@@ -14,7 +14,6 @@ using CryBits.Networking.Messages;
 using CryBits.Networking.Versioning;
 using CryBits.Server.Accounts.Characters;
 using CryBits.Server.Accounts.Login;
-using CryBits.Server.Admin;
 using CryBits.Server.Options;
 using CryBits.Server.Saving;
 using CryBits.Server.Zones;
@@ -160,7 +159,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     private readonly IServerClock _clock;
     private readonly SessionTimeoutOptions _timeouts;
     private readonly ServerOptions _options;
-    private readonly IBanService? _bans;
+    private readonly ISessionBans? _bans;
     private readonly CharacterClaims? _claims;
     private readonly string? _remoteAddress;
     private readonly SecureSessionClaims? _secureClaims;
@@ -215,7 +214,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         CharacterClaims? claims = null,
         string? remoteAddress = null,
         GameModel? game = null,
-        IBanService? bans = null,
+        ISessionBans? bans = null,
         SecureSessionClaims? secureClaims = null,
         IPersistenceStoreFactory? stores = null
     )
