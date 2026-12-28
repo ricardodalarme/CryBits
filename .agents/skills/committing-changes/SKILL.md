@@ -51,6 +51,10 @@ Stage files by name. Never commit build output, secrets, `.work/`, `.opencode/` 
   fast-forwards.
 - Tidy your own lane before review with `git commit --fixup <sha>` and
   `git rebase --autosquash <base>`.
+- On a lane that has not landed, fold fixes (including review fixes) into the commit they
+  belong to with `git commit --fixup=<sha>` and `git rebase --autosquash <base>` before you
+  report. Do not add separate fix commits for your own unlanded work; a new feature squashes
+  to one commit when it lands.
 - Never amend, rebase or force-push commits on the integration branch or in another agent's
   lane. HEAD may have moved: check `git log -1` and `git branch --show-current` first.
 - On a conflict, understand both sides. Rerun the gates afterwards. `git rebase --abort` is

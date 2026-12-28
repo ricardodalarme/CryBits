@@ -124,8 +124,10 @@ and `CryBits.Architecture.Tests`. A new folder is preferred over a new project (
   requests, even if your tool asks for it.
 - Integrate by rebase and `git merge --ff-only`. No merge commits.
 - A separate new feature lands as one commit: keep its lane open until it works, then squash it,
-  so fixes for bugs born on that branch do not enter history. Unrelated changes, and fixes to
-  code already integrated, keep their own commits.
+  so fixes for bugs born on that branch do not enter history. Fold fixes, including review fixes,
+  into the commit they belong to with `git commit --fixup=<sha>` and
+  `git rebase --autosquash <base>`; do not add separate fix commits for your own unlanded work.
+  Unrelated changes, and fixes to code already integrated, keep their own commits.
 - One pack per lane and worktree. Say which files you own; tell others before touching theirs.
 - Do not edit shared files (`CryBits.slnx`, `Directory.*.props`, `global.json`,
   `.github/**`, `docs/**`, `.agents/**`, `AGENTS.md`) beyond the few lines your feature
