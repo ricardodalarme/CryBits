@@ -344,7 +344,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         ScreenList screens = player.Screens;
         if (screens.Game.Dialogue.IsOpen)
         {
-            text.AppendLine($"dialogue: {screens.Game.Dialogue.Speaker}: {screens.Game.Dialogue.Text}");
+            text.AppendLine(CultureInfo.InvariantCulture, $"dialogue: {screens.Game.Dialogue.Speaker}: {screens.Game.Dialogue.Text}");
             if (screens.Game.Dialogue.SingleLine)
             {
                 text.AppendLine("  (single line; no choices)");
@@ -369,7 +369,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
 
         if (screens.Get<ShopWindow>().Shop is { } shop)
         {
-            text.AppendLine($"shop: {ShopName(shop)}");
+            text.AppendLine(CultureInfo.InvariantCulture, $"shop: {ShopName(shop)}");
         }
 
         if (screens.Game.Bank.Current is { } bank)
@@ -451,10 +451,10 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
                 ? Label(other)
                 : screens.Game.Trade.Partner.ToString();
         var text = new StringBuilder();
-        text.AppendLine($"trade: {(screens.Game.Trade.IsOpen ? "open" : "closed")} with {partner}");
-        text.AppendLine($"  your offers: {TradeOffers(screens.Game.Trade.Offers)}");
-        text.AppendLine($"  their offers: {TradeOffers(screens.Game.Trade.PartnerOffers)}");
-        text.Append($"  confirmed: you {screens.Game.Trade.OwnConfirmed}, them {screens.Game.Trade.PartnerConfirmed}");
+        text.AppendLine(CultureInfo.InvariantCulture, $"trade: {(screens.Game.Trade.IsOpen ? "open" : "closed")} with {partner}");
+        text.AppendLine(CultureInfo.InvariantCulture, $"  your offers: {TradeOffers(screens.Game.Trade.Offers)}");
+        text.AppendLine(CultureInfo.InvariantCulture, $"  their offers: {TradeOffers(screens.Game.Trade.PartnerOffers)}");
+        text.Append(CultureInfo.InvariantCulture, $"  confirmed: you {screens.Game.Trade.OwnConfirmed}, them {screens.Game.Trade.PartnerConfirmed}");
         return text.ToString();
     }
 
@@ -480,10 +480,10 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
             text.AppendLine(CultureInfo.InvariantCulture, $"{quest.Name} [{status}]");
             foreach (QuestObjectiveLine objective in quest.Objectives)
             {
-                text.AppendLine($"  {(objective.Met ? "[x]" : "[ ]")} {objective.Text}");
+                text.AppendLine(CultureInfo.InvariantCulture, $"  {(objective.Met ? "[x]" : "[ ]")} {objective.Text}");
             }
 
-            text.AppendLine($"  rewards: {quest.Rewards}");
+            text.AppendLine(CultureInfo.InvariantCulture, $"  rewards: {quest.Rewards}");
         }
 
         return text.ToString().TrimEnd();

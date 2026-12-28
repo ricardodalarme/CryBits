@@ -181,7 +181,7 @@ public static class ItemHistoryFacts
         }
     }
 
-    private static int IndexOf(Span<ContentId<ItemDefinition>> items, int count, ContentId<ItemDefinition> item)
+    private static int IndexOf(ReadOnlySpan<ContentId<ItemDefinition>> items, int count, ContentId<ItemDefinition> item)
     {
         for (var index = 0; index < count; index++)
         {

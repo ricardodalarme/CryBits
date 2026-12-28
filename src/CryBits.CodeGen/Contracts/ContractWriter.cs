@@ -25,7 +25,7 @@ internal sealed class ContractWriter
     {
         var hint = type.ToDisplayString().Replace('<', '_').Replace('>', '_') + ".Wire.g.cs";
         var writer = new ContractWriter(type);
-        var none = new ContractProblem[0];
+        var none = Array.Empty<ContractProblem>();
 
         var notPartial = Chain(type).FirstOrDefault(t => !IsPartial(t));
         if (notPartial is not null)

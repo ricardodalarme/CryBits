@@ -215,12 +215,12 @@ public sealed class ObserverAliasTable
     /// <returns><see langword="true"/> when an alias was released.</returns>
     public bool Release(WireEntityId alias)
     {
-        if (!_byAlias.ContainsKey(alias.Value))
+        if (!_byAlias.TryGetValue(alias.Value, out var binding))
         {
             return false;
         }
 
-        _byHandle.Remove(_byAlias[alias.Value].Handle);
+        _byHandle.Remove(binding.Handle);
         ReleaseCore(alias.Value);
         return true;
     }

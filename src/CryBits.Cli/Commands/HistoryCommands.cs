@@ -456,7 +456,7 @@ public sealed class HistoryPruneCommand : AsyncCommand<HistoryPruneSettings>
         {
             _console.WriteLine(JsonSerializer.Serialize(
                 new { success = true, removed = result.Value },
-                new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase }));
+                HistoryCli.JsonOptions));
             return 0;
         }
 
@@ -467,7 +467,7 @@ public sealed class HistoryPruneCommand : AsyncCommand<HistoryPruneSettings>
 
 internal static class HistoryCli
 {
-    private static readonly JsonSerializerOptions JsonOptions = new()
+    public static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         WriteIndented = false,
