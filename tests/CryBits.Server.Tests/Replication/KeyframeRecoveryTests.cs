@@ -90,12 +90,11 @@ public sealed class KeyframeRecoveryTests
 
         // The response is the generated message 10 payload; the W5-D keyframe codec reads the same
         // layout (uuid, u32 sequence, u32 length, payload), which is the ADR-039a one-payload rule.
-        var decoded = KeyframeCodec.ReadResponse(new ReadOnlySequence<byte>(result.Payload));
-        Assert.True(decoded.Success);
-        Assert.Equal(ReplicationTestKit.ZoneId, decoded.Response.Zone);
-        Assert.Equal(result.SnapshotSequence, decoded.Response.SnapshotSequence);
+        Assert.True(KeyframeFrame.TryDecode(result.Payload.Span, out var decoded));
+        Assert.Equal(ReplicationTestKit.ZoneId, new ZoneId(decoded.ZoneId));
+        Assert.Equal(result.SnapshotSequence, decoded.SnapshotSequence);
 
-        var snapshot = SnapshotCodec.Read(new ReadOnlySequence<byte>(decoded.Response.Payload));
+        var snapshot = SnapshotCodec.Read(new ReadOnlySequence<byte>(decoded.Payload));
         Assert.True(snapshot.Success);
         Assert.True((snapshot.Header.Flags & SnapshotFlags.Keyframe) != 0);
         Assert.Single(snapshot.Spawns);

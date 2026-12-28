@@ -102,7 +102,7 @@ public sealed class SnapshotBuilder
     /// <param name="codecOptions">The codec limits; <see cref="SnapshotCodecOptions.Default"/> when omitted.</param>
     /// <param name="flowPolicy">The client-flow policy; <see cref="SnapshotClientFlowPolicy.Default"/> when omitted.</param>
     /// <param name="maxKeyframeResponseBytes">
-    /// The largest keyframe payload this host will put in one response; <see cref="KeyframeCodec.MaxKeyframeBytes"/>
+    /// The largest keyframe payload this host will put in one response; <see cref="KeyframeFrame.MaxKeyframeBytes"/>
     /// when omitted or zero. A host may set a smaller soft cap than the protocol ceiling.
     /// </param>
     /// <exception cref="ArgumentNullException"><paramref name="zone"/> is <see langword="null"/>.</exception>
@@ -124,8 +124,8 @@ public sealed class SnapshotBuilder
         FlowPolicy.Validate();
         MaxKeyframeResponseBytes =
             maxKeyframeResponseBytes > 0
-                ? Math.Min(maxKeyframeResponseBytes, KeyframeCodec.MaxKeyframeBytes)
-                : KeyframeCodec.MaxKeyframeBytes;
+                ? Math.Min(maxKeyframeResponseBytes, KeyframeFrame.MaxKeyframeBytes)
+                : KeyframeFrame.MaxKeyframeBytes;
     }
 
     /// <summary>The zone this builder replicates.</summary>

@@ -1,4 +1,3 @@
-using System.Buffers;
 using CryBits.Client.Connection;
 using CryBits.Client.Content;
 using CryBits.Client.Events;
@@ -55,11 +54,9 @@ public sealed class ClientControlReader
         {
             case MessageIds.KeyframeResponse:
             {
-                var keyframe = KeyframeCodec.ReadResponse(new ReadOnlySequence<byte>(frame.Payload));
-
-                if (keyframe.Success && keyframe.Response.Payload.Length > 0)
+                if (KeyframeFrame.TryDecode(frame.Payload.Span, out var keyframe) && keyframe.Payload.Length > 0)
                 {
-                    _replication.ApplySnapshot(keyframe.Response.Payload, keyframeResponse: true);
+                    _replication.ApplySnapshot(keyframe.Payload, keyframeResponse: true);
                 }
                 else
                 {

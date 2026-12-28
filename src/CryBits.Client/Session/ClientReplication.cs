@@ -244,8 +244,18 @@ public sealed class ClientReplication : IDisposable
             return;
         }
 
-        var payload = new ArrayBufferWriter<byte>(KeyframeCodec.RequestSize);
-        KeyframeCodec.WriteRequest(payload, _runtime.Synchronizer.CreateKeyframeRequest());
+        var request = _runtime.Synchronizer.CreateKeyframeRequest();
+        var payload = new ArrayBufferWriter<byte>();
+        if (
+            !MessageRegistry.TryWrite(
+                MessageIds.KeyframeRequest,
+                new KeyframeRequest(request.Zone.Value, request.LastSnapshotSequence),
+                payload
+            )
+        )
+        {
+            return;
+        }
 
         _ = SendKeyframeRequestAsync(payload.WrittenMemory);
     }

@@ -132,12 +132,7 @@ public sealed class SnapshotSender
             return ValueTask.FromResult(false);
         }
 
-        var send = _frames.SendAsync(
-            MessageIds.KeyframeResponse,
-            SnapshotChannels.KeyframeResponse,
-            payload,
-            cancellationToken
-        );
+        var send = _frames.SendAsync(MessageIds.KeyframeResponse, MessageChannel.Bulk, payload, cancellationToken);
         return CompleteAsync(send);
     }
 
@@ -179,12 +174,7 @@ public sealed class SnapshotSender
             return ValueTask.CompletedTask;
         }
 
-        return _frames.SendAsync(
-            MessageIds.KeyframeResponse,
-            SnapshotChannels.KeyframeResponse,
-            result.Payload,
-            cancellationToken
-        );
+        return _frames.SendAsync(MessageIds.KeyframeResponse, MessageChannel.Bulk, result.Payload, cancellationToken);
     }
 
     private static async ValueTask<bool> CompleteAsync(ValueTask send)

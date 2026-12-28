@@ -16,11 +16,11 @@ public sealed class KeyframeProtocolTests
         var request = new KeyframeRequestData(Zone, 42);
 
         var encoded = EncodeRequest(request);
-        var result = KeyframeCodec.ReadRequest(new ReadOnlySequence<byte>(encoded));
 
-        Assert.True(result.Success);
-        Assert.Equal(request, result.Request);
-        Assert.Null(result.Error);
+        Assert.True(MessageRegistry.TryRead(MessageIds.KeyframeRequest, encoded, out var message));
+        var decoded = Assert.IsType<KeyframeRequest>(message);
+        Assert.Equal(Zone.Value, decoded.ZoneId);
+        Assert.Equal(42u, decoded.LastSnapshotSequence);
     }
 
     [Fact]
@@ -30,29 +30,21 @@ public sealed class KeyframeProtocolTests
         var response = new KeyframeResponseData(Zone, 30, payload);
 
         var encoded = EncodeResponse(response);
-        var result = KeyframeCodec.ReadResponse(new ReadOnlySequence<byte>(encoded));
 
-        Assert.True(result.Success);
-        Assert.Equal(Zone, result.Response.Zone);
-        Assert.Equal(30u, result.Response.SnapshotSequence);
-        Assert.Equal(payload, result.Response.Payload.ToArray());
+        Assert.True(KeyframeFrame.TryDecode(encoded, out var decoded));
+        Assert.Equal(Zone.Value, decoded.ZoneId);
+        Assert.Equal(30u, decoded.SnapshotSequence);
+        Assert.Equal(payload, decoded.Payload.ToArray());
     }
 
     [Fact]
     public void Request_RejectsTruncatedAndTrailingBytes()
     {
         var encoded = EncodeRequest(new KeyframeRequestData(Zone, 7));
-
-        var truncated = KeyframeCodec.ReadRequest(
-            new ReadOnlySequence<byte>(encoded.AsSpan(0, KeyframeCodec.RequestSize - 1).ToArray())
-        );
         byte[] trailingBytes = [.. encoded, 0];
-        var trailing = KeyframeCodec.ReadRequest(new ReadOnlySequence<byte>(trailingBytes));
 
-        Assert.False(truncated.Success);
-        Assert.Equal(SnapshotErrorCode.TruncatedPayload, truncated.Error?.Code);
-        Assert.False(trailing.Success);
-        Assert.Equal(SnapshotErrorCode.TrailingBytes, trailing.Error?.Code);
+        Assert.False(MessageRegistry.TryRead(MessageIds.KeyframeRequest, encoded.AsSpan(0, encoded.Length - 1), out _));
+        Assert.False(MessageRegistry.TryRead(MessageIds.KeyframeRequest, trailingBytes, out _));
     }
 
     [Fact]
@@ -61,40 +53,29 @@ public sealed class KeyframeProtocolTests
         var encoded = EncodeResponse(new KeyframeResponseData(Zone, 3, Encode(Header())));
         byte[] trailingBytes = [.. encoded, 0];
 
-        var truncated = KeyframeCodec.ReadResponse(
-            new ReadOnlySequence<byte>(encoded.AsSpan(0, encoded.Length - 1).ToArray())
-        );
-        var trailing = KeyframeCodec.ReadResponse(new ReadOnlySequence<byte>(trailingBytes));
-
-        Assert.False(truncated.Success);
-        Assert.Equal(SnapshotErrorCode.TruncatedPayload, truncated.Error?.Code);
-        Assert.False(trailing.Success);
-        Assert.Equal(SnapshotErrorCode.TrailingBytes, trailing.Error?.Code);
+        Assert.False(KeyframeFrame.TryDecode(encoded.AsSpan(0, encoded.Length - 1), out _));
+        Assert.False(KeyframeFrame.TryDecode(trailingBytes, out _));
     }
 
     [Fact]
     public void Response_RejectsOversizePayloadWithoutAllocating()
     {
         var writer = new ArrayBufferWriter<byte>();
-        var header = writer.GetSpan(KeyframeCodec.ResponseHeaderSize);
+        var header = writer.GetSpan(KeyframeFrame.ResponseHeaderSize);
         Zone.Value.TryWriteBytes(header[..16]);
         BinaryPrimitives.WriteUInt32LittleEndian(header[16..], 1);
-        BinaryPrimitives.WriteUInt32LittleEndian(header[20..], KeyframeCodec.MaxKeyframeBytes + 1u);
-        writer.Advance(KeyframeCodec.ResponseHeaderSize);
+        BinaryPrimitives.WriteUInt32LittleEndian(header[20..], KeyframeFrame.MaxKeyframeBytes + 1u);
+        writer.Advance(KeyframeFrame.ResponseHeaderSize);
 
-        var result = KeyframeCodec.ReadResponse(new ReadOnlySequence<byte>(writer.WrittenSpan.ToArray()));
-
-        Assert.False(result.Success);
-        Assert.Equal(SnapshotErrorCode.OversizeKeyframe, result.Error?.Code);
+        Assert.False(KeyframeFrame.TryDecode(writer.WrittenSpan, out _));
     }
 
     [Fact]
     public void Response_WriteRejectsOversizePayload()
     {
-        var writer = new ArrayBufferWriter<byte>();
-        var response = new KeyframeResponseData(Zone, 1, new byte[KeyframeCodec.MaxKeyframeBytes + 1]);
+        var response = new KeyframeResponse(Zone.Value, 1, new byte[KeyframeFrame.MaxKeyframeBytes + 1]);
 
-        Assert.Throws<ArgumentException>(() => KeyframeCodec.WriteResponse(writer, response));
+        Assert.False(KeyframeFrame.TryEncode(response, out _));
     }
 
     [Fact]
@@ -258,60 +239,41 @@ public sealed class KeyframeProtocolTests
         var keyframePayload = Encode(Header(sequence: 41, baseline: 0, flags: SnapshotFlags.Keyframe));
         var response = new KeyframeResponseData(Zone, 41, keyframePayload);
 
-        var decoded = KeyframeCodec.ReadResponse(new ReadOnlySequence<byte>(EncodeResponse(response)));
-        var snapshot = Decode(decoded.Response.Payload.Span);
+        Assert.True(KeyframeFrame.TryDecode(EncodeResponse(response), out var decoded));
+        var snapshot = Decode(decoded.Payload.Span);
         var applied = tracker.Apply(snapshot.Header);
 
         Assert.True(decision.SendKeyframe);
-        Assert.True(decoded.Success);
         Assert.True(snapshot.Success);
         Assert.True(applied.Applied);
         Assert.Equal(41u, tracker.Baseline);
     }
 
     [Fact]
-    public void Channels_UseTheSchemaTableAndDocumentedFallbacks()
+    public void Channels_UseTheGeneratedTable()
     {
-        Assert.Equal(MessageChannel.Control, SnapshotChannels.KeyframeRequest);
-        Assert.Equal(MessageChannel.Bulk, SnapshotChannels.KeyframeResponse);
+        Assert.True(MessageChannels.TryGet(MessageIds.KeyframeRequest, out var request));
+        Assert.Equal(MessageChannel.Control, request);
+        Assert.True(MessageChannels.TryGet(MessageIds.KeyframeResponse, out var response));
+        Assert.Equal(MessageChannel.Bulk, response);
         Assert.Equal(MessageChannel.Control, MessageChannels.Of(MessageIds.ClientHello));
-        Assert.Equal(MessageChannel.Control, SnapshotChannels.Resolve(MessageIds.ClientHello, MessageChannel.Bulk));
-    }
-
-    [Fact]
-    public void Response_ReadsAMultiSegmentPayload()
-    {
-        var payload = Encode(Header(sequence: 30, baseline: 0, flags: SnapshotFlags.Keyframe));
-        var encoded = EncodeResponse(new KeyframeResponseData(Zone, 30, payload));
-
-        for (var split = 1; split < encoded.Length; split++)
-        {
-            var result = KeyframeCodec.ReadResponse(MultiSegment(encoded, split));
-
-            Assert.True(result.Success, "split at " + split);
-            Assert.Equal(Zone, result.Response.Zone);
-            Assert.Equal(30u, result.Response.SnapshotSequence);
-            Assert.Equal(payload, result.Response.Payload.ToArray());
-        }
     }
 
     [Fact]
     public void Response_RejectsAnOversizeEncodedPayloadBeforeCopying()
     {
-        var length = KeyframeCodec.ResponseHeaderSize + KeyframeCodec.MaxKeyframeBytes + 1;
+        var length = KeyframeFrame.ResponseHeaderSize + KeyframeFrame.MaxKeyframeBytes + 1;
         var buffer = new byte[length];
         Zone.Value.TryWriteBytes(buffer.AsSpan(0, 16));
         BinaryPrimitives.WriteUInt32LittleEndian(buffer.AsSpan(16), 1);
-        BinaryPrimitives.WriteUInt32LittleEndian(buffer.AsSpan(20), KeyframeCodec.MaxKeyframeBytes);
-        var encoded = MultiSegment(buffer, 16);
+        BinaryPrimitives.WriteUInt32LittleEndian(buffer.AsSpan(20), KeyframeFrame.MaxKeyframeBytes);
 
-        _ = KeyframeCodec.ReadResponse(encoded);
+        _ = KeyframeFrame.TryDecode(buffer, out _);
         var before = GC.GetAllocatedBytesForCurrentThread();
-        var result = KeyframeCodec.ReadResponse(encoded);
+        var accepted = KeyframeFrame.TryDecode(buffer, out _);
         var allocated = GC.GetAllocatedBytesForCurrentThread() - before;
 
-        Assert.False(result.Success);
-        Assert.Equal(SnapshotErrorCode.OversizeKeyframe, result.Error?.Code);
+        Assert.False(accepted);
         Assert.True(
             allocated < 256 * 1024,
             "The decoder allocated " + allocated + " byte(s) before rejecting an oversize response."
@@ -321,8 +283,8 @@ public sealed class KeyframeProtocolTests
     [Fact]
     public void MaxKeyframeBytes_LeavesRoomForTheResponseHeaderInOneReliableFrame()
     {
-        Assert.Equal(FrameCodec.MaxPayloadLength - KeyframeCodec.ResponseHeaderSize, KeyframeCodec.MaxKeyframeBytes);
-        Assert.True(KeyframeCodec.ResponseHeaderSize + KeyframeCodec.MaxKeyframeBytes <= FrameCodec.MaxPayloadLength);
+        Assert.Equal(FrameCodec.MaxPayloadLength - KeyframeFrame.ResponseHeaderSize, KeyframeFrame.MaxKeyframeBytes);
+        Assert.True(KeyframeFrame.ResponseHeaderSize + KeyframeFrame.MaxKeyframeBytes <= FrameCodec.MaxPayloadLength);
     }
 
     [Fact]
@@ -362,38 +324,27 @@ public sealed class KeyframeProtocolTests
     }
 
     [Fact]
-    public void KeyframeMessageIds_AreReservedWithDocumentedUndeclaredGap()
+    public void KeyframeMessageIds_AreDeclaredOnTheirChannels()
     {
-        // Ids 9 and 10 are reserved by this package. W7-F owns the schema
-        // declaration in MessageRegistry; until it lands MessageChannels.TryGet
-        // rejects the ids and the channel resolver falls back. Both states are
-        // legal for W5-D, so this test asserts the reservation and the resolver
-        // contract instead of hard-failing when W7-F declares the messages.
-        Assert.Equal(9, SnapshotChannels.KeyframeRequestMessageId);
-        Assert.Equal(10, SnapshotChannels.KeyframeResponseMessageId);
-        Assert.NotEqual(SnapshotChannels.KeyframeRequestMessageId, SnapshotChannels.KeyframeResponseMessageId);
-
-        var requestDeclared = MessageChannels.TryGet(SnapshotChannels.KeyframeRequestMessageId, out var requestChannel);
-        var responseDeclared = MessageChannels.TryGet(
-            SnapshotChannels.KeyframeResponseMessageId,
-            out var responseChannel
-        );
-
-        Assert.Equal(requestDeclared ? requestChannel : MessageChannel.Control, SnapshotChannels.KeyframeRequest);
-        Assert.Equal(responseDeclared ? responseChannel : MessageChannel.Bulk, SnapshotChannels.KeyframeResponse);
+        Assert.Equal(9, MessageIds.KeyframeRequest);
+        Assert.Equal(10, MessageIds.KeyframeResponse);
+        Assert.Equal(MessageChannel.Control, MessageChannels.Of(MessageIds.KeyframeRequest));
+        Assert.Equal(MessageChannel.Bulk, MessageChannels.Of(MessageIds.KeyframeResponse));
     }
 
     private static byte[] EncodeRequest(in KeyframeRequestData request)
     {
         var writer = new ArrayBufferWriter<byte>();
-        KeyframeCodec.WriteRequest(writer, request);
+        var message = new KeyframeRequest(request.Zone.Value, request.LastSnapshotSequence);
+        Assert.True(MessageRegistry.TryWrite(MessageIds.KeyframeRequest, message, writer));
         return writer.WrittenSpan.ToArray();
     }
 
     private static byte[] EncodeResponse(in KeyframeResponseData response)
     {
         var writer = new ArrayBufferWriter<byte>();
-        KeyframeCodec.WriteResponse(writer, response);
+        var message = new KeyframeResponse(response.Zone.Value, response.SnapshotSequence, response.Payload);
+        Assert.True(MessageRegistry.TryWrite(MessageIds.KeyframeResponse, message, writer));
         return writer.WrittenSpan.ToArray();
     }
 }

@@ -112,11 +112,10 @@ public sealed class KeyframePacingTests
         Assert.True(response.Success);
         Assert.False(response.Replayed);
 
-        var decoded = KeyframeCodec.ReadResponse(new ReadOnlySequence<byte>(response.Payload));
-        Assert.True(decoded.Success);
-        Assert.Equal(nextZone.Id, decoded.Response.Zone);
+        Assert.True(KeyframeFrame.TryDecode(response.Payload.Span, out var decoded));
+        Assert.Equal(nextZone.Id, new ZoneId(decoded.ZoneId));
 
-        var snapshot = SnapshotCodec.Read(new ReadOnlySequence<byte>(decoded.Response.Payload));
+        var snapshot = SnapshotCodec.Read(new ReadOnlySequence<byte>(decoded.Payload));
         Assert.True(snapshot.Success);
         Assert.Equal(nextZone.Id, snapshot.Header.Zone);
         Assert.True((snapshot.Header.Flags & SnapshotFlags.Keyframe) != 0);
@@ -163,8 +162,8 @@ public sealed class KeyframePacingTests
         Assert.False(fresh.Replayed);
         Assert.True(fresh.SnapshotSequence > first.SnapshotSequence);
 
-        var decoded = KeyframeCodec.ReadResponse(new ReadOnlySequence<byte>(fresh.Payload));
-        var snapshot = SnapshotCodec.Read(new ReadOnlySequence<byte>(decoded.Response.Payload));
+        Assert.True(KeyframeFrame.TryDecode(fresh.Payload.Span, out var decoded));
+        var snapshot = SnapshotCodec.Read(new ReadOnlySequence<byte>(decoded.Payload));
         Assert.Contains(harness.Zone.World.Entities.Key(added), snapshot.Spawns.Select(spawn => spawn.Key));
     }
 

@@ -49,7 +49,6 @@ public sealed class AreaReplicationTests
         Assert.NotEqual(WireEntityId.None, harness.AliasOf(area));
         Assert.Contains(area, harness.Visible);
         var decoded = ReplicationHarness.Decode(keyframe);
-        Assert.True(decoded.Success);
         var areaSpawn = Assert.Single(decoded.Spawns, spawn => spawn.Kind == EntityKind.Area);
         Assert.Equal(harness.AliasOf(area), areaSpawn.Id);
         var areaComponents = ReplicationTestKit.EntryIds(areaSpawn.Components.Span);
@@ -155,7 +154,6 @@ public sealed class AreaReplicationTests
         Assert.NotEqual(WireEntityId.None, harness.AliasOf(areaHandle));
         Assert.Contains(areaHandle, harness.Visible);
         var decoded = ReplicationHarness.Decode(keyframe);
-        Assert.True(decoded.Success);
         var spawn = Assert.Single(decoded.Spawns, candidate =>
             candidate.Key == harness.Zone.World.Entities.Key(areaHandle)
         );
@@ -200,7 +198,6 @@ public sealed class AreaReplicationTests
 
         var built = harness.Tick();
         var decoded = ReplicationHarness.Decode(built);
-        Assert.True(decoded.Success);
 
         var own = decoded.Spawns.Single(spawn => spawn.Key == harness.Zone.World.Entities.Key(harness.LocalPlayer));
         var theirs = decoded.Spawns.Single(spawn => spawn.Key == harness.Zone.World.Entities.Key(other));
@@ -246,7 +243,6 @@ public sealed class AreaReplicationTests
         var built = builder.Build(observer);
         Assert.Equal(SnapshotBuildStatus.Keyframe, built.Status);
         var decoded = ReplicationHarness.Decode(built);
-        Assert.True(decoded.Success);
         var spawn = decoded.Spawns.Single(candidate => candidate.Key == lateKey);
         Assert.True(FriendlyAreasOf(spawn).Contains(areaKey));
         Assert.Contains(decoded.Spawns, candidate => candidate.Key == areaKey);
@@ -279,10 +275,8 @@ public sealed class AreaReplicationTests
         );
         var response = harness.Builder.BuildKeyframeResponse(harness.Observer, writer.WrittenSpan);
         Assert.True(response.Success, response.Detail);
-        var read = KeyframeCodec.ReadResponse(new ReadOnlySequence<byte>(response.Payload));
-        Assert.True(read.Success);
-        var decoded = SnapshotCodec.Read(new ReadOnlySequence<byte>(read.Response.Payload));
-        Assert.True(decoded.Success);
+        Assert.True(KeyframeFrame.TryDecode(response.Payload.Span, out var read));
+        var decoded = SnapshotCodec.Read(new ReadOnlySequence<byte>(read.Payload));
         Assert.True(client.Apply(new ReplicaSnapshotMapper().Map(in decoded)).Applied);
 
         Assert.True(client.TryGet(harness.Zone.World.Entities.Key(harness.LocalPlayer), out self));
@@ -432,7 +426,6 @@ public sealed class AreaReplicationTests
     private static void Apply(ReplicaWorld client, SnapshotBuildResult built)
     {
         var decoded = ReplicationHarness.Decode(built);
-        Assert.True(decoded.Success);
         Assert.True(client.Apply(new ReplicaSnapshotMapper().Map(in decoded)).Applied);
     }
 

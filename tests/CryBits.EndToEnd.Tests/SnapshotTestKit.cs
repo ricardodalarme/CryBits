@@ -72,8 +72,16 @@ internal static class SnapshotTestKit
 
     internal static byte[] KeyframeResponse(Guid zone, uint sequence, byte[] snapshot)
     {
-        var writer = new ArrayBufferWriter<byte>();
-        KeyframeCodec.WriteResponse(writer, new KeyframeResponseData(new ZoneId(zone), sequence, snapshot));
-        return writer.WrittenSpan.ToArray();
+        if (
+            !KeyframeFrame.TryEncode(
+                new Networking.Messages.KeyframeResponse(zone, sequence, snapshot),
+                out var payload
+            )
+        )
+        {
+            throw new ArgumentException("The keyframe payload exceeds the keyframe limit.", nameof(snapshot));
+        }
+
+        return payload.ToArray();
     }
 }
