@@ -134,7 +134,9 @@
       ],
       "weapon": {
         "shape": "circle",
-        "attackTicks": 39,
+        "windUpTicks": 13,
+        "hitTicks": 1,
+        "recoveryTicks": 25,
         "maxTargets": 3,
         "swingSound": "53e7c6b4-ecdd-5174-beaf-4eab2236af16",
         "swingVisual": "e27f0000-0000-4000-8000-000000000011",
@@ -160,7 +162,9 @@
       "weapon": {
         "shape": "line",
         "rangeTiles": 2,
-        "attackTicks": 27,
+        "windUpTicks": 9,
+        "hitTicks": 1,
+        "recoveryTicks": 17,
         "swingSound": "2f610397-d488-53e0-96b2-e6e454b00020",
         "swingVisual": "e27f0000-0000-4000-8000-000000000011",
         "impactVisual": "e27f0000-0000-4000-8000-000000000008"
@@ -400,7 +404,10 @@
         }
       ],
       "weapon": {
-        "attackTicks": 11,
+        "shape": "target",
+        "windUpTicks": 2,
+        "hitTicks": 1,
+        "recoveryTicks": 8,
         "maxTargets": 1,
         "damagePercent": 60,
         "swingSound": "411dc921-f2a0-57b4-b418-c1e12b33a022",
@@ -446,7 +453,9 @@
       "weapon": {
         "shape": "projectile",
         "rangeTiles": 7,
-        "attackTicks": 33,
+        "windUpTicks": 11,
+        "hitTicks": 1,
+        "recoveryTicks": 21,
         "maxTargets": 1,
         "damagePercent": 80,
         "projectileSpeed": 384,

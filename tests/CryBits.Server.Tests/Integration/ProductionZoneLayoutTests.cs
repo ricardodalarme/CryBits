@@ -1022,7 +1022,7 @@ public sealed class ProductionZoneLayoutTests
         _ = zone.World.Add(handle, default(ShopSession));
         _ = zone.World.Add(handle, default(DialogueSession));
         _ = zone.World.Add(handle, default(QuestLog));
-        _ = zone.World.Add(handle, new AttackState(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks));
+        _ = zone.World.Add(handle, new AttackState(EntityHandle.None, 0, content.Rules.Combat.AttackCycleTicks));
         _ = zone.World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         _ = zone.World.Add(handle, PathFollow.Empty);
         _ = zone.World.Add(handle, default(ZoneTransfer));

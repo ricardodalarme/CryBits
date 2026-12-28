@@ -629,7 +629,7 @@ internal sealed class DialogueQuestZone
         World.Add(handle, default(NameStyle));
         World.Add(handle, default(TextValues));
         World.Add(handle, default(QuestLog));
-        World.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
+        World.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCycleTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         World.Add(handle, PathFollow.Empty);
 
@@ -660,7 +660,7 @@ internal sealed class DialogueQuestZone
         World.Add(handle, new MovementState(0, MovementMode.Walk, rules.Movement.WalkUnitsPerTick, Moving: false));
         World.Add(handle, new VitalPools(hp, 0, 10, 0));
         World.Add(handle, new NpcState(definition, EntityHandle.None, -1, 0));
-        World.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
+        World.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCycleTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         World.Add(handle, PathFollow.Empty);
         World.Add(handle, default(DialogueSession));

@@ -6,6 +6,7 @@ using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Rules;
 using CryBits.Core.Hashing;
+using CryBits.Core.Math;
 using CryBits.Core.Ids;
 using CryBits.Rendering.Tests.Scenes;
 
@@ -309,10 +310,44 @@ internal static class ClientContentFixture
                     },
                 ]),
         },
-            new MapCatalog([SceneFixture.Map(Map)]),
+            new MapCatalog([SceneFixture.Map(Map, new ChunkCoord(0, 0))]),
             AssetCatalog.Empty,
             rules ?? GameRules.Default,
             Localization());
+
+    /// <summary>Story content whose chunk (0, 0) has one blocked tile.</summary>
+    /// <param name="localX">The chunk-local tile X.</param>
+    /// <param name="localY">The chunk-local tile Y.</param>
+    public static ContentSnapshot StorySnapshotWithBlockedTile(int localX, int localY)
+    {
+        var content = StorySnapshot();
+        var coord = new ChunkCoord(0, 0);
+        var map = SceneFixture.Map(Map, coord);
+        if (!map.TryGetChunk(coord, out MapChunk? original))
+        {
+            throw new InvalidOperationException("The fixture map has no chunk (0, 0).");
+        }
+
+        var blocked = new MapChunk(
+            coord,
+            original.Revision,
+            original.Hash,
+            original.Ground,
+            original.Fringe,
+            original.Collision.WithBlocked(localX, localY, true),
+            original.Attributes);
+        var walledMap = new MapContent(
+            map.Definition,
+            ImmutableDictionary<ChunkCoord, MapChunk>.Empty.Add(coord, blocked));
+        return new ContentSnapshot(
+            content.Revision,
+            content.SchemaVersion,
+            content.Definitions,
+            new MapCatalog([walledMap]),
+            content.Assets,
+            content.Rules,
+            content.Localization);
+    }
 
     private static NpcDefinition Npc(
         ContentId<NpcDefinition> id,

@@ -28,7 +28,7 @@ public sealed class CombatSystemTests
     [Fact]
     public void Attack_applies_integer_damage()
     {
-        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 0, 1, 22, 1));
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
 
@@ -56,7 +56,7 @@ public sealed class CombatSystemTests
     [Fact]
     public void Damage_formula_replaces_the_arithmetic()
     {
-        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1) { DamageFormula = "base / 2 + strength * 2" });
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 0, 1, 22, 1) { DamageFormula = "base / 2 + strength * 2" });
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
 
@@ -74,7 +74,7 @@ public sealed class CombatSystemTests
         var variables = new CryBits.Gameplay.Server.Variables.VariableStore();
         var rules = CoreSystemTestKit.Rules(
             movement: new MovementRules(1024, 1024, 3, 2),
-            combat: new CombatRules(10, 1, 0, 1500, 23, 1)
+            combat: new CombatRules(10, 1, 0, 1500, 0, 1, 22, 1)
             {
                 DamageFormula = "base + var.bonus + world.event_buff + party.size * 3",
             },
@@ -112,9 +112,9 @@ public sealed class CombatSystemTests
     [Fact]
     public void Armour_penetration_applies_to_a_swing()
     {
-        var guarded = Swing(new CombatRules(10, 1000, 0, 1500, 23, 1), new TilePosition(1, 1));
+        var guarded = Swing(new CombatRules(10, 1000, 0, 1500, 0, 1, 22, 1), new TilePosition(1, 1));
         var pierced = Swing(
-            new CombatRules(10, 1000, 0, 1500, 23, 1) { ArmorPenetrationPerMille = 1000 },
+            new CombatRules(10, 1000, 0, 1500, 0, 1, 22, 1) { ArmorPenetrationPerMille = 1000 },
             new TilePosition(1, 1));
 
         Assert.Equal(10, guarded.Amount);
@@ -125,7 +125,7 @@ public sealed class CombatSystemTests
     [Fact]
     public void Hit_from_behind_earns_the_bonus()
     {
-        var rules = new CombatRules(10, 0, 0, 1500, 23, 1) { BackAttackBonusPerMille = 500 };
+        var rules = new CombatRules(10, 0, 0, 1500, 0, 1, 22, 1) { BackAttackBonusPerMille = 500 };
 
         Assert.Equal(12, Swing(rules, new TilePosition(1, 1)).Amount);
         Assert.Equal(18, Swing(rules, new TilePosition(2, 0)).Amount);
@@ -136,10 +136,10 @@ public sealed class CombatSystemTests
     public void Missed_swing_is_reported_and_harmless()
     {
         var missed = Swing(
-            new CombatRules(10, 1, 0, 1500, 23, 1) { EnableAccuracy = true, BaseHitChancePerMille = 0 },
+            new CombatRules(10, 1, 0, 1500, 0, 1, 22, 1) { EnableAccuracy = true, BaseHitChancePerMille = 0 },
             new TilePosition(1, 1));
         var landed = Swing(
-            new CombatRules(10, 1, 0, 1500, 23, 1) { BaseHitChancePerMille = 0 },
+            new CombatRules(10, 1, 0, 1500, 0, 1, 22, 1) { BaseHitChancePerMille = 0 },
             new TilePosition(1, 1));
 
         Assert.Equal(HitOutcome.Miss, missed.Outcome);
@@ -152,7 +152,7 @@ public sealed class CombatSystemTests
     [Fact]
     public void Two_players_with_every_roll_give_the_same_fight_again()
     {
-        var rules = new CombatRules(10, 500, 500, 1500, 1, 1)
+        var rules = new CombatRules(10, 500, 500, 1500, 0, 1, 0, 1)
         {
             EnableAccuracy = true,
             BaseHitChancePerMille = 700,
@@ -209,7 +209,7 @@ public sealed class CombatSystemTests
     [Fact]
     public void Critical_hit_multiplies_damage()
     {
-        var zone = Zone(new CombatRules(10, 1, 1000, 1500, 23, 1));
+        var zone = Zone(new CombatRules(10, 1, 1000, 1500, 0, 1, 22, 1));
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
 
@@ -227,7 +227,7 @@ public sealed class CombatSystemTests
     [Fact]
     public void Zero_critical_chance_is_never_critical()
     {
-        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 0, 1, 22, 1));
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
 
@@ -243,7 +243,7 @@ public sealed class CombatSystemTests
     [Fact]
     public void Damage_never_drops_below_one()
     {
-        var zone = Zone(new CombatRules(0, 1000, 0, 1500, 23, 1));
+        var zone = Zone(new CombatRules(0, 1000, 0, 1500, 0, 1, 22, 1));
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
 
@@ -260,7 +260,7 @@ public sealed class CombatSystemTests
     [Fact]
     public void Damage_clamps_at_zero_hit_points()
     {
-        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 0, 1, 22, 1));
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1), hp: 5);
 
@@ -274,7 +274,7 @@ public sealed class CombatSystemTests
     [Fact]
     public void Cooldown_rejects_the_second_attack()
     {
-        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 0, 1, 22, 1));
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
 
@@ -296,7 +296,7 @@ public sealed class CombatSystemTests
     [Fact]
     public void Dead_target_is_rejected()
     {
-        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 0, 1, 22, 1));
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1), hp: 0);
 
@@ -313,7 +313,7 @@ public sealed class CombatSystemTests
     [Fact]
     public void Out_of_range_target_is_rejected()
     {
-        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 0, 1, 22, 1));
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(5, 1));
 
@@ -330,7 +330,7 @@ public sealed class CombatSystemTests
     [Fact]
     public void Self_target_is_rejected()
     {
-        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 0, 1, 22, 1));
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
 
         zone.AddCommand(new PlayerCommand<Attack>(attacker, 1, new Attack(attacker)));
@@ -346,7 +346,7 @@ public sealed class CombatSystemTests
     [Fact]
     public void Lethal_damage_does_not_resolve_death()
     {
-        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 0, 1, 22, 1));
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1), hp: 5);
 
@@ -362,7 +362,7 @@ public sealed class CombatSystemTests
     [Fact]
     public void Rejected_attack_does_not_reset_cooldown()
     {
-        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 0, 1, 22, 1));
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(5, 1));
 
@@ -384,7 +384,7 @@ public sealed class CombatSystemTests
     [Fact]
     public void Dead_actor_is_rejected()
     {
-        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 0, 1, 22, 1));
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1), hp: 0);
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
 
@@ -401,7 +401,7 @@ public sealed class CombatSystemTests
     [Fact]
     public void Multiple_attackers_share_one_tick_generator()
     {
-        var zone = Zone(new CombatRules(10, 1, 500, 1500, 23, 1));
+        var zone = Zone(new CombatRules(10, 1, 500, 1500, 0, 1, 22, 1));
         var first = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var second = CoreSystemTestKit.AddPlayer(zone, 2, new TilePosition(1, 2));
         var target = CoreSystemTestKit.AddNpc(zone, 3, new TilePosition(2, 1));
@@ -425,7 +425,7 @@ public sealed class CombatSystemTests
     [Fact]
     public void Npc_definition_endurance_mitigates_damage()
     {
-        var zone = Zone(new CombatRules(10, 1000, 0, 1500, 23, 1));
+        var zone = Zone(new CombatRules(10, 1000, 0, 1500, 0, 1, 22, 1));
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
 
@@ -441,7 +441,7 @@ public sealed class CombatSystemTests
     [Fact]
     public void Npc_definition_strength_adds_damage()
     {
-        var zone = Zone(new CombatRules(10, 0, 0, 1500, 23, 1));
+        var zone = Zone(new CombatRules(10, 0, 0, 1500, 0, 1, 22, 1));
         var attacker = CoreSystemTestKit.AddNpc(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddPlayer(zone, 2, new TilePosition(2, 1));
 
@@ -456,7 +456,7 @@ public sealed class CombatSystemTests
     [Fact]
     public void Swing_hits_only_the_arc_in_front()
     {
-        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 0, 1, 22, 1));
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(2, 2));
         var ahead = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 3));
         var behind = CoreSystemTestKit.AddNpc(zone, 3, new TilePosition(2, 1));
@@ -472,7 +472,7 @@ public sealed class CombatSystemTests
     [Fact]
     public void Sword_swing_hits_two_in_front_and_none_behind()
     {
-        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 0, 1, 22, 1));
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(2, 2));
         var front = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 3));
         var frontSide = CoreSystemTestKit.AddNpc(zone, 3, new TilePosition(3, 3));
@@ -498,7 +498,7 @@ public sealed class CombatSystemTests
     public void A_wall_blocks_the_attack()
     {
         var zone = CoreSystemTestKit.NewZone(CoreSystemTestKit.NewContent(
-            CoreSystemTestKit.Rules(combat: new CombatRules(10, 1, 0, 1500, 23, 2)),
+            CoreSystemTestKit.Rules(combat: new CombatRules(10, 1, 0, 1500, 0, 1, 22, 2)),
             blocked: tile => tile == new TilePosition(2, 3)));
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(2, 2));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 4));
@@ -516,7 +516,7 @@ public sealed class CombatSystemTests
     [Fact]
     public void A_target_on_another_map_is_rejected()
     {
-        var zone = Zone(new CombatRules(10, 1, 0, 1500, 23, 1));
+        var zone = Zone(new CombatRules(10, 1, 0, 1500, 0, 1, 22, 1));
         var attacker = CoreSystemTestKit.AddPlayer(zone, 1, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
         using (var write = zone.World.Write<Position>(target))
@@ -583,7 +583,7 @@ public sealed class CombatSystemTests
             baseContent.Localization);
         var rules = CoreSystemTestKit.Rules(
             movement: new MovementRules(1024, 1024, 3, 2),
-            combat: new CombatRules(10, 1, 0, 1500, 23, 1),
+            combat: new CombatRules(10, 1, 0, 1500, 0, 1, 22, 1),
             vitals: new VitalsRules(0, 0, 0));
         content = new CryBits.Content.Catalogs.ContentSnapshot(
             content.Revision,
@@ -617,7 +617,7 @@ public sealed class CombatSystemTests
     {
         var rules = CoreSystemTestKit.Rules(
             movement: new MovementRules(1024, 1024, 3, 2),
-            combat: new CombatRules(10, 1, 0, 1500, 23, 1),
+            combat: new CombatRules(10, 1, 0, 1500, 0, 1, 22, 1),
             vitals: new VitalsRules(0, 0, 0));
         var zone = CoreSystemTestKit.NewZone(
             CoreSystemTestKit.NewContent(rules, unattackableNpc: bystanderIsUnattackable));

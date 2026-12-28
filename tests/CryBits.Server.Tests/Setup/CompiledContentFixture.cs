@@ -35,7 +35,9 @@ internal sealed class CompiledContentFixture : IDisposable
             "defenseScale": 1,
             "criticalChancePerMille": 50,
             "criticalMultiplierPerMille": 1500,
-            "attackCooldownTicks": 23,
+            "attackWindUpTicks": 0,
+            "attackHitTicks": 1,
+            "attackRecoveryTicks": 22,
             "attackRangeTiles": 1
           },
           "vitals": {

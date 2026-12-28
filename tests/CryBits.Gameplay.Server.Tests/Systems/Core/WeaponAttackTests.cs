@@ -56,9 +56,63 @@ public sealed class WeaponAttackTests
     }
 
     [Fact]
+    public void A_line_weapon_refuses_a_target_at_its_side()
+    {
+        var zone = Zone(new WeaponProfile { Shape = WeaponShape.Line, RangeTiles = 2 });
+        var attacker = Armed(zone, new TilePosition(1, 1));
+        var diagonal = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 2));
+
+        Attack(zone, attacker, diagonal, 5);
+
+        Assert.Equal(
+            CommandRejectionReason.OutOfRangeTarget,
+            Assert.Single(zone.Events<CommandRejectedEvent>().ToArray()).Reason);
+        Assert.Equal(20, Hp(zone, diagonal));
+        Assert.Empty(zone.Events<SwungEvent>().ToArray());
+    }
+
+    [Fact]
+    public void A_line_weapon_whiffs_when_the_target_steps_aside_during_the_wind_up()
+    {
+        var zone = Zone(new WeaponProfile { Shape = WeaponShape.Line, RangeTiles = 2, WindUpTicks = 3, RecoveryTicks = 6 });
+        var attacker = Armed(zone, new TilePosition(1, 1));
+        var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(3, 1));
+
+        Attack(zone, attacker, target, 5);
+        using (var write = zone.World.Write<Position>(target))
+        {
+            write.Value = write.Value with { World = new TilePosition(2, 2).ToWorldCenter() };
+        }
+
+        zone.RunPhase(SystemPhase.Simulation, 8);
+
+        Assert.Empty(zone.Events<DamageDealtEvent>().ToArray());
+        Assert.Equal(20, Hp(zone, target));
+    }
+
+    [Fact]
+    public void A_target_shape_weapon_hits_only_the_aimed_target()
+    {
+        var zone = Zone(new WeaponProfile { Shape = WeaponShape.Target, RangeTiles = 2 });
+        var attacker = Armed(zone, new TilePosition(1, 1));
+        var aimed = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
+        var beside = CoreSystemTestKit.AddNpc(zone, 3, new TilePosition(1, 2));
+
+        Attack(zone, attacker, aimed, 5);
+        var afterFirst = Hp(zone, aimed);
+        Assert.True(afterFirst < 20);
+        Assert.Equal(20, Hp(zone, beside));
+
+        Attack(zone, attacker, EntityHandle.None, 28);
+
+        Assert.Equal(afterFirst, Hp(zone, aimed));
+        Assert.Equal(20, Hp(zone, beside));
+    }
+
+    [Fact]
     public void A_quick_weapon_hits_one_for_its_share_of_the_damage_and_recovers_sooner()
     {
-        var zone = Zone(new WeaponProfile { MaxTargets = 1, AttackTicks = 10, DamagePercent = 50 });
+        var zone = Zone(new WeaponProfile { MaxTargets = 1, RecoveryTicks = 9, DamagePercent = 50 });
         var attacker = Armed(zone, new TilePosition(1, 1));
         var aimed = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
         var other = CoreSystemTestKit.AddNpc(zone, 3, new TilePosition(2, 2));
@@ -77,7 +131,7 @@ public sealed class WeaponAttackTests
     [Fact]
     public void Changing_weapon_does_not_shorten_the_recovery_of_the_swing_made()
     {
-        var zone = Zone(new WeaponProfile { AttackTicks = 40 }, new WeaponProfile { AttackTicks = 5 });
+        var zone = Zone(new WeaponProfile { RecoveryTicks = 39 }, new WeaponProfile { RecoveryTicks = 4 });
         var attacker = Armed(zone, new TilePosition(1, 1));
         var target = CoreSystemTestKit.AddNpc(zone, 2, new TilePosition(2, 1));
         Attack(zone, attacker, target, 5);
@@ -203,7 +257,7 @@ public sealed class WeaponAttackTests
     {
         var rules = CoreSystemTestKit.Rules(
             movement: new MovementRules(1024, 1024, 3, 2),
-            combat: new CombatRules(10, 0, 0, 1500, 23, 1),
+            combat: new CombatRules(10, 0, 0, 1500, 0, 1, 22, 1),
             vitals: new VitalsRules(0, 0, 0));
         var basis = CoreSystemTestKit.NewContent(rules, blocked);
         var items = weapons.Select((weapon, index) => new ItemDefinition

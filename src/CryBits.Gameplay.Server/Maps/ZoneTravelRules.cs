@@ -107,7 +107,7 @@ public sealed class ZoneTravelRules(TickRate rate) : IZoneTravel
         // A door does not end a fight, and the new place gives a moment of protection.
         write.Value = write.Value with
         {
-            CooldownTicks = content.Rules.Combat.AttackCooldownTicks,
+            CooldownTicks = content.Rules.Combat.AttackCycleTicks,
             ProtectedUntilTick = tick.Value + ((long)content.Rules.FairPlay.ProtectionSeconds * rate.Hertz),
         };
     }

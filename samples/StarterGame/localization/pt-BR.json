@@ -775,6 +775,7 @@
     "ui.item.weapon.shape.Line": "Estoca em linha reta",
     "ui.item.weapon.shape.Circle": "Varre ao redor",
     "ui.item.weapon.shape.Projectile": "Atira flechas",
+    "ui.item.weapon.shape.Target": "Atinge um alvo",
     "ui.item.weapon.reach": "Alcance {0}",
     "ui.item.weapon.speed": "{0} ataques por segundo",
     "ui.input.TargetAlly": "Próximo aliado",

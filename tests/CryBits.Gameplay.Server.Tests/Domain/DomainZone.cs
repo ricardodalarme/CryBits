@@ -155,7 +155,7 @@ internal sealed class DomainZone
         World.Add(handle, equipment ?? EquipmentState.Empty);
         World.Add(handle, hotbar ?? HotbarState.Empty);
         World.Add(handle, session ?? default(ShopSession));
-        World.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
+        World.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCycleTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         World.Add(handle, PathFollow.Empty);
         World.Add(handle, default(ZoneTransfer));

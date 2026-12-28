@@ -3,10 +3,12 @@ using CryBits.Client.Party;
 using CryBits.Client.Screens;
 using CryBits.Contracts.Common;
 using CryBits.Client.Events;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Maps;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
+using CryBits.Contracts.Movement.Collision;
 using CryBits.Gameplay.Shared.Combat;
 using CryBits.Rendering.Views;
 using System.Diagnostics.CodeAnalysis;
@@ -22,6 +24,8 @@ public sealed class PlayerTarget(ScreenContext context, PartyRoster party) : Scr
     private readonly PartyRoster _party = party;
     private EntityKey _key = EntityKey.Empty;
     private bool _asAlly;
+    private ContentSnapshot? _collisionContent;
+    private MapCatalogCollision? _collision;
 
     /// <summary>The current target, or <see cref="EntityKey.Empty"/> when none.</summary>
     public EntityKey Key => Entity is null ? EntityKey.Empty : _key;
@@ -157,33 +161,35 @@ public sealed class PlayerTarget(ScreenContext context, PartyRoster party) : Scr
     }
 
     /// <summary>
-    /// Who to attack: the target when it is within <paramref name="reachUnits"/>, otherwise the nearest
-    /// living NPC or player within reach. Party members are never attacked, and no player is picked unasked in a
-    /// safe place.
+    /// Who to attack: the target when it is within <paramref name="reachUnits"/> in the attack's shape
+    /// and sight, otherwise the nearest living NPC or player that is. Party members are never attacked,
+    /// and no player is picked unasked in a safe place.
     /// </summary>
     /// <param name="reachUnits">The reach in world units.</param>
+    /// <param name="shape">What the attack reaches; the same shape test the server uses.</param>
     /// <param name="monstersOnly">Whether only monsters are picked unasked, as for a shot with a long reach.</param>
-    public ReplicaEntity? ResolveAttack(int reachUnits, bool monstersOnly = false)
+    public ReplicaEntity? ResolveAttack(int reachUnits, WeaponShape shape, bool monstersOnly = false)
     {
         if (Context.Self is not { } self || reachUnits < 0)
         {
             return null;
         }
 
-        long reachSquared = (long)reachUnits * reachUnits;
-        if (Entity is { } selected && !Spares(selected.Key) && InRange(self, selected, reachSquared))
+        var collision = MapCollision();
+        if (Entity is { } selected && !Spares(selected.Key) && CanHit(self, selected, shape, reachUnits, collision))
         {
             return selected;
         }
 
         ReplicaEntity? best = null;
-        long bestDistance = reachSquared;
+        long bestDistance = long.MaxValue;
         foreach (ReplicaEntity entity in Context.World.Entities)
         {
             if (!IsTargetable(entity.Key, out ReplicaEntity? candidate) || Spares(entity.Key)
                 || IsUnattackable(candidate)
                 || (candidate.Kind == EntityKind.Player && Sheltered(self, candidate))
-                || (monstersOnly && !IsMonster(candidate)))
+                || (monstersOnly && !IsMonster(candidate))
+                || !CanHit(self, candidate, shape, reachUnits, collision))
             {
                 continue;
             }
@@ -290,6 +296,33 @@ public sealed class PlayerTarget(ScreenContext context, PartyRoster party) : Scr
         long x = other.Position.World.X - self.Position.World.X;
         long y = other.Position.World.Y - self.Position.World.Y;
         return (x * x) + (y * y) <= rangeSquared;
+    }
+
+    private bool CanHit(
+        ReplicaEntity self,
+        ReplicaEntity other,
+        WeaponShape shape,
+        int reachUnits,
+        MapCatalogCollision collision)
+    {
+        var map = Context.World.CurrentMap;
+        var from = Place(map, self);
+        var to = Place(map, other);
+        return from.Map == to.Map
+            && AttackGeometry.CanAim(shape, from, to, reachUnits)
+            && AttackGeometry.HasLineOfSight(collision, from, to);
+    }
+
+    private MapCatalogCollision MapCollision()
+    {
+        var content = Context.Content;
+        if (!ReferenceEquals(_collisionContent, content) || _collision is null)
+        {
+            _collisionContent = content;
+            _collision = new MapCatalogCollision(content.Maps);
+        }
+
+        return _collision;
     }
 
     private static Position Place(MapId map, ReplicaEntity entity) =>

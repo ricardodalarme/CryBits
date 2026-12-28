@@ -2,6 +2,9 @@ using CryBits.Client.Combat;
 using CryBits.Contracts.Common;
 using CryBits.Client.Commands;
 using CryBits.Content.Definitions;
+using CryBits.Content.Rules;
+using CryBits.Contracts.Movement;
+using CryBits.Gameplay.Shared.Combat;
 using CryBits.Client.Input;
 using CryBits.Client.Interface;
 using CryBits.Client.Modules;
@@ -20,8 +23,7 @@ namespace CryBits.Client.Game;
 // What the keys do that is not a window's: walking, fighting, picking up and talking.
 internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKeys keys)
 {
-    private const int ReachUnits = 2 * 1024;
-    private const int BodyUnits = 640;
+    private const int NearbyReachUnits = 2 * 1024;
 
     private readonly ClientGraph _graph = graph;
     private readonly ScreenList _screens = screens;
@@ -143,13 +145,13 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
             && (_keys.WasPressed(InputAction.Attack) || _keys.Input.IsDown(InputAction.Attack));
         if (attacks)
         {
+            var rules = _screens.Context.Content.Rules.Combat;
             var weapon = Weapon();
-            var reach = weapon is null ? ReachUnits : (weapon.RangeTiles * WorldUnits.PerTile) + BodyUnits;
+            var shape = weapon?.Shape ?? rules.AttackShape;
+            var reach = AttackGeometry.ReachUnits(rules, weapon);
             // A shot's long reach picks only monsters unasked.
-            var foe = target.ResolveAttack(reach, monstersOnly: weapon is { Shape: WeaponShape.Projectile });
-            var ticks = weapon is { AttackTicks: > 0 }
-                ? weapon.AttackTicks
-                : _screens.Context.Content.Rules.Combat.AttackCooldownTicks;
+            var foe = target.ResolveAttack(reach, shape, monstersOnly: shape == WeaponShape.Projectile);
+            var ticks = AttackTiming.For(weapon, rules).CycleTicks;
 
             // One tick to spare, so a repeat does not reach the server early.
             _attackWait = (ticks + 1) / (double)_graph.Session.Link.TickRate;
@@ -406,7 +408,7 @@ internal sealed class GameInput(ClientGraph graph, ScreenList screens, ScreenKey
         }
 
         ReplicaEntity? best = null;
-        long bestDistance = (long)ReachUnits * ReachUnits;
+        long bestDistance = (long)NearbyReachUnits * NearbyReachUnits;
         foreach (ReplicaEntity entity in _graph.World.Entities)
         {
             var corpse = entity.Kind == EntityKind.Npc && entity.Vitals is { MaxHp: > 0, Hp: <= 0 };

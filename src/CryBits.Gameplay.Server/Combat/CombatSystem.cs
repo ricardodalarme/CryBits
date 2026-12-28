@@ -15,6 +15,7 @@ using CryBits.Content.Formulas;
 using CryBits.Gameplay.Server.Formulas;
 using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
+using CryBits.Content.Rules;
 using CryBits.Core.Determinism;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
@@ -120,6 +121,7 @@ public sealed class CombatSystem : ISystem
 
         // Shots already flying move first, so a new one starts to fly on the next tick.
         MoveShots(context, world, rules, ref random);
+        ResolvePendingHits(context, world, rules, ref random);
 
         if (context.Commands is { } commands)
         {
@@ -141,7 +143,7 @@ public sealed class CombatSystem : ISystem
                     }
                 }
 
-                Swing(context, world, command.Actor, aimed, rules, ref random);
+                StartAttack(context, world, command.Actor, aimed, rules, ref random);
             }
         }
 
@@ -151,7 +153,7 @@ public sealed class CombatSystem : ISystem
             if (!target.IsNone
                 && TryValidate(context, world, new PlayerCommand<Attack>(npc, NpcSequence, new Attack(target)), rules, out _))
             {
-                Swing(context, world, npc, target, rules, ref random);
+                StartAttack(context, world, npc, target, rules, ref random);
             }
         }
     }
@@ -225,8 +227,9 @@ public sealed class CombatSystem : ISystem
                 return false;
             }
 
-            if (!AttackGeometry.InReach(
-                attackerPosition.World, targetPosition.World, Reach(rules, AttackOf(context, world, command.Actor))))
+            var attack = AttackOf(context, world, command.Actor);
+            if (!AttackGeometry.CanAim(
+                ShapeOf(context, attack), attackerPosition, targetPosition, AttackGeometry.ReachUnits(rules, attack)))
             {
                 reason = CommandRejectionReason.OutOfRangeTarget;
                 return false;
@@ -253,7 +256,11 @@ public sealed class CombatSystem : ISystem
         return true;
     }
 
-    private void Swing(
+    /// <summary>
+    /// Accepts an attack and starts its wind-up. A zero wind-up lands the blow in this same tick;
+    /// otherwise the pending hit lands on the tick it was scheduled for.
+    /// </summary>
+    private void StartAttack(
         in SystemContext context,
         World world,
         CryBits.Core.Ids.EntityHandle attacker,
@@ -265,52 +272,178 @@ public sealed class CombatSystem : ISystem
         if (!aimed.IsNone)
         {
             var aim = world.Read<Position>(aimed).World;
-            var facing = Heading.FromVector(aim.X - position.World.X, aim.Y - position.World.Y).Facing;
+            var facing = AttackGeometry.FacingToward(position.World, aim);
             if (facing != Direction.None && facing != position.Facing)
             {
                 position = position with { Facing = facing };
-                using var write = world.Write<Position>(attacker);
-                write.Value = position;
+                using var face = world.Write<Position>(attacker);
+                face.Value = position;
             }
         }
 
         var weapon = WeaponOf(context, world, attacker);
         var profile = AttackOf(context, world, attacker);
+        var source = weapon?.Id.Value ?? (world.Has<NpcState>(attacker) ? world.Read<NpcState>(attacker).Definition.Value : Guid.Empty);
+        var timing = AttackTiming.For(profile, rules);
+        var tick = context.Tick.Tick.Value;
+        var hitTick = timing.WindUpTicks > 0 ? tick + timing.WindUpTicks : 0;
+
         ImpactCues.On(context, world, profile?.SwingVisual, attacker, attacker, swing: true);
+        context.Events?.Emit(new SwungEvent(attacker, context.Tick.Tick));
+
+        // The component keeps the cycle of the swing just made, so changing weapons does not shorten it.
+        var combat = world.Read<AttackState>(attacker);
+        using (var write = world.Write<AttackState>(attacker))
+        {
+            write.Value = combat with
+            {
+                Target = aimed,
+                LastSwingTick = tick,
+                CooldownTicks = timing.CycleTicks,
+                PendingHitTick = hitTick,
+                PendingTarget = hitTick != 0 ? aimed : default,
+                PendingSource = hitTick != 0 ? source : Guid.Empty,
+            };
+        }
+
+        if (hitTick == 0)
+        {
+            Land(context, world, attacker, aimed, source, rules, ref random);
+        }
+    }
+
+    /// <summary>Lands every wind-up whose scheduled tick has arrived, in ascending entity slot order.</summary>
+    private void ResolvePendingHits(
+        in SystemContext context,
+        World world,
+        in CryBits.Content.Rules.CombatRules rules,
+        ref DeterministicRandom random)
+    {
+        var tick = context.Tick.Tick.Value;
+        foreach (var attacker in world.Query<AttackState>())
+        {
+            var combat = world.Read<AttackState>(attacker);
+            if (combat.PendingHitTick == 0 || tick < combat.PendingHitTick)
+            {
+                continue;
+            }
+
+            var aimed = combat.PendingTarget;
+            var source = combat.PendingSource;
+            using (var write = world.Write<AttackState>(attacker))
+            {
+                write.Value = write.Value with
+                {
+                    PendingHitTick = 0,
+                    PendingTarget = default,
+                    PendingSource = Guid.Empty,
+                };
+            }
+
+            Land(context, world, attacker, aimed, source, rules, ref random);
+        }
+    }
+
+    /// <summary>
+    /// Resolves the blow of an attack at its hit tick. Positions, reach, shape, sight and who may hurt
+    /// whom are all read again, so a target that dies, moves away, changes map or hides behind a wall
+    /// during the wind-up is not hit.
+    /// </summary>
+    private void Land(
+        in SystemContext context,
+        World world,
+        CryBits.Core.Ids.EntityHandle attacker,
+        CryBits.Core.Ids.EntityHandle aimed,
+        Guid source,
+        in CryBits.Content.Rules.CombatRules rules,
+        ref DeterministicRandom random)
+    {
+        if (!world.Entities.IsAlive(attacker)
+            || !world.Has<Position>(attacker)
+            || !world.Has<VitalPools>(attacker)
+            || world.Read<VitalPools>(attacker).IsDead
+            || StatusRules.HasRestriction(context.Content, world, attacker, StatusRestriction.CannotAttack))
+        {
+            return;
+        }
+
+        var position = world.Read<Position>(attacker);
+        var (weapon, profile) = ResolveAttackSource(context, source);
+        var reach = AttackGeometry.ReachUnits(rules, profile);
+        var shape = ShapeOf(context, profile);
+        if (!aimed.IsNone && !StillValidAimed(context, world, attacker, aimed, position, shape, reach))
+        {
+            aimed = EntityHandle.None;
+        }
+
         var atSomeone = !aimed.IsNone;
         if (profile is { Shape: WeaponShape.Projectile })
         {
-            // A shot travels under the identity of the item, or of the NPC that has no item.
-            var source = weapon?.Id.Value ?? world.Read<NpcState>(attacker).Definition.Value;
             Shoot(world, attacker, aimed, source, profile, position, rules, context.Content.Maps);
-            context.Events?.Emit(new SwungEvent(attacker, context.Tick.Tick));
         }
         else
         {
-            Gather(context, world, attacker, aimed, position, profile, Reach(rules, profile));
+            Gather(context, world, attacker, aimed, position, shape, reach);
             var count = profile is { MaxTargets: > 0 } ? Math.Min(profile.MaxTargets, _struck.Count) : _struck.Count;
             atSomeone |= count > 0;
             for (var index = 0; index < count; index++)
             {
                 Hit(context, world, attacker, _struck[index].Target, weapon, profile, rules, ref random);
             }
-
-            if (count == 0)
-            {
-                context.Events?.Emit(new SwungEvent(attacker, context.Tick.Tick));
-            }
         }
 
-        // The component keeps the recovery of the swing just made, so changing weapons does not shorten it.
-        var combat = world.Read<AttackState>(attacker);
-        using var cooldown = world.Write<AttackState>(attacker);
-        cooldown.Value = combat with
+        if (atSomeone)
         {
-            Target = aimed,
-            LastAttackTick = atSomeone ? context.Tick.Tick.Value : combat.LastAttackTick,
-            LastSwingTick = context.Tick.Tick.Value,
-            CooldownTicks = profile is { AttackTicks: > 0 } ? profile.AttackTicks : rules.AttackCooldownTicks,
-        };
+            var combat = world.Read<AttackState>(attacker);
+            using var write = world.Write<AttackState>(attacker);
+            write.Value = combat with { LastAttackTick = context.Tick.Tick.Value };
+        }
+    }
+
+    private bool StillValidAimed(
+        in SystemContext context,
+        World world,
+        CryBits.Core.Ids.EntityHandle attacker,
+        CryBits.Core.Ids.EntityHandle aimed,
+        in Position position,
+        WeaponShape shape,
+        int reach)
+    {
+        if (aimed.IsNone
+            || !world.Entities.IsAlive(aimed)
+            || !world.Has<Position>(aimed)
+            || !world.Has<VitalPools>(aimed)
+            || aimed == attacker
+            || world.Read<VitalPools>(aimed).IsDead
+            || StatusRules.HasRestriction(context.Content, world, aimed, StatusRestriction.Untargetable)
+            || !FightRules.MayHurt(context.Content, world, context.Tick, attacker, aimed, _parties, out _))
+        {
+            return false;
+        }
+
+        var target = world.Read<Position>(aimed);
+        return target.Map == position.Map
+            && AttackGeometry.InShape(shape, position, target.World, reach)
+            && AttackGeometry.HasLineOfSight(_collision!, position, target);
+    }
+
+    private static (ItemDefinition? Weapon, WeaponProfile? Profile) ResolveAttackSource(
+        in SystemContext context,
+        Guid source)
+    {
+        if (source == Guid.Empty)
+        {
+            return (null, null);
+        }
+
+        if (context.Content.Definitions.Items.TryGet(new ContentId<ItemDefinition>(source), out var item))
+        {
+            return (item, item.Weapon);
+        }
+
+        return context.Content.Definitions.Npcs.TryGet(new ContentId<NpcDefinition>(source), out var npc)
+            ? (null, npc.Weapon)
+            : (null, null);
     }
 
     /// <summary>Lists who a swing hits, the aimed target first and then the nearest.</summary>
@@ -320,10 +453,20 @@ public sealed class CombatSystem : ISystem
         CryBits.Core.Ids.EntityHandle attacker,
         CryBits.Core.Ids.EntityHandle aimed,
         in Position position,
-        WeaponProfile? profile,
+        WeaponShape shape,
         int reach)
     {
         _struck.Clear();
+        if (shape == WeaponShape.Target)
+        {
+            if (!aimed.IsNone)
+            {
+                _struck.Add((-1, aimed));
+            }
+
+            return;
+        }
+
         var attackerIsNpc = world.Has<NpcState>(attacker);
         foreach (var target in world.Query<Position, VitalPools>())
         {
@@ -347,7 +490,7 @@ public sealed class CombatSystem : ISystem
                 || FightRules.IsUntouchable(context.Content, world, target)
                 || NpcSight.Apart(world, attacker, target)
                 || other.Map != position.Map
-                || !InShape(profile?.Shape ?? WeaponShape.Arc, position, other.World, reach)
+                || !AttackGeometry.InShape(shape, position, other.World, reach)
                 || StatusRules.HasRestriction(context.Content, world, target, StatusRestriction.Untargetable)
                 || !AttackGeometry.HasLineOfSight(_collision!, position, other))
             {
@@ -364,12 +507,8 @@ public sealed class CombatSystem : ISystem
             : left.Target.Index.CompareTo(right.Target.Index));
     }
 
-    private static bool InShape(WeaponShape shape, in Position position, WorldPosition target, int reach) => shape switch
-    {
-        WeaponShape.Line => AttackGeometry.InLine(position.World, position.Facing, target, reach),
-        WeaponShape.Circle => AttackGeometry.InReach(position.World, target, reach),
-        _ => AttackGeometry.InArc(position.World, position.Facing, target, reach),
-    };
+    private static WeaponShape ShapeOf(in SystemContext context, WeaponProfile? profile) =>
+        profile?.Shape ?? context.Content.Rules.Combat.AttackShape;
 
     /// <summary>Launches a weapon's shot at the aimed target, or the way the wielder faces.</summary>
     private static void Shoot(
@@ -418,7 +557,7 @@ public sealed class CombatSystem : ISystem
             position.World.Y,
             velocityX,
             velocityY,
-            Reach(rules, profile) + (2 * AttackGeometry.BodyRadius),
+            AttackGeometry.ReachUnits(rules, profile) + (2 * AttackGeometry.BodyRadius),
             1,
             (short)Floors.OfShot(maps, position, aimed.IsNone ? null : world.Read<Position>(aimed), velocityX, velocityY),
             EntityHandle.None,
@@ -564,9 +703,6 @@ public sealed class CombatSystem : ISystem
 
         return found;
     }
-
-    private static int Reach(in CryBits.Content.Rules.CombatRules rules, WeaponProfile? weapon) =>
-        (int)Math.Min((weapon?.RangeTiles ?? rules.AttackRangeTiles) * (long)WorldUnits.PerTile, 64L * WorldUnits.PerTile);
 
     private static ItemDefinition? WeaponOf(in SystemContext context, World world, CryBits.Core.Ids.EntityHandle handle)
     {
@@ -775,9 +911,9 @@ public sealed class CombatSystem : ISystem
         out StatBlock attributes) =>
         DamageResolver.TryEffectiveAttributes(context.Content, world, handle, out attributes);
 
-    /// <summary>Uses the component cooldown when a spawner set one, otherwise the rule default.</summary>
+    /// <summary>Uses the component cycle when a spawner set one, otherwise the rule default.</summary>
     private static int EffectiveCooldown(in AttackState combat, in CryBits.Content.Rules.CombatRules rules) =>
-        combat.CooldownTicks > 0 ? combat.CooldownTicks : rules.AttackCooldownTicks;
+        combat.CooldownTicks > 0 ? combat.CooldownTicks : rules.AttackCycleTicks;
 
     /// <summary>Emits a rejection fact when the zone has an event buffer.</summary>
     private static void EmitRejection(

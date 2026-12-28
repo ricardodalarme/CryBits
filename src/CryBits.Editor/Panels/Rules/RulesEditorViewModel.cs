@@ -61,7 +61,10 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
             Combat("Targets can block (1 yes, 0 no)", c => c.EnableBlock ? 1 : 0, (c, v) => c with { EnableBlock = Flag(v) }),
             Combat("Block chance (per mille)", c => c.BlockChancePerMille, (c, v) => c with { BlockChancePerMille = v }),
             Combat("Damage a block removes (per mille)", c => c.BlockReductionPerMille, (c, v) => c with { BlockReductionPerMille = v }),
-            Combat("Ticks between attacks", c => c.AttackCooldownTicks, (c, v) => c with { AttackCooldownTicks = v }),
+            Combat("Attack wind-up (ticks)", c => c.AttackWindUpTicks, (c, v) => c with { AttackWindUpTicks = v }),
+            Combat("Attack hit (ticks)", c => c.AttackHitTicks, (c, v) => c with { AttackHitTicks = v }),
+            Combat("Attack recovery (ticks)", c => c.AttackRecoveryTicks, (c, v) => c with { AttackRecoveryTicks = v }),
+            Combat("Attack shape (0 arc, 1 line, 2 circle, 4 target)", c => (int)c.AttackShape, (c, v) => c with { AttackShape = Shape(v) }),
             Combat("Attack range (tiles)", c => c.AttackRangeTiles, (c, v) => c with { AttackRangeTiles = v }),
             Vitals("Ticks between regeneration", r => r.RegenIntervalTicks, (r, v) => new(v, r.HpPerRegen, r.MpPerRegen)),
             Vitals("HP regenerated", r => r.HpPerRegen, (r, v) => new(r.RegenIntervalTicks, v, r.MpPerRegen)),
@@ -658,6 +661,15 @@ public sealed class RulesEditorViewModel : EditorModuleViewModel
         0 => false,
         1 => true,
         _ => throw new ArgumentOutOfRangeException(nameof(value), value, "Type 1 for yes or 0 for no."),
+    };
+
+    private static WeaponShape Shape(int value) => value switch
+    {
+        0 => WeaponShape.Arc,
+        1 => WeaponShape.Line,
+        2 => WeaponShape.Circle,
+        4 => WeaponShape.Target,
+        _ => throw new ArgumentOutOfRangeException(nameof(value), value, "Type 0 arc, 1 line, 2 circle or 4 target."),
     };
 
     private RuleField Clock(string label, Func<ClockRules, int> read, Func<ClockRules, int, ClockRules> write) =>

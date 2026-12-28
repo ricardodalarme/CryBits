@@ -227,7 +227,7 @@ public sealed class TargetHudTests
         Assert.True(screens.Game.Target.Cycle());
         Assert.Equal(SecondNpc, screens.Game.Target.Key);
 
-        ReplicaEntity? chosen = screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile);
+        ReplicaEntity? chosen = screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile, WeaponShape.Arc);
         Assert.NotNull(chosen);
         Assert.Equal(SecondNpc, chosen.Key);
 
@@ -250,9 +250,69 @@ public sealed class TargetHudTests
         screens.Update();
 
         Assert.Equal(SecondNpc, screens.Game.Target.Key);
-        ReplicaEntity? fallback = screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile);
+        ReplicaEntity? fallback = screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile, WeaponShape.Arc);
         Assert.NotNull(fallback);
         Assert.Equal(FirstNpc, fallback.Key);
+    }
+
+    [Fact]
+    public void Attack_target_choice_follows_the_weapon_shape()
+    {
+        ContentSnapshot content = ClientContentFixture.StorySnapshot();
+        var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
+        var player = new ClientUiLocalPlayer { Key = Local, Name = "Hero" };
+        var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
+        var runtime = new ClientRuntime(sync);
+        LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+        var screens = new ScreenList(session, runtime, world, player, () => content);
+
+        // FirstNpc is diagonally closer; SecondNpc is straight below, farther away.
+        Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
+            1,
+            keyframe: true,
+            spawns:
+            [
+                LocalSpawn(4, 6),
+                NpcSpawn(9, FirstNpc, ClientContentFixture.Spider, 5, 7, 40),
+                NpcSpawn(10, SecondNpc, ClientContentFixture.Spider, 4, 8, 40),
+            ],
+            map: ClientContentFixture.Map))).Applied);
+        screens.Update();
+
+        Assert.Equal(
+            FirstNpc,
+            screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile, shape: WeaponShape.Arc)?.Key);
+        Assert.Equal(
+            SecondNpc,
+            screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile, shape: WeaponShape.Line)?.Key);
+    }
+
+    [Fact]
+    public void Attack_target_choice_ignores_a_target_behind_a_wall()
+    {
+        ReplicaEntity? Choose(ContentSnapshot content)
+        {
+            var world = new ReplicaWorld { CurrentMap = ClientContentFixture.Map };
+            var player = new ClientUiLocalPlayer { Key = Local, Name = "Hero" };
+            var sync = new ReplicaSynchronizer(world, SnapshotFactory.Zone, localPlayerKey: Local);
+            var runtime = new ClientRuntime(sync);
+            LiveClientSession session = HostTestKit.Session(HostTestKit.OnlineOptions());
+            var screens = new ScreenList(session, runtime, world, player, () => content);
+            Assert.True(sync.Apply(SnapshotFactory.Decode(SnapshotFactory.Encode(
+                1,
+                keyframe: true,
+                spawns:
+                [
+                    LocalSpawn(4, 6),
+                    NpcSpawn(9, FirstNpc, ClientContentFixture.Spider, 6, 6, 40),
+                ],
+                map: ClientContentFixture.Map))).Applied);
+            screens.Update();
+            return screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile, WeaponShape.Arc);
+        }
+
+        Assert.NotNull(Choose(ClientContentFixture.StorySnapshot()));
+        Assert.Null(Choose(ClientContentFixture.StorySnapshotWithBlockedTile(5, 6)));
     }
 
     [Fact]
@@ -332,8 +392,8 @@ public sealed class TargetHudTests
         screens.Update();
         Assert.Equal(Far, target.Key);
         Assert.True(target.Select(Near));
-        Assert.Equal(Stranger, target.ResolveAttack(2 * WorldUnits.PerTile)?.Key);
-        Assert.Equal(FirstNpc, target.ResolveAttack(2 * WorldUnits.PerTile, monstersOnly: true)?.Key);
+        Assert.Equal(Stranger, target.ResolveAttack(2 * WorldUnits.PerTile, WeaponShape.Arc)?.Key);
+        Assert.Equal(FirstNpc, target.ResolveAttack(2 * WorldUnits.PerTile, WeaponShape.Arc, monstersOnly: true)?.Key);
 
         // Enemy cycling skips the party.
         Assert.True(target.Cycle());
@@ -390,11 +450,11 @@ public sealed class TargetHudTests
 
         Assert.True(target.CycleAlly());
         Assert.Equal(Stranger, target.Key);
-        Assert.Null(target.ResolveAttack(2 * WorldUnits.PerTile));
+        Assert.Null(target.ResolveAttack(2 * WorldUnits.PerTile, WeaponShape.Arc));
 
         // Choosing the same player as anyone else means they can be attacked.
         Assert.True(target.Select(Stranger));
-        Assert.Equal(Stranger, target.ResolveAttack(2 * WorldUnits.PerTile)?.Key);
+        Assert.Equal(Stranger, target.ResolveAttack(2 * WorldUnits.PerTile, WeaponShape.Arc)?.Key);
     }
 
     [Fact]
@@ -414,7 +474,7 @@ public sealed class TargetHudTests
             map: ClientContentFixture.Map))).Applied);
         screens.Update();
 
-        Assert.Null(screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile));
+        Assert.Null(screens.Game.Target.ResolveAttack(2 * WorldUnits.PerTile, WeaponShape.Arc));
     }
 
     private static EntitySpawnSnapshot PlayerSpawn(uint alias, EntityKey key, int tileX, int tileY) =>

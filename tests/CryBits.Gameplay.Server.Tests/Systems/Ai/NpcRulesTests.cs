@@ -271,7 +271,7 @@ public sealed class NpcRulesTests
         var zone = NewZone(npc => npc with
         {
             Rules = BehaviorRules.Preset(BehaviorPreset.Archer),
-            Weapon = new WeaponProfile { Shape = WeaponShape.Projectile, RangeTiles = 5, ProjectileSpeed = 192, AttackTicks = 30 },
+            Weapon = new WeaponProfile { Shape = WeaponShape.Projectile, RangeTiles = 5, ProjectileSpeed = 192, RecoveryTicks = 29 },
         });
         var archer = Npc(zone, 1, 2, 2);
         zone.World.Add(archer, Casting.Empty);

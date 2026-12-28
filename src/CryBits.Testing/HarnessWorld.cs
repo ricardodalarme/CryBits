@@ -430,7 +430,7 @@ public sealed class HarnessWorld
         World.Add(handle, default(ShopSession));
         World.Add(handle, default(DialogueSession));
         World.Add(handle, default(QuestLog));
-        World.Add(handle, new AttackState(EntityHandle.None, 0, Content.Rules.Combat.AttackCooldownTicks));
+        World.Add(handle, new AttackState(EntityHandle.None, 0, Content.Rules.Combat.AttackCycleTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         World.Add(handle, PathFollow.Empty);
         World.Add(handle, default(ZoneTransfer));
@@ -469,7 +469,7 @@ public sealed class HarnessWorld
         World.Add(handle, new MovementState(0, MovementMode.Walk, speed, Moving: false));
         World.Add(handle, new VitalPools(spawn.Hp, 0, spawn.MaxHp, 0));
         World.Add(handle, new NpcState(spawn.Definition, EntityHandle.None, -1, 0));
-        World.Add(handle, new AttackState(EntityHandle.None, 0, Content.Rules.Combat.AttackCooldownTicks));
+        World.Add(handle, new AttackState(EntityHandle.None, 0, Content.Rules.Combat.AttackCycleTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         World.Add(handle, PathFollow.Empty);
         World.Add(handle, new Spawn(spawn.Definition, tile, spawn.RespawnSeconds, 0, spawn.Map));

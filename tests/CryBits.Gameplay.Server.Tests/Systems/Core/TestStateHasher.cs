@@ -79,6 +79,10 @@ internal static class TestStateHasher
                 Int64(bytes, combat.AggressionTick);
                 Int64(bytes, combat.ProtectedUntilTick);
                 Int64(bytes, combat.LastSwingTick);
+                Int64(bytes, combat.PendingHitTick);
+                UInt32(bytes, combat.PendingTarget.Index);
+                UInt32(bytes, combat.PendingTarget.Generation);
+                Guid(bytes, combat.PendingSource);
             }
 
             if (world.Has<Aggro>(handle))

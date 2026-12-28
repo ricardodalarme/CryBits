@@ -120,7 +120,7 @@ public sealed class CoreSystemPlanTests
     {
         var rules = CoreSystemTestKit.Rules(
             movement: new MovementRules(1024, 1024, 3, 2),
-            combat: new CombatRules(5, 0, 0, 1500, 1, 4),
+            combat: new CombatRules(5, 0, 0, 1500, 0, 1, 0, 4),
             vitals: new VitalsRules(5, 1, 1),
             progression: new ProgressionRules(100, 150, 20, 3, 100));
 

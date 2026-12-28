@@ -1,3 +1,4 @@
+using CryBits.Content.Definitions;
 using CryBits.Content.Rules;
 
 namespace CryBits.Content.Tests.Rules;
@@ -20,7 +21,11 @@ public sealed class GameRulesTests
         Assert.Equal(1, rules.Combat.DefenseScale);
         Assert.Equal(50, rules.Combat.CriticalChancePerMille);
         Assert.Equal(1500, rules.Combat.CriticalMultiplierPerMille);
-        Assert.Equal(23, rules.Combat.AttackCooldownTicks);
+        Assert.Equal(0, rules.Combat.AttackWindUpTicks);
+        Assert.Equal(1, rules.Combat.AttackHitTicks);
+        Assert.Equal(22, rules.Combat.AttackRecoveryTicks);
+        Assert.Equal(23, rules.Combat.AttackCycleTicks);
+        Assert.Equal(WeaponShape.Arc, rules.Combat.AttackShape);
         Assert.Equal(1, rules.Combat.AttackRangeTiles);
 
         Assert.Equal(30, rules.Vitals.RegenIntervalTicks);
@@ -60,7 +65,7 @@ public sealed class GameRulesTests
 
         var withValidZeroCosts = new GameRules(
             new MovementRules(1, 1, 1, 1),
-            new CombatRules(0, 0, 0, 1000, 0, 1),
+            new CombatRules(0, 0, 0, 1000, 0, 1, 0, 1),
             new VitalsRules(0, 0, 0),
             new ProgressionRules(1, 0, 1, 0, 0),
             new LootRules(0),
@@ -122,7 +127,10 @@ public sealed class GameRulesTests
     {
         var rules = GameRules.Default;
 
-        Assert.Equal(23, rules.Combat.AttackCooldownTicks);
+        Assert.Equal(23, rules.Combat.AttackCycleTicks);
+        Assert.Equal(
+            (0, 1, 22, 23),
+            (rules.Combat.AttackWindUpTicks, rules.Combat.AttackHitTicks, rules.Combat.AttackRecoveryTicks, rules.Combat.AttackCycleTicks));
         Assert.True(rules.Movement.WalkUnitsPerTick < rules.Movement.RunUnitsPerTick);
         Assert.True(rules.Movement.RunUnitsPerTick < 2 * 1024);
     }
@@ -153,25 +161,28 @@ public sealed class GameRulesTests
     [Fact]
     public void Combat_rules_reject_invalid_values()
     {
-        Assert.Throws<ArgumentOutOfRangeException>(() => _ = new CombatRules(-1, 1, 50, 1500, 10, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => _ = new CombatRules(10, -1, 50, 1500, 10, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => _ = new CombatRules(10, 1, -1, 1500, 10, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => _ = new CombatRules(10, 1, 1001, 1500, 10, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => _ = new CombatRules(10, 1, 50, 999, 10, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => _ = new CombatRules(10, 1, 50, 1500, -1, 1));
-        Assert.Throws<ArgumentOutOfRangeException>(() => _ = new CombatRules(10, 1, 50, 1500, 10, 0));
+        Assert.Throws<ArgumentOutOfRangeException>(() => _ = new CombatRules(-1, 1, 50, 1500, 0, 1, 9, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => _ = new CombatRules(10, -1, 50, 1500, 0, 1, 9, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => _ = new CombatRules(10, 1, -1, 1500, 0, 1, 9, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => _ = new CombatRules(10, 1, 1001, 1500, 0, 1, 9, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => _ = new CombatRules(10, 1, 50, 999, 0, 1, 9, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => _ = new CombatRules(10, 1, 50, 1500, -1, 1, 9, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => _ = new CombatRules(10, 1, 50, 1500, 0, 0, 9, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => _ = new CombatRules(10, 1, 50, 1500, 0, 1, -1, 1));
+        Assert.Throws<ArgumentOutOfRangeException>(() => _ = new CombatRules(10, 1, 50, 1500, 0, 1, 9, 0));
     }
 
     /// <summary>AttackState rules accept the inclusive critical and range boundaries.</summary>
     [Fact]
     public void Combat_rules_accept_boundary_values()
     {
-        var alwaysCrit = new CombatRules(0, 0, 1000, 1000, 0, 1);
-        var neverCrit = new CombatRules(0, 0, 0, 1000, 0, 1);
+        var alwaysCrit = new CombatRules(0, 0, 1000, 1000, 0, 1, 0, 1);
+        var neverCrit = new CombatRules(0, 0, 0, 1000, 0, 1, 0, 1);
 
         Assert.Equal(1000, alwaysCrit.CriticalChancePerMille);
         Assert.Equal(0, neverCrit.CriticalChancePerMille);
-        Assert.Equal(0, neverCrit.AttackCooldownTicks);
+        Assert.Equal(1, neverCrit.AttackCycleTicks);
+        Assert.Equal(1, neverCrit.AttackHitTicks);
     }
 
     /// <summary>Vital rules reject negative regeneration and allow a disabled interval.</summary>

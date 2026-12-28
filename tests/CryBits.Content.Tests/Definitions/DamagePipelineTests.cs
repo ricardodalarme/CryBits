@@ -21,7 +21,7 @@ public sealed class DamagePipelineTests
         Assert.Throws<ArgumentOutOfRangeException>(() => rules with { MinimumDamage = -1 });
     }
 
-    private static CombatRules DefaultCombat => new(10, 500, 0, 1500, 10, 2);
+    private static CombatRules DefaultCombat => new(10, 500, 0, 1500, 0, 1, 9, 2);
 
     /// <summary>Turning dodge off guarantees a hit cannot be dodged even with high agility.</summary>
     [Fact]

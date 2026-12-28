@@ -55,7 +55,7 @@ public sealed class MultiClientConvergenceTests
         // The production combat system needs the attacker's combat state; the victim only needs vitals.
         _ = harness.LiveZone.World.Add(
             first,
-            new AttackState(EntityHandle.None, 0, harness.Content.Rules.Combat.AttackCooldownTicks));
+            new AttackState(EntityHandle.None, 0, harness.Content.Rules.Combat.AttackCycleTicks));
 
         JoinedSession firstSession = await harness.JoinAsync(record: FirstRecord(), key: FirstKey);
         JoinedSession secondSession = await harness.JoinAsync(record: SecondRecord(), key: SecondKey);
@@ -98,7 +98,7 @@ public sealed class MultiClientConvergenceTests
         Assert.Equal(1, attack.CommandsAccepted);
         Assert.Equal(0, attack.ZonesFaulted);
         Assert.False(attack.FanOutFaulted);
-        Assert.Equal(1, attack.EventsConsumed);
+        Assert.Equal(2, attack.EventsConsumed);
         Assert.True(harness.LiveZone.World.Read<VitalPools>(second).Hp < firstBefore);
 
         // The delta the attacker receives is built on the acknowledged baseline and carries the new vitals.
@@ -112,10 +112,12 @@ public sealed class MultiClientConvergenceTests
             candidate => candidate.Id == victimAlias);
         Assert.Contains(CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<CryBits.Gameplay.Shared.Vitals.VitalPools>(), ReplicationTestKit.EntryIds(update.Components.Span));
 
-        // Both observers can resolve the subjects, so both receive the same damage fact.
+        // Both observers can resolve the subjects, so both get the wind-up start and the damage fact once.
+        Assert.Single(SwungEvents(firstSession));
+        Assert.Single(SwungEvents(secondSession));
         Assert.Single(DamageEvents(firstSession));
         Assert.Single(DamageEvents(secondSession));
-        Assert.Equal(2, harness.Metrics.EventsEmittedCount);
+        Assert.Equal(4, harness.Metrics.EventsEmittedCount);
 
         // A second acknowledgement advances the baseline again: the client keeps converging on deltas.
         await AcknowledgeAsync(firstSession, delta.Header.SnapshotSequence);
@@ -142,7 +144,7 @@ public sealed class MultiClientConvergenceTests
         EntityHandle second = harness.SpawnPlayer(11, 10, SecondKey);
         _ = harness.LiveZone.World.Add(
             first,
-            new AttackState(EntityHandle.None, 0, harness.Content.Rules.Combat.AttackCooldownTicks));
+            new AttackState(EntityHandle.None, 0, harness.Content.Rules.Combat.AttackCycleTicks));
         using (var vitals = harness.LiveZone.World.Write<VitalPools>(second))
         {
             vitals.Value = vitals.Value with { Hp = 1 };
@@ -330,6 +332,9 @@ public sealed class MultiClientConvergenceTests
 
     private static List<DamageDealtEvent> DamageEvents(JoinedSession session) =>
         ModuleFrames.Read<DamageDealtEvent>(session.ControlFrames);
+
+    private static List<SwungEvent> SwungEvents(JoinedSession session) =>
+        ModuleFrames.Read<SwungEvent>(session.ControlFrames);
 
     private static ModuleCommand OldAttack(uint actor, uint sequence, uint target) =>
         ModuleFrames.Command(actor, sequence, new Attack(new EntityHandle(target, 1)));

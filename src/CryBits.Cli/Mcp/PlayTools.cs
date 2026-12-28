@@ -393,7 +393,7 @@ public sealed class PlayTools(PlaySession game)
         var done = 0;
         var ended = "ran out of swings";
         int deaths = game.With(() => who.Deaths);
-        int cooldownTicks = game.With(() => game.Snapshot.Rules.Combat.AttackCooldownTicks);
+        int cooldownTicks = game.With(() => game.Snapshot.Rules.Combat.AttackCycleTicks);
         int swingDelay = Math.Max(50, (cooldownTicks * 1000 / TickRate.DefaultHertz) + 80);
         while (done < swings)
         {

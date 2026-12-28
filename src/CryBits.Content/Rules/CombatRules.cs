@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using CryBits.Content.Definitions;
 
 namespace CryBits.Content.Rules;
 
@@ -16,7 +17,9 @@ public readonly record struct CombatRules
     /// The critical damage multiplier in parts per thousand. Must be at least 1000 so a critical hit
     /// never reduces damage.
     /// </param>
-    /// <param name="attackCooldownTicks">The number of ticks between attacks. Must not be negative.</param>
+    /// <param name="attackWindUpTicks">The ticks from an attack starting until its blow lands. Must not be negative.</param>
+    /// <param name="attackHitTicks">The ticks the hit phase lasts. Must be at least one.</param>
+    /// <param name="attackRecoveryTicks">The ticks after the hit before another attack may start. Must not be negative.</param>
     /// <param name="attackRangeTiles">The attack reach in tiles. Must be positive.</param>
     /// <exception cref="ArgumentOutOfRangeException">A value is outside its allowed range.</exception>
     [JsonConstructor]
@@ -25,14 +28,18 @@ public readonly record struct CombatRules
         int defenseScale,
         int criticalChancePerMille,
         int criticalMultiplierPerMille,
-        int attackCooldownTicks,
+        int attackWindUpTicks,
+        int attackHitTicks,
+        int attackRecoveryTicks,
         int attackRangeTiles)
     {
         BaseDamage = baseDamage;
         DefenseScale = defenseScale;
         CriticalChancePerMille = criticalChancePerMille;
         CriticalMultiplierPerMille = criticalMultiplierPerMille;
-        AttackCooldownTicks = attackCooldownTicks;
+        AttackWindUpTicks = attackWindUpTicks;
+        AttackHitTicks = attackHitTicks;
+        AttackRecoveryTicks = attackRecoveryTicks;
         AttackRangeTiles = attackRangeTiles;
     }
 
@@ -173,13 +180,56 @@ public readonly record struct CombatRules
         init => _critMultiplier = Within(value, 1000, int.MaxValue);
     }
 
-    private readonly int _cooldown;
+    private readonly int _windUp;
 
-    /// <summary>The number of ticks between attacks.</summary>
-    public int AttackCooldownTicks
+    /// <summary>The ticks from an attack starting until its blow lands.</summary>
+    public int AttackWindUpTicks
     {
-        get => _cooldown;
-        init => _cooldown = Within(value, 0, int.MaxValue);
+        get => _windUp;
+        init => _windUp = Within(value, 0, int.MaxValue);
+    }
+
+    private readonly int _hit;
+
+    /// <summary>The ticks the hit phase lasts; the blow lands on its first tick.</summary>
+    public int AttackHitTicks
+    {
+        get => _hit;
+        init => _hit = Within(value, 1, int.MaxValue);
+    }
+
+    private readonly int _recovery;
+
+    /// <summary>The ticks after the hit before another attack may start.</summary>
+    public int AttackRecoveryTicks
+    {
+        get => _recovery;
+        init => _recovery = Within(value, 0, int.MaxValue);
+    }
+
+    /// <summary>The ticks from one attack starting to the next: wind-up, hit and recovery together.</summary>
+    [JsonIgnore]
+    public int AttackCycleTicks =>
+        (int)Math.Min(int.MaxValue, (long)AttackWindUpTicks + AttackHitTicks + AttackRecoveryTicks);
+
+    private readonly WeaponShape _attackShape;
+
+    /// <summary>
+    /// What a swing without a weapon profile reaches: <see cref="WeaponShape.Target"/>,
+    /// <see cref="WeaponShape.Arc"/>, <see cref="WeaponShape.Line"/> or <see cref="WeaponShape.Circle"/>.
+    /// </summary>
+    public WeaponShape AttackShape
+    {
+        get => _attackShape;
+        init
+        {
+            if (!Enum.IsDefined(value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value), value, "Unknown attack shape.");
+            }
+
+            _attackShape = value;
+        }
     }
 
     private readonly int _range;

@@ -743,7 +743,7 @@ internal sealed class InventoryZone
         World.Add(handle, default(ProfessionBook));
         World.Add(handle, default(RecipeBook));
         World.Add(handle, default(QuestLog));
-        World.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
+        World.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCycleTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         World.Add(handle, PathFollow.Empty);
 
@@ -779,7 +779,7 @@ internal sealed class InventoryZone
         World.Add(handle, CoreSystemTestKit.IdleMovement(rules.Movement.WalkUnitsPerTick));
         World.Add(handle, new VitalPools(hp, 0, 10, 0));
         World.Add(handle, new NpcState(definition, EntityHandle.None, -1, 0));
-        World.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
+        World.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCycleTicks));
         World.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         World.Add(handle, PathFollow.Empty);
         World.Add(handle, new Spawn(definition, tile, 0, 0));

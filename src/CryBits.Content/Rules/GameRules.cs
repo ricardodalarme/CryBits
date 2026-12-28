@@ -121,14 +121,14 @@ public readonly record struct GameRules(
     /// <remarks>
     /// Values are tuned for the 30 Hz authoritative tick: walk 64 and run 128 world units per tick
     /// with a 3:2 diagonal cost, base damage 10, a 5% critical chance (50 per mille) at a 150% damage
-    /// multiplier (1500 per mille), a 23-tick attack cooldown and one-tile reach, regeneration every
-    /// 30 ticks, level 1 experience 100 growing by 150 per mille up to level 99, three attribute
-    /// points per level with full party sharing, neutral loot and buy multipliers, and a half-price
-    /// sell multiplier.
+    /// multiplier (1500 per mille), a 23-tick attack cycle with no wind-up, one hit tick and 22
+    /// recovery ticks, and one-tile reach, regeneration every 30 ticks, level 1 experience 100 growing
+    /// by 150 per mille up to level 99, three attribute points per level with full party sharing,
+    /// neutral loot and buy multipliers, and a half-price sell multiplier.
     /// </remarks>
     public static GameRules Default { get; } = new(
         new MovementRules(64, 128, 3, 2),
-        new CombatRules(10, 1, 50, 1500, 23, 1),
+        new CombatRules(10, 1, 50, 1500, 0, 1, 22, 1),
         new VitalsRules(30, 1, 1),
         new ProgressionRules(100, 150, 99, 3, 100),
         new LootRules(1000),

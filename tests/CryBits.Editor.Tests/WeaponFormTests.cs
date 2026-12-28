@@ -33,10 +33,19 @@ public sealed class WeaponFormTests
             var changed = Edit(game, sword.Id, static form =>
             {
                 form.SetValue("Weapon.Shape", WeaponShape.Line);
-                form.SetValue("Weapon.AttackTicks", 12);
+                form.SetValue("Weapon.WindUpTicks", 3);
+                form.SetValue("Weapon.HitTicks", 1);
+                form.SetValue("Weapon.RecoveryTicks", 8);
             });
             Assert.Equal(
-                made.Weapon with { Shape = WeaponShape.Line, AttackTicks = 12, ProjectileSpeed = 0 },
+                made.Weapon with
+                {
+                    Shape = WeaponShape.Line,
+                    WindUpTicks = 3,
+                    HitTicks = 1,
+                    RecoveryTicks = 8,
+                    ProjectileSpeed = 0,
+                },
                 changed.Weapon);
 
             var removed = Edit(game, sword.Id, static form => form.SetValue("Weapon", false));

@@ -466,7 +466,7 @@ public sealed class NpcSpawnSystem : ISystem
                 definition.Vitals.MaxMp));
         world.Add(handle, new NpcState(definition.Id, EntityHandle.None, spawnIndex, 0));
         world.Add(handle, new Aggro(EntityHandle.None, 0, 0));
-        world.Add(handle, new AttackState(EntityHandle.None, 0, context.Content.Rules.Combat.AttackCooldownTicks));
+        world.Add(handle, new AttackState(EntityHandle.None, 0, context.Content.Rules.Combat.AttackCycleTicks));
         world.Add(handle, PathFollow.Empty);
         world.Add(handle, mind);
         if (casts)

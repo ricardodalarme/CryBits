@@ -213,7 +213,7 @@ public sealed class CharacterSpawner : ICharacterSpawner
                 & zone.World.Add(handle, default(ShopSession))
                 & zone.World.Add(handle, default(ZoneTransfer))
                 & zone.World.Add(handle, default(DialogueSession))
-                & zone.World.Add(handle, new AttackState(EntityHandle.None, 0, content.Rules.Combat.AttackCooldownTicks))
+                & zone.World.Add(handle, new AttackState(EntityHandle.None, 0, content.Rules.Combat.AttackCycleTicks))
                 & zone.World.Add(handle, CustomVitalsRules.CreateFromContent(content, saved: null))
                 & zone.World.Add(handle, new MapAreaContact(0))
                 & zone.World.Add(handle, ActiveStatuses.Empty)

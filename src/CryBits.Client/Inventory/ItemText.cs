@@ -1,5 +1,6 @@
 using CryBits.Client.Screens;
 using CryBits.Content.Definitions;
+using CryBits.Content.Rules;
 using CryBits.Core.Ids;
 using System.Globalization;
 using System.Text;
@@ -108,7 +109,7 @@ public static class ItemText
 
         if (item.Weapon is { } weapon)
         {
-            var ticks = weapon.AttackTicks > 0 ? weapon.AttackTicks : context.Content.Rules.Combat.AttackCooldownTicks;
+            var ticks = AttackTiming.For(weapon, context.Content.Rules.Combat).CycleTicks;
             text.Append('\n').Append(context.Texts.Local("ui.item.weapon.shape." + weapon.Shape, weapon.Shape.ToString()));
             text.Append('\n').Append(context.Texts.Format("ui.item.weapon.reach", "Reach {0}", weapon.RangeTiles));
             if (ticks > 0)

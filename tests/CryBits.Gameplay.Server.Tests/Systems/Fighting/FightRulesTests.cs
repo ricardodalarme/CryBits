@@ -42,7 +42,7 @@ public sealed class FightRulesTests
         zone.RunPhase(SystemPhase.Simulation, 1000);
 
         var refused = zone.Events<CommandRejectedEvent>().ToArray();
-        if (zone.Events<SwungEvent>().Length > 0)
+        if (zone.Events<DamageDealtEvent>().Length == 0 && zone.Events<SwungEvent>().Length > 0)
         {
             // A sheltered player is swung past, not refused.
             Assert.Empty(refused);

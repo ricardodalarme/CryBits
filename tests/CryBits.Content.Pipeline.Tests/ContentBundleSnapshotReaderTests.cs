@@ -352,7 +352,7 @@ public sealed class ContentBundleSnapshotReaderTests
     {
         var expected = new GameRules(
             new MovementRules(48, 96, 5, 3),
-            new CombatRules(7, 2, 25, 1750, 17, 2),
+            new CombatRules(7, 2, 25, 1750, 5, 2, 10, 2),
             new VitalsRules(20, 2, 3),
             new ProgressionRules(250, 175, 80, 4, 60),
             new LootRules(850),
@@ -398,7 +398,9 @@ public sealed class ContentBundleSnapshotReaderTests
             "defenseScale": 2,
             "criticalChancePerMille": 25,
             "criticalMultiplierPerMille": 1750,
-            "attackCooldownTicks": 17,
+            "attackWindUpTicks": 5,
+            "attackHitTicks": 2,
+            "attackRecoveryTicks": 10,
             "attackRangeTiles": 2
           },
           "vitals": {

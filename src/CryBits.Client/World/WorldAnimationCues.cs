@@ -69,8 +69,12 @@ public sealed class WorldAnimationCues
     /// <param name="tick">The shared animation clock tick.</param>
     public void Swing(in ClientEvent raised, ulong tick)
     {
-        // A spell's own damage must not replace the cast pose.
-        if ((HitOutcome)raised.Detail != HitOutcome.Heal && raised.Source != DamageSource.Effect)
+        // A spell's own damage must not replace the cast pose, and a hit does not restart an attack
+        // whose wind-up already started it.
+        if ((HitOutcome)raised.Detail != HitOutcome.Heal
+            && raised.Source != DamageSource.Effect
+            && !(_cues.TryGetValue(raised.Subject, out CharacterAnimationCue cue)
+                && cue.Animation == CharacterAnimation.Attack))
         {
             _cues[raised.Subject] = new CharacterAnimationCue(CharacterAnimation.Attack, tick);
         }

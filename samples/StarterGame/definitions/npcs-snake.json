@@ -8,7 +8,9 @@
       "weapon": {
         "shape": "projectile",
         "rangeTiles": 5,
-        "attackTicks": 45,
+        "windUpTicks": 15,
+        "hitTicks": 1,
+        "recoveryTicks": 29,
         "maxTargets": 1,
         "projectileSpeed": 192
       },

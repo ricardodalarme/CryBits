@@ -16,6 +16,9 @@ public enum WeaponShape : byte
 
     /// <summary>A shot that flies and hits the first opponent in its way.</summary>
     Projectile = 3,
+
+    /// <summary>Only the character aimed at, within reach.</summary>
+    Target = 4,
 }
 
 /// <summary>
@@ -28,16 +31,24 @@ public sealed record WeaponProfile
     public const int MaxTiles = 32;
 
     /// <summary>What a swing reaches.</summary>
-    [Form("Shape", "Arc hits in front, Line thrusts straight, Circle hits all around, Projectile shoots.")]
+    [Form("Shape", "Arc hits in front, Line thrusts straight, Circle hits all around, Target hits one aimed foe, Projectile shoots.")]
     public WeaponShape Shape { get; init; }
 
     /// <summary>How far the swing or the shot reaches, in tiles.</summary>
     [Form("Reach (tiles)", "How far the swing or the shot reaches.", Min = 1)]
     public int RangeTiles { get; init; } = 1;
 
-    /// <summary>Ticks between two attacks; zero uses the game's rule.</summary>
-    [Form("Ticks between attacks", "30 ticks are one second. Zero uses the game rule.", Min = 0)]
-    public int AttackTicks { get; init; }
+    /// <summary>Ticks from the swing starting until the blow lands; zero uses the game's rule.</summary>
+    [Form("Wind-up (ticks)", "Ticks before the blow lands. 30 ticks are one second. Zero uses the game rule.", Min = 0)]
+    public int WindUpTicks { get; init; }
+
+    /// <summary>Ticks the hit phase lasts, with the blow landing on its first tick; zero uses the game's rule.</summary>
+    [Form("Hit (ticks)", "Ticks the hit lasts; the blow lands on the first. Zero uses the game rule.", Min = 0)]
+    public int HitTicks { get; init; }
+
+    /// <summary>Ticks after the hit before another attack may start; zero uses the game's rule.</summary>
+    [Form("Recovery (ticks)", "Ticks after the hit before another attack. Zero uses the game rule.", Min = 0)]
+    public int RecoveryTicks { get; init; }
 
     /// <summary>The most characters one swing may hit; zero means no limit.</summary>
     [Form("Most targets", "How many one swing may hit. Zero means no limit.", Min = 0)]

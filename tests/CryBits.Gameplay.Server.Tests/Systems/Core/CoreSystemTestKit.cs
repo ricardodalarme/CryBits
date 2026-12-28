@@ -317,7 +317,7 @@ internal static class CoreSystemTestKit
         world.Add(handle, new VitalPools(hp, mp, 100, 50));
         world.Add(handle, new PlayerProfile(FixedString64.From("Hero"), ClassId, 0));
         world.Add(handle, new ProgressionState(experience, level, 0, strength, endurance, intelligence, 0, 0));
-        world.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
+        world.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCycleTicks));
         world.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         world.Add(handle, PathFollow.Empty);
 
@@ -347,7 +347,7 @@ internal static class CoreSystemTestKit
         world.Add(handle, IdleMovement(rules.Movement.WalkUnitsPerTick));
         world.Add(handle, new VitalPools(hp, 0, 20, 0));
         world.Add(handle, new NpcState(NpcId, EntityHandle.None, -1, 0));
-        world.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCooldownTicks));
+        world.Add(handle, new AttackState(EntityHandle.None, 0, rules.Combat.AttackCycleTicks));
         world.Add(handle, new Aggro(EntityHandle.None, 0, 0));
         world.Add(handle, PathFollow.Empty);
         world.Add(handle, new Spawn(NpcId, tile, respawnSeconds, 0));

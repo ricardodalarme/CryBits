@@ -475,9 +475,12 @@ public sealed class EventFanOutTests
 
         Assert.Equal(before - after, damage.Amount);
         Assert.True(damage.Amount > 0);
-        Assert.Equal(1, result.EventsConsumed);
+        Assert.Equal(2, result.EventsConsumed);
 
-        // Both observers can resolve the two subjects, so the same fact is emitted once to each.
+        // Both observers can resolve the attacker and the victim, so the wind-up start and the damage
+        // fact each reach them once.
+        Assert.Single(SwungEvents(attackerSession));
+        Assert.Single(SwungEvents(victimSession));
         Assert.Single(DamageEvents(victimSession));
 
         // The snapshot the attacker received in the same tick carries the damage the fact reports.
@@ -552,6 +555,9 @@ public sealed class EventFanOutTests
 
     private static List<DamageDealtEvent> DamageEvents(JoinedSession session) =>
         ModuleFrames.Read<DamageDealtEvent>(session.ControlFrames);
+
+    private static List<SwungEvent> SwungEvents(JoinedSession session) =>
+        ModuleFrames.Read<SwungEvent>(session.ControlFrames);
 
     /// <summary>Reads the health an entity's latest snapshot record carries.</summary>
     private static int SnapshotHp(JoinedSession session, WireEntityId alias)

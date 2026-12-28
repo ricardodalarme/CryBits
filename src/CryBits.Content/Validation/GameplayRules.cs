@@ -369,7 +369,16 @@ internal static class GameplayRules
     {
         Check(context, Enum.IsDefined(weapon.Shape), source, "the weapon shape is not defined");
         Check(context, weapon.RangeTiles is >= 1 and <= WeaponProfile.MaxTiles, source, "the weapon reach must be 1 to 32 tiles");
-        Check(context, weapon.AttackTicks >= 0 && weapon.MaxTargets >= 0, source, "the attack ticks and the most targets must not be negative");
+        Check(
+            context,
+            weapon.WindUpTicks >= 0 && weapon.HitTicks >= 0 && weapon.RecoveryTicks >= 0 && weapon.MaxTargets >= 0,
+            source,
+            "the attack wind-up, hit, recovery and most targets must not be negative");
+        Check(
+            context,
+            (long)weapon.WindUpTicks + weapon.HitTicks + weapon.RecoveryTicks <= int.MaxValue,
+            source,
+            "the attack wind-up, hit and recovery must fit in a whole number of ticks");
         Check(context, weapon.DamagePercent is >= 1 and <= 1000, source, "the weapon damage must be 1 to 1000 percent");
         Check(
             context,
@@ -657,8 +666,20 @@ internal static class GameplayRules
         Check(context, combat.DefenseScale >= 0, source, "the defense scale must not be negative");
         Check(context, combat.CriticalChancePerMille is >= 0 and <= 1000, source, "the critical chance must be between 0 and 1000 per mille");
         Check(context, combat.CriticalMultiplierPerMille >= 1000, source, "the critical multiplier must be at least 1000 per mille");
-        Check(context, combat.AttackCooldownTicks >= 0, source, "the attack cooldown must not be negative");
+        Check(context, combat.AttackWindUpTicks >= 0 && combat.AttackRecoveryTicks >= 0, source, "the attack wind-up and recovery must not be negative");
+        Check(context, combat.AttackHitTicks >= 1, source, "the attack hit must be at least one tick");
+        Check(
+            context,
+            (long)combat.AttackWindUpTicks + combat.AttackHitTicks + combat.AttackRecoveryTicks <= int.MaxValue,
+            source,
+            "the attack wind-up, hit and recovery must fit in a whole number of ticks");
         Check(context, combat.AttackRangeTiles > 0, source, "the attack range must be positive");
+        Check(context, Enum.IsDefined(combat.AttackShape), source, "the attack shape is not defined");
+        Check(
+            context,
+            combat.AttackShape != WeaponShape.Projectile,
+            source,
+            "the attack shape in the rules must be target, arc, line or circle; only a weapon fires a shot");
 
         FormulaError? error = null;
         Formula? damage = null;

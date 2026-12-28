@@ -92,6 +92,19 @@ public sealed class WorldAnimationCuesTests
         Assert.Equal(CharacterAnimation.Attack, cues.CueFor(Self)!.Value.Animation);
     }
 
+    /// <summary>A hit does not restart the attack animation that the wind-up started.</summary>
+    [Fact]
+    public void A_hit_keeps_the_attack_cue_started_by_the_wind_up()
+    {
+        var cues = new WorldAnimationCues();
+
+        cues.Record(ClientEvent.Swung(1, Self), tick: 10);
+        cues.Record(ClientEvent.Damage(2, Self, Spider, 12, critical: false), tick: 13);
+
+        Assert.Equal(new CharacterAnimationCue(CharacterAnimation.Attack, 10), cues.CueFor(Self));
+        Assert.Equal(new CharacterAnimationCue(CharacterAnimation.Hurt, 13), cues.CueFor(Spider));
+    }
+
     /// <summary>A character who comes into view shows an old animation where it is by now.</summary>
     [Fact]
     public void An_old_own_animation_is_not_started_over()

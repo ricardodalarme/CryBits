@@ -61,7 +61,7 @@ public sealed class InventoryRemediationTests
     [Fact]
     public void Combat_strength_includes_class_and_equipment()
     {
-        var rules = InventoryTestKit.Rules(combat: new CombatRules(10, 0, 0, 1500, 23, 1));
+        var rules = InventoryTestKit.Rules(combat: new CombatRules(10, 0, 0, 1500, 0, 1, 22, 1));
         var content = InventoryTestKit.NewContent(rules: rules);
 
         var plain = Zone(content: content);
@@ -90,7 +90,7 @@ public sealed class InventoryRemediationTests
     [Fact]
     public void Combat_endurance_includes_class_and_equipment()
     {
-        var rules = InventoryTestKit.Rules(combat: new CombatRules(10, 1000, 0, 1500, 23, 1));
+        var rules = InventoryTestKit.Rules(combat: new CombatRules(10, 1000, 0, 1500, 0, 1, 22, 1));
         var content = InventoryTestKit.NewContent(rules: rules);
 
         var plain = Zone(content: content);
