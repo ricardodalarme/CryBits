@@ -18,19 +18,6 @@ public static class DirectionExtensions
             _ => TilePosition.Zero,
         };
 
-    /// <summary>Gets the direction that points the opposite way.</summary>
-    /// <param name="direction">The direction to reverse.</param>
-    /// <returns>The opposite cardinal direction, or <see cref="Direction.None"/> for <see cref="Direction.None"/> and unknown values.</returns>
-    public static Direction Opposite(this Direction direction) =>
-        direction switch
-        {
-            Direction.Up => Direction.Down,
-            Direction.Right => Direction.Left,
-            Direction.Down => Direction.Up,
-            Direction.Left => Direction.Right,
-            _ => Direction.None,
-        };
-
     /// <summary>Determines whether a direction is one of the four cardinals.</summary>
     /// <param name="direction">The direction to test.</param>
     /// <returns><see langword="true"/> for <see cref="Direction.Up"/>, <see cref="Direction.Right"/>, <see cref="Direction.Down"/>, and <see cref="Direction.Left"/>.</returns>

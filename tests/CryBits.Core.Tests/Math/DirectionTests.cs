@@ -16,27 +16,6 @@ public sealed class DirectionTests
     }
 
     [Theory]
-    [InlineData(Direction.Up, Direction.Down)]
-    [InlineData(Direction.Right, Direction.Left)]
-    [InlineData(Direction.Down, Direction.Up)]
-    [InlineData(Direction.Left, Direction.Right)]
-    [InlineData(Direction.None, Direction.None)]
-    public void Opposite_ReturnsTheReverseDirection(Direction direction, Direction expected)
-    {
-        Assert.Equal(expected, direction.Opposite());
-    }
-
-    [Fact]
-    public void Opposite_IsAnInvolutionForCardinals()
-    {
-        foreach (var direction in new[] { Direction.Up, Direction.Right, Direction.Down, Direction.Left })
-        {
-            Assert.Equal(direction, direction.Opposite().Opposite());
-            Assert.Equal(TilePosition.Zero, direction.Delta() + direction.Opposite().Delta());
-        }
-    }
-
-    [Theory]
     [InlineData(Direction.Up, true)]
     [InlineData(Direction.Right, true)]
     [InlineData(Direction.Down, true)]
@@ -65,7 +44,6 @@ public sealed class DirectionTests
         var unknown = (Direction)99;
 
         Assert.Equal(TilePosition.Zero, unknown.Delta());
-        Assert.Equal(Direction.None, unknown.Opposite());
         Assert.False(unknown.IsCardinal());
     }
 
