@@ -163,6 +163,63 @@ public sealed class PlayFlowTests
         }
     }
 
+    [Fact]
+    public async Task Staff_roles_mute_report_and_refuse_disallowed_commands_through_the_tools()
+    {
+        CancellationToken ct = TestContext.Current.CancellationToken;
+        await using var session = new PlaySession(new Repository(FindRoot()));
+        var tools = new PlayTools(session);
+        try
+        {
+            await tools.StartGame(players: 2, cancellationToken: ct);
+
+            string roles = await tools.ListStaffRoles();
+            Assert.Contains("Helper", roles, StringComparison.Ordinal);
+            Assert.Contains("Moderator", roles, StringComparison.Ordinal);
+            string described = await tools.DescribeStaffRole("Helper");
+            Assert.Contains("rights:", described, StringComparison.Ordinal);
+            Assert.Contains("mute", described, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("readReports", described, StringComparison.OrdinalIgnoreCase);
+
+            string assigned = await tools.AssignStaffRole("Alice", "Helper", ct);
+            Assert.DoesNotContain("error[", assigned, StringComparison.Ordinal);
+            Assert.Contains("role=", assigned, StringComparison.Ordinal);
+            string marked = await WaitForObserveAsync(tools, "Bruna", "[Helper] Alice", ct);
+            Assert.Contains("[Helper] Alice", marked, StringComparison.Ordinal);
+
+            string muted = await tools.Mute("Alice", "Bruna", "1h", "spam chat", ct);
+            Assert.Contains("Muted", muted, StringComparison.Ordinal);
+            Assert.Contains("spam chat", muted, StringComparison.Ordinal);
+
+            string said = await tools.Say("Bruna", "hello there", ct);
+            Assert.Contains("REJECTED", said, StringComparison.Ordinal);
+            Assert.Contains("Muted", said, StringComparison.Ordinal);
+
+            string reported = await tools.Report("Bruna", "Alice", "rude in chat", ct);
+            Assert.Contains("report was sent", reported, StringComparison.OrdinalIgnoreCase);
+
+            string reportsResult = await tools.Reports("Alice", cancellationToken: ct);
+            Assert.DoesNotContain("not allowed", reportsResult, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("rude in chat", reportsResult, StringComparison.Ordinal);
+
+            string banned = await tools.Ban("Alice", "Bruna", "1h", "rude", ct);
+            Assert.Contains("not allowed", banned, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("ban", banned, StringComparison.OrdinalIgnoreCase);
+
+            string revoked = await tools.RevokeStaffRole("Alice", ct);
+            Assert.DoesNotContain("error[", revoked, StringComparison.Ordinal);
+            Assert.Contains("account=", revoked, StringComparison.Ordinal);
+
+            string refused = await tools.Reports("Alice", cancellationToken: ct);
+            Assert.Contains("not allowed", refused, StringComparison.OrdinalIgnoreCase);
+            Assert.Contains("see reports", refused, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            await tools.StopGame();
+        }
+    }
+
     private static async Task<string> WaitForObserveAsync(PlayTools tools, string player, string text, CancellationToken cancellationToken)
     {
         var started = Stopwatch.StartNew();

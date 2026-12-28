@@ -15,7 +15,7 @@ partial class SqliteCryBitsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227175625_CharacterFloor";
+    public override string LastMigrationId => "20261228044656_AddStaffAuditRole";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -31,6 +31,9 @@ partial class SqliteCryBitsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("INTEGER");
 
                 b.Property<long>("CreatedAt")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long?>("MuteExpiresAt")
                     .HasColumnType("INTEGER");
 
                 b.Property<string>("PasswordHash")
@@ -131,6 +134,14 @@ partial class SqliteCryBitsDbContextModelSnapshot : ModelSnapshot
                 b.Property<byte>("Role")
                     .HasColumnType("INTEGER");
 
+                b.Property<Guid>("RoleId")
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("RoleName")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("TEXT");
+
                 b.Property<string>("Target")
                     .IsRequired()
                     .HasMaxLength(256)
@@ -163,6 +174,9 @@ partial class SqliteCryBitsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("TEXT");
 
                 b.Property<long>("CreatedAt")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long?>("ExpiresAt")
                     .HasColumnType("INTEGER");
 
                 b.Property<int>("Kind")
@@ -504,6 +518,34 @@ partial class SqliteCryBitsDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.StaffRoleAssignmentEntity", b =>
+            {
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("TEXT");
+
+                b.Property<long>("AssignedAt")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("AssignedBy")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("TEXT");
+
+                b.Property<Guid>("RoleId")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("AccountId")
+                    .HasName("pk_staff_role_assignments");
+
+                b.HasIndex("RoleId")
+                    .HasDatabaseName("ix_staff_role_assignments_role_id");
+
+                b.ToTable("staff_role_assignments", t =>
+                    {
+                        t.HasCheckConstraint("ck_staff_role_assignments_assigned_by", "length(\"AssignedBy\") > 0");
+                    });
+            });
+
         modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.WorldVariableStateEntity", b =>
             {
                 b.Property<string>("ScopeKey")
@@ -550,6 +592,16 @@ partial class SqliteCryBitsDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_content_revisions_parent");
 
                 b.Navigation("Parent");
+            });
+
+        modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.StaffRoleAssignmentEntity", b =>
+            {
+                b.HasOne("CryBits.Persistence.EntityFrameworkCore.Entities.AccountEntity", null)
+                    .WithOne()
+                    .HasForeignKey("CryBits.Persistence.EntityFrameworkCore.Entities.StaffRoleAssignmentEntity", "AccountId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_staff_role_assignments_accounts");
             });
 #pragma warning restore 612, 618
     }

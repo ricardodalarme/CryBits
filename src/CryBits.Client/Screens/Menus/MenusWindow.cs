@@ -688,10 +688,17 @@ public sealed class MenusWindow(ScreenContext context) : ClientWindow(context)
         // Before asking: what the server tells on entry belongs to the new game.
         Context.NewGame();
         Status = Context.Texts.Local("ui.login.entering_world", "Entering the world...");
-        ClientCommandResult result = await Context.Session.Characters.SelectCharacterAsync(chosen.Id);
+        ClientCommandResult result = Context.Session.Characters.PendingStaffLogin is not null
+            ? await Context.Session.Characters.ConfirmStaffLoginAsync()
+            : await Context.Session.Characters.SelectCharacterAsync(chosen.Id);
         if (!result.Succeeded)
         {
-            Status = result.Error!;
+            Status = Context.Session.Characters.PendingStaffLogin is { } pending
+                ? Context.Texts.Format(
+                    "ui.login.staff_confirm",
+                    "Press Play again to confirm staff login as {0}.",
+                    pending.RoleName)
+                : result.Error!;
             return;
         }
 

@@ -93,6 +93,7 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     private readonly TickSessions _tickSessions;
     private readonly PartyReplication _partyReplication;
     private readonly MapGuide _mapGuide;
+    private readonly ModerationCache? _moderation;
 
     private int _started;
 
@@ -134,6 +135,8 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     /// <param name="tuning">Bounds and policies, or <see langword="null"/> for the defaults.</param>
     /// <param name="deletedCharacters">The characters deleted since the last tick, or <see langword="null"/>.</param>
     /// <param name="online">Where zones look up players of other zones, or <see langword="null"/>.</param>
+    /// <param name="staffProfiles">The tick-boundary queue that refreshes online staff profiles, or <see langword="null"/>.</param>
+    /// <param name="moderation">The tick-local mute view that advances with each tick, or <see langword="null"/>.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The configured rate is out of range.</exception>
     /// <exception cref="ArgumentException">The declared zone layout is not usable.</exception>
@@ -166,8 +169,11 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
         ServerModel game,
         TickTuning? tuning = null,
         DeletedCharacters? deletedCharacters = null,
-        OnlinePlayers? online = null)
+        OnlinePlayers? online = null,
+        StaffProfileRefreshQueue? staffProfiles = null,
+        ModerationCache? moderation = null)
     {
+        _moderation = moderation;
         _online = online;
         _world = world;
         _deletedCharacters = deletedCharacters;
@@ -228,10 +234,13 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
             sessions, world, content, locations, Copies, Replicator, router, travel, transit, logger);
         var teleporter = new AdminTeleporter(
             sessions, world, content, adminTeleports, locations, travel, logger);
+        var profileRefresher = staffProfiles is null
+            ? null
+            : new StaffProfileRefresher(sessions, world, content, staffProfiles, logger);
         Placement = new PlayerPlacement(
             sessions, world, content, spawnRequests, spawner,
             claims, persistence, presence, recorder, Directory, Copies, locations, transfers, teleporter, Observers,
-            Replicator, router, _options, lastTick, logger);
+            Replicator, router, _options, lastTick, logger, profileRefresher);
         _logger = logger;
         _layout = layout;
 
@@ -450,6 +459,7 @@ public sealed class TickLoop : IServerTickHost, ITickHealth, ITickStep, ITickCon
     /// <inheritdoc />
     public TickResult Execute(Tick tick)
     {
+        _moderation?.Advance(tick);
         _recorder?.BeginTick(tick, _states);
         // The one place the clock is read for the simulation, so the recording has every day it saw.
         if (_gameDay?.Sample() == true)

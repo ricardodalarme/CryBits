@@ -212,6 +212,14 @@ public sealed class DevServer : IDisposable
         return value;
     }
 
+    /// <summary>Runs one host administrative command on the server console and returns its answer line.</summary>
+    /// <param name="command">The console command line.</param>
+    /// <param name="expects">A marker the success answer contains, such as <c>role=</c>.</param>
+    /// <param name="cancellationToken">Cancels the wait.</param>
+    /// <returns>The answer line, including an <c>error[...]</c> line when the command was refused.</returns>
+    public Task<string> AdminAsync(string command, string expects, CancellationToken cancellationToken = default) =>
+        SendConsoleAsync(command, expects, cancellationToken);
+
     /// <summary>Restarts the server process on the same compiled game and database with a new world seed.</summary>
     /// <param name="seed">The deterministic world seed.</param>
     /// <param name="cancellationToken">Cancels the restart.</param>

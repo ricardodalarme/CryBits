@@ -71,6 +71,13 @@ public sealed record DefinitionSet
         init => CatalogByType = Put(value);
     }
 
+    /// <summary>The staff roles a game defines.</summary>
+    public DefinitionCatalog<StaffRoleDefinition> StaffRoles
+    {
+        get => Get<StaffRoleDefinition>();
+        init => CatalogByType = Put(value);
+    }
+
 
     /// <summary>The professions.</summary>
     public DefinitionCatalog<ProfessionDefinition> Professions

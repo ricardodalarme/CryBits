@@ -9,6 +9,7 @@ using CryBits.Content.Definitions;
 using CryBits.Core.Ids;
 using CryBits.Core.Math;
 using CryBits.Gameplay.Shared.Crafting;
+using CryBits.Networking.Messages;
 using CryBits.Rendering.Views;
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
@@ -725,6 +726,101 @@ public sealed class PlayTools(PlaySession game)
         return game.With(() => $"{game.Trade(who)}\n{PlaySession.News(who)}");
     });
 
+    [McpServerTool(Name = "list_staff_roles"), Description("List the staff roles the game content defines, with their id, mark, colour, rights, limits and rules.")]
+    public Task<string> ListStaffRoles() => Run(() =>
+    {
+        StaffRoleDefinition[] roles = [.. game.Content.Definitions.StaffRoles.All];
+        if (roles.Length == 0)
+        {
+            return Task.FromResult("The game defines no staff roles.");
+        }
+
+        var lines = roles.Select(role =>
+            $"{game.StaffRoleName(role)} ({role.Id.Value:D}): mark='{role.Mark}' color=#{role.Color.R:X2}{role.Color.G:X2}{role.Color.B:X2} rights={role.Rights} maxBanHours={role.MaxBanHours.ToString(CultureInfo.InvariantCulture)} maxMuteHours={role.MaxMuteHours.ToString(CultureInfo.InvariantCulture)} maps={(role.AllowedMaps.IsDefaultOrEmpty ? "all" : string.Join(",", role.AllowedMaps.Select(static map => map.Value.ToString("D"))))} rules={StaffRules(role)}");
+        return Task.FromResult(string.Join('\n', lines));
+    });
+
+    [McpServerTool(Name = "describe_staff_role"), Description("Describe one staff role of the game content by its id, name or localized name.")]
+    public Task<string> DescribeStaffRole(string role) => Run(() =>
+    {
+        StaffRoleDefinition[] roles = [.. game.Content.Definitions.StaffRoles.All];
+        StaffRoleDefinition found = roles.FirstOrDefault(candidate =>
+                candidate.Id.Value.ToString("D").Equals(role, StringComparison.OrdinalIgnoreCase)
+                || candidate.Name.Value.Equals(role, StringComparison.OrdinalIgnoreCase)
+                || game.StaffRoleName(candidate).Equals(role, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException(
+                $"No staff role '{role}'. Roles: {string.Join(", ", roles.Select(game.StaffRoleName))}.");
+        var lines = new List<string>
+        {
+            $"{game.StaffRoleName(found)} ({found.Id.Value:D})",
+            $"mark: {found.Mark}",
+            $"color: #{found.Color.R:X2}{found.Color.G:X2}{found.Color.B:X2}",
+            $"rights: {found.Rights}",
+            $"maxBanHours: {found.MaxBanHours.ToString(CultureInfo.InvariantCulture)}",
+            $"maxMuteHours: {found.MaxMuteHours.ToString(CultureInfo.InvariantCulture)}",
+            $"allowedMaps: {(found.AllowedMaps.IsDefaultOrEmpty ? "all" : string.Join(",", found.AllowedMaps.Select(static map => map.Value.ToString("D"))))}",
+            $"rules: {StaffRules(found)}",
+        };
+        if (found.Description is { } description)
+        {
+            lines.Insert(2, $"{description.Value}: {DescriptionText(description)}");
+        }
+
+        return Task.FromResult(string.Join('\n', lines));
+    });
+
+    [McpServerTool(Name = "assign_staff_role"), Description("Assign a developer-defined staff role to an account, or to a joined player's account, using the host console. Changes what that account may do on its next command.")]
+    public Task<string> AssignStaffRole(
+        [Description("Account name, or the character name of a joined player")] string account,
+        [Description("Staff role id, name or localized name")] string role,
+        CancellationToken cancellationToken = default) => Run(async () =>
+    {
+        StaffRoleDefinition found = FindStaffRole(role);
+        string resolved = game.ResolveAccount(account);
+        return await game.Server.AdminAsync(
+                $"assign-role {Quote(resolved)} {Quote(found.Id.Value.ToString("D"))}",
+                "role=",
+                cancellationToken)
+            .ConfigureAwait(false);
+    });
+
+    [McpServerTool(Name = "revoke_staff_role"), Description("Remove an account's staff role using the host console. The account returns to its built-in access level.")]
+    public Task<string> RevokeStaffRole(
+        [Description("Account name, or the character name of a joined player")] string account,
+        CancellationToken cancellationToken = default) => Run(async () =>
+    {
+        string resolved = game.ResolveAccount(account);
+        return await game.Server.AdminAsync(
+                $"revoke-role {Quote(resolved)}",
+                "account=",
+                cancellationToken)
+            .ConfigureAwait(false);
+    });
+
+    [McpServerTool(Name = "report"), Description("Send a player report to the staff as this player.")]
+    public Task<string> Report(string player, string target, string reason, CancellationToken cancellationToken = default) =>
+        Act(player, who => who.Session.Commands.SendAdminCommandAsync(AdminActionKind.Report, target, reason, cancellationToken: cancellationToken), cancellationToken, waitForEvent: true);
+
+    [McpServerTool(Name = "reports"), Description("List the staff reports as this player. Returns the server's result and report page messages.")]
+    public Task<string> Reports(string player, int page = 1, int pageSize = 20, CancellationToken cancellationToken = default) =>
+        Act(player, who => who.Session.Commands.SendAdminCommandAsync(AdminActionKind.Reports, string.Empty, string.Empty, Guid.Empty, page, pageSize, cancellationToken), cancellationToken, waitForEvent: true);
+
+    [McpServerTool(Name = "mute"), Description("Mute a player as this staff member, with an optional duration such as 30m, 12h or 3d and a reason.")]
+    public Task<string> Mute(string player, string target, string duration = "", string reason = "", CancellationToken cancellationToken = default) =>
+        Act(player, who => who.Session.Commands.SendModerationCommandAsync(AdminActionKind.Mute, target, reason, duration, cancellationToken), cancellationToken, waitForEvent: true);
+
+    [McpServerTool(Name = "unmute"), Description("Lift a mute as this staff member.")]
+    public Task<string> Unmute(string player, string target, CancellationToken cancellationToken = default) =>
+        Act(player, who => who.Session.Commands.SendModerationCommandAsync(AdminActionKind.Unmute, target, string.Empty, string.Empty, cancellationToken), cancellationToken, waitForEvent: true);
+
+    [McpServerTool(Name = "ban"), Description("Ban a player, account, character or address as this staff member, with an optional duration such as 30m, 12h or 3d and a reason.")]
+    public Task<string> Ban(string player, string target, string duration = "", string reason = "", CancellationToken cancellationToken = default) =>
+        Act(player, who => who.Session.Commands.SendModerationCommandAsync(AdminActionKind.Ban, target, reason, duration, cancellationToken), cancellationToken, waitForEvent: true);
+
+    [McpServerTool(Name = "unban"), Description("Remove a ban as this staff member.")]
+    public Task<string> Unban(string player, string target, CancellationToken cancellationToken = default) =>
+        Act(player, who => who.Session.Commands.SendModerationCommandAsync(AdminActionKind.Unban, target, string.Empty, string.Empty, cancellationToken), cancellationToken, waitForEvent: true);
+
     [McpServerTool(Name = "wait_for"), Description("Wait until a new message or the player's observation contains a text, instead of guessing a time.")]
     public Task<string> WaitFor(
         string player,
@@ -785,6 +881,27 @@ public sealed class PlayTools(PlaySession game)
             throw new McpException(exception.Message);
         }
     }
+
+    private StaffRoleDefinition FindStaffRole(string selector)
+    {
+        StaffRoleDefinition[] roles = [.. game.Content.Definitions.StaffRoles.All];
+        return roles.FirstOrDefault(candidate =>
+                candidate.Id.Value.ToString("D").Equals(selector, StringComparison.OrdinalIgnoreCase)
+                || candidate.Name.Value.Equals(selector, StringComparison.OrdinalIgnoreCase)
+                || game.StaffRoleName(candidate).Equals(selector, StringComparison.OrdinalIgnoreCase))
+            ?? throw new InvalidOperationException(
+                $"No staff role '{selector}'. Roles: {string.Join(", ", roles.Select(game.StaffRoleName))}.");
+    }
+
+    private string StaffRules(StaffRoleDefinition role) =>
+        $"twoStaff={role.NeedsSecondStaff} extraLogin={role.ExtraLoginStep} noTradeOrDrop={role.CannotTradeOrDrop} hiddenFromRankings={role.HiddenFromRankings}";
+
+    private string DescriptionText(CryBits.Content.Localization.LocalizationKey description) =>
+        game.Content.Localization.TryGet(description, out var text) && !string.IsNullOrWhiteSpace(text)
+            ? text
+            : description.Value;
+
+    private static string Quote(string value) => "\"" + value.Replace("\"", "'", StringComparison.Ordinal) + "\"";
 
     private Task<string> Act(
         string player,

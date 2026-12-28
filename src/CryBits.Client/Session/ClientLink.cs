@@ -111,6 +111,35 @@ public sealed class ClientLink
         }
     }
 
+    /// <summary>Receives the next control frame, converting a protocol error into a client failure.</summary>
+    /// <param name="ct">Cancels the receive.</param>
+    /// <returns>The received frame.</returns>
+    internal async Task<ClientInboundFrame> ReceiveFrameAsync(CancellationToken ct)
+    {
+        if (Connection is null)
+        {
+            throw new ClientProtocolException("The client connection is not open.");
+        }
+
+        while (true)
+        {
+            ClientReceiveResult received = await Connection.ReceiveAsync(ct).ConfigureAwait(false);
+            if (!received.Success)
+            {
+                throw new ClientProtocolException("The server closed the connection: " + received.Error);
+            }
+
+            if (received.Frame.MessageId == MessageIds.ProtocolError
+                && _decoder.TryRead<ProtocolError>(received.Frame, out ProtocolError error))
+            {
+                throw new ClientProtocolException(
+                    "The server rejected the session with protocol error " + error.Code + ": " + error.Detail);
+            }
+
+            return received.Frame;
+        }
+    }
+
     internal CancellationTokenSource EnsureLifetime()
     {
         // Every connection attempt owns a fresh lifetime. Cancelling the previous attempt must never

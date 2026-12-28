@@ -20,4 +20,7 @@ public sealed class BanEntity
 
     /// <summary>When the ban was created.</summary>
     public DateTimeOffset CreatedAt { get; set; }
+
+    /// <summary>When the ban ends, or <see langword="null"/> for a permanent ban.</summary>
+    public DateTimeOffset? ExpiresAt { get; set; }
 }

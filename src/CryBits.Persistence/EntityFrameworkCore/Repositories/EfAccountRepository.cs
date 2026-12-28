@@ -149,6 +149,7 @@ public sealed class EfAccountRepository : IAccountRepository
                         .SetProperty(
                             stored => stored.PasswordResetTokenExpiresAt,
                             account.PasswordResetTokenExpiresAt?.ToUniversalTime())
+                        .SetProperty(stored => stored.MuteExpiresAt, account.MuteExpiresAt?.ToUniversalTime())
                         .SetProperty(stored => stored.UpdatedAt, account.UpdatedAt.ToUniversalTime())
                         .SetProperty(stored => stored.Version, expectedVersion + 1),
                     cancellationToken)

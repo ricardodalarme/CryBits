@@ -7,7 +7,19 @@ namespace CryBits.Rendering.Views;
 /// <summary>A player's public identity.</summary>
 /// <param name="Name">The character name.</param>
 /// <param name="Class">The class definition.</param>
-public readonly record struct ProfileView(string Name, ContentId<ClassDefinition> Class);
+/// <param name="Mark">The staff role mark shown before the name, or empty for none.</param>
+/// <param name="Color">The name colour as <c>0xFFRRGGBB</c>, or zero for the usual one.</param>
+/// <param name="StaffFlags">The staff role flags of the character.</param>
+public readonly record struct ProfileView(
+    string Name,
+    ContentId<ClassDefinition> Class,
+    string Mark = "",
+    uint Color = 0,
+    byte StaffFlags = 0)
+{
+    /// <summary>The name as players read it, with the staff role mark before it when one is set.</summary>
+    public string DisplayName => string.IsNullOrEmpty(Mark) ? Name : Mark + " " + Name;
+}
 
 /// <summary>The owner's experience, level and attributes.</summary>
 /// <param name="Experience">The accumulated experience.</param>

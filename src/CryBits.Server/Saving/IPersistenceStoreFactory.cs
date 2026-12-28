@@ -15,6 +15,9 @@ public interface IPersistenceScope : IAsyncDisposable
     /// <summary>The account repository.</summary>
     IAccountRepository Accounts { get; }
 
+    /// <summary>The staff role assignment repository.</summary>
+    IStaffRoleRepository StaffRoles { get; }
+
     /// <summary>The character repository.</summary>
     ICharacterRepository Characters { get; }
 

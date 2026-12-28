@@ -87,12 +87,16 @@ internal sealed partial class WorldView
             {
                 color = new Rgba((byte)(style.Color >> 16), (byte)(style.Color >> 8), (byte)style.Color, 255);
             }
+            else if (profile.Color != 0)
+            {
+                color = new Rgba((byte)(profile.Color >> 16), (byte)(profile.Color >> 8), (byte)profile.Color, 255);
+            }
 
             return new LabelSubject(
                 entity.Key,
                 x,
                 top,
-                profile.Name,
+                profile.DisplayName,
                 color,
                 health < 1 && !dead ? health : null,
                 style.Title.Length > 0 ? Shortened(Localized(new CryBits.Content.Localization.LocalizationKey(style.Title))) : string.Empty);

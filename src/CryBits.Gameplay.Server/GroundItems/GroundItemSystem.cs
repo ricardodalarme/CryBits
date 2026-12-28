@@ -195,6 +195,18 @@ public sealed class GroundItemSystem : ISystem
             return;
         }
 
+        if (world.Has<PlayerProfile>(command.Actor)
+            && StaffCharacterFlags.HasCannotTradeOrDrop(world.Read<PlayerProfile>(command.Actor).StaffFlags))
+        {
+            context.Events?.Emit(new CommandRejectedEvent(
+                command.Actor,
+                command.Sequence,
+                CommandRejectionReason.Custom,
+                context.Tick.Tick,
+                RefusalText.From("ui.refusal.staff_no_drop")));
+            return;
+        }
+
         if ((uint)command.Command.InventorySlot >= InventoryState.Capacity || command.Command.Amount <= 0)
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.OutOfRange);

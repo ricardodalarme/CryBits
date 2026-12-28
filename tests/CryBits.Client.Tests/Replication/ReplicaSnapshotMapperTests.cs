@@ -36,6 +36,39 @@ public sealed class ReplicaSnapshotMapperTests
     }
 
     [Fact]
+    public void Map_Staff_profile_carries_mark_colour_and_flags()
+    {
+        EntityKey key = SnapshotFactory.NewKey(0x66);
+        Guid classId = Guid.Parse("33333333-3333-3333-3333-333333333333");
+        byte[] payload = SnapshotFactory.Encode(
+            1,
+            spawns:
+            [
+                SnapshotFactory.Spawn(
+                    4,
+                    key,
+                    EntityKind.Player,
+                    SnapshotFactory.Set(
+                        (SnapshotComponentId.Position, SnapshotFactory.Position(1, 1, 1024, 1024, Direction.Down)),
+                        (SnapshotComponentId.Movement, SnapshotFactory.Movement()),
+                        (SnapshotComponentId.Appearance, SnapshotFactory.Appearance(Guid.Parse("22222222-2222-2222-2222-222222222222"), 3, 1, 2, 3)),
+                        (CryBits.Gameplay.Shared.Registration.RpgShared.Model.Components.NumberOf<PlayerProfile>(), SnapshotFactory.Profile(classId, "Hero", "[GM]", 0xFF102030, 3)))),
+            ]);
+
+        SnapshotReadResult read = SnapshotFactory.Decode(payload);
+        Assert.True(read.Success, read.Error?.ToString());
+        ReplicaSnapshot mapped = new ReplicaSnapshotMapper().Map(read);
+        var world = new ReplicaWorld();
+        Assert.True(world.Apply(mapped).Applied);
+
+        Assert.True(world.TryGet(key, out ReplicaEntity? entity));
+        ProfileView profile = Assert.IsType<ProfileView>(entity!.Profile);
+        Assert.Equal("[GM] Hero", profile.DisplayName);
+        Assert.Equal(0xFF102030u, profile.Color);
+        Assert.Equal((byte)3, profile.StaffFlags);
+    }
+
+    [Fact]
     public void Map_DropsUnknownComponentBodies()
     {
         byte[] payload = SnapshotFactory.Encode(

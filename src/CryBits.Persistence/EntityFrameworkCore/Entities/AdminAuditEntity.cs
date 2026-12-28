@@ -15,8 +15,14 @@ public sealed class AdminAuditEntity
     /// <summary>The authenticated account, or an empty identity for a host console command.</summary>
     public Guid RequesterAccountId { get; set; }
 
-    /// <summary>The administrative role held by the requester.</summary>
+    /// <summary>The administrative role held by the requester when it is a built-in level.</summary>
     public byte Role { get; set; }
+
+    /// <summary>The content identity of the assigned staff role, or empty for a built-in level.</summary>
+    public Guid RoleId { get; set; }
+
+    /// <summary>The content staff role's name key or localized name, or empty for a built-in level.</summary>
+    public string RoleName { get; set; } = string.Empty;
 
     /// <summary>The command name.</summary>
     public string Command { get; set; } = string.Empty;

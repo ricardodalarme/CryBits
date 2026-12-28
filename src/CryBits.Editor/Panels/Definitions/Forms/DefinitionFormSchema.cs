@@ -35,6 +35,9 @@ public enum DefinitionFieldKind
     /// <summary>An immutable list of rows.</summary>
     List = 8,
 
+    /// <summary>An enum whose flags combine into one value, shown as one check box per flag.</summary>
+    Flags = 9,
+
     /// <summary>A value a list row keeps without showing it.</summary>
     Carried = 100,
 }

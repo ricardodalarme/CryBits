@@ -30,6 +30,9 @@ public abstract class CryBitsDbContext : DbContext
     /// <summary>The durable accounts.</summary>
     public DbSet<AccountEntity> Accounts => Set<AccountEntity>();
 
+    /// <summary>The durable staff role of each account.</summary>
+    public DbSet<StaffRoleAssignmentEntity> StaffRoleAssignments => Set<StaffRoleAssignmentEntity>();
+
     /// <summary>The durable characters and their state documents.</summary>
     public DbSet<CharacterEntity> Characters => Set<CharacterEntity>();
 

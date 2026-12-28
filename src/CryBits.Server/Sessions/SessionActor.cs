@@ -81,6 +81,8 @@ public sealed class SessionActor : IAsyncDisposable
     private readonly SemaphoreSlim _readGate = new(1, 1);
 
     private readonly ObserverState _observer = new();
+    private readonly Lock _mapGate = new();
+    private MapId _currentMap;
 
     private int _clientHelloReceived;
 
@@ -209,6 +211,28 @@ public sealed class SessionActor : IAsyncDisposable
 
     /// <summary>The loaded character snapshot, or <see langword="null"/> before load.</summary>
     public SessionCharacter? Character => _entry.Character;
+
+    /// <summary>The map of the character at the last tick boundary, or <see cref="MapId.Empty"/> before one.</summary>
+    public MapId CurrentMap
+    {
+        get
+        {
+            lock (_mapGate)
+            {
+                return _currentMap;
+            }
+        }
+    }
+
+    /// <summary>Records the map the replication step read for this session at a tick boundary.</summary>
+    /// <param name="map">The character's current map.</param>
+    internal void SetCurrentMap(MapId map)
+    {
+        lock (_mapGate)
+        {
+            _currentMap = map;
+        }
+    }
 
     /// <summary>
     /// Why the session closed. It is set before <see cref="State"/> reads <see cref="SessionState.Closed"/>,

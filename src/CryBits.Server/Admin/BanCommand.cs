@@ -2,6 +2,7 @@ using System.Globalization;
 using CryBits.Core.Results;
 using CryBits.Persistence.Models;
 using CryBits.Server.Sessions;
+using CryBits.Server.Zones;
 
 namespace CryBits.Server.Admin;
 
@@ -11,12 +12,21 @@ internal sealed class BanCommand : AdminCommandHandler
     private readonly ISessionManager _sessions;
     private readonly AdminPlayers _players;
     private readonly IBanService? _bans;
+    private readonly TimeProvider _timeProvider;
+    private readonly ContentHost? _content;
 
-    public BanCommand(ISessionManager sessions, AdminPlayers players, IBanService? bans)
+    public BanCommand(
+        ISessionManager sessions,
+        AdminPlayers players,
+        IBanService? bans,
+        TimeProvider timeProvider,
+        ContentHost? content = null)
     {
         _sessions = sessions;
         _players = players;
         _bans = bans;
+        _timeProvider = timeProvider;
+        _content = content;
     }
 
     public override string Name => "ban";
@@ -30,10 +40,14 @@ internal sealed class BanCommand : AdminCommandHandler
         AdminCommand command,
         CancellationToken cancellationToken)
     {
+        var content = _content?.Snapshot;
+        string Localize(string key, string fallback) => AdminRefusals.Localized(content, key, fallback);
+
         if (command.Arguments.Count < 1 || string.IsNullOrWhiteSpace(command.Arguments[0]))
         {
             return Result<AdminResult>.Fail(
-                AdminErrors.InvalidArgumentsError("Usage: ban <account|character|address> [reason]."));
+                AdminErrors.InvalidArgumentsError(
+                    Localize("admin.ban.usage", "Usage: ban <account|character|address> [30m|12h|3d] [reason].")));
         }
 
         if (_bans is null)
@@ -43,10 +57,47 @@ internal sealed class BanCommand : AdminCommandHandler
         }
 
         var rawTarget = command.Arguments[0].Trim();
+        var index = 1;
+        TimeSpan? requested = null;
+        if (command.Arguments.Count > 1 && AdminDuration.TryParse(command.Arguments[1], out var duration))
+        {
+            requested = duration;
+            index = 2;
+        }
+
+        DateTimeOffset? expiresAt;
+        if (command.MaxBanHours is { } maxHours)
+        {
+            if (maxHours <= 0)
+            {
+                return Result<AdminResult>.Fail(AdminRefusals.NoBan(content));
+            }
+
+            var limit = TimeSpan.FromHours(maxHours);
+            if (requested is { } asked && asked > limit)
+            {
+                return Result<AdminResult>.Fail(AdminRefusals.BanLimit(maxHours, content));
+            }
+
+            expiresAt = _timeProvider.GetUtcNow() + (requested ?? limit);
+        }
+        else
+        {
+            expiresAt = requested is { } asked
+                ? _timeProvider.GetUtcNow() + asked
+                : null;
+        }
+
         var resolved = await _players.ResolveBanTargetAsync(rawTarget, cancellationToken).ConfigureAwait(false);
         if (resolved.IsFailure)
         {
             return Result<AdminResult>.Fail(resolved.Error);
+        }
+
+        var scoped = await _players.CheckMapScopeAsync(command, resolved.Value, cancellationToken).ConfigureAwait(false);
+        if (scoped.IsFailure)
+        {
+            return Result<AdminResult>.Fail(scoped.Error);
         }
 
         var ranked = await _players.CheckRankAsync(command, resolved.Value, cancellationToken).ConfigureAwait(false);
@@ -55,11 +106,11 @@ internal sealed class BanCommand : AdminCommandHandler
             return Result<AdminResult>.Fail(ranked.Error);
         }
 
-        var reason = command.Arguments.Count > 1
-            ? string.Join(' ', command.Arguments.Skip(1)).Trim()
+        var reason = command.Arguments.Count > index
+            ? string.Join(' ', command.Arguments.Skip(index)).Trim()
             : null;
         var stored = await _bans
-            .BanAsync(resolved.Value.Kind, resolved.Value.Key, reason, command.RequestedBy, cancellationToken)
+            .BanUntilAsync(resolved.Value.Kind, resolved.Value.Key, reason, command.RequestedBy, expiresAt, cancellationToken)
             .ConfigureAwait(false);
         if (stored.IsFailure)
         {
@@ -73,11 +124,30 @@ internal sealed class BanCommand : AdminCommandHandler
             ["kind"] = resolved.Value.Kind.ToString(),
             ["target"] = resolved.Value.Key,
             ["disconnected"] = disconnected.ToString(CultureInfo.InvariantCulture),
+            ["expiresAt"] = stored.Value.ExpiresAt?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
         };
-        return Result<AdminResult>.Ok(
-            new AdminResult(
-                $"Banned {resolved.Value.Kind.ToString().ToLowerInvariant()} '{resolved.Value.Key}' and disconnected {disconnected} session(s).",
-                values));
+        if (reason is not null)
+        {
+            values["reason"] = reason;
+        }
+
+        var until = stored.Value.ExpiresAt is { } ends
+            ? Localize("admin.time.until", " until {at}")
+                .Replace("{at}", ends.ToString("O", CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            : string.Empty;
+        var reasonSuffix = reason is not null
+            ? Localize("admin.ban.reason_suffix", " Reason: {reason}.")
+                .Replace("{reason}", reason, StringComparison.Ordinal)
+            : string.Empty;
+        var message = Localize(
+                "admin.ban.done",
+                "Banned {kind} '{target}'{until} and disconnected {disconnected} session(s).{reason}")
+            .Replace("{kind}", resolved.Value.Kind.ToString().ToLowerInvariant(), StringComparison.Ordinal)
+            .Replace("{target}", resolved.Value.Key, StringComparison.Ordinal)
+            .Replace("{until}", until, StringComparison.Ordinal)
+            .Replace("{disconnected}", disconnected.ToString(CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            .Replace("{reason}", reasonSuffix, StringComparison.Ordinal);
+        return Result<AdminResult>.Ok(new AdminResult(message, values));
     }
 
     private int DisconnectBanned(BanTarget target)

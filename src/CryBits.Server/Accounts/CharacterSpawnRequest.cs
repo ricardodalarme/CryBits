@@ -9,10 +9,12 @@ namespace CryBits.Server.Accounts;
 /// <param name="Record">The durable record loaded for the session.</param>
 /// <param name="Key">The stable entity key assigned to the spawned entity.</param>
 /// <param name="AccessLevel">The account access level copied into the player profile.</param>
+/// <param name="StaffRoleId">The content identity of the account's assigned staff role, or empty for none.</param>
 public sealed record CharacterSpawnRequest(
     CharacterRecord Record,
     EntityKey Key,
-    byte AccessLevel)
+    byte AccessLevel,
+    Guid StaffRoleId = default)
 {
     /// <summary>The character identity.</summary>
     public Guid CharacterId => Record.Id;

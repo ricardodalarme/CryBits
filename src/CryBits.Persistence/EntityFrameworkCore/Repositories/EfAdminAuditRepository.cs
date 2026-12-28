@@ -36,6 +36,8 @@ public sealed class EfAdminAuditRepository : IAdminAuditRepository
             Requester = record.Requester,
             RequesterAccountId = record.RequesterAccountId,
             Role = record.Role,
+            RoleId = record.RoleId,
+            RoleName = record.RoleName,
             Command = record.Command,
             Target = record.Target,
             Outcome = record.Outcome,
@@ -96,7 +98,9 @@ public sealed class EfAdminAuditRepository : IAdminAuditRepository
                             entity.Command,
                             entity.Target,
                             entity.Outcome,
-                            entity.ErrorCode));
+                            entity.ErrorCode,
+                            entity.RoleId,
+                            entity.RoleName));
                 }
                 catch (ArgumentException exception)
                 {

@@ -189,6 +189,51 @@ public sealed class CharacterServiceTests
         Assert.Equal(CharacterService.MaxPerAccount, results.Count(result => result.IsSuccess));
     }
 
+
+    [Fact]
+    public async Task Staff_role_read_failure_fails_selection_and_is_logged()
+    {
+        var characterRepository = new FakeCharacterRepository();
+        var record = TestData.Character();
+        characterRepository.Characters[record.Id] = record;
+        var staffRoles = new FakeStaffRoleRepository
+        {
+            GetFailure = CryBits.Persistence.PersistenceErrors.InvalidStateError("role store down"),
+        };
+        var logger = new RecordingCharacterLogger();
+        var service = new CharacterService(
+            new FakePersistenceStoreFactory(new FakeAccountRepository(), characterRepository, staffRoles: staffRoles),
+            logger: logger);
+
+        var result = await service.SelectAsync(
+            TestData.AccountId,
+            record.Id,
+            0,
+            TestContext.Current.CancellationToken);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(CharacterErrors.PersistenceFailed, result.Error.Code);
+        Assert.Contains(logger.Messages, message => message.Contains(TestData.AccountId.ToString("D"), StringComparison.Ordinal));
+        Assert.Contains(logger.Messages, message => message.Contains(CryBits.Persistence.PersistenceErrors.InvalidState, StringComparison.Ordinal));
+    }
+
+    private sealed class RecordingCharacterLogger : Microsoft.Extensions.Logging.ILogger<CharacterService>
+    {
+        public List<string> Messages { get; } = [];
+
+        public IDisposable? BeginScope<TState>(TState state)
+            where TState : notnull => null;
+
+        public bool IsEnabled(Microsoft.Extensions.Logging.LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            Microsoft.Extensions.Logging.LogLevel logLevel,
+            Microsoft.Extensions.Logging.EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter) => Messages.Add(formatter(state, exception));
+    }
+
     private static CharacterService Service(
         ICharacterRepository repository) =>
         new(

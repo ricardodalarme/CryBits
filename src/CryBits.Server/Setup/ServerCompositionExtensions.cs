@@ -67,9 +67,12 @@ public static class ServerCompositionExtensions
         services.TryAddSingleton(provider =>
             new ServerTelemetry(provider.GetRequiredService<IOptions<ServerOptions>>().Value.Telemetry));
         services.TryAddSingleton<AccountSessionGate>();
-        services.TryAddSingleton<ModerationCache>();
+        services.TryAddSingleton(provider => new ModerationCache(
+            provider.GetRequiredService<TimeProvider>(),
+            provider.GetRequiredService<IOptions<ServerOptions>>().Value.CreateTickRate()));
         services.TryAddSingleton<OnlinePlayers>();
         services.TryAddSingleton<AdminTeleportQueue>();
+        services.TryAddSingleton<StaffProfileRefreshQueue>();
         services.TryAddSingleton<IBanService>(provider =>
             new BanService(
                 provider.GetRequiredService<IPersistenceStoreFactory>(),
@@ -293,7 +296,8 @@ public static class ServerCompositionExtensions
                 provider.GetRequiredService<ServerTelemetry>(),
                 provider.GetRequiredService<TimeProvider>(),
                 tickControl: provider.GetRequiredService<TickLoop>(),
-                development: provider.GetRequiredService<IOptions<ServerOptions>>().Value.Development);
+                development: provider.GetRequiredService<IOptions<ServerOptions>>().Value.Development,
+                staffProfiles: provider.GetRequiredService<StaffProfileRefreshQueue>());
         });
 
         // The tick graph. The gameplay decoder is the real generated adapter (ADR-056): it resolves the
@@ -419,7 +423,9 @@ public static class ServerCompositionExtensions
                 states: provider.GetRequiredService<SavedStates>(),
                 game: provider.GetRequiredService<GameModel>().Server(),
                 deletedCharacters: provider.GetRequiredService<DeletedCharacters>(),
-                online: provider.GetRequiredService<OnlinePlayers>());
+                online: provider.GetRequiredService<OnlinePlayers>(),
+                staffProfiles: provider.GetRequiredService<StaffProfileRefreshQueue>(),
+                moderation: provider.GetRequiredService<ModerationCache>());
         });
         services.TryAddSingleton<IServerTickHost>(provider => provider.GetRequiredService<TickLoop>());
         services.TryAddSingleton<ITickControl>(provider => provider.GetRequiredService<TickLoop>());

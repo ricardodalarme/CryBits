@@ -1,4 +1,5 @@
 using CryBits.Core.Results;
+using CryBits.Persistence.Models;
 using CryBits.Server.Accounts;
 using Microsoft.Extensions.Logging;
 using System.Globalization;
@@ -43,10 +44,29 @@ internal sealed class ResetAccountCommand : AdminCommandHandler
         }
 
         var username = command.Arguments[0].Trim();
-        if (await _players.FindAccountAsync(username, cancellationToken).ConfigureAwait(false) is { } account
-            && _players.CheckRank(command, account.Id, AdminPermissions.RoleFor(account.Access)) is { IsFailure: true } refused)
+        if (await _players.FindAccountAsync(username, cancellationToken).ConfigureAwait(false) is { } account)
         {
-            return Result<AdminResult>.Fail(refused.Error);
+            var scoped = await _players.CheckMapScopeAsync(
+                    command,
+                    new BanTarget(CryBits.Persistence.Models.BanKind.Account, account.Id.ToString("D")),
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (scoped.IsFailure)
+            {
+                return Result<AdminResult>.Fail(scoped.Error);
+            }
+
+            var ranked = await _players
+                .CheckRankAsync(
+                    command,
+                    account.Id,
+                    (byte)Math.Clamp((int)account.Access, 0, byte.MaxValue),
+                    cancellationToken)
+                .ConfigureAwait(false);
+            if (ranked.IsFailure)
+            {
+                return Result<AdminResult>.Fail(ranked.Error);
+            }
         }
 
         var issued = await _recovery

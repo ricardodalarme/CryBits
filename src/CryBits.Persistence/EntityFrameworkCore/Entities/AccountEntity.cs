@@ -53,4 +53,7 @@ public sealed class AccountEntity
 
     /// <summary>When the password reset token expires, or <see langword="null"/>.</summary>
     public DateTimeOffset? PasswordResetTokenExpiresAt { get; set; }
+
+    /// <summary>When the account's mute ends, or <see langword="null"/> for a permanent or absent mute.</summary>
+    public DateTimeOffset? MuteExpiresAt { get; set; }
 }

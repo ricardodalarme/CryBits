@@ -26,6 +26,9 @@ public static class CharacterErrors
     /// <summary>The character cannot enter because content is not ready.</summary>
     public const string ContentNotReady = "character.content_not_ready";
 
+    /// <summary>The account's assigned staff role is not part of the pinned content revision.</summary>
+    public const string MissingRole = "character.missing_role";
+
     /// <summary>The character is already live in a simulated zone.</summary>
     public const string AlreadyOnline = "character.already_online";
 
@@ -66,6 +69,12 @@ public static class CharacterErrors
     /// <summary>Creates a failure for a character that cannot enter because live content does not describe it.</summary>
     /// <param name="message">The human-readable detail.</param>
     public static Error ContentNotReadyError(string message) => new(ContentNotReady, message);
+
+    /// <summary>Creates a failure for a character whose assigned staff role the live content no longer defines.</summary>
+    /// <param name="roleId">The content identity of the missing role.</param>
+    /// <returns>The failure.</returns>
+    public static Error MissingRoleError(Guid roleId) =>
+        new(MissingRole, $"The character's staff role {roleId:D} is not part of the pinned content revision.");
 
     /// <summary>Creates a failure for a character that is already live in a zone.</summary>
     /// <param name="message">The human-readable detail.</param>

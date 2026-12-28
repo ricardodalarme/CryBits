@@ -21,9 +21,9 @@ internal sealed class KickCommand : AdminCommandHandler
     public override AdminPermission Permission => AdminPermission.Kick;
 
     public override Task<Result<AdminResult>> RunAsync(AdminCommand command, CancellationToken cancellationToken) =>
-        Task.FromResult(Kick(command));
+        KickAsync(command, cancellationToken);
 
-    private Result<AdminResult> Kick(AdminCommand command)
+    private async Task<Result<AdminResult>> KickAsync(AdminCommand command, CancellationToken cancellationToken)
     {
         if (command.Arguments.Count < 1 || string.IsNullOrWhiteSpace(command.Arguments[0]))
         {
@@ -38,10 +38,22 @@ internal sealed class KickCommand : AdminCommandHandler
 
         foreach (var actor in _sessions.Sessions)
         {
-            if (MatchesKick(actor, target, accountId)
-                && _players.CheckRank(command, actor.AccountId, AdminPermissions.RoleFor(actor.AccessLevel)) is { IsFailure: true } refused)
+            if (!MatchesKick(actor, target, accountId))
             {
-                return Result<AdminResult>.Fail(refused.Error);
+                continue;
+            }
+
+            var scoped = _players.CheckMapScope(command, _players.MapOf(actor));
+            if (scoped.IsFailure)
+            {
+                return Result<AdminResult>.Fail(scoped.Error);
+            }
+
+            var ranked = await _players.CheckRankAsync(command, actor.AccountId, actor.AccessLevel, cancellationToken)
+                .ConfigureAwait(false);
+            if (ranked.IsFailure)
+            {
+                return Result<AdminResult>.Fail(ranked.Error);
             }
         }
 

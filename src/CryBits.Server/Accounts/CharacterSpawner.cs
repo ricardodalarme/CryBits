@@ -171,11 +171,38 @@ public sealed class CharacterSpawner : ICharacterSpawner
             position = position with { World = free.ToWorldCenter(), Floor = Floors.Ground };
         }
 
+        StaffRoleDefinition? staffRole = null;
+        if (spawn.StaffRoleId != Guid.Empty)
+        {
+            foreach (var role in content.Definitions.StaffRoles.All)
+            {
+                if (role.Id.Value == spawn.StaffRoleId)
+                {
+                    staffRole = role;
+                    break;
+                }
+            }
+
+            if (staffRole is null)
+            {
+                _logger.LogWarning(
+                    "Character {CharacterId} spawn refused: its staff role {RoleId} is not part of the pinned content revision.",
+                    spawn.CharacterId,
+                    spawn.StaffRoleId);
+                return Result<EntityHandle>.Fail(CharacterErrors.MissingRoleError(spawn.StaffRoleId));
+            }
+        }
+
         PlayerProfile profile;
         try
         {
             profile = new PlayerProfile(
-                FixedString64.From(spawn.State.DisplayName), spawn.State.ClassId, spawn.AccessLevel);
+                FixedString64.From(spawn.State.DisplayName),
+                spawn.State.ClassId,
+                spawn.AccessLevel,
+                StaffRoleProfile.MarkOf(staffRole),
+                StaffRoleProfile.ColorOf(staffRole),
+                StaffRoleProfile.FlagsOf(staffRole));
         }
         catch (ArgumentException)
         {

@@ -319,7 +319,10 @@ public sealed partial class ChatSystem : ISystem
             _variables?.SetNumber(VariableScope.Character, sender.Value, waitKey, now + wait);
         }
 
-        var name = world.Read<PlayerProfile>(actor).Name;
+        var profile = world.Read<PlayerProfile>(actor);
+        var name = profile.Mark.IsEmpty
+            ? profile.Name
+            : FixedString64.Join(profile.Mark, profile.Name);
         var fact = new ChatMessageEvent(
             actor,
             kind,

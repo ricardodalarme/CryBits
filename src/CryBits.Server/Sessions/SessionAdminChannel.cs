@@ -6,6 +6,7 @@ using CryBits.Server.Admin;
 using CryBits.Server.Operations;
 using Microsoft.Extensions.Logging;
 using System.Buffers;
+using System.Collections.Immutable;
 
 namespace CryBits.Server.Sessions;
 
@@ -216,6 +217,38 @@ internal sealed class SessionAdminChannel
         var result = await _adminCommands.ExecuteAsync(command, cancellationToken).ConfigureAwait(false);
         if (result.IsSuccess)
         {
+            if (request.Action == AdminActionKind.Reports)
+            {
+                if (!TryReadReportsPage(result.Value, out AdminReportsPage page))
+                {
+                    _logger.LogError(
+                        "The staff report page of session {SessionId} could not be read from the command result.",
+                        Id);
+                    await SendAdminResultAsync(
+                            AdminWireErrors.PersistenceFailed,
+                            "The staff report page could not be prepared.",
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                    return;
+                }
+
+                // Encode the page before answering success: a page that cannot be encoded is a failed
+                // request, never a success followed by a silently dropped frame.
+                if (!TryEncodeMessage(MessageIds.AdminReportsPage, page, out byte[] pagePayload))
+                {
+                    await SendAdminResultAsync(
+                            AdminWireErrors.PersistenceFailed,
+                            "The staff report page could not be encoded.",
+                            cancellationToken)
+                        .ConfigureAwait(false);
+                    return;
+                }
+
+                await SendAdminResultAsync(0, result.Value.Message, cancellationToken).ConfigureAwait(false);
+                await SendEncodedAsync(MessageIds.AdminReportsPage, pagePayload, cancellationToken).ConfigureAwait(false);
+                return;
+            }
+
             await SendAdminResultAsync(0, result.Value.Message, cancellationToken).ConfigureAwait(false);
         }
         else
@@ -228,6 +261,50 @@ internal sealed class SessionAdminChannel
         }
     }
 
+    private static bool TryReadReportsPage(AdminResult result, out AdminReportsPage page)
+    {
+        page = default;
+        var values = result.Values;
+        if (!TryInt(values, "page", out var number)
+            || !TryInt(values, "pageSize", out var pageSize)
+            || !TryInt(values, "count", out var total))
+        {
+            return false;
+        }
+
+        var entries = ImmutableArray.CreateBuilder<ReportEntry>();
+        for (var index = 0; values.ContainsKey("report." + index.ToString(System.Globalization.CultureInfo.InvariantCulture) + ".number"); index++)
+        {
+            var key = "report." + index.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            if (!values.TryGetValue(key + ".number", out var rawNumber)
+                || !long.TryParse(rawNumber, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var entryNumber)
+                || !values.TryGetValue(key + ".target", out var target)
+                || !values.TryGetValue(key + ".reason", out var reason)
+                || !values.TryGetValue(key + ".reportedBy", out var reportedBy)
+                || !values.TryGetValue(key + ".reportedAt", out var rawAt)
+                || !long.TryParse(rawAt, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out var reportedAt))
+            {
+                return false;
+            }
+
+            entries.Add(new ReportEntry(entryNumber, target, reason, reportedBy, reportedAt));
+        }
+
+        page = new AdminReportsPage(0, number, pageSize, total, entries.ToImmutable());
+        return true;
+
+        static bool TryInt(IReadOnlyDictionary<string, string> source, string key, out int value)
+        {
+            value = 0;
+            return source.TryGetValue(key, out var text)
+                && int.TryParse(
+                    text,
+                    System.Globalization.NumberStyles.Integer,
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    out value);
+        }
+    }
+
     private static AdminCommand BuildAdminCommand(
         AdminCommandRequest request,
         string requestedBy,
@@ -236,12 +313,15 @@ internal sealed class SessionAdminChannel
     {
         var arguments = request.Action switch
         {
-            AdminActionKind.Kick or AdminActionKind.Ban =>
+            AdminActionKind.Kick =>
                 string.IsNullOrEmpty(request.Text)
                     ? new[] { request.Target }
                     : new[] { request.Target, request.Text },
-            AdminActionKind.Unban or AdminActionKind.Mute or AdminActionKind.Unmute =>
+            AdminActionKind.Ban or AdminActionKind.Mute => ModerationArguments(request),
+            AdminActionKind.Unban or AdminActionKind.Unmute or AdminActionKind.RevokeRole =>
                 new[] { request.Target },
+            AdminActionKind.Report or AdminActionKind.AssignRole =>
+                new[] { request.Target, request.Text },
             AdminActionKind.Teleport =>
                 new[]
                 {
@@ -251,6 +331,14 @@ internal sealed class SessionAdminChannel
                     request.Y.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 },
             AdminActionKind.Announce => new[] { request.Text },
+            AdminActionKind.Reports when request.X > 0 && request.Y > 0 =>
+                new[]
+                {
+                    request.X.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    request.Y.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                },
+            AdminActionKind.Reports when request.X > 0 =>
+                new[] { request.X.ToString(System.Globalization.CultureInfo.InvariantCulture) },
             _ => Array.Empty<string>(),
         };
         var name = request.Action switch
@@ -264,6 +352,10 @@ internal sealed class SessionAdminChannel
             AdminActionKind.Announce => "announce",
             AdminActionKind.SaveAll => "save-all",
             AdminActionKind.ReloadContent => "reload-content",
+            AdminActionKind.Report => "report",
+            AdminActionKind.Reports => "reports",
+            AdminActionKind.AssignRole => "assign-role",
+            AdminActionKind.RevokeRole => "revoke-role",
             _ => "unknown",
         };
         return new AdminCommand(name, arguments, requestedBy)
@@ -273,54 +365,123 @@ internal sealed class SessionAdminChannel
         };
     }
 
+    private static string[] ModerationArguments(AdminCommandRequest request)
+    {
+        var arguments = new List<string>(3) { request.Target };
+        if (request.X > 0)
+        {
+            arguments.Add(DurationToken(request.X));
+        }
+
+        if (!string.IsNullOrEmpty(request.Text))
+        {
+            arguments.Add(request.Text);
+        }
+
+        return [.. arguments];
+    }
+
+    private static string DurationToken(int minutes)
+    {
+        if (minutes % 1440 == 0)
+        {
+            return (minutes / 1440).ToString(System.Globalization.CultureInfo.InvariantCulture) + "d";
+        }
+
+        if (minutes % 60 == 0)
+        {
+            return (minutes / 60).ToString(System.Globalization.CultureInfo.InvariantCulture) + "h";
+        }
+
+        return minutes.ToString(System.Globalization.CultureInfo.InvariantCulture) + "m";
+    }
+
     private async ValueTask SendAdminResultAsync(
         ushort errorCode,
         string message,
         CancellationToken cancellationToken)
     {
-        byte[] payload;
-        try
+        if (!TryEncodeMessage(
+                MessageIds.AdminCommandResult,
+                new CryBits.Networking.Messages.AdminCommandResult(errorCode, message),
+                out byte[] payload))
         {
-            var writer = new ArrayBufferWriter<byte>(128);
-            if (!MessageRegistry.TryWrite(
-                    MessageIds.AdminCommandResult,
-                    new CryBits.Networking.Messages.AdminCommandResult(errorCode, message),
-                    writer))
-            {
-                return;
-            }
-
-            payload = writer.WrittenSpan.ToArray();
-        }
-        catch (Exception exception) when (exception is not OutOfMemoryException)
-        {
-            _logger.LogDebug(exception, "Encoding the admin command result for session {SessionId} failed.", Id);
             return;
         }
 
+        await SendEncodedAsync(MessageIds.AdminCommandResult, payload, cancellationToken).ConfigureAwait(false);
+    }
+
+    private bool TryEncodeMessage(ushort messageId, object message, out byte[] payload)
+    {
+        payload = [];
+        try
+        {
+            var writer = new ArrayBufferWriter<byte>(256);
+            if (!MessageRegistry.TryWrite(messageId, message, writer))
+            {
+                _logger.LogError(
+                    "Encoding message {MessageId} for session {SessionId} was refused: the payload violates its wire bounds.",
+                    messageId,
+                    Id);
+                return false;
+            }
+
+            payload = writer.WrittenSpan.ToArray();
+            return true;
+        }
+        catch (Exception exception) when (exception is not OutOfMemoryException)
+        {
+            _logger.LogError(
+                exception,
+                "Encoding message {MessageId} for session {SessionId} failed.",
+                messageId,
+                Id);
+            return false;
+        }
+    }
+
+    private async ValueTask SendEncodedAsync(
+        ushort messageId,
+        byte[] payload,
+        CancellationToken cancellationToken)
+    {
         try
         {
             await _frames
-                .SendAsync(MessageIds.AdminCommandResult, MessageChannel.Control, payload, cancellationToken)
+                .SendAsync(messageId, MessageChannel.Control, payload, cancellationToken)
                 .ConfigureAwait(false);
         }
         catch (Exception exception) when (exception is not OutOfMemoryException and not OperationCanceledException)
         {
-            _logger.LogDebug(exception, "Sending the admin command result for session {SessionId} failed.", Id);
+            _logger.LogWarning(
+                exception,
+                "Sending message {MessageId} for session {SessionId} failed.",
+                messageId,
+                Id);
         }
     }
 
     private static class AdminWireErrors
     {
+        /// <summary>The code a request that needs a second member of staff answers with.</summary>
+        public const ushort ApprovalPending = 11;
+
+        /// <summary>The code a failed persistence read or write answers with.</summary>
+        public const ushort PersistenceFailed = 5;
+
         public static ushort CodeFor(string code) => code switch
         {
             AdminErrors.Unauthorized => 2,
             AdminErrors.NotFound or AdminErrors.UnknownCommand => 3,
             AdminErrors.Unavailable or AdminErrors.ReloadUnavailable => 4,
-            AdminErrors.PersistenceFailed => 5,
+            AdminErrors.PersistenceFailed => PersistenceFailed,
             AdminErrors.SaveFailed => 6,
             AdminErrors.ReloadFailed => 7,
             AdminErrors.DevelopmentOnly => 8,
+            AdminErrors.RateLimited => 9,
+            AdminErrors.LimitExceeded => 10,
+            AdminErrors.ApprovalPending => ApprovalPending,
             _ => 1,
         };
     }

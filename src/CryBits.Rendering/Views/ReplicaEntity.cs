@@ -101,9 +101,16 @@ public sealed class ReplicaEntity
             },
             out var shown) ? shown : [];
 
-    /// <summary>A player's name and class.</summary>
+    /// <summary>A player's name, class and staff look.</summary>
     public ProfileView? Profile =>
-        Shown<PlayerProfile, ProfileView>(static profile => new(profile.Name.ToString(), profile.Class), out var shown)
+        Shown<PlayerProfile, ProfileView>(
+            static profile => new(
+                profile.Name.ToString(),
+                profile.Class,
+                profile.Mark.ToString(),
+                profile.Color,
+                profile.StaffFlags),
+            out var shown)
             ? shown
             : null;
 

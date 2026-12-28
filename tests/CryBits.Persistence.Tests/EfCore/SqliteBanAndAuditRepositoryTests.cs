@@ -87,16 +87,19 @@ public sealed class SqliteBanAndAuditRepositoryTests
             "alice",
             "succeeded",
             string.Empty);
+        Guid contentRole = Guid.Parse("e31002a0-0000-4000-8000-000000000001");
         var second = new AdminAuditRecord(
             Guid.Parse("cccccccc-0000-4000-8000-000000000002"),
             TestData.Updated,
             "account:moderator",
             TestData.AccountId,
-            1,
+            0,
             "kick",
             "alice",
             "denied",
-            "admin.unauthorized");
+            "admin.unauthorized",
+            contentRole,
+            "role.moderator.name");
 
         await using (var store = database.CreateStore())
         {
@@ -114,6 +117,10 @@ public sealed class SqliteBanAndAuditRepositoryTests
             Assert.Equal("admin.unauthorized", listed.Value[0].ErrorCode);
             Assert.Equal("host", listed.Value[1].Requester);
             Assert.Equal((byte)3, listed.Value[1].Role);
+            Assert.Equal(Guid.Empty, listed.Value[1].RoleId);
+            Assert.Equal(string.Empty, listed.Value[1].RoleName);
+            Assert.Equal(contentRole, listed.Value[0].RoleId);
+            Assert.Equal("role.moderator.name", listed.Value[0].RoleName);
         }
     }
 

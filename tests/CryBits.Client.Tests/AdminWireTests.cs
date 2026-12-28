@@ -119,6 +119,43 @@ public sealed class AdminWireTests
 
         Assert.NotNull(observed);
         Assert.Contains("not allowed", observed.Message, StringComparison.OrdinalIgnoreCase);
+
+        ClientCommandResult moderation = await session.Commands.SendModerationCommandAsync(
+            AdminActionKind.Ban,
+            "Alice",
+            "cheating",
+            "3d",
+            ct);
+        Assert.True(moderation.Succeeded, moderation.Error);
+        FakeClientConnection.SentFrame moderationFrame = connection.Sends.Last(
+            candidate => candidate.MessageId == MessageIds.AdminCommandRequest);
+        Assert.True(MessageRegistry.TryRead(MessageIds.AdminCommandRequest, moderationFrame.Payload, out object? moderationDecoded));
+        var moderationRequest = Assert.IsType<AdminCommandRequest>(moderationDecoded);
+        Assert.Equal(AdminActionKind.Ban, moderationRequest.Action);
+        Assert.Equal("Alice", moderationRequest.Target);
+        Assert.Equal("cheating", moderationRequest.Text);
+        Assert.Equal(4320, moderationRequest.X);
+
+        connection.Enqueue(
+            MessageIds.AdminCommandResult,
+            MessageChannel.Control,
+            new AdminCommandResult(11, "This action needs a second member of staff to run the same command within 5 minutes."));
+        ClientEvent? waiting = null;
+        for (var attempt = 0; attempt < 100 && waiting is null; attempt++)
+        {
+            await Task.Delay(10, ct);
+            session.Pump();
+            while (reader.TryRead(out ClientEvent next))
+            {
+                if (next is ChatRaised)
+                {
+                    waiting = next;
+                }
+            }
+        }
+
+        Assert.NotNull(waiting);
+        Assert.Contains("second member", waiting.Message, StringComparison.OrdinalIgnoreCase);
         await session.DisposeAsync();
     }
 

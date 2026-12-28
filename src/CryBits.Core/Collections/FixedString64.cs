@@ -1,4 +1,6 @@
 using CryBits.Core.Hashing;
+using System.Buffers;
+using System.Text;
 
 namespace CryBits.Core.Collections;
 
@@ -46,6 +48,43 @@ public readonly struct FixedString64 : IEquatable<FixedString64>
 
         var buffer = default(Utf8Buffer64);
         var length = FixedStringText.Encode(value, buffer.GetSpan());
+        return new FixedString64(buffer, length);
+    }
+
+    /// <summary>Joins two values with a separator, truncating the right side to fit without allocating.</summary>
+    /// <param name="first">The value that appears first.</param>
+    /// <param name="second">The value that follows the separator.</param>
+    /// <param name="separator">The ASCII separator byte, or zero for none.</param>
+    /// <returns>The joined value, at most <see cref="Capacity"/> UTF-8 bytes.</returns>
+    /// <remarks>Truncation keeps whole UTF-8 sequences and never splits a rune.</remarks>
+    public static FixedString64 Join(FixedString64 first, FixedString64 second, byte separator = (byte)' ')
+    {
+        var buffer = default(Utf8Buffer64);
+        Span<byte> destination = buffer.GetSpan();
+        ReadOnlySpan<byte> left = first.AsSpan();
+        left.CopyTo(destination);
+        var length = left.Length;
+        if (separator != 0 && length < Capacity)
+        {
+            destination[length++] = separator;
+        }
+
+        ReadOnlySpan<byte> right = second.AsSpan();
+        var offset = 0;
+        while (offset < right.Length)
+        {
+            ReadOnlySpan<byte> remaining = right[offset..];
+            if (Rune.DecodeFromUtf8(remaining, out _, out var consumed) != OperationStatus.Done
+                || length + consumed > Capacity)
+            {
+                break;
+            }
+
+            remaining[..consumed].CopyTo(destination[length..]);
+            length += consumed;
+            offset += consumed;
+        }
+
         return new FixedString64(buffer, length);
     }
 

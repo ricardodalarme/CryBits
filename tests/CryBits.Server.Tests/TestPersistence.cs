@@ -244,15 +244,19 @@ internal sealed class FakePersistenceScope : IPersistenceScope
         IAccountRepository accounts,
         ICharacterRepository characters,
         IBanRepository bans,
-        IAdminAuditRepository adminAudit)
+        IAdminAuditRepository adminAudit,
+        IStaffRoleRepository? staffRoles = null)
     {
         Accounts = accounts;
         Characters = characters;
         Bans = bans;
         AdminAudit = adminAudit;
+        StaffRoles = staffRoles ?? new FakeStaffRoleRepository();
     }
 
     public IAccountRepository Accounts { get; }
+
+    public IStaffRoleRepository StaffRoles { get; }
 
     public ICharacterRepository Characters { get; }
 
@@ -306,12 +310,14 @@ internal sealed class FakePersistenceStoreFactory : IPersistenceStoreFactory
         IAccountRepository accounts,
         ICharacterRepository characters,
         IBanRepository? bans = null,
-        IAdminAuditRepository? adminAudit = null)
+        IAdminAuditRepository? adminAudit = null,
+        IStaffRoleRepository? staffRoles = null)
     {
         Accounts = accounts;
         Characters = characters;
         Bans = bans ?? new FakeBanRepository();
         AdminAudit = adminAudit ?? new FakeAdminAuditRepository();
+        StaffRoles = staffRoles ?? new FakeStaffRoleRepository();
         if (accounts is FakeAccountRepository fakeAccounts)
         {
             fakeAccounts.Characters = characters as FakeCharacterRepository;
@@ -320,6 +326,8 @@ internal sealed class FakePersistenceStoreFactory : IPersistenceStoreFactory
 
     public IAccountRepository Accounts { get; }
 
+    public IStaffRoleRepository StaffRoles { get; }
+
     public ICharacterRepository Characters { get; }
 
     public IBanRepository Bans { get; }
@@ -327,7 +335,55 @@ internal sealed class FakePersistenceStoreFactory : IPersistenceStoreFactory
     public IAdminAuditRepository AdminAudit { get; }
 
     public Task<IPersistenceScope> OpenScopeAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult<IPersistenceScope>(new FakePersistenceScope(Accounts, Characters, Bans, AdminAudit));
+        Task.FromResult<IPersistenceScope>(
+            new FakePersistenceScope(Accounts, Characters, Bans, AdminAudit, StaffRoles));
+}
+
+internal sealed class FakeStaffRoleRepository : IStaffRoleRepository
+{
+    public Dictionary<Guid, StaffRoleAssignmentRecord> Assignments { get; } = [];
+
+    public int GetCount { get; private set; }
+
+    /// <summary>A failure GetAsync returns instead of reading the assignments, or <see langword="null"/>.</summary>
+    public Error? GetFailure { get; set; }
+
+    public Task<Result<StaffRoleAssignmentRecord>> GetAsync(
+        Guid accountId,
+        CancellationToken cancellationToken = default)
+    {
+        GetCount++;
+        if (GetFailure is { } failure)
+        {
+            return Task.FromResult(Result<StaffRoleAssignmentRecord>.Fail(failure));
+        }
+
+        return Task.FromResult(
+            Assignments.TryGetValue(accountId, out var assignment)
+                ? Result<StaffRoleAssignmentRecord>.Ok(assignment)
+                : Result<StaffRoleAssignmentRecord>.Fail(PersistenceErrors.NotFoundError("missing")));
+    }
+
+    public Task<Result<ImmutableArray<StaffRoleAssignmentRecord>>> ListAsync(
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(Result<ImmutableArray<StaffRoleAssignmentRecord>>.Ok(
+            [.. Assignments.Values.OrderBy(assignment => assignment.AccountId)]));
+
+    public Task<Result<StaffRoleAssignmentRecord>> AssignAsync(
+        StaffRoleAssignmentRecord assignment,
+        CancellationToken cancellationToken = default)
+    {
+        Assignments[assignment.AccountId] = assignment;
+        return Task.FromResult(Result<StaffRoleAssignmentRecord>.Ok(assignment));
+    }
+
+    public Task<Result> RevokeAsync(
+        Guid accountId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult(
+            Assignments.Remove(accountId)
+                ? Result.Ok()
+                : Result.Fail(PersistenceErrors.NotFoundError("missing")));
 }
 
 internal sealed class FakeBanRepository : IBanRepository

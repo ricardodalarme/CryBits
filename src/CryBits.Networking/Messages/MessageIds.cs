@@ -53,4 +53,13 @@ public static class MessageIds
     /// <summary>What a character has explored of its map.</summary>
     public const ushort MapExplored = 122;
     public const ushort ServerNotice = 123;
+
+    /// <summary>A selected staff character must confirm the login before the content manifest.</summary>
+    public const ushort StaffLoginChallenge = 124;
+
+    /// <summary>The client confirms a staff character's extra login step.</summary>
+    public const ushort StaffLoginConfirm = 125;
+
+    /// <summary>One page of the staff report list.</summary>
+    public const ushort AdminReportsPage = 126;
 }

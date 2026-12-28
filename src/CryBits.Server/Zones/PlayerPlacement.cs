@@ -37,6 +37,7 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
     private readonly CharacterLocations _locations;
     private readonly ZoneTransfers _transfers;
     private readonly AdminTeleporter _teleporter;
+    private readonly StaffProfileRefresher? _staffProfiles;
     private readonly ObserverDirectory _observers;
     private readonly Replicator _replicator;
     private readonly EventRouter _router;
@@ -64,7 +65,8 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
         EventRouter router,
         ServerOptions options,
         Func<Tick> lastTick,
-        ILogger logger)
+        ILogger logger,
+        StaffProfileRefresher? staffProfiles = null)
     {
         _sessions = sessions;
         _world = world;
@@ -80,6 +82,7 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
         _locations = locations;
         _transfers = transfers;
         _teleporter = teleporter;
+        _staffProfiles = staffProfiles;
         _observers = observers;
         _replicator = replicator;
         _router = router;
@@ -108,6 +111,7 @@ public sealed class PlayerPlacement : ICharacterSpawnTickStep
     {
         PruneReleasedSpawns(tick);
         _teleporter.Apply(tick);
+        _staffProfiles?.Apply(tick);
         _transfers.Run(tick);
         // After the transfers, so a copy runs one tick with the leaver on its way out and cancels its trade.
         _copies.ExpelFromCopies();

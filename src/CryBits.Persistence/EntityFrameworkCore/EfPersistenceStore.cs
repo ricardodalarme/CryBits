@@ -41,6 +41,7 @@ public sealed class EfPersistenceStore : IAsyncDisposable
         _context = context;
         var clock = timeProvider ?? TimeProvider.System;
         Accounts = new EfAccountRepository(context);
+        StaffRoles = new EfStaffRoleRepository(context);
         Characters = new EfCharacterRepository(context);
         Bans = new EfBanRepository(context);
         AdminAudit = new EfAdminAuditRepository(context);
@@ -54,6 +55,9 @@ public sealed class EfPersistenceStore : IAsyncDisposable
 
     /// <summary>The account repository of this scope.</summary>
     public IAccountRepository Accounts { get; }
+
+    /// <summary>The staff role assignment repository of this scope.</summary>
+    public IStaffRoleRepository StaffRoles { get; }
 
     /// <summary>The character repository of this scope.</summary>
     public ICharacterRepository Characters { get; }

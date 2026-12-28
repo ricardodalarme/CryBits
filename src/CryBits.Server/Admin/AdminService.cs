@@ -1,3 +1,4 @@
+using CryBits.Core.Ids;
 using CryBits.Core.Results;
 using CryBits.Persistence;
 using CryBits.Persistence.Models;
@@ -9,6 +10,7 @@ using CryBits.Server.Ticking;
 using CryBits.Server.Zones;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using System.Collections.Immutable;
 using System.Text;
 
 namespace CryBits.Server.Admin;
@@ -32,6 +34,42 @@ public sealed record AdminCommand(
 
     /// <summary>The account access level at authentication time; zero for an ordinary player.</summary>
     public byte AccessLevel { get; init; }
+
+    /// <summary>
+    /// The rights the service resolved from the account's staff role, or <see langword="null"/> to derive them
+    /// from <see cref="AccessLevel"/>.
+    /// </summary>
+    public AdminPermission? ResolvedRights { get; init; }
+
+    /// <summary>The content identity of the requester's assigned staff role, or empty for a built-in level.</summary>
+    public Guid StaffRoleId { get; init; }
+
+    /// <summary>Whether the requester's assigned staff role no longer exists in the live content.</summary>
+    public bool StaffRoleMissing { get; init; }
+
+    /// <summary>Whether the requester holds every permission and outranks every other role.</summary>
+    public bool IsOwner { get; init; }
+
+    /// <summary>The longest ban the requester's role may issue, or <see langword="null"/> for unlimited.</summary>
+    public int? MaxBanHours { get; init; }
+
+    /// <summary>The longest mute the requester's role may issue, or <see langword="null"/> for unlimited.</summary>
+    public int? MaxMuteHours { get; init; }
+
+    /// <summary>The maps the requester's role may act on, or empty for every map.</summary>
+    public ImmutableArray<MapId> AllowedMaps { get; init; } = [];
+
+    /// <summary>Whether the requester's role needs a second member of staff for the strongest actions.</summary>
+    public bool NeedsSecondStaff { get; init; }
+
+    /// <summary>Whether the requester's role requires an extra login confirmation.</summary>
+    public bool RequiresExtraLogin { get; init; }
+
+    /// <summary>Whether the requester's role cannot trade or drop to players.</summary>
+    public bool CannotTradeOrDrop { get; init; }
+
+    /// <summary>Whether the requester's role stays out of rankings.</summary>
+    public bool HiddenFromRankings { get; init; }
 
     /// <summary>A parser error when the command came from text, or <see langword="null"/>.</summary>
     public string? ArgumentError { get; init; }
@@ -113,6 +151,15 @@ public static class AdminErrors
     /// <summary>The command is allowed only on a development server.</summary>
     public const string DevelopmentOnly = "admin.development_only";
 
+    /// <summary>The requester is sending requests too quickly or has reached a limit.</summary>
+    public const string RateLimited = "admin.rate_limited";
+
+    /// <summary>The requester's staff role does not allow a duration as long as the one requested.</summary>
+    public const string LimitExceeded = "admin.limit_exceeded";
+
+    /// <summary>The command needs a second member of staff to run the same command within the approval window.</summary>
+    public const string ApprovalPending = "admin.approval_pending";
+
     /// <summary>Creates an unknown-command failure.</summary>
     /// <param name="name">The attempted command.</param>
     public static Error UnknownCommandError(string name) =>
@@ -155,6 +202,11 @@ public static class AdminErrors
     /// <summary>Creates a reload-unavailable failure.</summary>
     /// <param name="message">The detail.</param>
     public static Error ReloadUnavailableError(string message) => new(ReloadUnavailable, message);
+
+    /// <summary>Creates a role-limit failure.</summary>
+    /// <param name="message">The detail.</param>
+    /// <returns>The error.</returns>
+    public static Error LimitExceededError(string message) => new(LimitExceeded, message);
 }
 
 /// <summary>
@@ -221,16 +273,24 @@ public interface IAdminService
 public sealed class AdminService : IAdminService
 {
     private const int MaxRecentAuditKeys = 32;
+    private const int MaxPendingApprovals = 256;
     private static readonly TimeSpan AuditCoalesceWindow = TimeSpan.FromMinutes(1);
+    private static readonly TimeSpan ApprovalWindow = TimeSpan.FromMinutes(5);
 
+    private readonly Lock _approvalGate = new();
+    private readonly Dictionary<string, PendingApproval> _approvals = new(StringComparer.Ordinal);
     private readonly Lock _auditCoalesceGate = new();
     private readonly Dictionary<(string Requester, string Bucket, string ErrorCode), DateTimeOffset> _recentAudits = [];
     private readonly Dictionary<string, AdminCommandHandler> _commands;
     private readonly IAdminAuthorization _authorization;
+    private readonly StaffRoleResolver _roles;
+    private readonly ReportBoard _reports;
     private readonly ILogger<AdminService> _logger;
     private readonly IPersistenceStoreFactory? _store;
+    private readonly ContentHost? _content;
     private readonly ServerTelemetry? _telemetry;
     private readonly TimeProvider _timeProvider;
+    private readonly StaffProfileRefreshQueue? _staffProfiles;
 
     /// <summary>Creates the service.</summary>
     /// <param name="sessions">The session manager.</param>
@@ -249,6 +309,7 @@ public sealed class AdminService : IAdminService
     /// <param name="timeProvider">The clock, or <see langword="null"/> for the system clock.</param>
     /// <param name="tickControl">The development tick control, or <see langword="null"/> when unavailable.</param>
     /// <param name="development">Whether development-only commands are allowed.</param>
+    /// <param name="staffProfiles">The tick-boundary queue that refreshes online profiles after a role change, or <see langword="null"/>.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public AdminService(
         ISessionManager sessions,
@@ -266,27 +327,32 @@ public sealed class AdminService : IAdminService
         ServerTelemetry? telemetry = null,
         TimeProvider? timeProvider = null,
         ITickControl? tickControl = null,
-        bool development = false)
+        bool development = false,
+        StaffProfileRefreshQueue? staffProfiles = null)
     {
         ArgumentNullException.ThrowIfNull(sessions);
         ArgumentNullException.ThrowIfNull(world);
-        _authorization = authorization ?? new RoleAdminAuthorization();
+        _authorization = authorization ?? new RoleAdminAuthorization(content);
         _logger = logger ?? NullLogger<AdminService>.Instance;
         _store = store;
+        _content = content;
         _telemetry = telemetry;
         _timeProvider = timeProvider ?? TimeProvider.System;
+        _staffProfiles = staffProfiles;
+        _roles = new StaffRoleResolver(store, content);
+        _reports = new ReportBoard();
 
-        var players = new AdminPlayers(sessions, store);
+        var players = new AdminPlayers(sessions, store, content);
         AdminCommandHandler[] commands =
         [
             new StatusCommand(sessions, world),
             new SessionsCommand(sessions),
             new ResetAccountCommand(recovery, players, _logger),
             new KickCommand(sessions, players),
-            new BanCommand(sessions, players, bans),
+            new BanCommand(sessions, players, bans, _timeProvider, content),
             new UnbanCommand(players, bans),
-            new MuteCommand(players, moderation, store, _timeProvider, muted: true),
-            new MuteCommand(players, moderation, store, _timeProvider, muted: false),
+            new MuteCommand(players, moderation, store, _timeProvider, muted: true, content),
+            new MuteCommand(players, moderation, store, _timeProvider, muted: false, content),
             new TeleportCommand(sessions, players, teleports, content, world),
             new AnnounceCommand(sessions, content, _logger),
             new SaveAllCommand(sessions, tickPersistence),
@@ -294,6 +360,10 @@ public sealed class AdminService : IAdminService
             new PauseCommand(tickControl, development),
             new ResumeCommand(tickControl, development),
             new StepCommand(tickControl, development),
+            new ReportCommand(_reports, _timeProvider, content),
+            new ReportsCommand(_reports, _timeProvider, content),
+            new AssignRoleCommand(players, store, content, _timeProvider),
+            new RevokeRoleCommand(players, store),
         ];
         _commands = commands.ToDictionary(static command => command.Name, StringComparer.OrdinalIgnoreCase);
     }
@@ -341,7 +411,59 @@ public sealed class AdminService : IAdminService
         }
 
         _ = _commands.TryGetValue(name, out var handler);
-        var authorized = _authorization.Authorize(command, handler?.Permission ?? AdminPermission.None);
+        var required = handler?.Permission ?? AdminPermission.None;
+        StaffResolution resolution;
+        if (IsHost(command.RequestedBy))
+        {
+            resolution = StaffRoleResolver.Host;
+        }
+        else if (required == AdminPermission.None)
+        {
+            // Permission-free commands, such as a player report, need no role lookup: a hostile client
+            // must not turn allowed or rate-limited requests into persistence reads.
+            resolution = StaffRoleResolver.BuiltIn(command.AccessLevel);
+        }
+        else
+        {
+            var resolved = await _roles
+                .ResolveAsync(command.RequesterAccountId, command.AccessLevel, cancellationToken)
+                .ConfigureAwait(false);
+            if (resolved.IsFailure)
+            {
+                return await AuditFailureAwareAsync(
+                        command,
+                        role,
+                        "denied",
+                        resolved.Error.Code,
+                        Result<AdminResult>.Fail(resolved.Error),
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            resolution = resolved.Value;
+        }
+
+        command = command with
+        {
+            ResolvedRights = resolution.Rights,
+            StaffRoleId = resolution.RoleId,
+            StaffRoleMissing = resolution.MissingRole,
+            IsOwner = resolution.IsOwner,
+            MaxBanHours = resolution.MaxBanHours,
+            MaxMuteHours = resolution.MaxMuteHours,
+            AllowedMaps = resolution.AllowedMaps.IsDefault ? [] : resolution.AllowedMaps,
+            NeedsSecondStaff = resolution.NeedsSecondStaff,
+            RequiresExtraLogin = resolution.RequiresExtraLogin,
+            CannotTradeOrDrop = resolution.CannotTradeOrDrop,
+            HiddenFromRankings = resolution.HiddenFromRankings,
+        };
+        if (resolution.RoleId != Guid.Empty)
+        {
+            // A content-defined role carries no built-in level; the audit records the base level.
+            role = AdminRole.Player;
+        }
+
+        var authorized = _authorization.Authorize(command, required);
         if (authorized.IsFailure)
         {
             _logger.LogWarning(
@@ -358,6 +480,30 @@ public sealed class AdminService : IAdminService
                     Result<AdminResult>.Fail(authorized.Error),
                     cancellationToken)
                 .ConfigureAwait(false);
+        }
+
+        if (handler is not null
+            && !IsHost(command.RequestedBy)
+            && resolution.NeedsSecondStaff
+            && IsStrongAction(name))
+        {
+            var hold = HoldForSecondStaff(command, name);
+            if (hold is not null)
+            {
+                _logger.LogInformation(
+                    "Admin command {Command} for {Target} requested by {Requester} is waiting for a second member of staff.",
+                    name,
+                    TargetOf(command),
+                    command.RequestedBy);
+                return await AuditFailureAwareAsync(
+                        command,
+                        role,
+                        "pending",
+                        AdminErrors.ApprovalPending,
+                        Result<AdminResult>.Fail(new Error(AdminErrors.ApprovalPending, hold.Message)),
+                        cancellationToken)
+                    .ConfigureAwait(false);
+            }
         }
 
         using var activity = _telemetry?.StartAdminActivity(name, command.RequestedBy);
@@ -404,11 +550,96 @@ public sealed class AdminService : IAdminService
                 errorCode);
         }
 
+        if (result.IsSuccess)
+        {
+            QueueStaffProfileRefresh(name, result.Value);
+        }
+
         result = await AuditFailureAwareAsync(command, role, outcome, errorCode, result, cancellationToken)
             .ConfigureAwait(false);
         _telemetry?.RecordAdminCommand(name, outcome, errorCode, activity);
         return result;
     }
+
+    private static bool IsStrongAction(string name) => name.ToLowerInvariant() switch
+    {
+        "ban" or "reset-account" or "reload-content" or "assign-role" or "revoke-role" => true,
+        _ => false,
+    };
+
+    // Returns the waiting result when the action needs a second different member of staff, or null when
+    // the matching pending action exists and this requester's call is the second one.
+    private AdminResult? HoldForSecondStaff(AdminCommand command, string name)
+    {
+        var requester = command.RequesterAccountId != Guid.Empty
+            ? "a:" + command.RequesterAccountId.ToString("D")
+            : "r:" + command.RequestedBy;
+        var key = name.ToLowerInvariant() + "\u001f" + string.Join('\u001f', command.Arguments);
+        var now = _timeProvider.GetUtcNow();
+        lock (_approvalGate)
+        {
+            List<string>? expired = null;
+            PendingApproval? oldest = null;
+            string? oldestKey = null;
+            foreach (var pair in _approvals)
+            {
+                if (now - pair.Value.CreatedAt > ApprovalWindow)
+                {
+                    expired ??= [];
+                    expired.Add(pair.Key);
+                }
+                else if (oldest is null || pair.Value.CreatedAt < oldest.CreatedAt)
+                {
+                    oldest = pair.Value;
+                    oldestKey = pair.Key;
+                }
+            }
+
+            if (expired is not null)
+            {
+                foreach (var stale in expired)
+                {
+                    _approvals.Remove(stale);
+                }
+            }
+
+            if (_approvals.TryGetValue(key, out var pending))
+            {
+                if (!string.Equals(pending.Requester, requester, StringComparison.Ordinal))
+                {
+                    _approvals.Remove(key);
+                    return null;
+                }
+
+                return Waiting(command);
+            }
+
+            if (_approvals.Count >= MaxPendingApprovals && oldestKey is not null)
+            {
+                _approvals.Remove(oldestKey);
+            }
+
+            _approvals[key] = new PendingApproval(requester, now);
+            return Waiting(command);
+        }
+
+        AdminResult Waiting(AdminCommand current)
+        {
+            var message = AdminRefusals.Localized(
+                _content?.Snapshot,
+                "admin.approval.needed",
+                "This action needs a second member of staff to run the same command within 5 minutes.");
+            return new AdminResult(
+                message,
+                new Dictionary<string, string>(StringComparer.Ordinal)
+                {
+                    ["command"] = current.Name,
+                    ["approval"] = "waiting",
+                });
+        }
+    }
+
+    private sealed record PendingApproval(string Requester, DateTimeOffset CreatedAt);
 
     private async Task<Result<AdminResult>> AuditFailureAwareAsync(
         AdminCommand command,
@@ -434,6 +665,15 @@ public sealed class AdminService : IAdminService
         string errorCode,
         CancellationToken cancellationToken)
     {
+        // A player report is ordinary player traffic, not an administrative act: auditing every one would
+        // let a hostile client turn allowed reports or rate-limit refusals into unbounded database writes.
+        if (!IsHost(command.RequestedBy)
+            && string.Equals(command.Name?.Trim(), "report", StringComparison.OrdinalIgnoreCase))
+        {
+            return Result.Ok();
+        }
+
+        var (roleId, roleName) = ContentRoleOf(command.StaffRoleId);
         var record = new AdminAuditRecord(
             Guid.CreateVersion7(),
             _timeProvider.GetUtcNow(),
@@ -443,7 +683,9 @@ public sealed class AdminService : IAdminService
             Truncate(string.IsNullOrWhiteSpace(command.Name) ? "unknown" : command.Name.Trim(), AdminAuditRecord.MaxTextLength),
             TargetOf(command),
             outcome,
-            Truncate(errorCode ?? string.Empty, AdminAuditRecord.MaxTextLength));
+            Truncate(errorCode ?? string.Empty, AdminAuditRecord.MaxTextLength),
+            roleId,
+            roleName);
 
         if (_store is null)
         {
@@ -544,6 +786,73 @@ public sealed class AdminService : IAdminService
             _recentAudits[key] = now;
             return true;
         }
+    }
+
+    private void QueueStaffProfileRefresh(string name, AdminResult result)
+    {
+        if (_staffProfiles is null)
+        {
+            return;
+        }
+
+        if (string.Equals(name, "assign-role", StringComparison.OrdinalIgnoreCase)
+            && result.Values.TryGetValue("account", out var accountText)
+            && result.Values.TryGetValue("role", out var roleText)
+            && Guid.TryParse(accountText, out var accountId)
+            && Guid.TryParse(roleText, out var roleId)
+            && accountId != Guid.Empty
+            && roleId != Guid.Empty)
+        {
+            if (!_staffProfiles.TryEnqueue(new StaffProfileRefreshRequest(accountId, roleId)))
+            {
+                _logger.LogWarning(
+                    "The online staff profile refresh for account {AccountId} could not be queued; the role change is stored and applies on the next login.",
+                    accountId);
+            }
+
+            return;
+        }
+
+        if (string.Equals(name, "revoke-role", StringComparison.OrdinalIgnoreCase)
+            && result.Values.TryGetValue("account", out var revokedText)
+            && Guid.TryParse(revokedText, out var revokedAccountId)
+            && revokedAccountId != Guid.Empty)
+        {
+            if (!_staffProfiles.TryEnqueue(new StaffProfileRefreshRequest(revokedAccountId, Guid.Empty)))
+            {
+                _logger.LogWarning(
+                    "The online staff profile refresh for account {AccountId} could not be queued; the revoke applies on the next login.",
+                    revokedAccountId);
+            }
+        }
+    }
+
+    private (Guid RoleId, string RoleName) ContentRoleOf(Guid roleId)
+    {
+        if (roleId == Guid.Empty)
+        {
+            return (Guid.Empty, string.Empty);
+        }
+
+        var content = _content?.Snapshot;
+        if (content is null)
+        {
+            return (roleId, string.Empty);
+        }
+
+        foreach (var role in content.Definitions.StaffRoles.All)
+        {
+            if (role.Id.Value == roleId)
+            {
+                var name = content.Localization.TryGet(role.Name, out var localized)
+                    && !string.IsNullOrWhiteSpace(localized)
+                        ? localized
+                        : role.Name.Value;
+                return (roleId, Truncate(name, AdminAuditRecord.MaxTextLength));
+            }
+        }
+
+        return (roleId, string.Empty);
     }
 
     private static string TargetOf(AdminCommand command)

@@ -404,6 +404,25 @@ public sealed class CharacterSpawnerTests
         Assert.Equal(0, zone.World.Entities.AliveCount);
     }
 
+
+    [Fact]
+    public void Spawn_refuses_when_the_assigned_staff_role_is_missing_from_content()
+    {
+        var content = OnlineServerHarness.BuildContent();
+        ZoneState zone = ReplicationTestKit.NewZone(content, zoneId: TestData.Zone);
+        var record = TestData.Character("Alice", characterId: Guid.Parse("d2000000-0000-4000-8000-0000000000af"));
+        Guid missingRole = Guid.Parse("e31002a0-0000-4000-8000-00000000beef");
+        var spawn = new CharacterSpawnRequest(record, new EntityKey(record.Id), 0, missingRole);
+        var logger = new MessageLogger();
+
+        var result = new CharacterSpawner(logger: logger).Spawn(zone, content, spawn);
+
+        Assert.True(result.IsFailure);
+        Assert.Equal(CharacterErrors.MissingRole, result.Error.Code);
+        Assert.Equal(0, zone.World.Entities.AliveCount);
+        Assert.Contains(logger.Messages, message => message.Contains(missingRole.ToString("D"), StringComparison.Ordinal));
+    }
+
     private sealed class MessageLogger : ILogger<CharacterSpawner>
     {
         public List<string> Messages { get; } = [];

@@ -31,6 +31,7 @@ public sealed record BanRecord
     private readonly string _target;
     private readonly string? _reason;
     private readonly string _bannedBy;
+    private readonly DateTimeOffset? _expiresAt;
 
     /// <summary>Creates a ban record.</summary>
     /// <param name="Id">The ban identity.</param>
@@ -39,15 +40,17 @@ public sealed record BanRecord
     /// <param name="Reason">The optional human-readable reason supplied by the operator.</param>
     /// <param name="BannedBy">Who issued the ban.</param>
     /// <param name="CreatedAt">When the ban was created.</param>
+    /// <param name="ExpiresAt">When the ban ends, or <see langword="null"/> for a permanent ban.</param>
     /// <exception cref="ArgumentException">A text field is blank where required or too long.</exception>
-    /// <exception cref="ArgumentOutOfRangeException">The ban kind is not recognized.</exception>
+    /// <exception cref="ArgumentOutOfRangeException">The ban kind is not recognized, or the expiry is not after creation.</exception>
     public BanRecord(
         Guid Id,
         BanKind Kind,
         string Target,
         string? Reason,
         string BannedBy,
-        DateTimeOffset CreatedAt)
+        DateTimeOffset CreatedAt,
+        DateTimeOffset? ExpiresAt = null)
     {
         _id = Id == Guid.Empty
             ? throw new ArgumentException("A ban identity must not be empty.", nameof(Id))
@@ -58,6 +61,7 @@ public sealed record BanRecord
         _target = ValidateRequired(Target, nameof(Target));
         _reason = ValidateOptional(Reason, nameof(Reason));
         _bannedBy = ValidateRequired(BannedBy, nameof(BannedBy));
+        _expiresAt = ValidateExpiry(ExpiresAt, CreatedAt);
         this.CreatedAt = CreatedAt;
     }
 
@@ -102,6 +106,18 @@ public sealed record BanRecord
 
     /// <summary>When the ban was created.</summary>
     public DateTimeOffset CreatedAt { get; init; }
+
+    /// <summary>When the ban ends, or <see langword="null"/> for a permanent ban.</summary>
+    public DateTimeOffset? ExpiresAt
+    {
+        get => _expiresAt;
+        init => _expiresAt = ValidateExpiry(value, CreatedAt);
+    }
+
+    private static DateTimeOffset? ValidateExpiry(DateTimeOffset? expiresAt, DateTimeOffset createdAt) =>
+        expiresAt is { } expires && expires <= createdAt
+            ? throw new ArgumentOutOfRangeException(nameof(ExpiresAt), expiresAt, "A ban expiry must be after its creation.")
+            : expiresAt;
 
     private static string ValidateRequired(string? value, string name)
     {

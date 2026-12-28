@@ -143,10 +143,20 @@ internal static class SnapshotFactory
         return body;
     }
 
-    public static byte[] Profile(Guid classId, string name)
+    public static byte[] Profile(
+        Guid classId,
+        string name,
+        string mark = "",
+        uint color = 0,
+        byte staffFlags = 0)
     {
         var profile = new CryBits.Gameplay.Shared.Characters.PlayerProfile(
-            CryBits.Core.Collections.FixedString64.From(name), new(classId), 0);
+            CryBits.Core.Collections.FixedString64.From(name),
+            new(classId),
+            0,
+            string.IsNullOrEmpty(mark) ? default : CryBits.Core.Collections.FixedString64.From(mark),
+            color,
+            staffFlags);
         return ComponentBytes.Of(in profile).ToArray();
     }
 

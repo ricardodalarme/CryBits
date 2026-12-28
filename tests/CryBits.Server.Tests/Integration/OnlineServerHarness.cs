@@ -405,7 +405,9 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
             variables: null,
             states: new SavedStates([]),
             game: RpgServer.CreateDefaultGame().Server(),
-            deletedCharacters: Deleted);
+            deletedCharacters: Deleted,
+            staffProfiles: StaffProfiles,
+            moderation: Moderation);
 
         if (publishContent)
         {
@@ -464,6 +466,9 @@ internal sealed class OnlineServerHarness : IAsyncDisposable
 
     /// <summary>The tick-boundary administrative teleport queue the mounted host consumes.</summary>
     public AdminTeleportQueue AdminTeleports { get; } = new();
+
+    /// <summary>The tick-boundary staff profile refresh queue the mounted host consumes.</summary>
+    public StaffProfileRefreshQueue StaffProfiles { get; } = new();
 
     /// <summary>The administrative service wired into created actors when set before connecting.</summary>
     public IAdminService? Admin { get; set; }

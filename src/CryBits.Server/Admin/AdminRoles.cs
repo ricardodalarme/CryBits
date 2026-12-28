@@ -1,4 +1,6 @@
+using CryBits.Content.Definitions;
 using CryBits.Core.Results;
+using CryBits.Server.Zones;
 
 namespace CryBits.Server.Admin;
 
@@ -6,7 +8,8 @@ namespace CryBits.Server.Admin;
 /// <remarks>
 /// The role is derived from the durable <c>Accounts.Access</c> column: zero is an ordinary player and
 /// higher values grant progressively wider administrative permissions. The host console is always an
-/// owner and never needs an account.
+/// owner and never needs an account. When a game defines <c>staff_role</c> content, an assigned role
+/// replaces these built-in levels for that account.
 /// </remarks>
 public enum AdminRole : byte
 {
@@ -59,6 +62,12 @@ public enum AdminPermission
 
     /// <summary>Pause, step and seed a development server.</summary>
     Development = 512,
+
+    /// <summary>Read the reports players have sent.</summary>
+    ReadReports = 1024,
+
+    /// <summary>Assign and revoke the staff roles of accounts.</summary>
+    AssignRoles = 2048,
 }
 
 /// <summary>Maps roles to permissions and commanding names to the permission they require.</summary>
@@ -78,6 +87,14 @@ public static class AdminPermissions
         | AdminPermission.ReloadContent
         | AdminPermission.ResetAccount
         | AdminPermission.Development;
+
+    private const AdminPermission OwnerRolePermissions =
+        AdminRolePermissions
+        | AdminPermission.ReadReports
+        | AdminPermission.AssignRoles;
+
+    /// <summary>Every permission the engine defines; the host and an owner hold all of them.</summary>
+    public const AdminPermission All = OwnerRolePermissions;
 
     /// <summary>Resolves the role from a durable account access value.</summary>
     /// <param name="access">The durable account access value.</param>
@@ -101,15 +118,32 @@ public static class AdminPermissions
         _ => AdminRole.Owner,
     };
 
-    /// <summary>Returns the permissions a role holds.</summary>
+    /// <summary>Returns the permissions a built-in role holds.</summary>
     /// <param name="role">The role.</param>
     /// <returns>The permission flags.</returns>
     public static AdminPermission ForRole(AdminRole role) => role switch
     {
         AdminRole.Moderator => ModeratorPermissions,
-        AdminRole.Admin or AdminRole.Owner => AdminRolePermissions,
+        AdminRole.Admin => AdminRolePermissions,
+        AdminRole.Owner => OwnerRolePermissions,
         _ => AdminPermission.None,
     };
+
+    /// <summary>Converts the rights of a content-defined staff role into permissions.</summary>
+    /// <param name="rights">The role's rights.</param>
+    /// <returns>The matching permissions.</returns>
+    /// <remarks>The two flag sets carry the same bit for every right, so a content role and a built-in role compare directly.</remarks>
+    public static AdminPermission ForRights(StaffRight rights) => (AdminPermission)(int)rights;
+
+    /// <summary>Returns the rights a command's requester holds, preferring the resolved staff role.</summary>
+    /// <param name="command">The command with its resolved rights when the service resolved them.</param>
+    /// <returns>The requester's permission flags.</returns>
+    public static AdminPermission RightsOf(AdminCommand command)
+    {
+        ArgumentNullException.ThrowIfNull(command);
+        return command.ResolvedRights
+            ?? ForRole(RoleFor(command.AccessLevel));
+    }
 }
 
 /// <summary>
@@ -120,6 +154,12 @@ public sealed class RoleAdminAuthorization : IAdminAuthorization
 {
     /// <summary>The role reported for the local host console.</summary>
     public const AdminRole HostRole = AdminRole.Owner;
+
+    private readonly ContentHost? _content;
+
+    /// <summary>Creates the policy.</summary>
+    /// <param name="content">The live content, used to localize refusals when available, or <see langword="null"/>.</param>
+    public RoleAdminAuthorization(ContentHost? content = null) => _content = content;
 
     /// <inheritdoc />
     public Result Authorize(AdminCommand command, AdminPermission required)
@@ -138,10 +178,17 @@ public sealed class RoleAdminAuthorization : IAdminAuthorization
             return Result.Ok();
         }
 
-        AdminRole role = AdminPermissions.RoleFor(command.AccessLevel);
-        AdminPermission held = AdminPermissions.ForRole(role);
-        return (held & required) == required
-            ? Result.Ok()
-            : Result.Fail(AdminErrors.UnauthorizedError(command.Name));
+        if (command.StaffRoleMissing)
+        {
+            return Result.Fail(AdminRefusals.MissingRole(command, _content?.Snapshot));
+        }
+
+        AdminPermission held = AdminPermissions.RightsOf(command);
+        if ((held & required) == required)
+        {
+            return Result.Ok();
+        }
+
+        return Result.Fail(AdminRefusals.MissingRight(command, required & ~held, _content?.Snapshot));
     }
 }

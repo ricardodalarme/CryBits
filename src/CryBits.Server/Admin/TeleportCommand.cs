@@ -30,9 +30,9 @@ internal sealed class TeleportCommand : AdminCommandHandler
     public override AdminPermission Permission => AdminPermission.Teleport;
 
     public override Task<Result<AdminResult>> RunAsync(AdminCommand command, CancellationToken cancellationToken) =>
-        Task.FromResult(Teleport(command));
+        TeleportAsync(command, cancellationToken);
 
-    private Result<AdminResult> Teleport(AdminCommand command)
+    private async Task<Result<AdminResult>> TeleportAsync(AdminCommand command, CancellationToken cancellationToken)
     {
         if (command.Arguments.Count != 4
             || string.IsNullOrWhiteSpace(command.Arguments[0])
@@ -54,6 +54,12 @@ internal sealed class TeleportCommand : AdminCommandHandler
         }
 
         var mapId = new CryBits.Core.Ids.MapId(mapGuid);
+        var destinationScope = _players.CheckMapScope(command, mapId);
+        if (destinationScope.IsFailure)
+        {
+            return Result<AdminResult>.Fail(destinationScope.Error);
+        }
+
         var content = _content?.Snapshot;
         if (content is null || !content.Maps.TryGet(mapId, out var map))
         {
@@ -90,10 +96,22 @@ internal sealed class TeleportCommand : AdminCommandHandler
 
         foreach (var actor in _sessions.Sessions)
         {
-            if (_players.MatchesPlayer(actor, target, accountId)
-                && _players.CheckRank(command, actor.AccountId, AdminPermissions.RoleFor(actor.AccessLevel)) is { IsFailure: true } refused)
+            if (!_players.MatchesPlayer(actor, target, accountId))
             {
-                return Result<AdminResult>.Fail(refused.Error);
+                continue;
+            }
+
+            var scoped = _players.CheckMapScope(command, _players.MapOf(actor));
+            if (scoped.IsFailure)
+            {
+                return Result<AdminResult>.Fail(scoped.Error);
+            }
+
+            var ranked = await _players.CheckRankAsync(command, actor.AccountId, actor.AccessLevel, cancellationToken)
+                .ConfigureAwait(false);
+            if (ranked.IsFailure)
+            {
+                return Result<AdminResult>.Fail(ranked.Error);
             }
         }
 

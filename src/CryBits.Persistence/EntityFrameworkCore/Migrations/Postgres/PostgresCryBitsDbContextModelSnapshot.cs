@@ -16,7 +16,7 @@ partial class PostgresCryBitsDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261227175626_CharacterFloor";
+    public override string LastMigrationId => "20261228044710_AddStaffAuditRole";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -36,6 +36,9 @@ partial class PostgresCryBitsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("smallint");
 
                 b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamptz");
+
+                b.Property<DateTimeOffset?>("MuteExpiresAt")
                     .HasColumnType("timestamptz");
 
                 b.Property<string>("PasswordHash")
@@ -136,6 +139,14 @@ partial class PostgresCryBitsDbContextModelSnapshot : ModelSnapshot
                 b.Property<byte>("Role")
                     .HasColumnType("smallint");
 
+                b.Property<Guid>("RoleId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("RoleName")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
                 b.Property<string>("Target")
                     .IsRequired()
                     .HasMaxLength(256)
@@ -168,6 +179,9 @@ partial class PostgresCryBitsDbContextModelSnapshot : ModelSnapshot
                     .HasColumnType("character varying(128)");
 
                 b.Property<DateTimeOffset>("CreatedAt")
+                    .HasColumnType("timestamptz");
+
+                b.Property<DateTimeOffset?>("ExpiresAt")
                     .HasColumnType("timestamptz");
 
                 b.Property<int>("Kind")
@@ -509,6 +523,34 @@ partial class PostgresCryBitsDbContextModelSnapshot : ModelSnapshot
                     });
             });
 
+        modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.StaffRoleAssignmentEntity", b =>
+            {
+                b.Property<Guid>("AccountId")
+                    .HasColumnType("uuid");
+
+                b.Property<DateTimeOffset>("AssignedAt")
+                    .HasColumnType("timestamptz");
+
+                b.Property<string>("AssignedBy")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)");
+
+                b.Property<Guid>("RoleId")
+                    .HasColumnType("uuid");
+
+                b.HasKey("AccountId")
+                    .HasName("pk_staff_role_assignments");
+
+                b.HasIndex("RoleId")
+                    .HasDatabaseName("ix_staff_role_assignments_role_id");
+
+                b.ToTable("staff_role_assignments", t =>
+                    {
+                        t.HasCheckConstraint("ck_staff_role_assignments_assigned_by", "length(\"AssignedBy\") > 0");
+                    });
+            });
+
         modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.WorldVariableStateEntity", b =>
             {
                 b.Property<string>("ScopeKey")
@@ -555,6 +597,16 @@ partial class PostgresCryBitsDbContextModelSnapshot : ModelSnapshot
                     .HasConstraintName("fk_content_revisions_parent");
 
                 b.Navigation("Parent");
+            });
+
+        modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.StaffRoleAssignmentEntity", b =>
+            {
+                b.HasOne("CryBits.Persistence.EntityFrameworkCore.Entities.AccountEntity", null)
+                    .WithOne()
+                    .HasForeignKey("CryBits.Persistence.EntityFrameworkCore.Entities.StaffRoleAssignmentEntity", "AccountId")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired()
+                    .HasConstraintName("fk_staff_role_assignments_accounts");
             });
 #pragma warning restore 612, 618
     }

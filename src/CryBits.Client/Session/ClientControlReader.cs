@@ -122,6 +122,36 @@ public sealed class ClientControlReader
 
                 break;
 
+            case MessageIds.AdminReportsPage:
+                if (_decoder.TryRead<AdminReportsPage>(frame, out AdminReportsPage reportsPage))
+                {
+                    if (reportsPage.Reports.Length == 0)
+                    {
+                        _runtime.Publish(
+                            ClientEvent.Chat(
+                                0,
+                                EntityKey.Empty,
+                                ChatChannel.System,
+                                $"Reports page {reportsPage.Page} has no reports ({reportsPage.Total} total)."));
+                    }
+                    else
+                    {
+                        foreach (ReportEntry report in reportsPage.Reports)
+                        {
+                            _runtime.Publish(
+                                ClientEvent.Chat(
+                                    0,
+                                    EntityKey.Empty,
+                                    ChatChannel.System,
+                                    $"#{report.Number} {report.Target}: {report.Reason}"));
+                        }
+                    }
+
+                    _eventCount++;
+                }
+
+                break;
+
             case MessageIds.ProtocolError:
                 if (_decoder.TryRead<ProtocolError>(frame, out ProtocolError error))
                 {

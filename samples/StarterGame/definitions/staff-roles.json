@@ -1,0 +1,62 @@
+{
+  "staffRoles": [
+    {
+      "id": "e31002a0-0000-4000-8000-000000000001",
+      "name": "role.helper.name",
+      "description": "role.helper.description",
+      "mark": "[Helper]",
+      "color": "#66CCFF",
+      "rights": [
+        "mute",
+        "readReports"
+      ],
+      "maxBanHours": 0,
+      "maxMuteHours": 24,
+      "cannotTradeOrDrop": true,
+      "hiddenFromRankings": true
+    },
+    {
+      "id": "e31002a0-0000-4000-8000-000000000002",
+      "name": "role.moderator.name",
+      "description": "role.moderator.description",
+      "mark": "[Mod]",
+      "color": "#FFD166",
+      "rights": [
+        "readStatus",
+        "kick",
+        "mute",
+        "teleport",
+        "announce",
+        "readReports"
+      ],
+      "maxBanHours": 0,
+      "maxMuteHours": 72,
+      "cannotTradeOrDrop": true,
+      "hiddenFromRankings": true
+    },
+    {
+      "id": "e31002a0-0000-4000-8000-000000000003",
+      "name": "role.guardian.name",
+      "description": "role.guardian.description",
+      "mark": "[Guard]",
+      "color": "#FF8A65",
+      "rights": [
+        "readStatus",
+        "kick",
+        "ban",
+        "mute",
+        "teleport",
+        "readReports"
+      ],
+      "maxBanHours": 72,
+      "maxMuteHours": 72,
+      "allowedMaps": [
+        "db9435c7-ef10-5a47-90c7-5de774dbf274"
+      ],
+      "needsSecondStaff": true,
+      "extraLoginStep": true,
+      "cannotTradeOrDrop": true,
+      "hiddenFromRankings": true
+    }
+  ]
+}

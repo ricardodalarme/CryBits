@@ -13,6 +13,7 @@ public static class PropertyGridEditors
         ArgumentNullException.ThrowIfNull(grid);
         grid.Factories.AddFactory(new DefinitionListCellEditFactory());
         grid.Factories.AddFactory(new ReferencePickerCellEditFactory());
+        grid.Factories.AddFactory(new FlagsCellEditFactory());
         grid.Factories.AddFactory(new CommitTextCellEditFactory());
         grid.Factories.AddFactory(new CommitIntegerCellEditFactory());
     }

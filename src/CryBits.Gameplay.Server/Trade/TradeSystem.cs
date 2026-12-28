@@ -173,6 +173,12 @@ public sealed class TradeSystem : ISystem
             return;
         }
 
+        if (StaffBlocked(context.World, command.Actor) || StaffBlocked(context.World, command.Command.Target))
+        {
+            RejectStaff(context, command.Actor, command.Sequence, tick);
+            return;
+        }
+
         if (!context.Content.Rules.FairPlay.TradeInCombat
             && (FightRules.InCombat(context.World, context.Tick, command.Actor)
                 || FightRules.InCombat(context.World, context.Tick, command.Command.Target)))
@@ -206,6 +212,12 @@ public sealed class TradeSystem : ISystem
         if (!context.World.Has<InventoryState>(command.Actor))
         {
             Reject(context, command.Actor, command.Sequence, CommandRejectionReason.InvalidState, tick);
+            return;
+        }
+
+        if (StaffBlocked(context.World, command.Actor) || StaffBlocked(context.World, command.Command.Target))
+        {
+            RejectStaff(context, command.Actor, command.Sequence, tick);
             return;
         }
 
@@ -626,6 +638,22 @@ public sealed class TradeSystem : ISystem
             TradeFailure.OfferChanged or TradeFailure.EmptySlot => CommandRejectionReason.InvalidState,
             _ => CommandRejectionReason.InvalidState,
         };
+
+    private static bool StaffBlocked(World world, EntityHandle handle) =>
+        world.Has<PlayerProfile>(handle)
+        && StaffCharacterFlags.HasCannotTradeOrDrop(world.Read<PlayerProfile>(handle).StaffFlags);
+
+    private static void RejectStaff(
+        in SystemContext context,
+        EntityHandle actor,
+        uint sequence,
+        Tick tick) =>
+        context.Events?.Emit(new CommandRejectedEvent(
+            actor,
+            sequence,
+            CommandRejectionReason.Custom,
+            tick,
+            RefusalText.From("ui.refusal.staff_no_trade")));
 
     /// <summary>Emits the structured rejection fact of a command.</summary>
     private static void Reject(

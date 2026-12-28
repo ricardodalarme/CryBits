@@ -494,6 +494,7 @@ public sealed class DefinitionEditorTests
                 ContentType.Of<ProfessionDefinition>(),
                 ContentType.Of<RecipeDefinition>(),
                 ContentType.Of<GatheringDefinition>(),
+                ContentType.Of<StaffRoleDefinition>(),
                 ContentType.Of<EventDefinition>(),
             ],
             module.Kinds);
@@ -518,6 +519,10 @@ public sealed class DefinitionEditorTests
         module.SelectedKindIndex = 5;
         Assert.Equal(ContentType.Of<QuestDefinition>(), module.SelectedKind);
         Assert.NotEqual(Guid.Empty, module.Form<QuestDefinition>().Id);
+
+        module.SelectedKindIndex = 26;
+        Assert.Equal(ContentType.Of<StaffRoleDefinition>(), module.SelectedKind);
+        Assert.NotEqual(Guid.Empty, module.Form<StaffRoleDefinition>().Id);
     }
 
     [Fact]

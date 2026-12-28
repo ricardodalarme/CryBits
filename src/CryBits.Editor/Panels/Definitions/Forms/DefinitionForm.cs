@@ -374,6 +374,19 @@ public sealed class DefinitionForm : ViewModelBase
                     return spec.Setter(current, value);
                 });
 
+            case DefinitionFieldKind.Flags:
+                return ScalarField(spec, spec.ValueType, (current, value) =>
+                {
+                    if (!IsValidFlagsValue(spec.ValueType, value))
+                    {
+                        throw new ArgumentException(
+                            FormattableString.Invariant(
+                                $"{spec.DisplayName} contains a value that is not one of its flags."));
+                    }
+
+                    return spec.Setter(current, value);
+                });
+
             case DefinitionFieldKind.Choice:
             {
                 var choices = NullableEnumChoices(spec.ValueType).ToArray();
@@ -622,6 +635,23 @@ public sealed class DefinitionForm : ViewModelBase
         }
 
         return next;
+    }
+
+    private static bool IsValidFlagsValue(Type type, object? value)
+    {
+        if (!FlagsCellEditFactory.IsFlags(type) || value is null || value.GetType() != type)
+        {
+            return false;
+        }
+
+        ulong known = 0;
+        foreach (var flag in Enum.GetValues(type))
+        {
+            known |= FlagsFieldControl.ToBits(flag);
+        }
+
+        var bits = FlagsFieldControl.ToBits(value);
+        return (bits & ~known) == 0;
     }
 
     private void ValidateRange(DefinitionFieldSpec spec, object value)

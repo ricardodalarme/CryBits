@@ -56,6 +56,7 @@ public abstract class ContentType
         Engine<ProfessionDefinition>(),
         Engine<RecipeDefinition>(),
         Engine<GatheringDefinition>(),
+        Engine<StaffRoleDefinition>(),
     ];
 
     /// <summary>The record one definition of the type is.</summary>

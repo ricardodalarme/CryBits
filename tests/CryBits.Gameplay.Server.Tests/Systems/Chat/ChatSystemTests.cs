@@ -395,6 +395,20 @@ public sealed class ChatSystemTests
             Assert.Single(zone.Events<ChatMessageEvent>().ToArray()).Message.ToString());
     }
 
+    /// <summary>A staff mark is joined before the chat name without splitting a UTF-8 sequence.</summary>
+    [Fact]
+    public void Staff_mark_precedes_the_chat_name()
+    {
+        var zone = new ChatZone(null, null);
+        var player = zone.AddPlayer(1, "Hero", mark: "[GM]");
+
+        zone.Send(player, 1, ChatChannel.Global, "hi");
+        zone.Run();
+
+        var message = Assert.Single(zone.Events<ChatMessageEvent>().ToArray());
+        Assert.Equal("[GM] Hero", message.FromName.ToString());
+    }
+
     private static void AssertRejected(ChatZone zone, CommandRejectionReason reason)
     {
         var rejection = Assert.Single(zone.Events<CommandRejectedEvent>().ToArray());
@@ -496,7 +510,7 @@ internal sealed class ChatZone
         content.Localization);
 
     /// <summary>Adds a player with a durable name.</summary>
-    internal EntityHandle AddPlayer(int key, string name, int hp = 100)
+    internal EntityHandle AddPlayer(int key, string name, int hp = 100, string mark = "")
     {
         var handle = World.Create(AiTestKit.Key(key));
         var tile = new TilePosition(key, 2);
@@ -504,7 +518,7 @@ internal sealed class ChatZone
 
         World.Add(handle, position);
         World.Add(handle, new VitalPools(hp, 0, 100, 0));
-        World.Add(handle, new PlayerProfile(FixedString64.From(name), CoreSystemTestKit.ClassId, 0));
+        World.Add(handle, new PlayerProfile(FixedString64.From(name), CoreSystemTestKit.ClassId, 0, FixedString64.From(mark)));
         World.Add(handle, AiTestKit.IdleMovement(1024));
         Spatial.Add(handle, position, collidable: false);
         return handle;

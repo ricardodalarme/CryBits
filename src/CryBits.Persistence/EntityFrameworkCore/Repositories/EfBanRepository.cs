@@ -170,6 +170,7 @@ public sealed class EfBanRepository : IBanRepository
             Reason = ban.Reason,
             BannedBy = ban.BannedBy,
             CreatedAt = ban.CreatedAt.ToUniversalTime(),
+            ExpiresAt = ban.ExpiresAt?.ToUniversalTime(),
         };
 
     private static Result<BanRecord> Map(BanEntity entity)
@@ -183,7 +184,8 @@ public sealed class EfBanRepository : IBanRepository
                     entity.Target,
                     entity.Reason,
                     entity.BannedBy,
-                    entity.CreatedAt));
+                    entity.CreatedAt,
+                    entity.ExpiresAt));
         }
         catch (Exception exception) when (exception is ArgumentException or ArgumentOutOfRangeException)
         {

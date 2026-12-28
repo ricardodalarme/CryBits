@@ -33,6 +33,7 @@ internal static class CryBitsModel
 
         var types = new ColumnTypes(provider);
         ConfigureAccounts(modelBuilder, types);
+        ConfigureStaffRoles(modelBuilder, types);
         ConfigureCharacters(modelBuilder, types);
         ConfigureBans(modelBuilder, types);
         ConfigureAdminAudit(modelBuilder, types);
@@ -70,10 +71,37 @@ internal static class CryBitsModel
         entity.Property(account => account.PasswordResetTokenHash).HasMaxLength(256);
         entity.Property(account => account.PasswordResetTokenScheme).HasMaxLength(64);
         entity.Property(account => account.PasswordResetTokenExpiresAt).HasColumnType(types.Timestamp);
+        entity.Property(account => account.MuteExpiresAt).HasColumnType(types.Timestamp);
 
         entity.HasIndex(account => account.UsernameNormalized)
             .IsUnique()
             .HasDatabaseName("ux_accounts_username_normalized");
+    }
+
+    private static void ConfigureStaffRoles(ModelBuilder modelBuilder, ColumnTypes types)
+    {
+        var entity = modelBuilder.Entity<StaffRoleAssignmentEntity>();
+        entity.ToTable("staff_role_assignments", table =>
+        {
+            table.HasCheckConstraint(
+                "ck_staff_role_assignments_assigned_by",
+                "length(\"AssignedBy\") > 0");
+        });
+
+        entity.HasKey(assignment => assignment.AccountId).HasName("pk_staff_role_assignments");
+        entity.Property(assignment => assignment.AccountId).ValueGeneratedNever();
+        entity.Property(assignment => assignment.RoleId);
+        entity.Property(assignment => assignment.AssignedBy)
+            .HasMaxLength(StaffRoleAssignmentRecord.MaxAssignedByLength)
+            .IsRequired();
+        entity.Property(assignment => assignment.AssignedAt).HasColumnType(types.Timestamp);
+        entity.HasIndex(assignment => assignment.RoleId)
+            .HasDatabaseName("ix_staff_role_assignments_role_id");
+        entity.HasOne<AccountEntity>()
+            .WithOne()
+            .HasForeignKey<StaffRoleAssignmentEntity>(assignment => assignment.AccountId)
+            .HasConstraintName("fk_staff_role_assignments_accounts")
+            .OnDelete(DeleteBehavior.Cascade);
     }
 
     private static void ConfigureCharacters(ModelBuilder modelBuilder, ColumnTypes types)
@@ -143,6 +171,7 @@ internal static class CryBitsModel
         entity.Property(ban => ban.Reason).HasMaxLength(BanRecord.MaxReasonLength);
         entity.Property(ban => ban.BannedBy).HasMaxLength(BanRecord.MaxTargetLength).IsRequired();
         entity.Property(ban => ban.CreatedAt).HasColumnType(types.Timestamp);
+        entity.Property(ban => ban.ExpiresAt).HasColumnType(types.Timestamp);
 
         entity.HasIndex(ban => new { ban.Kind, ban.Target })
             .IsUnique()
@@ -171,6 +200,8 @@ internal static class CryBitsModel
         entity.Property(entry => entry.Requester).HasMaxLength(AdminAuditRecord.MaxTextLength).IsRequired();
         entity.Property(entry => entry.RequesterAccountId);
         entity.Property(entry => entry.Role);
+        entity.Property(entry => entry.RoleId);
+        entity.Property(entry => entry.RoleName).HasMaxLength(AdminAuditRecord.MaxTextLength).IsRequired();
         entity.Property(entry => entry.Command).HasMaxLength(AdminAuditRecord.MaxTextLength).IsRequired();
         entity.Property(entry => entry.Target).HasMaxLength(AdminAuditRecord.MaxTextLength).IsRequired();
         entity.Property(entry => entry.Outcome).HasMaxLength(AdminAuditRecord.MaxTextLength).IsRequired();

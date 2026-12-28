@@ -233,7 +233,13 @@ internal static class RecordFields
         }
         else if (effective.IsEnum)
         {
-            fields.Add(Field(member, nullable ? DefinitionFieldKind.Choice : DefinitionFieldKind.Enum, declared, help));
+            fields.Add(Field(
+                member,
+                nullable ? DefinitionFieldKind.Choice
+                : effective.IsDefined(typeof(FlagsAttribute), inherit: false) ? DefinitionFieldKind.Flags
+                : DefinitionFieldKind.Enum,
+                declared,
+                help));
         }
         else if (ReferenceTarget(effective) is { } target)
         {

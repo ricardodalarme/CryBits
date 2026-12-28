@@ -29,6 +29,7 @@ using CryBits.Networking.Framing;
 using CryBits.Networking.Messages;
 using CryBits.Rendering.Views;
 using System.Buffers;
+using System.Globalization;
 using System.Text;
 
 namespace CryBits.Client.Session;
@@ -198,6 +199,42 @@ public sealed class ClientCommands : ICommandSink
         {
             return ClientCommandResult.Fail(exception.Message);
         }
+    }
+
+    /// <summary>Sends a ban or mute command with an optional duration token and reason.</summary>
+    /// <param name="action">The moderation action: <see cref="AdminActionKind.Ban"/>, <see cref="AdminActionKind.Unban"/>, <see cref="AdminActionKind.Mute"/> or <see cref="AdminActionKind.Unmute"/>.</param>
+    /// <param name="target">The player, account, character or address.</param>
+    /// <param name="reason">The reason shown to the target and in the record, or blank.</param>
+    /// <param name="duration">A duration such as <c>30m</c>, <c>12h</c> or <c>3d</c>, or blank for the role default.</param>
+    /// <param name="cancellationToken">Cancels the send.</param>
+    /// <returns>Success when the request was sent.</returns>
+    public async Task<ClientCommandResult> SendModerationCommandAsync(
+        AdminActionKind action,
+        string target,
+        string reason = "",
+        string duration = "",
+        CancellationToken cancellationToken = default)
+    {
+        if (action is not (AdminActionKind.Ban or AdminActionKind.Unban or AdminActionKind.Mute or AdminActionKind.Unmute))
+        {
+            return ClientCommandResult.Fail("The action is not a moderation command.");
+        }
+
+        var minutes = 0;
+        if (!string.IsNullOrWhiteSpace(duration) && !TryParseDurationMinutes(duration, out minutes))
+        {
+            return ClientCommandResult.Fail("The duration must look like 30m, 12h or 3d.");
+        }
+
+        return await SendAdminCommandAsync(
+                action,
+                target,
+                reason ?? string.Empty,
+                Guid.Empty,
+                minutes,
+                0,
+                cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <summary>Asks the server to spend one unspent stat point on an attribute of the local player.</summary>
@@ -525,4 +562,35 @@ public sealed class ClientCommands : ICommandSink
 
     // Commands name other entities by the session's alias; the server turns it back into the entity.
     private static EntityHandle Alias(ReplicaEntity entity) => new(entity.WireId.Value, 1);
+
+    private static bool TryParseDurationMinutes(string text, out int minutes)
+    {
+        minutes = 0;
+        var token = text.Trim().ToLowerInvariant();
+        if (token.Length < 2 || !long.TryParse(
+                token.AsSpan(0, token.Length - 1),
+                NumberStyles.None,
+                CultureInfo.InvariantCulture,
+                out long amount)
+            || amount <= 0
+            || amount > 1_000_000)
+        {
+            return false;
+        }
+
+        long scale = token[^1] switch
+        {
+            'm' => 1L,
+            'h' => 60L,
+            'd' => 1440L,
+            _ => 0L,
+        };
+        if (scale == 0 || amount > int.MaxValue / scale)
+        {
+            return false;
+        }
+
+        minutes = (int)(amount * scale);
+        return true;
+    }
 }

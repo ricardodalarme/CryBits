@@ -252,3 +252,17 @@ public readonly partial record struct ServerNotice(string Message) : IBoundedMes
 {
     string? IBoundedMessage.Violation() => MessageLimits.Text(Message, 256);
 }
+
+/// <summary>The selected character holds a staff role that requires a second login confirmation.</summary>
+/// <param name="RoleName">The localized name of the staff role the player is entering as.</param>
+[Message("net.staff_login_challenge")]
+public readonly partial record struct StaffLoginChallenge(string RoleName) : IBoundedMessage
+{
+    string? IBoundedMessage.Violation() => MessageLimits.Text(RoleName, 64);
+}
+
+/// <summary>The player confirmed the extra login step of a staff character.</summary>
+/// <param name="CharacterId">The selected character identity.</param>
+[Message("net.staff_login_confirm")]
+public readonly partial record struct StaffLoginConfirm(Guid CharacterId);
+

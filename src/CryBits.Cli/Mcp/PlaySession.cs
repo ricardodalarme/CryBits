@@ -257,6 +257,13 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
         ? player
         : throw new InvalidOperationException($"No player '{name}'. Players: {string.Join(", ", _players.Keys)}."));
 
+    /// <summary>Returns the account name of a joined player, or the value unchanged when it is already an account name.</summary>
+    public string ResolveAccount(string nameOrAccount) => With(() =>
+        _players.TryGetValue(nameOrAccount, out Player? player) ? player.Account : nameOrAccount);
+
+    /// <summary>The localized name of a staff role, or its key when the game defines no text.</summary>
+    public string StaffRoleName(StaffRoleDefinition role) => Text(role.Name);
+
     /// <summary>Reads or changes game state while the pump is paused.</summary>
     public T With<T>(Func<T> read)
     {
@@ -777,7 +784,7 @@ public sealed class PlaySession(Repository repository) : IAsyncDisposable
             return Text(definition.Name);
         }
 
-        return entity.Profile is { } profile ? profile.Name : entity.Kind.ToString();
+        return entity.Profile is { } profile ? profile.DisplayName : entity.Kind.ToString();
     }
 
     /// <summary>The filled slots as one line.</summary>

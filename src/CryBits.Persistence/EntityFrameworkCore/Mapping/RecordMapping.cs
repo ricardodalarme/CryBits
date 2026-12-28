@@ -42,6 +42,7 @@ internal static class RecordMapping
             PasswordResetTokenHash = record.PasswordResetTokenHash,
             PasswordResetTokenScheme = record.PasswordResetTokenScheme,
             PasswordResetTokenExpiresAt = record.PasswordResetTokenExpiresAt?.ToUniversalTime(),
+            MuteExpiresAt = record.MuteExpiresAt?.ToUniversalTime(),
         };
     }
 
@@ -66,7 +67,8 @@ internal static class RecordMapping
             entity.RecoveryCodeScheme,
             entity.PasswordResetTokenHash,
             entity.PasswordResetTokenScheme,
-            entity.PasswordResetTokenExpiresAt);
+            entity.PasswordResetTokenExpiresAt,
+            entity.MuteExpiresAt);
     }
 
     /// <summary>Maps a character record to its stored row.</summary>

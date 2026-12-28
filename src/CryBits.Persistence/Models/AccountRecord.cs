@@ -48,6 +48,7 @@ public sealed record AccountRecord
     private readonly string? _passwordResetTokenHash;
     private readonly string? _passwordResetTokenScheme;
     private readonly DateTimeOffset? _passwordResetTokenExpiresAt;
+    private readonly DateTimeOffset? _muteExpiresAt;
 
     /// <summary>Creates an account record.</summary>
     /// <param name="Id">The account identity.</param>
@@ -65,6 +66,7 @@ public sealed record AccountRecord
     /// <param name="PasswordResetTokenHash">The hash of the single-use password reset token, or <see langword="null"/>.</param>
     /// <param name="PasswordResetTokenScheme">The stable name of the hashing scheme for <paramref name="PasswordResetTokenHash"/>, or <see langword="null"/>.</param>
     /// <param name="PasswordResetTokenExpiresAt">When the password reset token expires, or <see langword="null"/> when none is stored.</param>
+    /// <param name="MuteExpiresAt">When the account's mute ends, or <see langword="null"/> for a permanent or absent mute.</param>
     /// <exception cref="ArgumentException">A text field is empty, too long, or a paired secret is incomplete.</exception>
     /// <exception cref="ArgumentOutOfRangeException">The version is negative.</exception>
     public AccountRecord(
@@ -82,7 +84,8 @@ public sealed record AccountRecord
         string? RecoveryCodeScheme = null,
         string? PasswordResetTokenHash = null,
         string? PasswordResetTokenScheme = null,
-        DateTimeOffset? PasswordResetTokenExpiresAt = null)
+        DateTimeOffset? PasswordResetTokenExpiresAt = null,
+        DateTimeOffset? MuteExpiresAt = null)
     {
         _id = ModelValidation.RequireId(Id, nameof(Id));
         _usernameNormalized = ModelValidation.RequireText(UsernameNormalized, nameof(UsernameNormalized));
@@ -108,6 +111,7 @@ public sealed record AccountRecord
             nameof(PasswordResetTokenScheme),
             MaxPasswordResetTokenSchemeLength);
         _passwordResetTokenExpiresAt = PasswordResetTokenExpiresAt;
+        _muteExpiresAt = MuteExpiresAt;
         ValidatePasswordResetToken(
             _passwordResetTokenHash,
             _passwordResetTokenScheme,
@@ -254,6 +258,13 @@ public sealed record AccountRecord
         }
     }
 
+    /// <summary>When the account's mute ends, or <see langword="null"/> for a permanent or absent mute.</summary>
+    public DateTimeOffset? MuteExpiresAt
+    {
+        get => _muteExpiresAt;
+        init => _muteExpiresAt = value;
+    }
+
     /// <summary>
     /// Returns a copy with a new recovery-code hash/scheme pair, or with the pair cleared.
     /// </summary>
@@ -282,7 +293,8 @@ public sealed record AccountRecord
             recoveryCodeScheme,
             _passwordResetTokenHash,
             _passwordResetTokenScheme,
-            _passwordResetTokenExpiresAt);
+            _passwordResetTokenExpiresAt,
+            _muteExpiresAt);
 
     /// <summary>Returns a copy with the recovery code cleared.</summary>
     /// <returns>A new account record without recovery-code material.</returns>
@@ -310,7 +322,8 @@ public sealed record AccountRecord
             _recoveryCodeScheme,
             _passwordResetTokenHash,
             _passwordResetTokenScheme,
-            _passwordResetTokenExpiresAt);
+            _passwordResetTokenExpiresAt,
+            _muteExpiresAt);
 
     /// <summary>Returns a copy with a new single-use password reset token, or with the token cleared.</summary>
     /// <param name="tokenHash">The new token hash, or <see langword="null"/> to clear the token.</param>
@@ -337,7 +350,8 @@ public sealed record AccountRecord
             _recoveryCodeScheme,
             tokenHash,
             tokenScheme,
-            expiresAt);
+            expiresAt,
+            _muteExpiresAt);
 
     /// <summary>Returns a copy with the password reset token cleared.</summary>
     /// <returns>A new account record without reset-token material.</returns>
@@ -364,6 +378,8 @@ public sealed record AccountRecord
         builder.Append(CreatedAt);
         builder.Append(", UpdatedAt = ");
         builder.Append(UpdatedAt);
+        builder.Append(", MuteExpiresAt = ");
+        builder.Append(MuteExpiresAt);
         builder.Append(", PasswordHash = ***, PasswordScheme = ***, RecoveryCodeHash = ***, RecoveryCodeScheme = ***, PasswordResetTokenHash = ***, PasswordResetTokenScheme = ***, PasswordResetTokenExpiresAt = ***");
         return true;
     }

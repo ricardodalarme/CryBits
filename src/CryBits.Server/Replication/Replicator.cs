@@ -191,6 +191,7 @@ public sealed class Replicator : IReplicationTickStep, IKeyframeRequestSink
         }
 
         var position = plan.Zone.World.Read<Position>(handle);
+        actor.SetCurrentMap(position.Map);
 
         if (!_interest.TryGetObserver(actor.Id, out var observer))
         {

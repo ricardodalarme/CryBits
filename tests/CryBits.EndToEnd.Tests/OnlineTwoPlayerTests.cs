@@ -25,6 +25,7 @@ using CryBits.Networking.Messages;
 using CryBits.Networking.Udp;
 using CryBits.Networking.Versioning;
 using CryBits.Rendering.Views;
+using CryBits.Server.Admin;
 using CryBits.Server.Setup;
 using CryBits.Server.Zones;
 using Microsoft.Extensions.Configuration;
@@ -1630,6 +1631,9 @@ public sealed partial class OnlineTwoPlayerTests
         /// <summary>The content the server plays.</summary>
         public ContentSnapshot Content => _services.GetRequiredService<IContentReadiness>().Snapshot!;
 
+        /// <summary>The host administrative service of the running server.</summary>
+        public IAdminService Admin => _services.GetRequiredService<IAdminService>();
+
         public static async Task<Server> StartAsync(
             CancellationToken ct,
             bool openRegistration = true)
@@ -1657,6 +1661,7 @@ public sealed partial class OnlineTwoPlayerTests
                 ["Server:PasswordHashing:Iterations"] = "1",
                 ["Server:PasswordHashing:Parallelism"] = "1",
                 ["Server:OpenRegistration"] = openRegistration.ToString(),
+                ["Server:ZoneWorldSeed"] = "1",
             };
             var configuration = new ConfigurationBuilder()
                 .AddInMemoryCollection(settings)

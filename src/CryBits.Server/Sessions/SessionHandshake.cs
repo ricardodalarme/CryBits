@@ -187,6 +187,7 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
     private Guid _accountId;
     private byte _accessLevel;
     private CharacterSpawnRequest? _selected;
+    private bool _staffConfirmationPending;
 
     /// <summary>Creates a pipeline for one accepted session.</summary>
     /// <param name="sessionId">The transport session identity; its value is the handshake session token.</param>
@@ -310,6 +311,8 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
                 await AcceptDeleteCharacterAsync(delete, cancellationToken).ConfigureAwait(false),
             MessageIds.SelectCharacter when decoded is SelectCharacter selection =>
                 await AcceptSelectCharacterAsync(selection, cancellationToken).ConfigureAwait(false),
+            MessageIds.StaffLoginConfirm when decoded is StaffLoginConfirm confirm =>
+                AcceptStaffLoginConfirm(confirm),
             MessageIds.ZoneReady when decoded is ZoneReady ready =>
                 AcceptZoneReady(in ready),
             MessageIds.ProtocolError when decoded is ProtocolError protocolError =>
@@ -554,6 +557,66 @@ public sealed class SessionHandshakePipeline : ISessionHandshake
         }
 
         _selected = loaded.Value;
+        if (ExtraLoginRole(_selected) is { } role)
+        {
+            _staffConfirmationPending = true;
+            var content = _handshakeContent ?? _content.Snapshot;
+            var roleName = content is not null
+                && content.Localization.TryGet(role.Name, out var localized)
+                && !string.IsNullOrWhiteSpace(localized)
+                    ? localized
+                    : role.Name.Value;
+            return new SessionHandshakeOutcome.Send(
+                MessageIds.StaffLoginChallenge,
+                new StaffLoginChallenge(roleName),
+                CloseAfterSend: false,
+                SessionCloseReason.None);
+        }
+
+        return new SessionHandshakeOutcome.CharacterSelected(
+            _selected,
+            _handshake.CreateContentManifest(EntryZone(_selected).Value));
+    }
+
+    private StaffRoleDefinition? ExtraLoginRole(CharacterSpawnRequest spawn)
+    {
+        if (spawn.StaffRoleId == Guid.Empty)
+        {
+            return null;
+        }
+
+        var content = _handshakeContent ?? _content.Snapshot;
+        if (content is null)
+        {
+            return null;
+        }
+
+        foreach (var role in content.Definitions.StaffRoles.All)
+        {
+            if (role.Id.Value == spawn.StaffRoleId && role.ExtraLoginStep)
+            {
+                return role;
+            }
+        }
+
+        return null;
+    }
+
+    private SessionHandshakeOutcome AcceptStaffLoginConfirm(in StaffLoginConfirm confirm)
+    {
+        if (!_staffConfirmationPending
+            || _selected is null
+            || _handshake.State != ServerHandshakeState.AwaitingContentAck)
+        {
+            return Reject(ProtocolErrorCode.InvalidState, "There is no staff login confirmation to accept.");
+        }
+
+        if (confirm.CharacterId != _selected.CharacterId)
+        {
+            return Reject(ProtocolErrorCode.InvalidState, "The staff login confirmation names another character.");
+        }
+
+        _staffConfirmationPending = false;
         return new SessionHandshakeOutcome.CharacterSelected(
             _selected,
             _handshake.CreateContentManifest(EntryZone(_selected).Value));

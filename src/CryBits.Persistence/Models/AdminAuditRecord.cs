@@ -12,6 +12,7 @@ public sealed record AdminAuditRecord
     private readonly string _target;
     private readonly string _outcome;
     private readonly string _errorCode;
+    private readonly string _roleName;
 
     /// <summary>Creates an audit record.</summary>
     /// <param name="Id">The audit record identity.</param>
@@ -23,6 +24,8 @@ public sealed record AdminAuditRecord
     /// <param name="Target">The command's primary target, or an empty string when it names none.</param>
     /// <param name="Outcome">The stable outcome label (<c>succeeded</c>, <c>failed</c> or <c>denied</c>).</param>
     /// <param name="ErrorCode">The stable failure code, or an empty string on success.</param>
+    /// <param name="RoleId">The content identity of the assigned staff role, or empty for a built-in level.</param>
+    /// <param name="RoleName">The content role's name key or localized name, or empty for a built-in level.</param>
     /// <exception cref="ArgumentException">A text field is blank where required or too long.</exception>
     public AdminAuditRecord(
         Guid Id,
@@ -33,7 +36,9 @@ public sealed record AdminAuditRecord
         string Command,
         string Target,
         string Outcome,
-        string ErrorCode)
+        string ErrorCode,
+        Guid RoleId = default,
+        string RoleName = "")
     {
         _id = Id == Guid.Empty
             ? throw new ArgumentException("An audit identity must not be empty.", nameof(Id))
@@ -46,6 +51,8 @@ public sealed record AdminAuditRecord
         _target = ValidateOptional(Target, nameof(Target));
         _outcome = ValidateRequired(Outcome, nameof(Outcome));
         _errorCode = ValidateOptional(ErrorCode, nameof(ErrorCode));
+        this.RoleId = RoleId;
+        _roleName = ValidateOptional(RoleName, nameof(RoleName));
     }
 
     /// <summary>The audit record identity.</summary>
@@ -70,8 +77,18 @@ public sealed record AdminAuditRecord
     /// <summary>The authenticated account, or <see cref="Guid.Empty"/> for a host console command.</summary>
     public Guid RequesterAccountId { get; init; }
 
-    /// <summary>The administrative role held by the requester.</summary>
+    /// <summary>The administrative role held by the requester when it is a built-in level.</summary>
     public byte Role { get; init; }
+
+    /// <summary>The content identity of the assigned staff role, or empty for a built-in level.</summary>
+    public Guid RoleId { get; init; }
+
+    /// <summary>The content staff role's name key or localized name, or empty for a built-in level.</summary>
+    public string RoleName
+    {
+        get => _roleName;
+        init => _roleName = ValidateOptional(value, nameof(RoleName));
+    }
 
     /// <summary>The command name.</summary>
     public string Command

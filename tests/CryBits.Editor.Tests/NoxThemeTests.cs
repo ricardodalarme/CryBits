@@ -151,7 +151,9 @@ public sealed partial class NoxThemeTests
                 Avalonia.Automation.AutomationProperties.GetName(control),
                 "Definition kinds",
                 StringComparison.Ordinal));
-        Assert.Equal(27, tabs.ItemCount);
+        Assert.Equal(28, tabs.ItemCount);
+        string[] headers = [.. tabs.Items.OfType<TabItem>().Select(static tab => tab.Header?.ToString() ?? string.Empty)];
+        Assert.Equal(["Staff roles", "Events"], headers[^2..]);
         var tabsOrigin = tabs.TranslatePoint(default, view)!.Value;
         foreach (var tab in tabs.Items.OfType<TabItem>())
         {

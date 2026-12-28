@@ -3,6 +3,7 @@ using CryBits.Persistence;
 using CryBits.Persistence.Models;
 using CryBits.Server.Accounts;
 using CryBits.Server.Saving;
+using CryBits.Server.Zones;
 using System.Globalization;
 
 namespace CryBits.Server.Admin;
@@ -14,15 +15,22 @@ internal sealed class MuteCommand : AdminCommandHandler
     private readonly ModerationCache? _moderation;
     private readonly IPersistenceStoreFactory? _store;
     private readonly TimeProvider _timeProvider;
+    private readonly ContentHost? _content;
     private readonly bool _muted;
 
     public MuteCommand(
-        AdminPlayers players, ModerationCache? moderation, IPersistenceStoreFactory? store, TimeProvider timeProvider, bool muted)
+        AdminPlayers players,
+        ModerationCache? moderation,
+        IPersistenceStoreFactory? store,
+        TimeProvider timeProvider,
+        bool muted,
+        ContentHost? content = null)
     {
         _players = players;
         _moderation = moderation;
         _store = store;
         _timeProvider = timeProvider;
+        _content = content;
         _muted = muted;
     }
 
@@ -38,16 +46,65 @@ internal sealed class MuteCommand : AdminCommandHandler
         bool muted,
         CancellationToken cancellationToken)
     {
-        if (command.Arguments.Count != 1 || string.IsNullOrWhiteSpace(command.Arguments[0]))
+        var content = _content?.Snapshot;
+        string Localize(string key, string fallback) => AdminRefusals.Localized(content, key, fallback);
+
+        if (command.Arguments.Count < 1
+            || string.IsNullOrWhiteSpace(command.Arguments[0])
+            || (!muted && command.Arguments.Count != 1))
         {
             return Result<AdminResult>.Fail(
-                AdminErrors.InvalidArgumentsError(muted ? "Usage: mute <player>." : "Usage: unmute <player>."));
+                AdminErrors.InvalidArgumentsError(
+                    muted
+                        ? Localize("admin.mute.usage", "Usage: mute <player> [30m|12h|3d] [reason].")
+                        : Localize("admin.unmute.usage", "Usage: unmute <player>.")));
         }
 
         if (_moderation is null)
         {
             return Result<AdminResult>.Fail(
                 AdminErrors.UnavailableError("Moderation state is not configured."));
+        }
+
+        TimeSpan? requested = null;
+        var reasonIndex = 1;
+        if (muted && command.Arguments.Count > 1 && AdminDuration.TryParse(command.Arguments[1], out var duration))
+        {
+            requested = duration;
+            reasonIndex = 2;
+        }
+
+        var reason = muted && command.Arguments.Count > reasonIndex
+            ? string.Join(' ', command.Arguments.Skip(reasonIndex)).Trim()
+            : null;
+        if (string.IsNullOrEmpty(reason))
+        {
+            reason = null;
+        }
+
+        var now = _timeProvider.GetUtcNow();
+        DateTimeOffset? expiresAt = null;
+        if (muted)
+        {
+            if (command.MaxMuteHours is { } maxHours)
+            {
+                if (maxHours <= 0)
+                {
+                    return Result<AdminResult>.Fail(AdminRefusals.NoMute(content));
+                }
+
+                var limit = TimeSpan.FromHours(maxHours);
+                if (requested is { } asked && asked > limit)
+                {
+                    return Result<AdminResult>.Fail(AdminRefusals.MuteLimit(maxHours, content));
+                }
+
+                expiresAt = now + (requested ?? limit);
+            }
+            else if (requested is { } asked)
+            {
+                expiresAt = now + asked;
+            }
         }
 
         // An online character name first, as for kick; otherwise an account name, so a mute can be lifted
@@ -58,7 +115,17 @@ internal sealed class MuteCommand : AdminCommandHandler
         if (accountId is not { } id)
         {
             return Result<AdminResult>.Fail(
-                AdminErrors.NotFoundError($"No online player or account matches '{target}'."));
+                AdminErrors.NotFoundError(
+                    Localize("admin.mute.not_found", "No online player or account matches '{target}'.")
+                        .Replace("{target}", target, StringComparison.Ordinal)));
+        }
+
+        var scoped = await _players
+            .CheckMapScopeAsync(command, new BanTarget(BanKind.Account, id.ToString("D")), cancellationToken)
+            .ConfigureAwait(false);
+        if (scoped.IsFailure)
+        {
+            return Result<AdminResult>.Fail(scoped.Error);
         }
 
         var ranked = await _players.CheckRankAsync(command, new BanTarget(BanKind.Account, id.ToString("D")), cancellationToken)
@@ -79,15 +146,23 @@ internal sealed class MuteCommand : AdminCommandHandler
                     AdminErrors.PersistenceFailedError($"The account could not be read: {account.Error.Code}."));
             }
 
-            wasMuted |= (account.Value.Status & AccountStatusPolicy.Muted) != 0;
+            var storedUntil = account.Value.MuteExpiresAt;
+            wasMuted |= (account.Value.Status & AccountStatusPolicy.Muted) != 0
+                && (storedUntil is null || storedUntil > now);
             var status = muted
                 ? (short)(account.Value.Status | AccountStatusPolicy.Muted)
                 : (short)(account.Value.Status & ~AccountStatusPolicy.Muted);
-            if (status != account.Value.Status)
+            var nextUntil = muted ? expiresAt : null;
+            if (status != account.Value.Status || nextUntil != account.Value.MuteExpiresAt)
             {
                 var stored = await scope.Accounts
                     .UpdateAsync(
-                        account.Value with { Status = status, UpdatedAt = _timeProvider.GetUtcNow() },
+                        account.Value with
+                        {
+                            Status = status,
+                            MuteExpiresAt = nextUntil,
+                            UpdatedAt = now,
+                        },
                         account.Value.Version,
                         cancellationToken)
                     .ConfigureAwait(false);
@@ -101,14 +176,17 @@ internal sealed class MuteCommand : AdminCommandHandler
 
         if (muted)
         {
-            _moderation.Mute(id);
+            _moderation.MuteUntil(id, expiresAt);
         }
         else
         {
             _moderation.Unmute(id);
             if (!wasMuted)
             {
-                return Result<AdminResult>.Fail(AdminErrors.NotFoundError($"'{target}' is not muted."));
+                return Result<AdminResult>.Fail(
+                    AdminErrors.NotFoundError(
+                        Localize("admin.mute.not_muted", "'{target}' is not muted.")
+                            .Replace("{target}", target, StringComparison.Ordinal)));
             }
         }
 
@@ -117,8 +195,28 @@ internal sealed class MuteCommand : AdminCommandHandler
             ["target"] = target,
             ["account"] = id.ToString("D"),
             ["muted"] = muted.ToString(CultureInfo.InvariantCulture),
+            ["expiresAt"] = expiresAt?.ToString("O", CultureInfo.InvariantCulture) ?? string.Empty,
         };
-        return Result<AdminResult>.Ok(
-            new AdminResult((muted ? "Muted " : "Unmuted ") + $"the account of '{target}'.", values));
+        if (reason is not null)
+        {
+            values["reason"] = reason;
+        }
+
+        var until = muted && expiresAt is { } ends
+            ? Localize("admin.time.until", " until {at}")
+                .Replace("{at}", ends.ToString("O", CultureInfo.InvariantCulture), StringComparison.Ordinal)
+            : string.Empty;
+        var reasonSuffix = reason is not null
+            ? Localize("admin.mute.reason_suffix", " Reason: {reason}.")
+                .Replace("{reason}", reason, StringComparison.Ordinal)
+            : string.Empty;
+        var message = muted
+            ? Localize("admin.mute.done", "Muted the account of '{target}'{until}.{reason}")
+                .Replace("{target}", target, StringComparison.Ordinal)
+                .Replace("{until}", until, StringComparison.Ordinal)
+                .Replace("{reason}", reasonSuffix, StringComparison.Ordinal)
+            : Localize("admin.unmute.done", "Unmuted the account of '{target}'.")
+                .Replace("{target}", target, StringComparison.Ordinal);
+        return Result<AdminResult>.Ok(new AdminResult(message, values));
     }
 }

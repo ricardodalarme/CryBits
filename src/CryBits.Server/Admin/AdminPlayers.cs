@@ -1,9 +1,11 @@
+using CryBits.Core.Ids;
 using CryBits.Core.Results;
 using CryBits.Persistence;
 using CryBits.Persistence.Models;
 using CryBits.Server.Accounts;
 using CryBits.Server.Saving;
 using CryBits.Server.Sessions;
+using CryBits.Server.Zones;
 using System.Net;
 
 namespace CryBits.Server.Admin;
@@ -13,34 +15,54 @@ internal sealed class AdminPlayers
 {
     private readonly ISessionManager _sessions;
     private readonly IPersistenceStoreFactory? _store;
+    private readonly ContentHost? _content;
+    private readonly StaffRoleResolver _roles;
 
-    public AdminPlayers(ISessionManager sessions, IPersistenceStoreFactory? store)
+    public AdminPlayers(
+        ISessionManager sessions,
+        IPersistenceStoreFactory? store,
+        ContentHost? content = null)
     {
         _sessions = sessions;
         _store = store;
+        _content = content;
+        _roles = new StaffRoleResolver(store, content);
     }
 
-    /// <summary>Refuses a command against someone of an equal or higher role than the requester.</summary>
-    public Result CheckRank(AdminCommand command, Guid targetAccountId, AdminRole targetRole)
+    /// <summary>The map a session's character was on at the last tick boundary, or its saved map before one.</summary>
+    /// <remarks>
+    /// Administrative commands run off the tick. The zone world is tick-thread state, so this reads the
+    /// session snapshot the replication step updates at the tick boundary instead of the live world.
+    /// </remarks>
+    public MapId MapOf(SessionActor actor)
     {
-        var role = AdminPermissions.RoleFor(command.AccessLevel);
-        return command.RequestedBy == HostAdminAuthorization.HostRequester
-            || role == AdminRole.Owner
-            || targetAccountId == command.RequesterAccountId
-            || role > targetRole
-            ? Result.Ok()
-            : Result.Fail(new Error(
-                AdminErrors.Unauthorized,
-                $"The requester is not allowed to run '{command.Name}' on a player of an equal or higher role."));
+        MapId snapshot = actor.CurrentMap;
+        return snapshot.IsEmpty
+            ? actor.Character?.State.Map ?? MapId.Empty
+            : snapshot;
     }
 
-    /// <summary>Checks rank against everyone a ban or mute target covers, online or stored.</summary>
-    public async Task<Result> CheckRankAsync(
+    /// <summary>Refuses a command whose target is outside the requester's allowed maps.</summary>
+    public Result CheckMapScope(AdminCommand command, MapId map)
+    {
+        if (IsHost(command)
+            || command.AllowedMaps.IsDefaultOrEmpty
+            || map.IsEmpty
+            || command.AllowedMaps.Contains(map))
+        {
+            return Result.Ok();
+        }
+
+        return Result.Fail(AdminRefusals.Map(command, _content?.Snapshot));
+    }
+
+    /// <summary>Checks the map scope against everyone a target covers, online or stored.</summary>
+    public async Task<Result> CheckMapScopeAsync(
         AdminCommand command,
         BanTarget target,
         CancellationToken cancellationToken)
     {
-        if (command.RequestedBy == HostAdminAuthorization.HostRequester)
+        if (IsHost(command) || command.AllowedMaps.IsDefaultOrEmpty)
         {
             return Result.Ok();
         }
@@ -52,7 +74,98 @@ internal sealed class AdminPlayers
                 continue;
             }
 
-            var online = CheckRank(command, actor.AccountId, AdminPermissions.RoleFor(actor.AccessLevel));
+            var scoped = CheckMapScope(command, MapOf(actor));
+            if (scoped.IsFailure)
+            {
+                return scoped;
+            }
+        }
+
+        if (_store is null || target.Kind == BanKind.Address)
+        {
+            return Result.Ok();
+        }
+
+        await using var scope = await _store.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
+        var id = ParseTargetId(target.Key);
+        if (target.Kind == BanKind.Character)
+        {
+            var character = await scope.Characters.GetAsync(id, cancellationToken).ConfigureAwait(false);
+            if (character.IsSuccess)
+            {
+                var scoped = CheckMapScope(command, character.Value.State.Map);
+                if (scoped.IsFailure)
+                {
+                    return scoped;
+                }
+            }
+
+            return Result.Ok();
+        }
+
+        var characters = await scope.Characters.ListByAccountAsync(id, cancellationToken).ConfigureAwait(false);
+        if (characters.IsSuccess)
+        {
+            foreach (var record in characters.Value)
+            {
+                var scoped = CheckMapScope(command, record.State.Map);
+                if (scoped.IsFailure)
+                {
+                    return scoped;
+                }
+            }
+        }
+
+        return Result.Ok();
+    }
+
+    /// <summary>Refuses a command against someone of an equal or higher role than the requester.</summary>
+    public async Task<Result> CheckRankAsync(
+        AdminCommand command,
+        Guid targetAccountId,
+        byte targetAccessLevel,
+        CancellationToken cancellationToken)
+    {
+        if (IsHost(command) || command.IsOwner || targetAccountId == command.RequesterAccountId)
+        {
+            return Result.Ok();
+        }
+
+        var resolved = await _roles.ResolveAsync(targetAccountId, targetAccessLevel, cancellationToken)
+            .ConfigureAwait(false);
+        if (resolved.IsFailure)
+        {
+            return Result.Fail(resolved.Error);
+        }
+
+        AdminPermission requesterRights = AdminPermissions.RightsOf(command);
+        AdminPermission targetRights = resolved.Value.Rights;
+        var outranks = (requesterRights & targetRights) == targetRights && requesterRights != targetRights;
+        return outranks
+            ? Result.Ok()
+            : Result.Fail(AdminRefusals.HigherRole(command, _content?.Snapshot));
+    }
+
+    /// <summary>Checks rank against everyone a ban or mute target covers, online or stored.</summary>
+    public async Task<Result> CheckRankAsync(
+        AdminCommand command,
+        BanTarget target,
+        CancellationToken cancellationToken)
+    {
+        if (IsHost(command))
+        {
+            return Result.Ok();
+        }
+
+        foreach (var actor in _sessions.Sessions)
+        {
+            if (!Covers(target, actor))
+            {
+                continue;
+            }
+
+            var online = await CheckRankAsync(command, actor.AccountId, actor.AccessLevel, cancellationToken)
+                .ConfigureAwait(false);
             if (online.IsFailure)
             {
                 return online;
@@ -83,8 +196,16 @@ internal sealed class AdminPlayers
             return account.Error.Code == PersistenceErrors.NotFound ? Result.Ok() : Result.Fail(account.Error);
         }
 
-        return CheckRank(command, accountId, AdminPermissions.RoleFor(account.Value.Access));
+        return await CheckRankAsync(
+                command,
+                accountId,
+                (byte)Math.Clamp((int)account.Value.Access, 0, byte.MaxValue),
+                cancellationToken)
+            .ConfigureAwait(false);
     }
+
+    private static bool IsHost(AdminCommand command) =>
+        string.Equals(command.RequestedBy, HostAdminAuthorization.HostRequester, StringComparison.Ordinal);
 
     private static bool Covers(BanTarget target, SessionActor actor) => target.Kind switch
     {

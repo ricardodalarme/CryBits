@@ -77,6 +77,25 @@ public interface IBanService
         string bannedBy,
         CancellationToken cancellationToken = default);
 
+    /// <summary>Stores a ban that ends at <paramref name="expiresAt"/>, keeping an existing active ban.</summary>
+    /// <param name="kind">The ban kind.</param>
+    /// <param name="target">The normalized subject key.</param>
+    /// <param name="reason">The optional reason.</param>
+    /// <param name="bannedBy">Who issued the ban.</param>
+    /// <param name="expiresAt">When the ban ends, or <see langword="null"/> for a permanent ban.</param>
+    /// <param name="cancellationToken">Cancels the database call.</param>
+    /// <returns>The stored ban, or a stable failure.</returns>
+    Task<Result<BanRecord>> BanUntilAsync(
+        BanKind kind,
+        string target,
+        string? reason,
+        string bannedBy,
+        DateTimeOffset? expiresAt,
+        CancellationToken cancellationToken = default)
+    {
+        return BanAsync(kind, target, reason, bannedBy, cancellationToken);
+    }
+
     /// <summary>Removes a ban.</summary>
     /// <param name="kind">The ban kind.</param>
     /// <param name="target">The normalized subject key.</param>
@@ -181,11 +200,21 @@ public sealed class BanService : IBanService
             : ExistsAsync(BanKind.Character, CharacterTarget(characterId), cancellationToken);
 
     /// <inheritdoc />
-    public async Task<Result<BanRecord>> BanAsync(
+    public Task<Result<BanRecord>> BanAsync(
         BanKind kind,
         string target,
         string? reason,
         string bannedBy,
+        CancellationToken cancellationToken = default) =>
+        BanUntilAsync(kind, target, reason, bannedBy, null, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<Result<BanRecord>> BanUntilAsync(
+        BanKind kind,
+        string target,
+        string? reason,
+        string bannedBy,
+        DateTimeOffset? expiresAt,
         CancellationToken cancellationToken = default)
     {
         var normalized = Normalize(kind, target);
@@ -203,14 +232,27 @@ public sealed class BanService : IBanService
             cleanBy = cleanBy[..BanRecord.MaxTargetLength];
         }
 
+        var now = _timeProvider.GetUtcNow();
+        DateTimeOffset? cleanExpires = expiresAt?.ToUniversalTime();
+        if (cleanExpires is { } ends && ends <= now)
+        {
+            return Result<BanRecord>.Fail(BanErrors.InvalidTargetError("A ban must end after it starts."));
+        }
+
         await using var scope = await _storeFactory.OpenScopeAsync(cancellationToken).ConfigureAwait(false);
         var existing = await scope.Bans.GetAsync(kind, normalized, cancellationToken).ConfigureAwait(false);
         if (existing.IsSuccess)
         {
-            return existing;
+            if (existing.Value.ExpiresAt is { } oldExpires && oldExpires <= now)
+            {
+                await scope.Bans.DeleteAsync(kind, normalized, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                return existing;
+            }
         }
-
-        if (existing.Error.Code != PersistenceErrors.NotFound)
+        else if (existing.Error.Code != PersistenceErrors.NotFound)
         {
             return Result<BanRecord>.Fail(BanErrors.PersistenceFailedError(existing.Error));
         }
@@ -221,7 +263,8 @@ public sealed class BanService : IBanService
             normalized,
             cleanReason,
             cleanBy,
-            _timeProvider.GetUtcNow());
+            now,
+            cleanExpires);
         var created = await scope.Bans.CreateAsync(ban, cancellationToken).ConfigureAwait(false);
         if (created.IsSuccess)
         {
@@ -275,7 +318,7 @@ public sealed class BanService : IBanService
         var found = await scope.Bans.GetAsync(kind, target, cancellationToken).ConfigureAwait(false);
         if (found.IsSuccess)
         {
-            return true;
+            return found.Value.ExpiresAt is not { } expires || expires > _timeProvider.GetUtcNow();
         }
 
         // Fail closed: a storage error must not turn a banned subject into an allowed one. NotFound is the

@@ -155,6 +155,17 @@ public sealed class FixedStringTests
     }
 
     [Fact]
+    public void Join_AddsTheSeparatorAndNeverSplitsARune()
+    {
+        var joined = FixedString64.Join(FixedString64.From("[GM]"), FixedString64.From("Alice"));
+        Assert.Equal("[GM] Alice", joined.ToString());
+
+        var narrow = FixedString64.Join(FixedString64.From("[GM]"), FixedString64.From(new string('界', 30)));
+        Assert.Equal(62, narrow.Length);
+        Assert.Equal("[GM] " + new string('界', 19), narrow.ToString());
+    }
+
+    [Fact]
     public void Equality_ComparesStoredBytes()
     {
         var first = FixedString32.From("same");

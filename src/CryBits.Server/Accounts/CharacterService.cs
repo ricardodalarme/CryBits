@@ -10,6 +10,8 @@ using CryBits.Persistence;
 using CryBits.Persistence.Models;
 using CryBits.Server.Admin;
 using CryBits.Server.Saving;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 using System.Collections.Immutable;
 using System.Reflection;
 using System.Text.Json;
@@ -34,6 +36,7 @@ public sealed class CharacterService : ICharacterService
     private readonly ModerationCache? _moderation;
     private readonly DeletedCharacters? _deleted;
     private readonly BankLedger? _banks;
+    private readonly ILogger<CharacterService> _logger;
 
     // One server owns the database, so counting and inserting under one lock keeps the cap.
     private readonly SemaphoreSlim _createGate = new(1, 1);
@@ -45,6 +48,7 @@ public sealed class CharacterService : ICharacterService
     /// <param name="moderation">The mute view told who owns each selected character, or <see langword="null"/>.</param>
     /// <param name="deletedCharacters">Where deletions are reported to the world, or <see langword="null"/>.</param>
     /// <param name="banks">Loads a character's banks when it is selected.</param>
+    /// <param name="logger">The logger that reports a failed staff-role read, or <see langword="null"/> for a null logger.</param>
     /// <exception cref="ArgumentNullException">A required dependency is <see langword="null"/>.</exception>
     public CharacterService(
         IPersistenceStoreFactory storeFactory,
@@ -52,10 +56,12 @@ public sealed class CharacterService : ICharacterService
         CharacterClaims? claims = null,
         ModerationCache? moderation = null,
         DeletedCharacters? deletedCharacters = null,
-        BankLedger? banks = null)
+        BankLedger? banks = null,
+        ILogger<CharacterService>? logger = null)
     {
         _deleted = deletedCharacters;
         _banks = banks;
+        _logger = logger ?? NullLogger<CharacterService>.Instance;
         _storeFactory = storeFactory ?? throw new ArgumentNullException(nameof(storeFactory));
         _timeProvider = timeProvider ?? TimeProvider.System;
         _claims = claims ?? new CharacterClaims();
@@ -250,13 +256,34 @@ public sealed class CharacterService : ICharacterService
                 CharacterErrors.NotOwnedError("The character does not belong to the authenticated account."));
         }
 
+        var staffRole = await scope.StaffRoles.GetAsync(accountId, cancellationToken).ConfigureAwait(false);
+        Guid staffRoleId;
+        if (staffRole.IsSuccess)
+        {
+            staffRoleId = staffRole.Value.RoleId;
+        }
+        else if (staffRole.Error.Code == PersistenceErrors.NotFound)
+        {
+            staffRoleId = Guid.Empty;
+        }
+        else
+        {
+            _logger.LogError(
+                "Reading the staff role of account {AccountId} failed with {ErrorCode}; the character cannot be selected.",
+                accountId,
+                staffRole.Error.Code);
+            return Result<CharacterSpawnRequest>.Fail(MapPersistenceError(staffRole.Error));
+        }
+
         if (_moderation is not null)
         {
             var account = await scope.Accounts.GetAsync(accountId, cancellationToken).ConfigureAwait(false);
-            _moderation.Track(
-                characterId,
-                accountId,
-                account.IsSuccess && (account.Value.Status & AccountStatusPolicy.Muted) != 0);
+            var now = _timeProvider.GetUtcNow();
+            var mutedUntil = account.IsSuccess ? account.Value.MuteExpiresAt : null;
+            var activeMute = account.IsSuccess
+                && (account.Value.Status & AccountStatusPolicy.Muted) != 0
+                && (mutedUntil is null || mutedUntil > now);
+            _moderation.Track(characterId, accountId, activeMute, mutedUntil);
         }
 
         if (_banks is not null)
@@ -268,7 +295,7 @@ public sealed class CharacterService : ICharacterService
         // A character's durable identity is also its stable world entity key: a reconnect and every party
         // member use the same key, so the world-scoped party aggregate and the character binding agree
         // across sessions instead of minting a fresh key per login.
-        return Result<CharacterSpawnRequest>.Ok(new CharacterSpawnRequest(record, new EntityKey(record.Id), accessLevel));
+        return Result<CharacterSpawnRequest>.Ok(new CharacterSpawnRequest(record, new EntityKey(record.Id), accessLevel, staffRoleId));
     }
 
     /// <inheritdoc />
