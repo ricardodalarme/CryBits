@@ -7,7 +7,6 @@ using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
-using CryBits.Content.Pipeline.Workspace.Publishing;
 using CryBits.Content.Reading;
 using CryBits.Content.Rules;
 using CryBits.Core.Diagnostics;
@@ -117,7 +116,17 @@ public sealed class ProjectFolder
         var output = System.IO.Path.GetTempFileName();
         try
         {
-            var result = SourceCompiler.Compile(root, System.IO.Path.Combine(root, "assets"), output, registry);
+            var result = ContentCompiler.Compile(
+                new ContentCompileRequest(
+                    root,
+                    System.IO.Path.Combine(root, "assets"),
+                    ContentRevision.New(),
+                    ContentSchemaVersion.Current,
+                    Strict: false,
+                    output,
+                    registry
+                )
+            );
             if (!result.Success)
             {
                 var problems = result

@@ -1,9 +1,9 @@
 using System.Collections.Immutable;
 using CryBits.Content.Assets;
 using CryBits.Content.Bundles;
+using CryBits.Content.Catalogs;
 using CryBits.Content.Definitions;
 using CryBits.Content.Pipeline.Authoring;
-using CryBits.Content.Pipeline.Validation;
 using CryBits.Content.Reading;
 using CryBits.Content.Serialization;
 using CryBits.Core.Hashing;
@@ -31,7 +31,7 @@ internal static class ContentBundleAssembler
     internal const string CompilerId = "crybits-content-compiler";
 
     /// <summary>Assembles and serializes one bundle.</summary>
-    /// <param name="compilation">The validated snapshot and compiled maps.</param>
+    /// <param name="snapshot">The validated snapshot.</param>
     /// <param name="assets">The compiled assets section.</param>
     /// <param name="authoring">The loaded authoring workspace.</param>
     /// <param name="schemaHash">The schema identity of the bundle.</param>
@@ -40,7 +40,7 @@ internal static class ContentBundleAssembler
     /// <param name="effects">The effect registry used to encode definitions.</param>
     /// <returns>The serialized bundle bytes.</returns>
     internal static byte[] Assemble(
-        SnapshotCompilation compilation,
+        ContentSnapshot snapshot,
         AssetSection assets,
         LoadedAuthoring authoring,
         ContentHash schemaHash,
@@ -49,11 +49,10 @@ internal static class ContentBundleAssembler
         ContentVocabulary? effects = null
     )
     {
-        ArgumentNullException.ThrowIfNull(compilation);
+        ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(assets);
         ArgumentNullException.ThrowIfNull(authoring);
 
-        var snapshot = compilation.Snapshot;
         var metadata = new BundleMetadata(
             snapshot.SchemaVersion.Value,
             ContentBundleFormat.CurrentVersion,

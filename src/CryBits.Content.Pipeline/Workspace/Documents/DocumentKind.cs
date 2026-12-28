@@ -28,9 +28,6 @@ public enum DocumentKind : byte
     /// <summary>One localization entry, identified by locale and key.</summary>
     Localization = 5,
 
-    /// <summary>One typed UI document.</summary>
-    UiDocument = 6,
-
     /// <summary>The metadata of one asset: how a sheet is cut and animated.</summary>
     Asset = 7,
 }

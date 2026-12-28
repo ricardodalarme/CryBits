@@ -1,3 +1,5 @@
+using CryBits.Content.Serialization;
+
 namespace CryBits.Content.Versioning;
 
 /// <summary>
@@ -11,7 +13,7 @@ namespace CryBits.Content.Versioning;
 public readonly record struct ContentFormatVersion(ushort Value)
 {
     /// <summary>The first published format version.</summary>
-    public static readonly ContentFormatVersion V1 = new(1);
+    public static readonly ContentFormatVersion V1 = new(ContentBundleFormat.CurrentVersion);
 
     /// <summary>The version this implementation writes and accepts.</summary>
     public static ContentFormatVersion Current => V1;

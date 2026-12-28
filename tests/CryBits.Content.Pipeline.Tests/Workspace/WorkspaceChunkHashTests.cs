@@ -128,24 +128,4 @@ public sealed class WorkspaceChunkHashTests
         Assert.False(workspace.HasChanges);
         Assert.Empty(workspace.Diff().Changes);
     }
-
-    /// <summary>UI documents compare by identity and payload content, not array identity.</summary>
-    [Fact]
-    public void Ui_documents_compare_by_content()
-    {
-        var first = WorkspaceTestData.UiDocument( /*lang=json,strict*/
-            "{\"root\":true}"
-        );
-        var second = WorkspaceTestData.UiDocument( /*lang=json,strict*/
-            "{\"root\":true}"
-        );
-        var different = WorkspaceTestData.UiDocument( /*lang=json,strict*/
-            "{\"root\":false}"
-        );
-
-        Assert.NotSame(first, second);
-        Assert.Equal(first, second);
-        Assert.Equal(first.GetHashCode(), second.GetHashCode());
-        Assert.NotEqual(first, different);
-    }
 }

@@ -116,22 +116,6 @@ public sealed class CameraViewTests
     }
 
     [Fact]
-    public void FromCamera2D_PreservesTheIntegerTransform()
-    {
-        var camera = new Camera2D(640, 480, unitsPerPixel: 4);
-        camera.SetOrigin(new WorldPosition(64, 128));
-
-        var view = CameraView.FromCamera2D(camera);
-
-        Assert.Equal(camera.Origin.X, view.OriginX);
-        Assert.Equal(camera.Origin.Y, view.OriginY);
-        Assert.Equal(1, view.ZoomNumerator);
-        Assert.Equal(4, view.ZoomDenominator);
-        Assert.Equal(640, view.ViewportWidth);
-        Assert.Equal(480, view.ViewportHeight);
-    }
-
-    [Fact]
     public void InvalidViewportOrZoomIsRejected()
     {
         Assert.Throws<ArgumentOutOfRangeException>(() => new CameraView(0, 0, 0, 32, 1, 1));

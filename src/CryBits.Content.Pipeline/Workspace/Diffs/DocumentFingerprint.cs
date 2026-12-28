@@ -45,7 +45,6 @@ internal static class DocumentFingerprint
             DocumentKind.MapChunk => ((MapChunk)value).Hash,
             DocumentKind.Map => Of(((MapDefinition)value) with { Chunks = ChunkIndex.Empty }),
             DocumentKind.Localization => Of((string)value),
-            DocumentKind.UiDocument => Of(((UiDocument)value).Payload),
             _ => Of(value),
         };
     }

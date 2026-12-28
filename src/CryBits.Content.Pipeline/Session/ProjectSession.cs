@@ -117,18 +117,6 @@ public sealed class ProjectSession : IProjectSession, IWorkspaceEditContext
         }
     }
 
-    /// <summary>The changed UI documents.</summary>
-    public IReadOnlyList<UiDocument> DraftUiDocuments
-    {
-        get
-        {
-            lock (_gate)
-            {
-                return [.. _overlay.Values.OfType<UiDocument>().OrderBy(static document => document.Id)];
-            }
-        }
-    }
-
     /// <inheritdoc />
     public event EventHandler? StateChanged;
 

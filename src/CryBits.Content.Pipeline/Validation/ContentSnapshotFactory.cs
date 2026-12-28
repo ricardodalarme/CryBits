@@ -9,10 +9,6 @@ using CryBits.Core.Ids;
 
 namespace CryBits.Content.Pipeline.Validation;
 
-/// <summary>The snapshot and compiled maps produced by one compile pass.</summary>
-/// <param name="Snapshot">The immutable snapshot handed to content validation.</param>
-internal sealed record SnapshotCompilation(ContentSnapshot Snapshot);
-
 /// <summary>
 /// Builds the immutable <see cref="ContentSnapshot"/> the validator and the bundle writers consume.
 /// </summary>
@@ -37,7 +33,7 @@ internal static class ContentSnapshotFactory
     /// <param name="schemaVersion">The content schema version.</param>
     /// <param name="diagnostics">The compile diagnostic bag.</param>
     /// <returns>The snapshot, or <see langword="null"/> when it cannot be constructed.</returns>
-    internal static SnapshotCompilation? Build(
+    internal static ContentSnapshot? Build(
         LoadedAuthoring authoring,
         ImmutableArray<AssetDescriptor> assets,
         ContentRevision revision,
@@ -92,7 +88,7 @@ internal static class ContentSnapshotFactory
                 authoring.Localization
             );
 
-            return new SnapshotCompilation(snapshot);
+            return snapshot;
         }
         catch (Exception exception) when (exception is not OutOfMemoryException)
         {

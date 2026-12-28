@@ -125,9 +125,6 @@ public sealed class WorkspaceTombstoneTests
         Assert.Throws<ArgumentNullException>(() =>
             workspace.Apply(new AddNpcPlacementEdit(WorkspaceTestData.FirstMapId, null!))
         );
-        Assert.Throws<ArgumentNullException>(() =>
-            workspace.Apply(new SetUiDocumentEdit(WorkspaceTestData.UiDocumentId, null!))
-        );
 
         Assert.False(workspace.HasChanges);
         Assert.False(workspace.CanUndo);

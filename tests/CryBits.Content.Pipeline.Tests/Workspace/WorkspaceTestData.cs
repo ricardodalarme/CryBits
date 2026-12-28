@@ -4,7 +4,6 @@ using CryBits.Content.Definitions;
 using CryBits.Content.Localization;
 using CryBits.Content.Maps;
 using CryBits.Content.Pipeline.Session;
-using CryBits.Content.Pipeline.Workspace.Documents;
 using CryBits.Content.Rules;
 using CryBits.Content.Tests.Validation;
 using CryBits.Core.Ids;
@@ -28,9 +27,6 @@ internal static class WorkspaceTestData
     public static readonly ContentId<ItemDefinition> NewItemId = new(
         Guid.Parse("22222222-0000-0000-0000-0000000000aa")
     );
-
-    /// <summary>The identity of a UI document the workspace fixtures add.</summary>
-    public static readonly UiDocumentId UiDocumentId = new(Guid.Parse("99999999-0000-0000-0000-0000000000aa"));
 
     /// <summary>The chunk coordinate shared by the fixture maps.</summary>
     public static readonly ChunkCoord ChunkCoord = new(0, 0);
@@ -125,10 +121,4 @@ internal static class WorkspaceTestData
     /// <param name="perMille">The loot multiplier per mille.</param>
     /// <returns>An initialized and valid rule set.</returns>
     public static GameRules Rules(int perMille) => GameRules.Default with { Loot = new LootRules(perMille) };
-
-    /// <summary>Creates a UI document.</summary>
-    /// <param name="payload">The canonical payload.</param>
-    /// <returns>The UI document.</returns>
-    public static UiDocument UiDocument(string payload) =>
-        new(UiDocumentId, [.. System.Text.Encoding.UTF8.GetBytes(payload)]);
 }

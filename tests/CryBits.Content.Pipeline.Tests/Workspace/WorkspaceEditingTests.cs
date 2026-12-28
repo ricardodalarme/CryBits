@@ -378,34 +378,6 @@ public sealed class WorkspaceEditingTests
         Assert.False(workspace.HasChanges);
     }
 
-    /// <summary>UI documents are workspace documents and undo removes them.</summary>
-    [Fact]
-    public void Ui_document_is_added_and_removed_by_undo()
-    {
-        var workspace = WorkspaceTestData.Open();
-
-        workspace.Apply(
-            new SetUiDocumentEdit(
-                WorkspaceTestData.UiDocumentId,
-                WorkspaceTestData.UiDocument( /*lang=json,strict*/
-                    "{\"root\":true}"
-                )
-            )
-        );
-
-        var document = Assert.Single(workspace.DraftUiDocuments);
-        Assert.Equal(WorkspaceTestData.UiDocumentId, document.Id);
-        Assert.Equal(
-            new[] { DocumentPath.UiDocument(WorkspaceTestData.UiDocumentId) },
-            workspace.Diff().Changes.Select(static change => change.Path).ToArray()
-        );
-
-        workspace.Undo();
-
-        Assert.Empty(workspace.DraftUiDocuments);
-        Assert.False(workspace.HasChanges);
-    }
-
     /// <summary>Spawn, NPC placement, and warp edits move the map metadata document.</summary>
     [Fact]
     public void Map_structure_edits_update_the_map_document()

@@ -111,12 +111,6 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
         return new(DocumentKind.Localization, null, Guid.Empty, default, false, locale, key);
     }
 
-    /// <summary>Creates the path of one UI document.</summary>
-    /// <param name="id">The UI document identity.</param>
-    /// <returns>The UI document path.</returns>
-    public static DocumentPath UiDocument(UiDocumentId id) =>
-        new(DocumentKind.UiDocument, null, id.Value, default, false, string.Empty, default);
-
     /// <summary>The path of an asset's metadata.</summary>
     /// <param name="id">The asset identity.</param>
     public static DocumentPath Asset(AssetId id) =>
@@ -174,7 +168,6 @@ public readonly record struct DocumentPath : IComparable<DocumentPath>
             DocumentKind.MapChunk => FormattableString.Invariant($"map/{Id:D}/chunk/{ChunkCoord.X},{ChunkCoord.Y}"),
             DocumentKind.Rules => "rules",
             DocumentKind.Localization => FormattableString.Invariant($"localization/{Locale}/{Key.Value}"),
-            DocumentKind.UiDocument => FormattableString.Invariant($"ui/{Id:D}"),
             DocumentKind.Asset => FormattableString.Invariant($"asset/{Id:D}"),
             _ => "none",
         };

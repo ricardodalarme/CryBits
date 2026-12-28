@@ -115,7 +115,7 @@ public static class ContentCompiler
 
         LoadedAuthoring? authoring;
         AssetSection assets;
-        SnapshotCompilation? compilation;
+        ContentSnapshot? snapshot;
         try
         {
             authoring = AuthoringLoader.Load(
@@ -132,7 +132,7 @@ public static class ContentCompiler
 
             assets = AssetPipeline.Compile(authoring.Assets, authoring.TextCodepoints, diagnostics);
 
-            compilation = ContentSnapshotFactory.Build(
+            snapshot = ContentSnapshotFactory.Build(
                 authoring,
                 [.. assets.Assets.Select(static asset => asset.Descriptor)],
                 request.Revision,
@@ -151,25 +151,22 @@ public static class ContentCompiler
             return Failure(request, schemaHash, diagnostics);
         }
 
-        if (compilation is null)
+        if (snapshot is null)
         {
             return Failure(request, schemaHash, diagnostics);
         }
 
         if (request.ModuleDefinitionTypes is { } moduleTypes)
         {
-            compilation = compilation with
-            {
-                Snapshot = ModuleDefinitionCompiler.Compile(
-                    [request.AuthoringRoot, .. request.Overlays ?? []],
-                    moduleTypes,
-                    compilation.Snapshot,
-                    diagnostics
-                ),
-            };
+            snapshot = ModuleDefinitionCompiler.Compile(
+                [request.AuthoringRoot, .. request.Overlays ?? []],
+                moduleTypes,
+                snapshot,
+                diagnostics
+            );
         }
 
-        var report = ContentValidator.Validate(compilation.Snapshot, request.Effects ?? ContentVocabulary.BuiltIn);
+        var report = ContentValidator.Validate(snapshot, request.Effects ?? ContentVocabulary.BuiltIn);
         diagnostics.AddRange(report.Diagnostics);
 
         if (IsBlocked(request.Strict, diagnostics))
@@ -187,7 +184,7 @@ public static class ContentCompiler
         try
         {
             bytes = ContentBundleAssembler.Assemble(
-                compilation,
+                snapshot,
                 assets,
                 authoring,
                 schemaHash,

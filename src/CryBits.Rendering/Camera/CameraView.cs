@@ -101,28 +101,6 @@ public readonly record struct CameraView
         int worldUnitsPerPixel
     ) => new(origin.X, origin.Y, 1, worldUnitsPerPixel, viewportWidth, viewportHeight);
 
-    /// <summary>Creates a view from the presentation camera, if the host already owns one.</summary>
-    /// <param name="camera">The presentation camera.</param>
-    /// <returns>The equivalent immutable view.</returns>
-    /// <exception cref="ArgumentNullException"><paramref name="camera"/> is <see langword="null"/>.</exception>
-    /// <remarks>
-    /// The presentation camera only supports an integer units-per-pixel scale, so the conversion is
-    /// exact. The render camera extends it with rational zoom where a host needs it.
-    /// </remarks>
-    public static CameraView FromCamera2D(Camera2D camera)
-    {
-        ArgumentNullException.ThrowIfNull(camera);
-
-        return new CameraView(
-            camera.Origin.X,
-            camera.Origin.Y,
-            1,
-            camera.UnitsPerPixel,
-            camera.ViewportWidth,
-            camera.ViewportHeight
-        );
-    }
-
     /// <summary>Returns the view with a different origin.</summary>
     /// <param name="origin">The new world origin.</param>
     /// <returns>The moved view.</returns>
