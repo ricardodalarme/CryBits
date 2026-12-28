@@ -166,7 +166,8 @@ public sealed class ZoneInterest
     /// invariant failure reported by <see cref="ZoneSpatialIndex.Validate"/>, and replication must not
     /// encode it.
     /// </remarks>
-    public int QueryChunks(MapId map, ReadOnlySpan<ChunkCoord> chunks, ICollection<EntityHandle> results)
+#pragma warning disable CA1002 // The query reuses the caller's list buffer; no allocation per tick.
+    public int QueryChunks(MapId map, ReadOnlySpan<ChunkCoord> chunks, List<EntityHandle> results)
     {
         ArgumentNullException.ThrowIfNull(results);
         results.Clear();
@@ -183,25 +184,10 @@ public sealed class ZoneInterest
             }
         }
 
-        SortAscending(results);
+        results.Sort();
         return results.Count;
     }
-
-    private static void SortAscending(ICollection<EntityHandle> results)
-    {
-        if (results is List<EntityHandle> list)
-        {
-            list.Sort();
-            return;
-        }
-
-        var sorted = results.Order().ToArray();
-        results.Clear();
-        foreach (var handle in sorted)
-        {
-            results.Add(handle);
-        }
-    }
+#pragma warning restore CA1002
 
     /// <summary>Resolves a durable entity key to the handle of this zone.</summary>
     /// <param name="key">The durable key.</param>

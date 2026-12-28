@@ -396,7 +396,8 @@ public sealed class InterestManager
     /// grown, and it never returns an entity outside the base square, outside the party ring, or on
     /// another map.
     /// </remarks>
-    public int Query(SessionId session, ICollection<EntityHandle> results)
+#pragma warning disable CA1002 // The query reuses the caller's list buffer; no allocation per tick.
+    public int Query(SessionId session, List<EntityHandle> results)
     {
         ArgumentNullException.ThrowIfNull(results);
 
@@ -462,6 +463,7 @@ public sealed class InterestManager
 
         return results.Count;
     }
+#pragma warning restore CA1002
 
     /// <summary>Gets a registered observer or throws.</summary>
     private ObserverInterest GetObserver(SessionId session) =>
