@@ -12,8 +12,8 @@ using Npgsql.EntityFrameworkCore.PostgreSQL.Metadata;
 namespace CryBits.Persistence.EntityFrameworkCore.Migrations.Postgres;
 
 [DbContext(typeof(PostgresCryBitsDbContext))]
-[Migration("20261223190538_AddWorldVariables")]
-partial class _20261223190538_AddWorldVariables
+[Migration("20261228155644_Initial")]
+partial class _20261228155644_Initial
 {
     /// <inheritdoc />
     protected override void BuildTargetModel(ModelBuilder modelBuilder)
@@ -36,9 +36,8 @@ partial class _20261223190538_AddWorldVariables
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamptz");
 
-                b.Property<string>("Email")
-                    .HasMaxLength(254)
-                    .HasColumnType("character varying(254)");
+                b.Property<DateTimeOffset?>("MuteExpiresAt")
+                    .HasColumnType("timestamptz");
 
                 b.Property<string>("PasswordHash")
                     .IsRequired()
@@ -138,6 +137,14 @@ partial class _20261223190538_AddWorldVariables
                 b.Property<byte>("Role")
                     .HasColumnType("smallint");
 
+                b.Property<Guid>("RoleId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("RoleName")
+                    .IsRequired()
+                    .HasMaxLength(256)
+                    .HasColumnType("character varying(256)");
+
                 b.Property<string>("Target")
                     .IsRequired()
                     .HasMaxLength(256)
@@ -172,6 +179,9 @@ partial class _20261223190538_AddWorldVariables
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamptz");
 
+                b.Property<DateTimeOffset?>("ExpiresAt")
+                    .HasColumnType("timestamptz");
+
                 b.Property<int>("Kind")
                     .HasColumnType("integer");
 
@@ -201,6 +211,28 @@ partial class _20261223190538_AddWorldVariables
                     });
             });
 
+        modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.BankEntity", b =>
+            {
+                b.Property<string>("Owner")
+                    .HasMaxLength(64)
+                    .HasColumnType("character varying(64)");
+
+                b.Property<Guid>("BankId")
+                    .HasColumnType("uuid");
+
+                b.Property<string>("StateJson")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
+                b.Property<DateTimeOffset>("UpdatedAt")
+                    .HasColumnType("timestamptz");
+
+                b.HasKey("Owner", "BankId")
+                    .HasName("pk_banks");
+
+                b.ToTable("banks");
+            });
+
         modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.CharacterEntity", b =>
             {
                 b.Property<Guid>("Id")
@@ -218,8 +250,26 @@ partial class _20261223190538_AddWorldVariables
                 b.Property<DateTimeOffset>("CreatedAt")
                     .HasColumnType("timestamptz");
 
+                b.Property<string>("Facing")
+                    .IsRequired()
+                    .HasMaxLength(16)
+                    .HasColumnType("character varying(16)");
+
+                b.Property<int>("Floor")
+                    .HasColumnType("integer");
+
+                b.Property<string>("GoodsJson")
+                    .IsRequired()
+                    .HasColumnType("jsonb");
+
                 b.Property<DateTimeOffset?>("LastSeenAt")
                     .HasColumnType("timestamptz");
+
+                b.Property<int>("Level")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("MapId")
+                    .HasColumnType("uuid");
 
                 b.Property<string>("NameDisplay")
                     .IsRequired()
@@ -231,12 +281,12 @@ partial class _20261223190538_AddWorldVariables
                     .HasMaxLength(64)
                     .HasColumnType("character varying(64)");
 
-                b.Property<string>("StateJson")
+                b.Property<long>("PlayedTicks")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("SectionsJson")
                     .IsRequired()
                     .HasColumnType("jsonb");
-
-                b.Property<int>("StateSchemaVersion")
-                    .HasColumnType("integer");
 
                 b.Property<DateTimeOffset>("UpdatedAt")
                     .HasColumnType("timestamptz");
@@ -244,6 +294,15 @@ partial class _20261223190538_AddWorldVariables
                 b.Property<long>("Version")
                     .IsConcurrencyToken()
                     .HasColumnType("bigint");
+
+                b.Property<int>("WorldX")
+                    .HasColumnType("integer");
+
+                b.Property<int>("WorldY")
+                    .HasColumnType("integer");
+
+                b.Property<Guid>("ZoneId")
+                    .HasColumnType("uuid");
 
                 b.HasKey("Id")
                     .HasName("pk_characters");
@@ -257,9 +316,9 @@ partial class _20261223190538_AddWorldVariables
 
                 b.ToTable("characters", t =>
                     {
-                        t.HasCheckConstraint("ck_characters_name_normalized", "length(\"NameNormalized\") > 0");
+                        t.HasCheckConstraint("ck_characters_level", "\"Level\" >= 1");
 
-                        t.HasCheckConstraint("ck_characters_state_schema_version", "\"StateSchemaVersion\" >= 1");
+                        t.HasCheckConstraint("ck_characters_name_normalized", "length(\"NameNormalized\") > 0");
 
                         t.HasCheckConstraint("ck_characters_version", "\"Version\" >= 0");
                     });
@@ -407,7 +466,7 @@ partial class _20261223190538_AddWorldVariables
 
                         t.HasCheckConstraint("ck_item_history_kind", "\"Kind\" IN (0, 1, 2)");
 
-                        t.HasCheckConstraint("ck_item_history_reason", "\"Reason\" IN (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10)");
+                        t.HasCheckConstraint("ck_item_history_reason", "\"Reason\" IN (0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13)");
 
                         t.HasCheckConstraint("ck_item_history_reference", "\"Reference\" >= 0");
 
@@ -462,52 +521,32 @@ partial class _20261223190538_AddWorldVariables
                     });
             });
 
-        modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.PartyEntity", b =>
+        modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.StaffRoleAssignmentEntity", b =>
             {
-                b.Property<Guid>("Id")
+                b.Property<Guid>("AccountId")
                     .HasColumnType("uuid");
 
-                b.Property<DateTimeOffset>("CreatedAt")
-                    .HasColumnType("timestamp with time zone");
+                b.Property<DateTimeOffset>("AssignedAt")
+                    .HasColumnType("timestamptz");
 
-                b.Property<Guid>("LeaderCharacterId")
+                b.Property<string>("AssignedBy")
+                    .IsRequired()
+                    .HasMaxLength(128)
+                    .HasColumnType("character varying(128)");
+
+                b.Property<Guid>("RoleId")
                     .HasColumnType("uuid");
 
-                b.Property<long>("Version")
-                    .IsConcurrencyToken()
-                    .HasColumnType("bigint");
+                b.HasKey("AccountId")
+                    .HasName("pk_staff_role_assignments");
 
-                b.HasKey("Id")
-                    .HasName("pk_parties");
+                b.HasIndex("RoleId")
+                    .HasDatabaseName("ix_staff_role_assignments_role_id");
 
-                b.HasIndex("LeaderCharacterId")
-                    .HasDatabaseName("ix_parties_leader_character_id");
-
-                b.ToTable("parties", t =>
+                b.ToTable("staff_role_assignments", t =>
                     {
-                        t.HasCheckConstraint("ck_parties_version", "\"Version\" >= 0");
+                        t.HasCheckConstraint("ck_staff_role_assignments_assigned_by", "length(\"AssignedBy\") > 0");
                     });
-            });
-
-        modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.PartyMemberEntity", b =>
-            {
-                b.Property<Guid>("PartyId")
-                    .HasColumnType("uuid");
-
-                b.Property<Guid>("CharacterId")
-                    .HasColumnType("uuid");
-
-                b.HasKey("PartyId", "CharacterId")
-                    .HasName("pk_party_members");
-
-                b.HasIndex("CharacterId")
-                    .IsUnique()
-                    .HasDatabaseName("ux_party_members_character_id");
-
-                b.HasIndex("PartyId")
-                    .HasDatabaseName("ix_party_members_party_id");
-
-                b.ToTable("party_members");
             });
 
         modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.WorldVariableStateEntity", b =>
@@ -558,42 +597,14 @@ partial class _20261223190538_AddWorldVariables
                 b.Navigation("Parent");
             });
 
-        modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.PartyEntity", b =>
+        modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.StaffRoleAssignmentEntity", b =>
             {
-                b.HasOne("CryBits.Persistence.EntityFrameworkCore.Entities.CharacterEntity", "LeaderCharacter")
-                    .WithMany()
-                    .HasForeignKey("LeaderCharacterId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
-                    .HasConstraintName("fk_parties_leader_character");
-
-                b.Navigation("LeaderCharacter");
-            });
-
-        modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.PartyMemberEntity", b =>
-            {
-                b.HasOne("CryBits.Persistence.EntityFrameworkCore.Entities.CharacterEntity", "Character")
-                    .WithMany()
-                    .HasForeignKey("CharacterId")
-                    .OnDelete(DeleteBehavior.Restrict)
-                    .IsRequired()
-                    .HasConstraintName("fk_party_members_characters");
-
-                b.HasOne("CryBits.Persistence.EntityFrameworkCore.Entities.PartyEntity", "Party")
-                    .WithMany("Members")
-                    .HasForeignKey("PartyId")
+                b.HasOne("CryBits.Persistence.EntityFrameworkCore.Entities.AccountEntity", null)
+                    .WithOne()
+                    .HasForeignKey("CryBits.Persistence.EntityFrameworkCore.Entities.StaffRoleAssignmentEntity", "AccountId")
                     .OnDelete(DeleteBehavior.Cascade)
                     .IsRequired()
-                    .HasConstraintName("fk_party_members_parties");
-
-                b.Navigation("Character");
-
-                b.Navigation("Party");
-            });
-
-        modelBuilder.Entity("CryBits.Persistence.EntityFrameworkCore.Entities.PartyEntity", b =>
-            {
-                b.Navigation("Members");
+                    .HasConstraintName("fk_staff_role_assignments_accounts");
             });
 #pragma warning restore 612, 618
     }

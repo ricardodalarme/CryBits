@@ -3,10 +3,7 @@ using CryBits.Persistence.EntityFrameworkCore.Schema;
 using CryBits.Persistence.Models;
 #pragma warning disable xUnit1051 // These tests use explicit worker lifetimes and bounded waits, not the test token.
 
-using CryBits.Persistence.Tests.Models;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Infrastructure;
-using Microsoft.EntityFrameworkCore.Migrations;
 
 namespace CryBits.Persistence.Tests.EfCore;
 
@@ -46,140 +43,6 @@ public sealed class SqliteMigrationTests
         var second = await AppliedAsync(database);
 
         Assert.Equal(first, second);
-    }
-
-    [Fact]
-    public async Task Migrations_AddBansAndAdminAuditToAFilledDatabaseWithoutLosingRows()
-    {
-        await using var database = SqliteTestDatabase.CreateEmpty();
-        await using (var context = database.CreateContext())
-        {
-            await context.GetService<IMigrator>().MigrateAsync("20261223000108_AddAccountEmailAndResetToken");
-        }
-
-        await using (var context = database.CreateContext())
-        {
-            await context.Database.ExecuteSqlAsync(
-                $"""
-                INSERT INTO "accounts"
-                    ("Id", "UsernameNormalized", "UsernameDisplay", "PasswordHash", "PasswordScheme",
-                     "Access", "Status", "Version", "CreatedAt", "UpdatedAt")
-                VALUES
-                    ({TestData.AccountId}, {"ALICE"}, {"Alice"}, {"hash:alice"}, {"bcrypt"},
-                     {(short)0}, {(short)0}, {0L}, {TestData.Created.UtcTicks}, {TestData.Created.UtcTicks});
-                """,
-                TestContext.Current.CancellationToken
-            );
-        }
-
-        await using (var context = database.CreateContext())
-        {
-            await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
-        }
-
-        await using var verify = database.CreateContext();
-        var tables = await verify
-            .Database.SqlQueryRaw<string>("SELECT name AS Value FROM sqlite_master WHERE type = 'table'")
-            .ToListAsync();
-        Assert.Contains("bans", tables);
-        Assert.Contains("admin_audit", tables);
-
-        await using var store = database.CreateStore();
-        var account = await store.Accounts.GetAsync(TestData.AccountId);
-        Assert.True(account.IsSuccess, account.IsFailure ? account.Error.Message : null);
-        Assert.Equal("Alice", account.Value.UsernameDisplay);
-
-        var ban = new BanRecord(
-            Guid.NewGuid(),
-            BanKind.Account,
-            TestData.AccountId.ToString("D"),
-            "migrated",
-            "host",
-            TestData.Created
-        );
-        Assert.True((await store.Bans.CreateAsync(ban)).IsSuccess);
-        Assert.True(
-            (
-                await store.AdminAudit.RecordAsync(
-                    new AdminAuditRecord(
-                        Guid.NewGuid(),
-                        TestData.Created,
-                        "host",
-                        Guid.Empty,
-                        3,
-                        "ban",
-                        "alice",
-                        "succeeded",
-                        string.Empty
-                    )
-                )
-            ).IsSuccess
-        );
-    }
-
-    [Fact]
-    public async Task The_sections_migration_sets_old_characters_aside_and_frees_their_names()
-    {
-        await using var database = SqliteTestDatabase.CreateEmpty();
-        await using (var context = database.CreateContext())
-        {
-            await context.GetService<IMigrator>().MigrateAsync("20261226173046_DropPartyTables");
-            await context.Database.ExecuteSqlAsync(
-                $"""
-                INSERT INTO "accounts"
-                    ("Id", "UsernameNormalized", "UsernameDisplay", "PasswordHash", "PasswordScheme",
-                     "Access", "Status", "Version", "CreatedAt", "UpdatedAt")
-                VALUES
-                    ({TestData.AccountId}, {"ALICE"}, {"Alice"}, {"hash:alice"}, {"bcrypt"},
-                     {(short)0}, {(short)0}, {0L}, {TestData.Created.UtcTicks}, {TestData.Created.UtcTicks});
-                """,
-                TestContext.Current.CancellationToken
-            );
-            await context.Database.ExecuteSqlAsync(
-                $"""
-                INSERT INTO "characters"
-                    ("Id", "AccountId", "NameNormalized", "NameDisplay", "ClassId", "StateJson",
-                     "StateSchemaVersion", "ContentRevision", "Version", "CreatedAt", "UpdatedAt")
-                VALUES
-                    ({TestData.CharacterId}, {TestData.AccountId}, {"aria"}, {"Aria"}, {TestData.ClassId.Value},
-                     {"the old document"}, {5}, {TestData.Revision.Value}, {0L}, {TestData.Created.UtcTicks},
-                     {TestData.Created.UtcTicks});
-                """,
-                TestContext.Current.CancellationToken
-            );
-        }
-
-        await using (var context = database.CreateContext())
-        {
-            await context.Database.MigrateAsync(TestContext.Current.CancellationToken);
-            var kept = await context
-                .Database.SqlQueryRaw<string>("SELECT \"StateJson\" AS \"Value\" FROM \"characters_before_sections\"")
-                .SingleAsync(TestContext.Current.CancellationToken);
-            Assert.Equal("the old document", kept);
-        }
-
-        await using var store = database.CreateStore();
-        var created = await store.Characters.CreateAsync(TestData.Character(), TestContext.Current.CancellationToken);
-        Assert.True(created.IsSuccess, created.IsFailure ? created.Error.Message : null);
-
-        await using (var context = database.CreateContext())
-        {
-            // A set-aside character whose account was deleted after the upgrade must not block the rollback.
-            await context.Database.ExecuteSqlRawAsync(
-                """
-                INSERT INTO "characters_before_sections"
-                SELECT 'orphan', 'gone', 'orphan', 'Orphan', "ClassId", "StateJson", "StateSchemaVersion",
-                       "ContentRevision", "Version", "CreatedAt", "UpdatedAt", "LastSeenAt"
-                FROM "characters_before_sections";
-                """,
-                TestContext.Current.CancellationToken
-            );
-            await context.GetService<IMigrator>().MigrateAsync("20261226173046_DropPartyTables");
-            var restored = await context
-                .Database.SqlQueryRaw<string>("SELECT \"StateJson\" AS \"Value\" FROM \"characters\"")
-                .SingleAsync(TestContext.Current.CancellationToken);
-            Assert.Equal("the old document", restored);
-        }
     }
 
     [Fact]
@@ -272,7 +135,7 @@ public sealed class SqliteMigrationTests
     }
 
     [Fact]
-    public async Task Migrations_AddTheAccountRecoveryCodeColumns()
+    public async Task Migrations_CreateTheAccountRecoveryCodeColumns()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();
         await using var context = database.CreateContext();
@@ -286,7 +149,7 @@ public sealed class SqliteMigrationTests
     }
 
     [Fact]
-    public async Task Migrations_AddTheResetTokenColumnsAndDropTheEmailColumn()
+    public async Task Migrations_CreateTheResetTokenColumnsAndNoEmailColumn()
     {
         await using var database = await SqliteTestDatabase.CreateAsync();
         await using var context = database.CreateContext();
@@ -299,79 +162,6 @@ public sealed class SqliteMigrationTests
         Assert.Contains("PasswordResetTokenHash", columns);
         Assert.Contains("PasswordResetTokenScheme", columns);
         Assert.Contains("PasswordResetTokenExpiresAt", columns);
-    }
-
-    [Fact]
-    public async Task Migrations_DropTheEmailColumnFromAFilledDatabaseWithoutLosingAccounts()
-    {
-        await using var database = SqliteTestDatabase.CreateEmpty();
-        await using (var context = database.CreateContext())
-        {
-            await context.GetService<IMigrator>().MigrateAsync("20261226180703_CharacterSections");
-            await context.Database.ExecuteSqlAsync(
-                $"""
-                INSERT INTO "accounts"
-                    ("Id", "UsernameNormalized", "UsernameDisplay", "PasswordHash", "PasswordScheme",
-                     "Access", "Status", "Version", "CreatedAt", "UpdatedAt", "Email")
-                VALUES
-                    ({TestData.AccountId}, {"ALICE"}, {"Alice"}, {"hash:alice"}, {"bcrypt"},
-                     {(short)0}, {(short)0}, {0L}, {TestData.Created.UtcTicks}, {TestData.Created.UtcTicks},
-                     {"alice@example.test"});
-                """,
-                TestContext.Current.CancellationToken
-            );
-        }
-
-        await database.MigrateAsync();
-
-        await using var store = database.CreateStore();
-        var loaded = await store.Accounts.GetAsync(TestData.AccountId);
-        Assert.True(loaded.IsSuccess, loaded.IsFailure ? loaded.Error.Message : null);
-        Assert.Equal("Alice", loaded.Value.UsernameDisplay);
-    }
-
-    [Fact]
-    public async Task TheRecoveryCodeMigrationKeepsExistingAccountsWithNullRecoveryColumns()
-    {
-        await using var database = SqliteTestDatabase.CreateEmpty();
-        await using (var context = database.CreateContext())
-        {
-            await context.GetService<IMigrator>().MigrateAsync("20261023214336_Initial");
-        }
-
-        await using (var context = database.CreateContext())
-        {
-            await context.Database.ExecuteSqlAsync(
-                $"""
-                INSERT INTO "accounts"
-                    ("Id", "UsernameNormalized", "UsernameDisplay", "PasswordHash", "PasswordScheme",
-                     "Access", "Status", "Version", "CreatedAt", "UpdatedAt")
-                VALUES
-                    ({TestData.AccountId}, {"ALICE"}, {"Alice"}, {"hash:alice"}, {"bcrypt"},
-                     {(short)0}, {(short)0}, {0L}, {TestData.Created.UtcTicks}, {TestData.Created.UtcTicks});
-                """,
-                TestContext.Current.CancellationToken
-            );
-        }
-
-        await using (var context = database.CreateContext())
-        {
-            await context.Database.MigrateAsync();
-        }
-
-        await using var store = database.CreateStore();
-        var loaded = await store.Accounts.GetAsync(TestData.AccountId);
-        var byName = await store.Accounts.FindByNormalizedUsernameAsync("ALICE");
-
-        Assert.True(loaded.IsSuccess, loaded.IsFailure ? loaded.Error.Message : null);
-        Assert.True(byName.IsSuccess, byName.IsFailure ? byName.Error.Message : null);
-        Assert.Equal("Alice", loaded.Value.UsernameDisplay);
-        Assert.Null(loaded.Value.RecoveryCodeHash);
-        Assert.Null(loaded.Value.RecoveryCodeScheme);
-        Assert.Null(loaded.Value.PasswordResetTokenHash);
-        Assert.Null(loaded.Value.PasswordResetTokenScheme);
-        Assert.Null(loaded.Value.PasswordResetTokenExpiresAt);
-        Assert.Equal(TestData.AccountId, byName.Value.Id);
     }
 
     [Fact]
